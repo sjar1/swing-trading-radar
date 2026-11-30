@@ -53,6 +53,9 @@ jobs:
           if [ -f docs/data/alpaca_paper.json ]; then git add docs/data/alpaca_paper.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update intraday early-warning snapshot"
+            # Scan scripts can leave unrelated tracked/untracked files dirty.
+            # Never publish them; stash before rebasing and discard afterward.
+            git stash push --include-untracked -m "discard runner-only scan changes"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
