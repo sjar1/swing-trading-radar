@@ -1,5 +1,6 @@
 import unittest
-from alpaca_paper import position_lifecycle_audit, legacy_stop_plan
+import pandas as pd
+from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation
 
 
 class LifecycleAuditTests(unittest.TestCase):
@@ -14,6 +15,24 @@ class LifecycleAuditTests(unittest.TestCase):
         self.assertEqual(legacy_stop_plan(p, 10000, 10)["status"], "within_entry_risk_budget")
         self.assertEqual(legacy_stop_plan(p, 100, 10)["status"], "exceeds_entry_risk_budget")
         self.assertEqual(legacy_stop_plan(p, 10000, 12)["status"], "invalid_stop_reference")
+
+    def test_atr_recommendation_is_read_only(self):
+        dates = pd.date_range("2026-01-01", periods=90, freq="B")
+        close = pd.Series([20 + i * .03 for i in range(90)], index=dates)
+        history = pd.DataFrame({"Open": close, "High": close + .4,
+            "Low": close - .4, "Close": close, "Volume": 1000000}, index=dates)
+        p = {"symbol": "F", "qty": "14", "avg_entry_price": "20"}
+        plan = atr_stop_recommendation(p, 10000, history)
+        self.assertEqual(plan["action"], "review_only")
+        self.assertFalse(plan["order_submitted"])
+        self.assertGreater(plan["suggested_stop"], 0)
+        self.assertEqual(plan["method"], "2x_ATR14")
+
+    def test_atr_missing_data_never_trades(self):
+        p = {"symbol": "F", "qty": "14", "avg_entry_price": "20"}
+        plan = atr_stop_recommendation(p, 10000, None)
+        self.assertEqual(plan["status"], "insufficient_market_history")
+        self.assertFalse(plan["order_submitted"])
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
