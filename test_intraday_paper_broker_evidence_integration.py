@@ -8,7 +8,10 @@ def run(*,account=A,orders=None,history_orders=None,positions=None,fills=None,**
     def get(path):
         calls.append(path)
         if path=="/v2/account":return account
-        if path.startswith("/v2/orders?"):\n            if "status=open" in path:return [] if orders is None else orders\n            if "status=all" in path:return [] if history_orders is None else history_orders\n            raise AssertionError("unexpected_order_query")
+        if path.startswith("/v2/orders?"):
+            if "status=open" in path:return [] if orders is None else orders
+            if "status=all" in path:return [] if history_orders is None else history_orders
+            raise AssertionError("unexpected_order_query")
         if path=="/v2/positions":return [] if positions is None else positions
         if path.startswith("/v2/account/activities/FILL?"):return [] if fills is None else fills
         raise AssertionError(path)
@@ -25,7 +28,19 @@ class BrokerEvidenceIntegrationTests(unittest.TestCase):
         _,r=run(orders=[O],fills=[F])
         self.assertEqual(r["fill_events_in_window"],1)
         self.assertFalse(r["account_history_complete"])
-    def test_history_does_not_reuse_open_orders(self):\n        _,r=run(orders=[O])\n        self.assertEqual(r["open_orders"],1)\n        self.assertEqual(r["historical_orders_in_window"],0)\n        self.assertFalse(r["account_history_complete"])\n    def test_historical_order_count(self):\n        _,r=run(history_orders=[{**O,"status":"filled"}])\n        self.assertEqual(r["historical_orders_in_window"],1)\n        self.assertEqual(r["open_orders"],0)\n    def test_invalid_historical_order_blocks(self):\n        with self.assertRaisesRegex(EvidenceBlocked,"order_history_unverified"):\n            run(history_orders=[O])\n    def test_foreign_open_order_count(self):
+    def test_history_does_not_reuse_open_orders(self):
+        _,r=run(orders=[O])
+        self.assertEqual(r["open_orders"],1)
+        self.assertEqual(r["historical_orders_in_window"],0)
+        self.assertFalse(r["account_history_complete"])
+    def test_historical_order_count(self):
+        _,r=run(history_orders=[{**O,"status":"filled"}])
+        self.assertEqual(r["historical_orders_in_window"],1)
+        self.assertEqual(r["open_orders"],0)
+    def test_invalid_historical_order_blocks(self):
+        with self.assertRaisesRegex(EvidenceBlocked,"order_history_unverified"):
+            run(history_orders=[O])
+    def test_foreign_open_order_count(self):
         _,r=run(orders=[O,{**O,"id":"o2","client_order_id":"swing-2"}])
         self.assertEqual(r["open_non_intraday_client_ids"],1)
     def test_no_write_calls(self):
