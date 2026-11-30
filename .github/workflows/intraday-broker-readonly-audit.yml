@@ -1,0 +1,32 @@
+name: Intraday PAPER broker and Supabase read-only audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-broker-readonly-audit
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout isolated intraday feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/intraday-momentum-paper-engine
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install read-only database client
+        run: python -m pip install "psycopg[binary]>=3,<4"
+      - name: Read-only account identity and broker/Supabase reconciliation
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+          INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python intraday_manual_broker_reconciliation.py
