@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-11-30T17:00:52.884946+00:00",
+  "generated_at": "2026-11-30T17:15:45.488628+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7418.34,
-  "cash": 6740.86,
-  "buying_power": 14085.32,
+  "equity": 7418.67,
+  "cash": 6849.6,
+  "buying_power": 14268.27,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 171.2158,
-      "unrealized_pl": 12.7358
+      "market_value": 171.5322,
+      "unrealized_pl": 13.0522
     },
     {
       "ticker": "GRAB",
@@ -19,20 +19,6 @@
       "entry": 3.2,
       "market_value": 397.54,
       "unrealized_pl": -47.26
-    },
-    {
-      "ticker": "LYFT",
-      "shares": "2",
-      "entry": 17.89,
-      "market_value": 34.848,
-      "unrealized_pl": -0.932
-    },
-    {
-      "ticker": "RIOT",
-      "shares": "4",
-      "entry": 17.8904,
-      "market_value": 73.88,
-      "unrealized_pl": 2.3184
     }
   ],
   "orders_submitted_this_run": [],
@@ -44,13 +30,13 @@
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 4,
+    "occupied_position_slots": 3,
     "open_risk_ledger": {
-      "total": 231.01000000000002,
+      "total": 157.18,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 8.47,
+          "reserved_risk": 8.82,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -62,17 +48,12 @@
           "ticker": "LYFT",
           "reserved_risk": 74.18,
           "source": "full_budget_reserved_unverified_stop"
-        },
-        {
-          "ticker": "RIOT",
-          "reserved_risk": 74.18,
-          "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 296.73
+      "budget": 296.72
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 65.72,
+    "available_risk_budget": 139.54,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -101,14 +82,7 @@
     {
       "ticker": "LYFT",
       "protective_sell_order_visible": false,
-      "open_sell_orders": 0,
-      "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
-    },
-    {
-      "ticker": "RIOT",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 0,
+      "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     }
@@ -142,22 +116,11 @@
       "mode": "READ_ONLY",
       "order_submitted": false,
       "protective_order_visible": false,
-      "sell_order_conflict": false,
+      "sell_order_conflict": true,
       "suggested_stop": 16.08,
       "entry_risk_dollars": 3.62,
       "risk_budget_dollars": 74.18,
-      "status": "eligible_for_broker_reconciliation_and_explicit_approval"
-    },
-    {
-      "ticker": "RIOT",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": false,
-      "suggested_stop": 14.37,
-      "entry_risk_dollars": 14.08,
-      "risk_budget_dollars": 74.18,
-      "status": "eligible_for_broker_reconciliation_and_explicit_approval"
+      "status": "sell_order_requires_review"
     }
   ],
   "strategy_operations_audit": {
@@ -186,13 +149,6 @@
     },
     {
       "ticker": "LYFT",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 74.18,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
       "maximum_risk_dollars": 74.18,
@@ -244,21 +200,6 @@
       "current_price_to_stop_dollars": 3.54,
       "maximum_entry_risk_dollars": 74.18,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "RIOT",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 17.65,
-      "atr14": 1.6388,
-      "suggested_stop": 14.37,
-      "quantity": 4.0,
-      "entry_risk_dollars": 14.08,
-      "current_price_to_stop_dollars": 13.12,
-      "maximum_entry_risk_dollars": 74.18,
-      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
@@ -283,32 +224,8 @@
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
-      "status": "candidate_requires_manual_approval",
-      "proposed_order": {
-        "symbol": "LYFT",
-        "side": "sell",
-        "type": "stop",
-        "time_in_force": "gtc",
-        "qty": "2",
-        "stop_price": "16.08"
-      },
-      "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"
-    },
-    {
-      "ticker": "RIOT",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "candidate_requires_manual_approval",
-      "proposed_order": {
-        "symbol": "RIOT",
-        "side": "sell",
-        "type": "stop",
-        "time_in_force": "gtc",
-        "qty": "4",
-        "stop_price": "14.37"
-      },
-      "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     }
   ],
   "ford_protective_execution_readiness": {
