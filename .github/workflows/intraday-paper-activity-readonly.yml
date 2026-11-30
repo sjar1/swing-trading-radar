@@ -1,0 +1,29 @@
+name: Intraday PAPER activity read-only integration
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-paper-activity-readonly
+  cancel-in-progress: false
+jobs:
+  read-only-activity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout isolated intraday feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/intraday-momentum-paper-engine
+          persist-credentials: false
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probe PAPER account FILL history with GET requests only
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python intraday_paper_activity_probe.py
