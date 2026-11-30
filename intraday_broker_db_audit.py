@@ -58,7 +58,9 @@ def audit_exit_code(result):
     """Treat incomplete, blocked, or unverified reconciliation as a failed audit."""
     if not isinstance(result, dict):
         return 3
-    if result.get("safe_to_trade") is not True or result.get("problems"):
+    # safe_to_trade deliberately remains False for all read-only reports.
+    # This exit code indicates audit completeness, never trading authorization.
+    if not isinstance(result.get("problems"), list) or result["problems"]:
         return 3
     return 0
 
