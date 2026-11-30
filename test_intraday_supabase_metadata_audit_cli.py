@@ -67,6 +67,32 @@ class SupabaseAuditCliTests(unittest.TestCase):
                 self.assertNotIn("CA_CERTIFICATE_SECRET_MISSING",output.getvalue())
                 self.assertNotIn("VERIFIED_CA_TRUST_STORE_UNAVAILABLE",output.getvalue())
 
+    def test_project_ca_takes_priority_over_system_trust(self):
+        conn=Conn()
+        seen={}
+        def connect(url,**kwargs):
+            seen.update(kwargs)
+            return conn
+        mock_driver=types.SimpleNamespace(connect=connect)
+        inv={"tables":[{"name":t,"rls_enabled":False,"rls_forced":False,
+              "current_role_select":True,"current_role_insert":False,
+              "current_role_update":False,"current_role_delete":False}
+              for t in ("sessions","order_intents")],
+             "columns":{"sessions":[],"order_intents":[]},
+             "required_columns_present":True,"constraints":[],"indexes":[],"rls_policies":[]}
+        env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":
+              "postgresql://intraday_audit_reader.projectref:secret@aws-1-us-west-2.pooler.supabase.com:5432/postgres",
+             "INTRADAY_PAPER_ORDERS":"0",
+             "INTRADAY_SUPABASE_CA_PEM":"-----BEGIN CERTIFICATE-----\\nTEST\\n-----END CERTIFICATE-----\\n"}
+        # Mock both CA sources as present. The explicitly provided CA must win.
+        with patch.dict(os.environ,env),patch.dict(sys.modules,{"psycopg":mock_driver}),patch.object(cli,"inspect",return_value=inv),patch.object(cli.os.path,"isfile",return_value=True):
+            out=io.StringIO()
+            with contextlib.redirect_stdout(out):
+                result=cli.main()
+        self.assertEqual(result,0,out.getvalue())
+        self.assertTrue(seen["sslrootcert"].endswith("/root.crt"),seen)
+        self.assertEqual(seen["sslmode"],"verify-full")
+
     def test_no_system_ca_and_no_project_ca_fails_closed(self):
         with patch.dict(os.environ,{
             "INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
