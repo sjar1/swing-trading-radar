@@ -272,6 +272,7 @@ def market_data_request(path):
 def ford_broker_reconciliation(readiness, expected_position, now=None):
     """Read-only broker checks. Fail closed on incomplete history or stale quotes."""
     from datetime import timedelta
+    supplied_now = now is not None
     now = now or datetime.now(timezone.utc)
     base = {"ticker": "F", "mode": "PAPER_PREPARATION_ONLY",
             "execution_enabled": False, "order_submitted": False}
@@ -331,7 +332,7 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
         stop = float(readiness["stop_price"])
         if timestamp.tzinfo is None:
             return {**base, "status": "quote_timestamp_invalid"}
-        quote_age_seconds = round((now - timestamp).total_seconds(), 1)
+        quote_age_seconds = round(((now if supplied_now else datetime.now(timezone.utc)) - timestamp).total_seconds(), 1)
         if quote_age_seconds < 0:
             return {**base, "status": "quote_timestamp_in_future",
                     "quote_age_seconds": quote_age_seconds,
