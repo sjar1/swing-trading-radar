@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 import pandas as pd
-from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run, ford_execution_readiness, ford_broker_reconciliation
+from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run, ford_execution_readiness, ford_broker_reconciliation, submit_authorized_ford_paper_stop
 
 
 class LifecycleAuditTests(unittest.TestCase):
@@ -125,6 +125,37 @@ class LifecycleAuditTests(unittest.TestCase):
         self.assertEqual(result["status"], "historical_sell_order_conflict")
         self.assertEqual(mocked.call_count, 2)
         self.assertFalse(result["order_submitted"])
+
+    def test_ford_stop_requires_exact_authorization(self):
+        ready = {"status": "preliminary_checks_passed", "quantity": 14, "stop_price": 11.62}
+        broker = {"status": "broker_checks_passed_read_only"}
+        with patch.dict("os.environ", {"FORD_PAPER_STOP_AUTHORIZED": ""}), patch("alpaca_paper.request") as req:
+            result = submit_authorized_ford_paper_stop(ready, broker)
+        self.assertEqual(result["status"], "authorization_not_enabled")
+        req.assert_not_called()
+
+    def test_ford_stop_rechecks_and_submits_only_paper(self):
+        ready = {"status": "preliminary_checks_passed", "quantity": 14, "stop_price": 11.62}
+        broker = {"status": "broker_checks_passed_read_only"}
+        def mock_request(method, path, payload=None):
+            if path == "/v2/clock": return {"is_open": True}
+            if path == "/v2/account": return {"status": "ACTIVE"}
+            if path.startswith("/v2/orders?status=open"): return []
+            if method == "POST":
+                self.assertEqual(path, "/v2/orders")
+                self.assertEqual(payload["symbol"], "F")
+                self.assertEqual(payload["qty"], "14")
+                self.assertEqual(payload["stop_price"], "11.62")
+                return {"id": "paper-stop-test"}
+            raise AssertionError(path)
+        with patch.dict("os.environ", {"FORD_PAPER_STOP_AUTHORIZED": "YES_14_SHARES_AT_11_62"}), patch(
+            "alpaca_paper.ford_broker_reconciliation", return_value={
+                "status": "broker_checks_passed_read_only", "verified_quantity": 14,
+                "proposed_client_order_id": "radar-protect-f-20261130"
+            }), patch("alpaca_paper.request", side_effect=mock_request):
+            result = submit_authorized_ford_paper_stop(ready, broker)
+        self.assertTrue(result["order_submitted"])
+        self.assertEqual(result["order_id"], "paper-stop-test")
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
