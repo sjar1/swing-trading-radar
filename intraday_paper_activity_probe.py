@@ -34,9 +34,13 @@ def run():
         raise ActivityHistoryBlocked("account_identity_mismatch")
     if account.get("status")!="ACTIVE":
         raise ActivityHistoryBlocked("paper_account_not_active")
-    # Narrow window reduces exposure and avoids implying historical completeness.
+    # Manual lookback only; bounded to avoid unbounded account-history reads.
+    raw_days=os.getenv("INTRADAY_ACTIVITY_LOOKBACK_DAYS","1")
+    if raw_days not in {"1","3","7","14","30"}:
+        raise ActivityHistoryBlocked("invalid_lookback_days")
+    lookback_days=int(raw_days)
     now=datetime.now(timezone.utc)
-    start=(now-timedelta(days=1)).isoformat()
+    start=(now-timedelta(days=lookback_days)).isoformat()
     end=now.isoformat()
     from urllib.parse import urlencode
     from decimal import Decimal,InvalidOperation
@@ -66,7 +70,7 @@ def run():
                 raise ActivityHistoryBlocked("invalid_fill_qty")
             count+=1
         if len(rows)<100:
-            return dict(status="READ_ONLY_WINDOW_CHECK_PASSED",fill_count=count,
+            return dict(status="READ_ONLY_WINDOW_CHECK_PASSED",lookback_days=lookback_days,fill_count=count,
                         pages=pages,window_pages_complete=True,
                         account_history_complete=False,position_attribution_certified=False,
                         execution_enabled=False,broker_writes=0)
@@ -84,7 +88,7 @@ if __name__=="__main__":
             "account_identity_mismatch","paper_account_not_active",
             "invalid_broker_activity_page","duplicate_or_invalid_fill",
             "invalid_fill_identity","invalid_fill_qty",
-            "activity_page_limit_reached",
+            "activity_page_limit_reached","invalid_lookback_days",
         }
         print(json.dumps({"status":"BLOCKED",
                           "reason":reason if reason in allowed else "unclassified_validation_failure",
