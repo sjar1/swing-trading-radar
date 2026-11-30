@@ -92,8 +92,8 @@ def main():
             ca_path=os.path.join(tmp,"root.crt")
             with open(ca_path,"w",encoding="ascii") as cert:
                 cert.write(ca_pem)
-                if not ca_pem.endswith("\\n"):
-                    cert.write("\\n")
+                if not ca_pem.endswith("\n"):
+                    cert.write("\n")
             os.chmod(ca_path,0o600)
             with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path) as conn:
                 # Session poolers may drop PostgreSQL startup options. Set and
