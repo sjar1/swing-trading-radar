@@ -408,6 +408,30 @@ def submit_authorized_ford_paper_stop(readiness, reconciliation):
                 "failure_type": type(error).__name__, "manual_reconciliation_required": True}
 
 
+def ford_protective_order_status(submission):
+    """Read broker order state for dashboard; never submit or modify orders."""
+    base = {"ticker": "F", "source": "alpaca_paper", "status": "unavailable"}
+    client_id = "radar-protect-f-" + datetime.now(timezone.utc).strftime("%Y%m%d")
+    if submission.get("client_order_id"):
+        client_id = submission["client_order_id"]
+    try:
+        order = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote_path(client_id))
+        if not isinstance(order, dict) or order.get("symbol") != "F" or order.get("side") != "sell":
+            return {**base, "status": "unexpected_broker_response"}
+        return {**base, "status": str(order.get("status") or "unknown"),
+                "order_id": order.get("id"), "client_order_id": client_id,
+                "quantity": order.get("qty"), "filled_quantity": order.get("filled_qty"),
+                "stop_price": order.get("stop_price"), "submitted_at": order.get("submitted_at"),
+                "filled_at": order.get("filled_at"), "canceled_at": order.get("canceled_at"),
+                "rejected_at": order.get("failed_at"), "checked_at": datetime.now(timezone.utc).isoformat()}
+    except RuntimeError as error:
+        if "HTTP 404" in str(error):
+            return {**base, "status": "not_found", "client_order_id": client_id}
+        return {**base, "status": "broker_lookup_failed"}
+    except (URLError, KeyError, ValueError, TypeError):
+        return {**base, "status": "broker_lookup_failed"}
+
+
 def quote_path(value):
     return quote(value, safe="")
 
@@ -528,6 +552,7 @@ def main():
         buying_power -= plan["qty"] * plan["limit"]
         existing_risk += plan["risk"]
         print(f"Submitted PAPER bracket limit order for {ticker}: {plan['qty']} shares")
+    ford_order_status = ford_protective_order_status(ford_stop_submission) if not intraday else {"ticker": "F", "status": "not_checked_intraday"}
     # Read-only account snapshot for the public dashboard. Avoid credentials and personal identifiers.
     account_after = request("GET", "/v2/account")
     positions_after = request("GET", "/v2/positions")
@@ -554,6 +579,7 @@ def main():
         "ford_protective_execution_readiness": ford_readiness,
         "ford_broker_reconciliation": ford_broker_checks,
         "ford_protective_stop_submission": ford_stop_submission,
+        "ford_protective_order_status": ford_order_status,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
