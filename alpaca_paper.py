@@ -253,6 +253,22 @@ def ford_execution_readiness(positions, open_orders, dry_run_plans, account_stat
                                 "explicit_execution_enablement"]}
 
 
+def market_data_request(path):
+    """Read-only Alpaca IEX data request; never sends orders."""
+    if not path.startswith("/v2/stocks/") or "://" in path:
+        raise ValueError("Invalid Alpaca market-data path")
+    key = os.environ["ALPACA_API_KEY"].strip()
+    secret = os.environ["ALPACA_API_SECRET"].strip()
+    req = Request("https://data.alpaca.markets" + path,
+                  headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret},
+                  method="GET")
+    try:
+        with urlopen(req, timeout=25) as response:
+            return json.loads(response.read())
+    except HTTPError as error:
+        raise RuntimeError(f"Alpaca market data returned HTTP {error.code}") from None
+
+
 def ford_broker_reconciliation(readiness, expected_position, now=None):
     """Read-only broker checks. Fail closed on incomplete history or stale quotes."""
     from datetime import timedelta
@@ -283,7 +299,9 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
         if not math.isfinite(current_qty) or current_qty <= 0 or current_qty != original_qty:
             return {**base, "status": "broker_position_changed"}
         stage = "latest_quote"
-        quote = request("GET", "/v2/stocks/F/quotes/latest?feed=iex")
+        # Market-data quotes are served from data.alpaca.markets, not the
+        # paper trading endpoint. Keep credentials scoped to Alpaca hosts.
+        quote = market_data_request("/v2/stocks/F/quotes/latest?feed=iex")
         item = quote.get("quote") or {}
         timestamp = datetime.fromisoformat(item["t"].replace("Z", "+00:00"))
         bid = float(item["bp"])
