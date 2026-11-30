@@ -57,7 +57,7 @@ def compare(session, intents, broker_orders, positions, history_complete=True):
             "execution_enabled": False, "durable_session_blocked": bool(session is not None and isinstance(session, (tuple, list)) and session and session[0] is False)}
 
 def audit_exit_code(result):
-    """Treat incomplete, blocked, or unverified reconciliation as a failed audit."""
+    """Only a fully consistent, deliberately blocked read-only session passes."""
     if not isinstance(result, dict):
         return 3
     # safe_to_trade deliberately remains False for all read-only reports.
@@ -95,8 +95,8 @@ def main():
         complete = isinstance(orders, list) and len(orders) < 500
         result = compare(session, intents, orders, positions, history_complete=complete)
         print(json.dumps({"date": day, **result}, sort_keys=True))
-        # A successful GitHub job must mean the durable broker/database state
-        # actually reconciled. Never report green for a blocked/missing session.
+        # A successful GitHub job means reconciliation completed with no
+        # discrepancies; it never authorizes trading.
         return audit_exit_code(result)
     except Exception as exc:
         print(f"BLOCKED: reconciliation audit failed ({type(exc).__name__})")
