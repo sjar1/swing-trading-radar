@@ -556,6 +556,7 @@ def main():
         "market_open": market_open,
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
+        "momentum_rejection_counts": payload.get("momentum_rejection_counts", {}),
         "occupied_position_slots": len(used),
         "maximum_position_slots": MAX_OPEN_POSITIONS,
         "swing_position_capacity": effective_max_positions,
