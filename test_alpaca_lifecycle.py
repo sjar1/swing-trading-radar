@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 import pandas as pd
@@ -175,6 +176,39 @@ class LifecycleAuditTests(unittest.TestCase):
             [{"symbol": "F", "side": "buy", "type": "limit"}])
         self.assertFalse(findings[0]["protective_sell_order_visible"])
 
+
+
+class IntradayReservationTests(unittest.TestCase):
+    def test_fresh_separate_accounts_release_reservation(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timezone
+        from alpaca_paper import intraday_slot_reservation
+        now = datetime(2026, 11, 30, 16, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "audit.json"
+            path.write_text(json.dumps({"generated_at": now.isoformat(), "mode": "PAPER_READ_ONLY",
+                "status": "verified_read_only", "account_relationship": "separate"}))
+            result = intraday_slot_reservation(path, now)
+        self.assertEqual(result["reserved_slots"], 0)
+        self.assertTrue(result["account_separation_verified"])
+
+    def test_shared_or_stale_audit_preserves_reservation(self):
+        import tempfile
+        from pathlib import Path
+        from datetime import datetime, timezone, timedelta
+        from alpaca_paper import intraday_slot_reservation
+        now = datetime(2026, 11, 30, 16, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "audit.json"
+            for relationship, stamp in [("shared", now), ("separate", now-timedelta(days=3))]:
+                path.write_text(json.dumps({"generated_at": stamp.isoformat(), "mode": "PAPER_READ_ONLY",
+                    "status": "verified_read_only", "account_relationship": relationship}))
+                self.assertEqual(intraday_slot_reservation(path, now)["reserved_slots"], 2)
+
+    def test_missing_audit_preserves_reservation(self):
+        from alpaca_paper import intraday_slot_reservation
+        self.assertEqual(intraday_slot_reservation("/nonexistent/audit.json")["reserved_slots"], 2)
 
 if __name__ == "__main__":
     unittest.main()
