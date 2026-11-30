@@ -107,8 +107,8 @@ def main():
     positions = request("GET", "/v2/positions")
     open_orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
     held = {p["symbol"] for p in positions}
-    pending = {o["symbol"] for o in open_orders}
-    used = held | pending
+    # Only entry-side orders reserve a new position slot; bracket exit legs\n    # are protective orders attached to positions already counted in held.\n    pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
+    used = held | pending\n    # Reserve two slots for the separate intraday strategy whenever it shares\n    # this PAPER account. Existing holdings are never liquidated to make room.\n    intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0\n    effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
     existing_risk = 0.0
     # Conservatively reserve full 1% risk budget for each existing holding/order.
     existing_risk = len(used) * MAX_TRADE_RISK * equity
@@ -127,10 +127,10 @@ def main():
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
         "occupied_position_slots": len(used),
-        "maximum_position_slots": MAX_OPEN_POSITIONS,
+        "maximum_position_slots": MAX_OPEN_POSITIONS,\n        "swing_position_capacity": effective_max_positions,\n        "intraday_reserved_slots": intraday_reserved_slots,
         "execution_reason": (
             "market_closed" if not market_open else
-            "position_capacity_reached" if len(used) >= MAX_OPEN_POSITIONS else
+            "position_capacity_reached" if len(used) >= effective_max_positions else
             "no_qualified_momentum_signals" if not candidates else
             "evaluating_candidates"
         ),
