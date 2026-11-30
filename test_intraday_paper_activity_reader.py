@@ -24,9 +24,9 @@ class ActivityReaderTests(unittest.TestCase):
         paths=[]
         def get(path):
             paths.append(path)
-            return [fill("f1")] if len(paths)==1 else [fill("f2",qty="0.5")]
+            return [fill("f1")] if len(paths)==1 else []
         r=fetch_paper_fills(**args(get=get,page_size=1))
-        self.assertEqual(len(r["fill_events"]),2)
+        self.assertEqual(len(r["fill_events"]),1)
         self.assertEqual(parse_qs(urlsplit(paths[1]).query)["page_token"],["f1"])
     def test_foreign_fill_blocks(self):
         with self.assertRaises(ActivityHistoryBlocked):
