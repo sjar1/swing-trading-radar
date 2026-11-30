@@ -222,7 +222,12 @@ async function loadAlpaca(){
    'Equity: '+money(a.equity)+' | Cash: '+money(a.cash)+' | Buying power: '+money(a.buying_power),
    'Last paper sync: '+(a.generated_at||'Unknown'),
    positions.length?positions.map(x=>x.ticker+': '+x.shares+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
-   'Orders submitted in latest scan: '+orders.length+' (not necessarily filled)'
+   'Orders submitted in latest scan: '+orders.length+' (not necessarily filled)',
+   'Ford PAPER protective stop: '+(a.ford_protective_order_status?.status||'Not yet monitored')+
+   ' | Stop: '+(a.ford_protective_order_status?.stop_price||'—')+
+   ' | Filled: '+(a.ford_protective_order_status?.filled_quantity||'0')+
+   ' / '+(a.ford_protective_order_status?.quantity||'14')+
+   ' | Last broker check: '+(a.ford_protective_order_status?.checked_at||'Unavailable')
   ]);
  }catch(error){el.textContent='Alpaca paper snapshot unavailable. Check the Execute Alpaca paper trades workflow step.';}
 }
