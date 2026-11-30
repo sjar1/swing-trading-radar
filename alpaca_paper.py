@@ -261,6 +261,7 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
             "execution_enabled": False, "order_submitted": False}
     if readiness.get("status") != "preliminary_checks_passed":
         return {**base, "status": "preliminary_checks_not_passed"}
+    stage = "order_history"
     try:
         # Alpaca order-history endpoint uses pagination via after/before;
         # explicitly reject a full page rather than assuming completeness.
@@ -275,11 +276,13 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
                                            "held", "stopped", "suspended", "accepted_for_bidding",
                                            "pending_replace", "pending_cancel", "calculated"):
                     return {**base, "status": "historical_sell_order_conflict"}
+        stage = "position_recheck"
         current = request("GET", "/v2/positions/F")
         original_qty = float(expected_position["qty"])
         current_qty = float(current["qty"])
         if not math.isfinite(current_qty) or current_qty <= 0 or current_qty != original_qty:
             return {**base, "status": "broker_position_changed"}
+        stage = "latest_quote"
         quote = request("GET", "/v2/stocks/F/quotes/latest?feed=iex")
         item = quote.get("quote") or {}
         timestamp = datetime.fromisoformat(item["t"].replace("Z", "+00:00"))
@@ -290,6 +293,7 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
             return {**base, "status": "quote_stale"}
         if not all(map(math.isfinite, (bid, ask, stop))) or not 0 < bid <= ask or not 0 < stop < bid:
             return {**base, "status": "quote_or_stop_invalid"}
+        stage = "duplicate_order_id"
         client_id = "radar-protect-f-" + now.strftime("%Y%m%d")
         try:
             existing = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote_path(client_id))
@@ -304,8 +308,9 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
                 "proposed_client_order_id": client_id,
                 "remaining_gates": ["complete_paginated_order_history",
                                     "explicit_execution_enablement"]}
-    except (KeyError, TypeError, ValueError, OverflowError, RuntimeError, URLError):
-        return {**base, "status": "broker_reconciliation_unavailable"}
+    except (KeyError, TypeError, ValueError, OverflowError, RuntimeError, URLError) as error:
+        return {**base, "status": "broker_reconciliation_unavailable",
+                "failed_stage": stage, "failure_type": type(error).__name__}
 
 
 def quote_path(value):
