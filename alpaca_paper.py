@@ -630,6 +630,8 @@ def main():
     effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
     risk_ledger = conservative_open_risk(positions, open_orders, equity)
     existing_risk = risk_ledger["total"]
+    unverified_protection = any(item["source"] != "broker_visible_full_quantity_stop"
+                                for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full 1% each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
     # Daily scheduled scans may occur after the closing bell. Never queue stale
@@ -654,6 +656,7 @@ def main():
         "qualified_strategy_counts": payload.get("qualified_strategy_counts", {}),
         "occupied_position_slots": len(used),
         "open_risk_ledger": risk_ledger,
+        "unverified_risk_coverage": unverified_protection,
         "available_risk_budget": round(max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk), 2),
         "maximum_position_slots": MAX_OPEN_POSITIONS,
         "swing_position_capacity": effective_max_positions,
@@ -673,6 +676,9 @@ def main():
             continue
         if ticker in used or len(used) >= effective_max_positions or len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
             continue
+        if unverified_protection:
+            diagnostics["execution_reason"] = "unverified_existing_position_risk"
+            break
         remaining_risk = equity * MAX_TOTAL_OPEN_RISK - existing_risk
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
