@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-11-30T14:55:32.949473+00:00",
+  "generated_at": "2026-11-30T14:57:56.188483+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "daily",
-  "equity": 7429.99,
+  "equity": 7427.72,
   "cash": 5299.38,
-  "buying_power": 12267.11,
+  "buying_power": 12266.73,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 171.43,
-      "unrealized_pl": 12.95
+      "market_value": 170.4906,
+      "unrealized_pl": 12.0106
     },
     {
       "ticker": "GRAB",
@@ -24,15 +24,15 @@
       "ticker": "LYFT",
       "shares": "43",
       "entry": 17.89,
-      "market_value": 753.36,
-      "unrealized_pl": -15.91
+      "market_value": 754.435,
+      "unrealized_pl": -14.835
     },
     {
       "ticker": "RIOT",
       "shares": "25",
       "entry": 17.8904,
-      "market_value": 462.2675,
-      "unrealized_pl": 15.0075
+      "market_value": 460.375,
+      "unrealized_pl": 13.115
     }
   ],
   "orders_submitted_this_run": [],
@@ -81,28 +81,28 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.27,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.27,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LYFT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.27,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.27,
       "status": "original_stop_reference_required"
     }
   ],
@@ -119,7 +119,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.94,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.27,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -134,7 +134,7 @@
       "quantity": 258.0,
       "entry_risk_dollars": 159.96,
       "current_price_to_stop_dollars": 74.82,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.27,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -149,7 +149,7 @@
       "quantity": 43.0,
       "entry_risk_dollars": 77.83,
       "current_price_to_stop_dollars": 76.11,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.27,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -164,8 +164,50 @@
       "quantity": 25.0,
       "entry_risk_dollars": 88.01,
       "current_price_to_stop_dollars": 82.0,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.27,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
+    }
+  ],
+  "protective_stop_dry_run": [
+    {
+      "ticker": "F",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "candidate_requires_manual_approval",
+      "proposed_order": {
+        "symbol": "F",
+        "side": "sell",
+        "type": "stop",
+        "time_in_force": "gtc",
+        "qty": "14",
+        "stop_price": "11.62"
+      },
+      "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"
+    },
+    {
+      "ticker": "GRAB",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "risk_or_market_data_review_required",
+      "reason": "exceeds_entry_risk_budget"
+    },
+    {
+      "ticker": "LYFT",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "risk_or_market_data_review_required",
+      "reason": "exceeds_entry_risk_budget"
+    },
+    {
+      "ticker": "RIOT",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "risk_or_market_data_review_required",
+      "reason": "exceeds_entry_risk_budget"
     }
   ]
 }
