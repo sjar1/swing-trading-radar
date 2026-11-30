@@ -307,8 +307,19 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
         bid = float(item["bp"])
         ask = float(item["ap"])
         stop = float(readiness["stop_price"])
-        if timestamp.tzinfo is None or not 0 <= (now - timestamp).total_seconds() <= 120:
-            return {**base, "status": "quote_stale"}
+        if timestamp.tzinfo is None:
+            return {**base, "status": "quote_timestamp_invalid"}
+        quote_age_seconds = round((now - timestamp).total_seconds(), 1)
+        if quote_age_seconds < 0:
+            return {**base, "status": "quote_timestamp_in_future",
+                    "quote_age_seconds": quote_age_seconds,
+                    "quote_timestamp": timestamp.isoformat()}
+        if quote_age_seconds > 120:
+            return {**base, "status": "quote_stale",
+                    "quote_age_seconds": quote_age_seconds,
+                    "quote_timestamp": timestamp.isoformat(),
+                    "quote_source": "alpaca_iex_latest",
+                    "quote_freshness_limit_seconds": 120}
         if not all(map(math.isfinite, (bid, ask, stop))) or not 0 < bid <= ask or not 0 < stop < bid:
             return {**base, "status": "quote_or_stop_invalid"}
         stage = "duplicate_order_id"
@@ -323,6 +334,7 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
         return {**base, "status": "broker_checks_passed_read_only",
                 "verified_quantity": int(current_qty), "stop_price": stop,
                 "quote_bid": bid, "quote_ask": ask, "quote_timestamp": timestamp.isoformat(),
+                "quote_age_seconds": quote_age_seconds, "quote_source": "alpaca_iex_latest",
                 "proposed_client_order_id": client_id,
                 "remaining_gates": ["complete_paginated_order_history",
                                     "explicit_execution_enablement"]}
