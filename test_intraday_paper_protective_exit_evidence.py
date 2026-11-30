@@ -6,7 +6,7 @@ ORDER={"id":"exit-1","client_order_id":"intraday-exit-1","symbol":"AAPL",
 def get(path):
     if path=="/v2/orders/exit-1":return dict(ORDER)
     if path.startswith("/v2/orders?"):return []
-    if path=="/v2/positions":return [{"symbol":"AAPL","qty":"1"}]
+    if path=="/v2/positions":return [{"symbol":"AAPL","qty":"1","side":"long"}]
     raise AssertionError(path)
 def run(**kw):
     args=dict(get=get,broker_base=PAPER,account_verified=True,
