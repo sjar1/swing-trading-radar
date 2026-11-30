@@ -6,7 +6,7 @@ from datetime import date
 from unittest.mock import patch
 from intraday_database_transaction_probe import inspect
 
-DAY=date(2026,11,18)
+DAY=date(2000,1,1)
 
 class Cursor:
     def __init__(self,connection):
@@ -14,12 +14,11 @@ class Cursor:
     def __enter__(self):return self
     def __exit__(self,*args):return False
     def execute(self,statement,params=None):
-        self.conn.statements.append(statement.strip().split()[0].upper())
+        self.conn.statements.append("INSERT_INTENT" if "INSERT INTO intraday_paper.order_intents" in statement else statement.strip().split()[0].upper())
     def fetchone(self):
         c=self.conn
-        if c.stage==0:return c.session
-        if c.stage==1:
-            if len(c.statements)==1:return c.session
+        if c.stage==0:
+            if len(c.statements)==2:return c.session
             return ("reserved",)
         return (0,) if c.rollback_called else (1,)
 
@@ -34,28 +33,27 @@ class Connection:
 
 class ProbeTests(unittest.TestCase):
     def fake(self,session):
-        conns=[Connection(i,session) for i in range(3)]
+        conns=[Connection(i,session) for i in range(2)]
         iterator=iter(conns)
         return conns,patch.dict(sys.modules,{"psycopg":types.SimpleNamespace(connect=lambda *a,**k:next(iterator))})
     def test_rolls_back_and_verifies_from_new_connection(self):
         conns,mock=self.fake((True,))
         with mock:result=inspect("opaque",DAY)
         self.assertEqual(result["status"],"isolated_transaction_rollback_verified")
-        self.assertTrue(conns[1].rollback_called)
-        self.assertEqual(conns[2].statements,["SET","SELECT"])
+        self.assertTrue(conns[0].rollback_called)
+        self.assertEqual(conns[1].statements,["SET","SELECT"])
         self.assertEqual(result["database_writes_committed"],0)
         self.assertEqual(result["broker_writes"],0)
-    def test_missing_session_does_not_insert(self):
-        conns,mock=self.fake(None)
-        with mock:result=inspect("opaque",DAY)
-        self.assertEqual(result["status"],"blocked_session_missing")
-        self.assertEqual(conns[1].statements,[])
-    def test_unblocked_session_does_not_insert(self):
+    def test_unblocked_session_does_not_insert_intent(self):
         conns,mock=self.fake((False,))
         with mock:
-            with self.assertRaisesRegex(ValueError,"session_must_be_blocked"):
+            with self.assertRaisesRegex(ValueError,"session_not_blocked"):
                 inspect("opaque",DAY)
-        self.assertEqual(conns[1].statements,[])
+        self.assertTrue(conns[0].rollback_called)
+        self.assertNotIn("INSERT_INTENT",conns[0].statements)
+    def test_rejects_real_session_date(self):
+        with self.assertRaisesRegex(ValueError,"probe_requires_fixed_historical_session"):
+            inspect("opaque",date(2026,11,30))
     def test_missing_database_url_fails_before_connection(self):
         with self.assertRaisesRegex(ValueError,"database_url_required"):
             inspect("",DAY)
