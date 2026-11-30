@@ -206,8 +206,7 @@ def main():
         "execution_diagnostics": diagnostics,
     }
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "
-")
+    (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
     print(f"Paper sync complete; {len(new_orders)} new orders submitted")
 
 
