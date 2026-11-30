@@ -61,8 +61,8 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
 <p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
 <div id="lifecycle-capacity" class="metric"></div>
-<table><thead><tr><th>Holding</th><th>Shares</th><th>Entry</th><th>Unrealized P/L</th><th>Stop coverage</th><th>Reference stop</th><th>Entry risk estimate</th><th>Risk-compliant shares</th><th>Review</th></tr></thead><tbody id="lifecycle-rows"></tbody></table>
-<p class="muted">Entry risk is an illustrative entry-to-reference-stop estimate, not current downside or guaranteed maximum loss. Unprotected holdings have no verified stop; references are recommendations only. Maximum shares are calculated from original entry-to-stop risk and the 1% equity budget, not from current market value. Proposed reductions are illustrative, not sell instructions. Buying capacity is informational, not permission to place an order. Snapshots may be stale.</p></section>
+<table><thead><tr><th>Holding</th><th>Shares</th><th>Entry</th><th>Unrealized P/L</th><th>Stop coverage</th><th>Reference stop</th><th>Entry risk estimate</th><th>Risk-compliant shares</th><th>Current-price stop distance</th><th>Review</th></tr></thead><tbody id="lifecycle-rows"></tbody></table>
+<p class="muted">Entry risk is an illustrative entry-to-reference-stop estimate, not current downside or guaranteed maximum loss. Unprotected holdings have no verified stop; references are recommendations only. Maximum shares are calculated from original entry-to-stop risk and the 1% equity budget, not from current market value. Proposed reductions are illustrative, not sell instructions. Buying capacity is informational, not permission to place an order. Current-price stop distance is an estimate based on reported market value, not an order or guaranteed maximum loss. A position can be within the current-price budget and still violate the original entry-risk budget. Snapshots may be stale.</p></section>
 <section class="panel"><h2>Local simulated paper account</h2><div id="paper" class="muted">Loading...</div></section>
 <section class="panel"><h2>History</h2><p id="history" class="muted">Loading...</p></section>
 <p class="warn">Verified catalyst and short-interest inputs are not yet available; reversal and squeeze signals are disabled. Scores are not probabilities.</p>
@@ -327,14 +327,18 @@ async function loadLifecycle(){
    const maxShares=validStop&&Number.isFinite(budget)&&budget>=0?Math.floor((budget+1e-9)/(entry-stop)):null;
    const reduceBy=maxShares===null?null:Math.max(0,Math.ceil(qty)-maxShares);
    const protectedAboveEntry=Boolean(cov.protective_order_visible)&&Number.isFinite(stop)&&stop>=entry;
+   const currentPrice=qty>0?Number(p.market_value||0)/qty:NaN;
+   const downside=Number.isFinite(currentPrice)&&Number.isFinite(stop)&&stop>0?Math.max(0,qty*(currentPrice-stop)):null;
+   const withinCurrentRisk=downside!==null&&Number.isFinite(budget)&&downside<=budget;
    const review=!cov.protective_order_visible || (!protectedAboveEntry&&(reduceBy===null||reduceBy>0));
-   const reviewLabel=review?'REVIEW REQUIRED'+(reduceBy>0?' — reduce '+reduceBy+' shares (illustrative)':''):(protectedAboveEntry?'Protected — stop at/above entry':'Coverage visible / sizing OK');
+   const reviewLabel=review?'REVIEW REQUIRED'+(reduceBy>0?' — reduce '+reduceBy+' shares (illustrative)':'')+(withinCurrentRisk?' | Current-price distance within budget; still unprotected if no order':''):(protectedAboveEntry?'Protected — stop at/above entry':'Coverage visible / sizing OK');
    const fields=[p.ticker,String(p.shares),money(entry),
      money(pl)+' ('+plPct.toFixed(1)+'%)',
      cov.protective_order_visible?'Visible protective sell': 'UNPROTECTED / REVIEW',
      Number.isFinite(stop)&&stop>0?money(stop):'Unavailable',
      risk===null?'Unknown':money(risk)+' / '+money(cov.risk_budget_dollars),
-     protectedAboveEntry?'Not applicable':maxShares===null?'Unknown':String(maxShares)+' maximum',reviewLabel];
+     protectedAboveEntry?'Not applicable':maxShares===null?'Unknown':String(maxShares)+' maximum',
+     downside===null?'Unknown':money(downside)+' / '+money(budget)+(withinCurrentRisk?' (within budget)':' (above budget)'),reviewLabel];
    const tr=document.createElement('tr');
    for(const field of fields){const td=document.createElement('td');td.textContent=field;tr.appendChild(td);}
    rows.appendChild(tr);
