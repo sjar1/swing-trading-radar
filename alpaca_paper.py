@@ -81,7 +81,9 @@ def position_lifecycle_audit(positions, open_orders):
     findings = []
     for position in positions:
         symbol = position["symbol"]
-        sells = [o for o in open_orders if o.get("symbol") == symbol and o.get("side") == "sell"]
+        # Alpaca nested=true may return bracket exit legs under a parent order.
+        expanded = [leg for order in open_orders for leg in [order, *(order.get("legs") or [])]]
+        sells = [o for o in expanded if o.get("symbol") == symbol and o.get("side") == "sell"]
         protective = [o for o in sells if o.get("type") in ("stop", "stop_limit", "trailing_stop")
                       or o.get("stop_price") is not None]
         findings.append({
