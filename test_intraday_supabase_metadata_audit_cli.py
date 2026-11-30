@@ -36,14 +36,14 @@ class SupabaseAuditCliTests(unittest.TestCase):
             self.assertIn("SHOW default_transaction_read_only",conn.cur.sql)
             return inv
         env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
-             "INTRADAY_PAPER_ORDERS":"0"}
+             "INTRADAY_PAPER_ORDERS":"0","INTRADAY_SUPABASE_CA_PEM":"-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n"}
         with patch.dict(os.environ,env),patch.dict(sys.modules,{"psycopg":mock_driver}),patch.object(cli,"inspect",side_effect=audit),patch.object(cli.os.path,"isfile",return_value=True):
             out=io.StringIO()
             with contextlib.redirect_stdout(out):
                 result=cli.main()
         self.assertEqual(result,0,out.getvalue())
         self.assertEqual(seen["sslmode"],"verify-full")
-        self.assertEqual(seen["sslrootcert"],"/etc/ssl/certs/ca-certificates.crt")
+        self.assertTrue(seen["sslrootcert"].endswith("/root.crt"))
         self.assertTrue(seen["autocommit"])
         self.assertNotIn("options",seen)
         self.assertNotIn("secret",out.getvalue())
@@ -57,7 +57,7 @@ class SupabaseAuditCliTests(unittest.TestCase):
             ("postgresql://intraday_audit_reader.projectref:secret@db.projectref.supabase.co:5432/postgres","AUDIT_URL_NOT_SUPABASE_SHARED_POOLER")]
         for url,expected in examples:
             with self.subTest(expected=expected):
-                env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":url,"INTRADAY_PAPER_ORDERS":"0"}
+                env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":url,"INTRADAY_PAPER_ORDERS":"0","INTRADAY_SUPABASE_CA_PEM":"-----BEGIN CERTIFICATE-----\nTEST\n-----END CERTIFICATE-----\n"}
                 with patch.dict(os.environ,env),patch.object(cli.os.path,"isfile",return_value=True):
                     output=io.StringIO()
                     with contextlib.redirect_stdout(output):
