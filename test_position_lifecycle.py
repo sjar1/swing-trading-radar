@@ -20,7 +20,7 @@ class LifecycleClassificationTests(unittest.TestCase):
     def test_capacity_is_not_exit_flag(self):
         s = self.snapshot()
         s["protective_coverage"][0]["protective_order_visible"] = True
-        s["protective_coverage"][0]["suggested_stop"] = 9.5
+        s["protective_coverage"][0]["suggested_stop"] = 9.4
         row = evaluate(s)["positions"][0]
         self.assertIn("capacity_occupancy_review", row["review_categories"])
         self.assertFalse(row["review_required"])
