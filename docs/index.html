@@ -58,6 +58,11 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="plan-summary" class="metric"></p>
 <p class="muted">Illustrative prices, not executable quotes or guaranteed fills. Plan uses fresh qualified signals only, caps any one position at 25% of account equity and planned loss at 1% per stock. A stop can fill below its price. This planner does not place orders.</p></section>
 <section class="panel"><h2>Alpaca paper account</h2><div id="alpaca" class="muted">Loading...</div></section>
+<section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
+<p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
+<div id="lifecycle-capacity" class="metric"></div>
+<table><thead><tr><th>Holding</th><th>Shares</th><th>Entry</th><th>Unrealized P/L</th><th>Stop coverage</th><th>Reference stop</th><th>Entry risk estimate</th></tr></thead><tbody id="lifecycle-rows"></tbody></table>
+<p class="muted">Entry risk is an illustrative entry-to-reference-stop estimate, not current downside or guaranteed maximum loss. Unprotected holdings have no verified stop; references are recommendations only. Buying capacity is informational, not permission to place an order. Snapshots may be stale.</p></section>
 <section class="panel"><h2>Local simulated paper account</h2><div id="paper" class="muted">Loading...</div></section>
 <section class="panel"><h2>History</h2><p id="history" class="muted">Loading...</p></section>
 <p class="warn">Verified catalyst and short-interest inputs are not yet available; reversal and squeeze signals are disabled. Scores are not probabilities.</p>
@@ -290,5 +295,46 @@ for(const tbody of document.querySelectorAll('table tbody'))tableObserver.observ
 labelTableCells();
 Promise.allSettled([loadIntraday(),loadConfirmations(),loadSignals(),loadHistory(),loadPaper(),loadAlpaca(),loadPurchasePlan(),loadDiagnostics(),loadActivity()]);
 setInterval(()=>{loadIntraday();loadConfirmations();loadAlpaca();loadPurchasePlan();loadDiagnostics();loadActivity();},60000);
+async function loadLifecycle(){
+ const status=byId('lifecycle-status'),rows=byId('lifecycle-rows'),capacity=byId('lifecycle-capacity');
+ try{
+  const data=await getData('alpaca_paper');
+  const positions=data.positions||[],coverage=new Map((data.protective_coverage||[]).map(x=>[x.ticker,x]));
+  const diag=data.execution_diagnostics||{},equity=Number(data.equity||0);
+  const occupied=Number(diag.occupied_position_slots);
+  const limit=Number(diag.swing_position_capacity);
+  const free=Number.isFinite(limit)&&Number.isFinite(occupied)?Math.max(0,limit-occupied):null;
+  const totalValue=positions.reduce((sum,p)=>sum+Number(p.market_value||0),0);
+  const allocationRoom=Math.max(0,equity*.25-totalValue);
+  const freeCash=Math.max(0,Number(data.cash||0));
+  const estimatedRiskRoom=Math.max(0,equity*.04-Math.max(0,occupied)*equity*.01);
+  const age=(Date.now()-Date.parse(data.generated_at))/60000;
+  status.textContent='Snapshot: '+new Date(data.generated_at).toLocaleString()+
+   (Number.isFinite(age)&&age>45?' | STALE — verify in Alpaca':' | read-only broker report');
+  capacity.textContent='Slots: '+(free===null?'unknown':free)+' free of '+(Number.isFinite(limit)?limit:'?')+
+   ' | Cash: '+money(freeCash)+' | 25% allocation headroom: '+money(allocationRoom)+
+   ' | Conservative 4% risk headroom: '+money(estimatedRiskRoom)+
+   ' | Estimated new-position capacity: '+(free===null?'unknown':free===0?'0 (slots full)':'subject to all broker risk gates');
+  rows.replaceChildren();
+  for(const p of positions){
+   const cov=coverage.get(p.ticker)||{};
+   const qty=Number(p.shares||0),entry=Number(p.entry||0),pl=Number(p.unrealized_pl||0);
+   const basis=qty*entry,plPct=basis>0?100*pl/basis:0;
+   const stop=Number(cov.suggested_stop);
+   const risk=Number.isFinite(stop)&&stop>0&&entry>stop?qty*(entry-stop):0;
+   const fields=[p.ticker,String(p.shares),money(entry),
+     money(pl)+' ('+plPct.toFixed(1)+'%)',
+     cov.protective_order_visible?'Visible protective sell': 'UNPROTECTED / REVIEW',
+     Number.isFinite(stop)&&stop>0?money(stop):'Unavailable',
+     Number.isFinite(stop)&&stop>0?money(risk)+' / '+money(cov.risk_budget_dollars):'Unknown'];
+   const tr=document.createElement('tr');
+   for(const field of fields){const td=document.createElement('td');td.textContent=field;tr.appendChild(td);}
+   rows.appendChild(tr);
+  }
+  labelTableCells();
+ }catch(error){status.textContent='Lifecycle snapshot unavailable: '+error.message;capacity.textContent='';rows.replaceChildren();}
+}
+loadLifecycle();
+setInterval(loadLifecycle,60000);
 </script>
 </body></html>
