@@ -29,5 +29,7 @@ def reconcile_isolated(*,conn,schema,client_order_id,transport_ack,broker_order,
             broker_status=evidence["broker_status"],schema=schema)
     except (ObservationBlocked,TransitionBlocked,KeyError) as exc:
         raise ReconciliationBlocked("observation_or_durable_transition_blocked") from exc
+    except Exception as exc:
+        raise ReconciliationBlocked("ack_commit_ambiguous_reconcile_no_retry") from exc
     return {"state":result["state"],"client_order_id":client_order_id,
             "retry_submission":False,"execution_enabled":False,"broker_writes":0}
