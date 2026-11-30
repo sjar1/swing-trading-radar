@@ -1,0 +1,28 @@
+name: Intraday Supabase production metadata audit (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-supabase-metadata-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out isolated intraday feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/intraday-momentum-paper-engine
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PostgreSQL client
+        run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Inspect Supabase metadata without writes
+        env:
+          INTRADAY_SUPABASE_AUDIT_DATABASE_URL: ${{ secrets.INTRADAY_SUPABASE_AUDIT_DATABASE_URL }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python intraday_supabase_metadata_audit_cli.py
