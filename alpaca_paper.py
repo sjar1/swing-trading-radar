@@ -107,11 +107,20 @@ def main():
     positions = request("GET", "/v2/positions")
     open_orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
     held = {p["symbol"] for p in positions}
-    # Only entry-side orders reserve a new position slot; bracket exit legs\n    # are protective orders attached to positions already counted in held.\n    pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
-    used = held | pending\n    # Reserve two slots for the separate intraday strategy whenever it shares\n    # this PAPER account. Existing holdings are never liquidated to make room.\n    intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0\n    effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
+    # Only entry-side orders reserve a new position slot; bracket exit legs
+    # are protective orders attached to positions already counted in held.
+    pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
+    used = held | pending
+    # Reserve two slots for the separate intraday strategy whenever it shares
+    # this PAPER account. Existing holdings are never liquidated to make room.
+    intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
+    effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
     existing_risk = 0.0
     # Conservatively reserve full 1% risk budget for each existing holding/order.
-    existing_risk = len(used) * MAX_TRADE_RISK * equity\n    # Include any existing intraday holdings/orders in the shared risk budget.\n    # This is a conservative per-symbol reserve, not a substitute for broker\n    # reconciliation of actual stops or an account-wide risk ledger.
+    existing_risk = len(used) * MAX_TRADE_RISK * equity
+    # Include any existing intraday holdings/orders in the shared risk budget.
+    # This is a conservative per-symbol reserve, not a substitute for broker
+    # reconciliation of actual stops or an account-wide risk ledger.
     # Daily scheduled scans may occur after the closing bell. Never queue stale
     # day orders outside regular market hours; still publish the account snapshot.
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
@@ -127,7 +136,9 @@ def main():
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
         "occupied_position_slots": len(used),
-        "maximum_position_slots": MAX_OPEN_POSITIONS,\n        "swing_position_capacity": effective_max_positions,\n        "intraday_reserved_slots": intraday_reserved_slots,
+        "maximum_position_slots": MAX_OPEN_POSITIONS,
+        "swing_position_capacity": effective_max_positions,
+        "intraday_reserved_slots": intraday_reserved_slots,
         "execution_reason": (
             "market_closed" if not market_open else
             "position_capacity_reached" if len(used) >= effective_max_positions else
@@ -195,7 +206,8 @@ def main():
         "execution_diagnostics": diagnostics,
     }
     DATA.mkdir(parents=True, exist_ok=True)
-    (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
+    (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "
+")
     print(f"Paper sync complete; {len(new_orders)} new orders submitted")
 
 
