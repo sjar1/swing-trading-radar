@@ -83,7 +83,7 @@ class LifecycleAuditTests(unittest.TestCase):
         ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
         with patch("alpaca_paper.request", return_value=[{}] * 500):
             result = ford_broker_reconciliation(ready, {"qty": "14"})
-        self.assertEqual(result["status"], "order_history_incomplete")
+        self.assertEqual(result["status"], "order_history_pagination_ambiguous")
         self.assertFalse(result["execution_enabled"])
 
     def test_broker_reconciliation_blocks_active_sell(self):
@@ -112,6 +112,19 @@ class LifecycleAuditTests(unittest.TestCase):
         self.assertEqual(result["status"], "quote_stale")
         self.assertEqual(result["quote_age_seconds"], 300.0)
         self.assertFalse(result["execution_enabled"])
+
+    def test_paginated_history_detects_conflict_on_second_page(self):
+        ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
+        first = [{"id": str(i), "created_at": "2026-11-30T10:00:00Z",
+                  "symbol": "OTHER", "side": "buy"} for i in range(500)]
+        first[-1]["created_at"] = "2026-11-29T10:00:00Z"
+        second = [{"id": "later", "created_at": "2026-11-28T10:00:00Z",
+                   "symbol": "F", "side": "sell", "status": "new"}]
+        with patch("alpaca_paper.request", side_effect=[first, second]) as mocked:
+            result = ford_broker_reconciliation(ready, {"qty": "14"})
+        self.assertEqual(result["status"], "historical_sell_order_conflict")
+        self.assertEqual(mocked.call_count, 2)
+        self.assertFalse(result["order_submitted"])
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
