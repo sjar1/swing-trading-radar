@@ -179,6 +179,46 @@ def build_atr_stop_recommendations(positions, equity):
     return recommendations
 
 
+def protective_order_dry_run(positions, open_orders, recommendations):
+    """Reconcile candidate stops; never call the broker or submit/cancel orders."""
+    plans = []
+    by_symbol = {item["ticker"]: item for item in recommendations}
+    for position in positions:
+        symbol = position["symbol"]
+        base = {"ticker": symbol, "mode": "DRY_RUN_ONLY",
+                "order_submitted": False, "order_canceled": False}
+        # Treat every visible sell order as a conflict, including bracket legs.
+        # Missing broker orders are not proof that no hidden/conditional orders exist.
+        related = []
+        for order in open_orders:
+            related.extend([order, *(order.get("legs") or [])])
+        sells = [order for order in related
+                 if order.get("symbol") == symbol and order.get("side") == "sell"]
+        if sells:
+            plans.append({**base, "status": "existing_sell_order_review_required",
+                          "visible_sell_orders": len(sells)})
+            continue
+        rec = by_symbol.get(symbol)
+        if not rec or rec.get("status") != "within_entry_risk_budget":
+            plans.append({**base, "status": "risk_or_market_data_review_required",
+                          "reason": rec.get("status", "missing_recommendation") if rec else "missing_recommendation"})
+            continue
+        try:
+            qty = float(position["qty"])
+            stop = float(rec["suggested_stop"])
+            price = float(rec["reference_price"])
+            if not all(map(math.isfinite, (qty, stop, price))) or qty <= 0 or qty != int(qty) or not 0 < stop < price:
+                raise ValueError("Invalid order parameters")
+            plans.append({**base, "status": "candidate_requires_manual_approval",
+                          "proposed_order": {"symbol": symbol, "side": "sell",
+                              "type": "stop", "time_in_force": "gtc",
+                              "qty": str(int(qty)), "stop_price": str(stop)},
+                          "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"})
+        except (ValueError, TypeError, KeyError, OverflowError):
+            plans.append({**base, "status": "invalid_order_parameters"})
+    return plans
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -217,6 +257,7 @@ def main():
     lifecycle_audit = position_lifecycle_audit(positions, open_orders)
     legacy_stop_plans = [legacy_stop_plan(p, equity) for p in positions]
     atr_stop_recommendations = build_atr_stop_recommendations(positions, equity)
+    protective_stop_dry_run = protective_order_dry_run(positions, open_orders, atr_stop_recommendations)
     # Reserve two slots for the separate intraday strategy whenever it shares
     # this PAPER account. Existing holdings are never liquidated to make room.
     intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
@@ -313,6 +354,7 @@ def main():
         "position_lifecycle_audit": lifecycle_audit,
         "legacy_stop_plans": legacy_stop_plans,
         "atr_stop_recommendations": atr_stop_recommendations,
+        "protective_stop_dry_run": protective_stop_dry_run,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
