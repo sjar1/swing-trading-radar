@@ -7,6 +7,38 @@ import json,os,sys
 from urllib.parse import urlsplit
 from intraday_production_metadata_inventory import inspect
 
+def _safe_connection_failure(exc):
+    """Classify PostgreSQL connection failures without logging host/user/password."""
+    import socket
+    errors=[]
+    current=exc
+    for _ in range(4):
+        if current is None:break
+        errors.append(str(current).lower())
+        current=getattr(current,"__cause__",None)
+    detail=" ".join(errors)
+    if "password authentication failed" in detail or "28p01" in detail:
+        return "AUTHENTICATION_REJECTED"
+    if "role" in detail and ("does not exist" in detail or "not permitted" in detail):
+        return "ROLE_OR_POOLER_USERNAME_REJECTED"
+    if "tenant or user not found" in detail:
+        return "POOLER_PROJECT_OR_USERNAME_REJECTED"
+    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail:
+        return "TLS_CERTIFICATE_VERIFICATION_FAILED"
+    if "ssl" in detail or "tls" in detail:
+        return "TLS_NEGOTIATION_FAILED"
+    if "name or service not known" in detail or "could not translate host name" in detail or "nodename nor servname" in detail:
+        return "DNS_RESOLUTION_FAILED"
+    if "connection refused" in detail:
+        return "CONNECTION_REFUSED"
+    if "timed out" in detail or "timeout expired" in detail:
+        return "CONNECTION_TIMEOUT"
+    if "no pg_hba.conf entry" in detail:
+        return "POSTGRES_ACCESS_RULE_REJECTED"
+    if "database" in detail and "does not exist" in detail:
+        return "DATABASE_NAME_REJECTED"
+    return "CONNECTION_FAILED_UNCLASSIFIED"
+
 def main():
     url=os.environ.get("INTRADAY_SUPABASE_AUDIT_DATABASE_URL","")
     if not url or os.environ.get("INTRADAY_PAPER_ORDERS")!="0":
@@ -48,7 +80,8 @@ def main():
         print(json.dumps(summary,sort_keys=True))
         return 3 if writable or not result["required_columns_present"] else 0
     except Exception as exc:
-        print(json.dumps({"status":"BLOCKED","reason":type(exc).__name__,
+        reason=_safe_connection_failure(exc) if type(exc).__name__=="OperationalError" else type(exc).__name__
+        print(json.dumps({"status":"BLOCKED","reason":reason,
                           "production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
         return 3
 if __name__=="__main__":sys.exit(main())
