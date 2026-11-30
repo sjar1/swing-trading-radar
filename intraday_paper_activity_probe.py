@@ -8,16 +8,26 @@ import os
 import sys
 from datetime import datetime, timedelta, timezone
 from intraday_engine import api, PAPER
+from intraday_account_identity import verify_account_identity, AccountIdentityBlocked
 from intraday_paper_activity_reader import ActivityHistoryBlocked
 
 def run():
     if not all(os.getenv(k) for k in ("ALPACA_INTRADAY_API_KEY",
             "ALPACA_INTRADAY_API_SECRET","ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID")):
         raise ActivityHistoryBlocked("missing_paper_credentials_or_account_pin")
-    account=api(PAPER,"/v2/account")
-    if not isinstance(account,dict) or account.get("id")!=os.environ["ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"]:
+    # Use the established account identity gate: the pinned secret may hold
+    # Alpaca's UUID id or its account_number. Neither value is logged.
+    try:
+        identity=verify_account_identity(
+            api_fn=api,base=PAPER,
+            expected_account_id=os.environ["ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"])
+    except AccountIdentityBlocked as exc:
+        raise ActivityHistoryBlocked("account_identity_mismatch") from exc
+    if identity.get("account_identity_verified") is not True:
         raise ActivityHistoryBlocked("account_identity_mismatch")
-    if account.get("status")!="ACTIVE":
+    # Check account status through a separate broker read; no state changes.
+    account=api(PAPER,"/v2/account")
+    if not isinstance(account,dict) or account.get("status")!="ACTIVE":
         raise ActivityHistoryBlocked("paper_account_not_active")
     # Narrow window reduces exposure and avoids implying historical completeness.
     now=datetime.now(timezone.utc)
