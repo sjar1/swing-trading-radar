@@ -47,7 +47,20 @@ def audit():
                        if o.get("symbol") == symbol and o.get("side") == "sell"]
             if not any(o.get("stop_price") is not None or o.get("type") in ("stop", "stop_limit", "trailing_stop") for o in related):
                 unprotected.append(symbol)
+        plans = []
+        for p in positions:
+            if p["symbol"] not in ("GRAB", "LYFT", "RIOT"):
+                continue
+            qty = float(p["qty"])
+            entry = float(p["avg_entry_price"])
+            budget = equity * 0.01
+            # Reference proposals from the latest published ATR report are advisory only.
+            plans.append({"ticker": p["symbol"], "shares": qty, "entry": round(entry, 4),
+                          "risk_budget_dollars": round(budget, 2),
+                          "status": "reference_stop_and_broker_quote_require_revalidation",
+                          "order_submitted": False, "action": "manual_review_only"})
         return {**output, "status": "verified_read_only",
+                "legacy_protection_plans": plans,
                 "account_relationship": "shared" if shared else "separate",
                 "swing_account_status": a.get("status"), "intraday_account_status": b.get("status"),
                 "equity": round(equity, 2), "gross_position_market_value": round(exposure, 2),
