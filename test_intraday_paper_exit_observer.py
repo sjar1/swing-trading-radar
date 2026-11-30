@@ -9,9 +9,10 @@ def args():
 class PaperExitObserverTests(unittest.TestCase):
     def test_read_only_cancel_plan(self):
         x=args();paths=[]
+        original_get=x["get"]
         def get(path):
             paths.append(path)
-            return x["get"](path)
+            return original_get(path)
         x["get"]=get
         result=observe(**x)
         self.assertEqual(result["next"],"plan_cancel_owned_orders")
