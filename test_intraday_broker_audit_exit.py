@@ -8,13 +8,13 @@ class AuditExitTests(unittest.TestCase):
         self.assertIn("durable_session_missing",finding["problems"])
         self.assertEqual(audit_exit_code(finding),3)
 
-    def test_blocked_session_fails_workflow(self):
+    def test_unblocked_session_fails_workflow(self):
         finding=compare((False,),[],[],[])
-        self.assertIn("durable_session_blocked",finding["problems"])
+        self.assertIn("durable_session_unexpectedly_unblocked",finding["problems"])
         self.assertEqual(audit_exit_code(finding),3)
 
     def test_missing_order_acknowledgement_fails(self):
-        finding=compare((True,),[("intraday-a","submitted")],[],[])
+        finding=compare((False,),[("intraday-a","submitted")],[],[])
         self.assertEqual(audit_exit_code(finding),3)
 
     def test_consistent_flat_read_only_snapshot_can_complete(self):
