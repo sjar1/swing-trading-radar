@@ -9,7 +9,6 @@ from intraday_production_metadata_inventory import inspect
 
 def _safe_connection_failure(exc):
     """Classify PostgreSQL connection failures without logging host/user/password."""
-    import socket
     errors=[]
     current=exc
     for _ in range(4):
