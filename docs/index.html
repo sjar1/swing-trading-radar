@@ -81,6 +81,10 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <div id="lifecycle-alerts" class="risk-alerts" role="status" aria-live="polite">Checking risk alerts...</div>
 <div id="lifecycle-rows" class="lifecycle-grid" aria-label="Position risk cards"></div>
 <p class="muted">Entry risk is an illustrative entry-to-reference-stop estimate, not current downside or guaranteed maximum loss. Unprotected holdings have no verified stop; references are recommendations only. Maximum shares are calculated from original entry-to-stop risk and the 1% equity budget, not from current market value. Proposed reductions are illustrative, not sell instructions. Buying capacity is informational, not permission to place an order. Current-price stop distance is an estimate based on reported market value, not an order or guaranteed maximum loss. A position can be within the current-price budget and still violate the original entry-risk budget. Snapshots may be stale.</p></section>
+<section class="panel"><h2>Exit decision review <span class="muted" style="font-size:13px">(PAPER • informational only)</span></h2>
+<p id="exit-review-status" class="muted">Loading scheduled exit review...</p>
+<div id="exit-review-cards" class="lifecycle-grid" aria-label="Exit decision review cards"></div>
+<p class="muted">Reference stops are not necessarily actual broker stop orders. A stop alert, profit-target alert, or position-size flag is a review prompt, not an instruction to sell. Original 3R targets and holding ages appear only when broker-confirmed entry metadata exists. No orders are submitted or modified from this section.</p></section>
 <section class="panel"><h2>Local simulated paper account</h2><div id="paper" class="muted">Loading...</div></section>
 <section class="panel"><h2>History</h2><p id="history" class="muted">Loading...</p></section>
 <p class="warn">Verified catalyst and short-interest inputs are not yet available; reversal and squeeze signals are disabled. Scores are not probabilities.</p>
@@ -403,6 +407,57 @@ async function loadLifecycle(){
   }catch(_error){/* Older scans may not have generated the alert report yet. */}
  }catch(error){status.textContent='Lifecycle snapshot unavailable: '+error.message;capacity.textContent='';byId('paper-execution-why').textContent='PAPER execution decision unavailable.';rows.replaceChildren();alerts.textContent='Unable to verify risk alerts until broker snapshot is available.';}
 }
+async function loadExitReview(){
+ const status=byId('exit-review-status'),cards=byId('exit-review-cards');
+ try{
+  const report=await getData('position_lifecycle');
+  const when=Date.parse(report.generated_at),source=Date.parse(report.source_snapshot_at);
+  const age=(Date.now()-source)/60000;
+  const stale=!Number.isFinite(age)||age>45;
+  status.textContent='Lifecycle report: '+(Number.isFinite(when)?new Date(when).toLocaleString():'Unknown')+
+   ' | Broker source: '+(Number.isFinite(source)?new Date(source).toLocaleString():'Unknown')+
+   (stale?' | STALE — confirm in Alpaca':' | read-only review')+
+   ' | '+Number(report.review_count||0)+' flagged positions';
+  cards.replaceChildren();
+  if(report.error)throw new Error(report.error);
+  const labels={
+   missing_verified_protective_order:'No verified protective sell order',
+   entry_risk_above_budget:'Entry-to-reference-stop risk exceeds 1% equity',
+   price_at_or_below_reference_stop:'Price at or below reference stop — verify current broker quote',
+   missing_reference_stop:'Reference stop unavailable',
+   original_3r_target_reached_review_only:'Original 3R target reached — review only'
+  };
+  for(const item of report.positions||[]){
+   const card=document.createElement('article');card.className='lifecycle-card';
+   const head=document.createElement('div');head.className='lifecycle-head';
+   const title=document.createElement('h3');title.textContent=item.ticker||'Unknown';
+   const badge=document.createElement('span');badge.className='lifecycle-tag'+(item.review_required?' alert':'');
+   badge.textContent=item.review_required?'REVIEW REQUIRED':'NO EXIT FLAG';
+   head.append(title,badge);card.append(head);
+   const facts=document.createElement('div');facts.className='lifecycle-facts';
+   const fact=(label,value)=>{const div=document.createElement('div');div.className='lifecycle-fact';const small=document.createElement('small');small.textContent=label;const strong=document.createElement('strong');strong.textContent=value;div.append(small,strong);facts.append(div);};
+   const numberOrUnknown=v=>v===null||v===undefined||!Number.isFinite(Number(v))?'Unknown':money(v);
+   fact('Latest price estimate',numberOrUnknown(item.current_price_estimate));
+   fact('Reference stop',numberOrUnknown(item.reference_stop));
+   fact('Original 3R target',numberOrUnknown(item.original_3r_target));
+   fact('Holding age',item.holding_age_days===null||item.holding_age_days===undefined?'Not verified':Number(item.holding_age_days).toFixed(1)+' days');
+   fact('Entry-to-stop risk',numberOrUnknown(item.entry_to_reference_stop_risk));
+   fact('1% equity budget',numberOrUnknown(item.risk_budget));
+   card.append(facts);
+   const flags=document.createElement('p');flags.className='lifecycle-note';
+   flags.textContent=(item.flags||[]).length?(item.flags||[]).map(x=>labels[x]||x).join(' • '):'No exit-review flags from the latest report.';
+   card.append(flags);
+   const note=document.createElement('p');note.className='lifecycle-note';
+   note.textContent='Decision: manual review only. '+(item.original_3r_target==null?'Original profit target not verified. ':'')+
+    (item.holding_age_days==null?'Entry date not verified. ':'')+
+    'No sell or stop modification authorized.';
+   card.append(note);cards.append(card);
+  }
+  if(!(report.positions||[]).length){const empty=document.createElement('p');empty.textContent='No positions in the latest lifecycle report.';cards.append(empty);}
+ }catch(error){status.textContent='Exit review unavailable: '+error.message;cards.replaceChildren();}
+}
+loadExitReview();
+setInterval(loadExitReview,60000);
 loadLifecycle();
 setInterval(loadLifecycle,60000);
 </script>
