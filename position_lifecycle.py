@@ -25,6 +25,10 @@ def evaluate(snapshot):
     budget = equity * 0.01 if equity is not None and equity > 0 else None
     coverage = {x.get("ticker"): x for x in snapshot.get("protective_coverage", [])}
     metadata = snapshot.get("entry_metadata_summary") or {}
+    diagnostics = snapshot.get("execution_diagnostics") or {}
+    slots_full = (number(diagnostics.get("occupied_position_slots")) is not None and
+                  number(diagnostics.get("swing_position_capacity")) is not None and
+                  number(diagnostics["occupied_position_slots"]) >= number(diagnostics["swing_position_capacity"]))
     results = []
     for position in snapshot.get("positions", []):
         ticker = position.get("ticker", "UNKNOWN")
@@ -58,13 +62,25 @@ def evaluate(snapshot):
             age_days = None
         if original_target is not None and current is not None and current >= original_target:
             findings.append("original_3r_target_reached_review_only")
+        categories = []
+        if any(flag in findings for flag in ("missing_verified_protective_order", "entry_risk_above_budget", "missing_reference_stop")):
+            categories.append("risk_protection_review")
+        if "price_at_or_below_reference_stop" in findings:
+            categories.append("reference_stop_review")
+        if "original_3r_target_reached_review_only" in findings:
+            categories.append("profit_target_review")
+        if slots_full:
+            categories.append("capacity_occupancy_review")
         results.append({
             "ticker": ticker, "shares": qty, "current_price_estimate": round(current, 4) if current is not None else None,
             "reference_stop": stop, "protective_order_visible": visible,
             "entry_to_reference_stop_risk": round(risk, 2) if risk is not None else None,
             "risk_budget": round(budget, 2) if budget is not None else None,
             "illustrative_max_shares": max_qty, "illustrative_reduction": reduction,
-            "flags": findings, "review_required": bool(findings),
+            "flags": findings, "review_categories": categories,
+            "capacity_occupied": bool(slots_full),
+            "capacity_note": ("All available swing slots occupied; this is not an exit signal." if slots_full else "Capacity not fully occupied or unverified."),
+            "review_required": bool(findings),
             "original_stop": original_stop, "original_3r_target": original_target,
             "entry_filled_at": filled_at, "holding_age_days": round(age_days, 2) if age_days is not None else None,
             "data_limitations": "Original entry metadata shown only after broker-confirmed fill; legacy positions may remain unknown. No automatic exit recommendation."
@@ -72,7 +88,11 @@ def evaluate(snapshot):
     return {"generated_at": datetime.now(timezone.utc).isoformat(),
             "source_snapshot_at": snapshot.get("generated_at"),
             "mode": "PAPER_READ_ONLY", "positions": results,
-            "review_count": sum(x["review_required"] for x in results)}
+            "review_count": sum(x["review_required"] for x in results),
+            "capacity_full": bool(slots_full),
+            "category_counts": {category: sum(category in item["review_categories"] for item in results)
+                                for category in ("risk_protection_review", "reference_stop_review",
+                                                 "profit_target_review", "capacity_occupancy_review")}}
 
 
 def main():
