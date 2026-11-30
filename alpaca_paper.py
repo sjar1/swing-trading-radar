@@ -219,6 +219,40 @@ def protective_order_dry_run(positions, open_orders, recommendations):
     return plans
 
 
+def ford_execution_readiness(positions, open_orders, dry_run_plans, account_status, market_open):
+    """Readiness gate only. No broker writes; no live execution switch."""
+    result = {"ticker": "F", "mode": "PAPER_PREPARATION_ONLY",
+              "order_submitted": False, "execution_enabled": False}
+    if account_status != "ACTIVE" or not market_open:
+        return {**result, "status": "account_or_market_not_ready"}
+    matches = [p for p in positions if p.get("symbol") == "F"]
+    if len(matches) != 1:
+        return {**result, "status": "position_missing_or_ambiguous"}
+    p = matches[0]
+    candidate = next((x for x in dry_run_plans if x.get("ticker") == "F"), None)
+    if not candidate or candidate.get("status") != "candidate_requires_manual_approval":
+        return {**result, "status": "no_approved_candidate"}
+    order = candidate.get("proposed_order", {})
+    try:
+        qty = float(p["qty"])
+        expected = float(order["qty"])
+        stop = float(order["stop_price"])
+        if not all(map(math.isfinite, (qty, expected, stop))) or qty <= 0 or qty != int(qty) or qty != expected or stop <= 0:
+            return {**result, "status": "quantity_or_stop_invalid"}
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return {**result, "status": "quantity_or_stop_invalid"}
+    # Do not assume the open-orders endpoint exhaustively covers broker history.
+    for parent in open_orders:
+        for item in [parent, *(parent.get("legs") or [])]:
+            if item.get("symbol") == "F" and item.get("side") == "sell":
+                return {**result, "status": "sell_order_conflict"}
+    return {**result, "status": "preliminary_checks_passed",
+            "quantity": int(qty), "stop_price": round(stop, 2),
+            "remaining_gates": ["full_order_history", "fresh_broker_quote",
+                                "broker_position_recheck", "idempotent_client_order_id",
+                                "explicit_execution_enablement"]}
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -271,6 +305,7 @@ def main():
     # Daily scheduled scans may occur after the closing bell. Never queue stale
     # day orders outside regular market hours; still publish the account snapshot.
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
+    ford_readiness = ford_execution_readiness(positions, open_orders, protective_stop_dry_run, account.get("status"), market_open)
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
     candidates = [s for s in payload.get("signals", []) if market_open
@@ -355,6 +390,7 @@ def main():
         "legacy_stop_plans": legacy_stop_plans,
         "atr_stop_recommendations": atr_stop_recommendations,
         "protective_stop_dry_run": protective_stop_dry_run,
+        "ford_protective_execution_readiness": ford_readiness,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
