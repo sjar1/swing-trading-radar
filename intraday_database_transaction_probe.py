@@ -15,7 +15,11 @@ def inspect(db_url,session_date):
         raise ValueError("probe_requires_fixed_historical_session")
     client="intraday-db-probe-"+uuid4().hex
     # Deliberately rollback even if every statement succeeds.
-    with psycopg.connect(db_url,connect_timeout=8,sslmode="require") as conn:
+    try:
+        conn=psycopg.connect(db_url,connect_timeout=8,sslmode="require")
+    except psycopg.OperationalError as exc:
+        raise ConnectionError("database_connection_failed") from exc
+    with conn:
         try:
             with conn.cursor() as cur:
                 cur.execute("""INSERT INTO intraday_paper.sessions (session_date,prior_close_equity,peak_equity,last_equity,trading_blocked) VALUES (%s,10000,10000,10000,TRUE)""",(session_date,))
@@ -35,8 +39,12 @@ def inspect(db_url,session_date):
         finally:
             conn.rollback()
     # Verify the rollback from an independent connection.
-    with psycopg.connect(db_url,connect_timeout=8,sslmode="require") as conn:
-        with conn.cursor() as cur:
+    try:
+        verify_conn=psycopg.connect(db_url,connect_timeout=8,sslmode="require")
+    except psycopg.OperationalError as exc:
+        raise ConnectionError("database_verification_connection_failed") from exc
+    with verify_conn:
+        with verify_conn.cursor() as cur:
             cur.execute("SET TRANSACTION READ ONLY")
             cur.execute("SELECT COUNT(*) FROM intraday_paper.order_intents WHERE client_order_id=%s",(client,))
             if cur.fetchone()!=(0,):
@@ -61,6 +69,7 @@ def main():
             if isinstance(exc,psycopg.Error):
                 state=getattr(exc,"sqlstate",None)
                 output["failure_category"]=({"42501":"database_permission_denied","42P01":"database_schema_missing","3F000":"database_schema_missing","23505":"historical_probe_session_already_exists","28P01":"database_authentication_failed","28000":"database_authentication_failed","08001":"database_connection_unavailable","08006":"database_connection_unavailable","57P03":"database_connection_unavailable"}).get(state,"database_error_unclassified")
+            elif isinstance(exc,ConnectionError):output["failure_category"]=str(exc)
             else:output["failure_category"]="probe_validation_error"
         except ImportError:
             output["failure_category"]="database_driver_unavailable"
