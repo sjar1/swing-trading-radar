@@ -1,45 +1,45 @@
 {
-  "generated_at": "2026-11-30T15:15:44.690198+00:00",
+  "generated_at": "2026-11-30T15:22:25.046902+00:00",
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "intraday",
-  "equity": 7410.46,
+  "scan_type": "daily",
+  "equity": 7414.87,
   "cash": 5299.38,
-  "buying_power": 12252.34,
+  "buying_power": 12254.12,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 171.15,
-      "unrealized_pl": 12.67
+      "market_value": 171.43,
+      "unrealized_pl": 12.95
     },
     {
       "ticker": "GRAB",
       "shares": "258",
       "entry": 3.2,
-      "market_value": 736.59,
-      "unrealized_pl": -89.01
+      "market_value": 737.88,
+      "unrealized_pl": -87.72
     },
     {
       "ticker": "LYFT",
       "shares": "43",
       "entry": 17.89,
-      "market_value": 745.835,
-      "unrealized_pl": -23.435
+      "market_value": 746.05,
+      "unrealized_pl": -23.22
     },
     {
       "ticker": "RIOT",
       "shares": "25",
       "entry": 17.8904,
-      "market_value": 457.5,
-      "unrealized_pl": 10.24
+      "market_value": 460.125,
+      "unrealized_pl": 12.865
     }
   ],
   "orders_submitted_this_run": [],
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 27,
-    "qualified_momentum_signals": 4,
+    "signals_seen": 29,
+    "qualified_momentum_signals": 0,
     "occupied_position_slots": 4,
     "maximum_position_slots": 4,
     "swing_position_capacity": 2,
@@ -81,28 +81,28 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.11,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.11,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LYFT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.11,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.11,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     }
   ],
@@ -119,7 +119,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.94,
-      "maximum_entry_risk_dollars": 74.11,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -134,7 +134,7 @@
       "quantity": 258.0,
       "entry_risk_dollars": 159.96,
       "current_price_to_stop_dollars": 74.82,
-      "maximum_entry_risk_dollars": 74.11,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -149,7 +149,7 @@
       "quantity": 43.0,
       "entry_risk_dollars": 77.83,
       "current_price_to_stop_dollars": 76.11,
-      "maximum_entry_risk_dollars": 74.11,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -164,7 +164,7 @@
       "quantity": 25.0,
       "entry_risk_dollars": 88.01,
       "current_price_to_stop_dollars": 82.0,
-      "maximum_entry_risk_dollars": 74.11,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -234,10 +234,10 @@
     "status": "broker_checks_passed_read_only",
     "verified_quantity": 14,
     "stop_price": 11.62,
-    "quote_bid": 12.22,
-    "quote_ask": 12.23,
-    "quote_timestamp": "2026-11-30T15:15:42.541477+00:00",
-    "quote_age_seconds": 3.8,
+    "quote_bid": 12.24,
+    "quote_ask": 12.25,
+    "quote_timestamp": "2026-11-30T15:22:26.425098+00:00",
+    "quote_age_seconds": 0.6,
     "quote_source": "alpaca_iex_latest",
     "proposed_client_order_id": "radar-protect-f-20261130",
     "history_orders_checked": 4,
@@ -247,7 +247,12 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "status": "intraday_execution_excluded",
-    "order_submitted": false
+    "execution_enabled": true,
+    "order_submitted": true,
+    "status": "submitted_to_alpaca_paper",
+    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
+    "client_order_id": "radar-protect-f-20261130",
+    "quantity": 14,
+    "stop_price": 11.62
   }
 }
