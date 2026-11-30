@@ -279,11 +279,33 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
         return {**base, "status": "preliminary_checks_not_passed"}
     stage = "order_history"
     try:
-        # Alpaca order-history endpoint uses pagination via after/before;
-        # explicitly reject a full page rather than assuming completeness.
-        history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
-        if not isinstance(history, list) or len(history) >= 500:
-            return {**base, "status": "order_history_incomplete"}
+        # Traverse descending order history using Alpaca's until cursor.
+        # Fail closed if pages repeat, timestamps are missing, or the cap is hit.
+        history = []
+        seen_ids = set()
+        until = None
+        for page_index in range(30):
+            path = "/v2/orders?status=all&limit=500&nested=true&direction=desc"
+            if until:
+                path += "&until=" + quote_path(until)
+            page = request("GET", path)
+            if not isinstance(page, list) or len(page) > 500:
+                return {**base, "status": "order_history_incomplete"}
+            if not page:
+                break
+            ids = [order.get("id") for order in page]
+            if any(not order_id or order_id in seen_ids for order_id in ids) or len(set(ids)) != len(ids):
+                return {**base, "status": "order_history_pagination_ambiguous"}
+            seen_ids.update(ids)
+            history.extend(page)
+            if len(page) < 500:
+                break
+            last = page[-1].get("created_at")
+            if not last or (until is not None and last >= until):
+                return {**base, "status": "order_history_pagination_ambiguous"}
+            until = last
+        else:
+            return {**base, "status": "order_history_page_limit_reached"}
         for parent in history:
             for order in [parent, *(parent.get("legs") or [])]:
                 if order.get("symbol") != "F" or order.get("side") != "sell":
@@ -336,8 +358,8 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
                 "quote_bid": bid, "quote_ask": ask, "quote_timestamp": timestamp.isoformat(),
                 "quote_age_seconds": quote_age_seconds, "quote_source": "alpaca_iex_latest",
                 "proposed_client_order_id": client_id,
-                "remaining_gates": ["complete_paginated_order_history",
-                                    "explicit_execution_enablement"]}
+                "history_orders_checked": len(history),
+                "remaining_gates": ["explicit_execution_enablement"]}
     except (KeyError, TypeError, ValueError, OverflowError, RuntimeError, URLError) as error:
         return {**base, "status": "broker_reconciliation_unavailable",
                 "failed_stage": stage, "failure_type": type(error).__name__}
