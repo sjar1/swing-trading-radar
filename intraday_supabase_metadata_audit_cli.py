@@ -64,8 +64,14 @@ def main():
         print("BLOCKED: separate audit secret missing or trading kill switch not set")
         return 2
     ca_pem=os.environ.get("INTRADAY_SUPABASE_CA_PEM","")
-    if not ca_pem or "-----BEGIN CERTIFICATE-----" not in ca_pem or "-----END CERTIFICATE-----" not in ca_pem:
-        print(json.dumps({"status":"BLOCKED","reason":"SUPABASE_CA_CERTIFICATE_SECRET_MISSING_OR_INVALID","production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
+    system_ca="/etc/ssl/certs/ca-certificates.crt"
+    # Never lower TLS verification requirements. A valid system trust bundle is
+    # sufficient; require an explicit project CA only when it is unavailable.
+    if not os.path.isfile(system_ca) and (
+        "-----BEGIN CERTIFICATE-----" not in ca_pem or
+        "-----END CERTIFICATE-----" not in ca_pem
+    ):
+        print(json.dumps({"status":"BLOCKED","reason":"VERIFIED_CA_TRUST_STORE_UNAVAILABLE","production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
         return 2
     try:
         parsed=urlsplit(url)
@@ -86,20 +92,17 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        # Supabase's pooler CA is not necessarily in the OS trust store.
-        # Use the certificate downloaded from this project's SSL Configuration.
+        # System trust is preferred on GitHub-hosted Ubuntu. When unavailable,
+        # use the explicitly supplied project CA as a strict verified fallback.
         with tempfile.TemporaryDirectory(prefix="intraday-supabase-ca-") as tmp:
-            ca_path=os.path.join(tmp,"root.crt")
-            with open(ca_path,"w",encoding="ascii") as cert:
-                cert.write(ca_pem)
-                if not ca_pem.endswith("\n"):
-                    cert.write("\n")
-            os.chmod(ca_path,0o600)
-            # Prefer the runner's maintained public CA bundle. A stale project
-            # certificate secret can otherwise reject a correctly chained
-            # pooler certificate. Both paths require hostname verification.
-            system_ca = "/etc/ssl/certs/ca-certificates.crt"
-            trust_path = system_ca if os.path.isfile(system_ca) else ca_path
+            trust_path=system_ca
+            if not os.path.isfile(system_ca):
+                trust_path=os.path.join(tmp,"root.crt")
+                with open(trust_path,"w",encoding="ascii") as cert:
+                    cert.write(ca_pem)
+                    if not ca_pem.endswith("\n"):
+                        cert.write("\n")
+                os.chmod(trust_path,0o600)
             with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=trust_path) as conn:
                 # Session poolers may drop PostgreSQL startup options. Set and
                 # verify read-only mode explicitly before any catalog inspection.
