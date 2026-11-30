@@ -9,7 +9,7 @@ class AuditExitTests(unittest.TestCase):
         self.assertEqual(audit_exit_code(finding),3)
 
     def test_unblocked_session_fails_workflow(self):
-        finding=compare((False,),[],[],[])
+        finding=compare((True,),[],[],[])
         self.assertIn("durable_session_unexpectedly_unblocked",finding["problems"])
         self.assertEqual(audit_exit_code(finding),3)
 
@@ -18,7 +18,7 @@ class AuditExitTests(unittest.TestCase):
         self.assertEqual(audit_exit_code(finding),3)
 
     def test_consistent_flat_read_only_snapshot_can_complete(self):
-        finding=compare((True,),[],[],[])
+        finding=compare((False,),[],[],[])
         self.assertEqual(finding["problems"],[])
         self.assertFalse(finding["safe_to_trade"])
         self.assertFalse(finding["execution_enabled"])
