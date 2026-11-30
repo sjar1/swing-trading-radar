@@ -42,7 +42,6 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-          FORD_PAPER_STOP_AUTHORIZED: YES_14_SHARES_AT_11_62
         run: python alpaca_paper.py
       - name: Generate read-only risk alerts from broker snapshot
         if: always()
