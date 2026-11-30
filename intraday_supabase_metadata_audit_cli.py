@@ -3,7 +3,7 @@
 Never print credentials, table contents, policy expressions or raw connection errors.
 No broker transport or database writes.
 """
-import json,os,sys
+import json,os,sys,tempfile
 from urllib.parse import urlsplit
 from intraday_production_metadata_inventory import inspect
 
@@ -63,9 +63,9 @@ def main():
     if not url or os.environ.get("INTRADAY_PAPER_ORDERS")!="0":
         print("BLOCKED: separate audit secret missing or trading kill switch not set")
         return 2
-    ca_path="/etc/ssl/certs/ca-certificates.crt"
-    if not ca_path or not os.path.isfile(ca_path):
-        print("BLOCKED: system CA trust store is unavailable")
+    ca_pem=os.environ.get("INTRADAY_SUPABASE_CA_PEM","")
+    if not ca_pem or "-----BEGIN CERTIFICATE-----" not in ca_pem or "-----END CERTIFICATE-----" not in ca_pem:
+        print(json.dumps({"status":"BLOCKED","reason":"SUPABASE_CA_CERTIFICATE_SECRET_MISSING_OR_INVALID","production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
         return 2
     try:
         parsed=urlsplit(url)
@@ -86,16 +86,25 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path) as conn:
-            # Session poolers may drop PostgreSQL startup options. Set and
-            # verify read-only mode explicitly before any catalog inspection.
-            with conn.cursor() as cur:
-                cur.execute("SET SESSION default_transaction_read_only = on")
-                cur.execute("SET SESSION statement_timeout = 8000")
-                cur.execute("SHOW default_transaction_read_only")
-                if cur.fetchone()[0]!="on":
-                    raise ValueError("read_only_not_enforced")
-            result=inspect(conn=conn)
+        # Supabase's pooler CA is not necessarily in the OS trust store.
+        # Use the certificate downloaded from this project's SSL Configuration.
+        with tempfile.TemporaryDirectory(prefix="intraday-supabase-ca-") as tmp:
+            ca_path=os.path.join(tmp,"root.crt")
+            with open(ca_path,"w",encoding="ascii") as cert:
+                cert.write(ca_pem)
+                if not ca_pem.endswith("\\n"):
+                    cert.write("\\n")
+            os.chmod(ca_path,0o600)
+            with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path) as conn:
+                # Session poolers may drop PostgreSQL startup options. Set and
+                # verify read-only mode explicitly before any catalog inspection.
+                with conn.cursor() as cur:
+                    cur.execute("SET SESSION default_transaction_read_only = on")
+                    cur.execute("SET SESSION statement_timeout = 8000")
+                    cur.execute("SHOW default_transaction_read_only")
+                    if cur.fetchone()[0]!="on":
+                        raise ValueError("read_only_not_enforced")
+                result=inspect(conn=conn)
         tables=result["tables"]
         # Fail closed if connected role has any direct write privilege.
         writable=any(t["current_role_update"] or t["current_role_insert"] or t["current_role_delete"] for t in tables)
