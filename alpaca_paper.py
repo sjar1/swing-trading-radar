@@ -76,6 +76,24 @@ def trade_plan(signal, equity, buying_power):
             "risk": round(qty * per_share_risk, 2)}
 
 
+def position_lifecycle_audit(positions, open_orders):
+    """Read-only stop visibility audit; no orders are placed or canceled."""
+    findings = []
+    for position in positions:
+        symbol = position["symbol"]
+        sells = [o for o in open_orders if o.get("symbol") == symbol and o.get("side") == "sell"]
+        protective = [o for o in sells if o.get("type") in ("stop", "stop_limit", "trailing_stop")
+                      or o.get("stop_price") is not None]
+        findings.append({
+            "ticker": symbol,
+            "protective_sell_order_visible": bool(protective),
+            "open_sell_orders": len(sells),
+            "review_reason": "no_visible_protective_stop" if not protective else "none",
+            "action": "review_only",
+        })
+    return findings
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -111,6 +129,7 @@ def main():
     # are protective orders attached to positions already counted in held.
     pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
     used = held | pending
+    lifecycle_audit = position_lifecycle_audit(positions, open_orders)
     # Reserve two slots for the separate intraday strategy whenever it shares
     # this PAPER account. Existing holdings are never liquidated to make room.
     intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
@@ -151,7 +170,7 @@ def main():
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue
-        if ticker in used or len(used) >= MAX_OPEN_POSITIONS or len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
+        if ticker in used or len(used) >= effective_max_positions or len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
             continue
         if existing_risk + equity * MAX_TRADE_RISK > equity * MAX_TOTAL_OPEN_RISK + 0.0001:
             break
@@ -204,6 +223,7 @@ def main():
         ],
         "orders_submitted_this_run": new_orders,
         "execution_diagnostics": diagnostics,
+        "position_lifecycle_audit": lifecycle_audit,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
