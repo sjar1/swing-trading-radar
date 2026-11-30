@@ -76,6 +76,53 @@ def trade_plan(signal, equity, buying_power):
             "risk": round(qty * per_share_risk, 2)}
 
 
+def conservative_open_risk(positions, open_orders, equity):
+    """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
+
+    Never treat ATR recommendations as broker protection. Pending buys reserve 1%.
+    A stop must cover the entire holding, and all data must be valid.
+    This remains a planning estimate: gap/slippage losses can exceed stop risk.
+    """
+    budget = equity * MAX_TRADE_RISK
+    expanded = [leg for order in open_orders for leg in [order, *(order.get("legs") or [])]]
+    pending = {o.get("symbol") for o in expanded if o.get("side") == "buy" and o.get("symbol")}
+    detail = []
+    held = set()
+    for position in positions:
+        symbol = position.get("symbol")
+        held.add(symbol)
+        try:
+            qty = float(position["qty"])
+            entry = float(position["avg_entry_price"])
+            market = float(position["market_value"]) / qty
+            if not all(map(math.isfinite, (qty, entry, market))) or min(qty, entry, market) <= 0:
+                raise ValueError("invalid position")
+            stops = []
+            for order in expanded:
+                if order.get("symbol") != symbol or order.get("side") != "sell":
+                    continue
+                if order.get("type") not in ("stop", "stop_limit") or order.get("stop_price") is None:
+                    continue
+                stop, covered = float(order["stop_price"]), float(order["qty"])
+                if all(map(math.isfinite, (stop, covered))) and stop > 0 and covered >= qty:
+                    stops.append(stop)
+            if len(stops) == 1:
+                # Use the larger of entry loss and current-price downside.
+                # This is deliberately conservative for winning positions.
+                risk = max(0.0, qty * (max(entry, market) - stops[0]))
+                source = "broker_visible_full_quantity_stop"
+            else:
+                risk, source = budget, "full_budget_reserved_unverified_stop"
+        except (KeyError, ValueError, TypeError, ZeroDivisionError, OverflowError):
+            risk, source = budget, "full_budget_reserved_invalid_data"
+        detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
+    for symbol in sorted(pending - held):
+        detail.append({"ticker": symbol, "reserved_risk": round(budget, 2),
+                       "source": "pending_buy_full_budget_reservation"})
+    return {"total": sum(item["reserved_risk"] for item in detail),
+            "positions": detail, "budget": round(equity * MAX_TOTAL_OPEN_RISK, 2)}
+
+
 def position_lifecycle_audit(positions, open_orders):
     """Read-only stop visibility audit; no orders are placed or canceled."""
     findings = []
@@ -581,12 +628,10 @@ def main():
     slot_audit = intraday_slot_reservation(now=now)
     intraday_reserved_slots = slot_audit["reserved_slots"]
     effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
-    existing_risk = 0.0
-    # Conservatively reserve full 1% risk budget for each existing holding/order.
-    existing_risk = len(used) * MAX_TRADE_RISK * equity
-    # Include any existing intraday holdings/orders in the shared risk budget.
-    # This is a conservative per-symbol reserve, not a substitute for broker
-    # reconciliation of actual stops or an account-wide risk ledger.
+    risk_ledger = conservative_open_risk(positions, open_orders, equity)
+    existing_risk = risk_ledger["total"]
+    # Unknown stops and pending buys reserve a full 1% each; this estimate
+    # does not substitute for broker reconciliation or guarantee stop fills.
     # Daily scheduled scans may occur after the closing bell. Never queue stale
     # day orders outside regular market hours; still publish the account snapshot.
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
@@ -608,6 +653,8 @@ def main():
         "pullback_rejection_counts": payload.get("pullback_rejection_counts", {}),
         "qualified_strategy_counts": payload.get("qualified_strategy_counts", {}),
         "occupied_position_slots": len(used),
+        "open_risk_ledger": risk_ledger,
+        "available_risk_budget": round(max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk), 2),
         "maximum_position_slots": MAX_OPEN_POSITIONS,
         "swing_position_capacity": effective_max_positions,
         "intraday_reserved_slots": intraday_reserved_slots,
@@ -626,10 +673,12 @@ def main():
             continue
         if ticker in used or len(used) >= effective_max_positions or len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
             continue
-        if existing_risk + equity * MAX_TRADE_RISK > equity * MAX_TOTAL_OPEN_RISK + 0.0001:
+        remaining_risk = equity * MAX_TOTAL_OPEN_RISK - existing_risk
+        if remaining_risk <= 0:
+            diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
         plan = trade_plan(signal, equity, buying_power)
-        if plan is None:
+        if plan is None or plan["risk"] > remaining_risk + 0.0001:
             continue
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
