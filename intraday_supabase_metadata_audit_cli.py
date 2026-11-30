@@ -26,6 +26,10 @@ def _safe_connection_failure(exc):
     if "42501" in codes:
         return "INSUFFICIENT_PRIVILEGES"
     detail=" ".join(str(item).lower() for item in items)
+    if "eauthquery" in detail or "invalid secret format" in detail:
+        return "POOLER_ROLE_CREDENTIAL_FORMAT_REJECTED"
+    if "enotfound" in detail or "tenant/user" in detail:
+        return "POOLER_PROJECT_OR_USERNAME_REJECTED"
     if "password authentication failed" in detail:
         return "AUTHENTICATION_REJECTED"
     if "tenant or user not found" in detail or "invalid tenant" in detail or "unknown tenant" in detail:
@@ -34,7 +38,7 @@ def _safe_connection_failure(exc):
         return "POOLER_STARTUP_OPTION_REJECTED"
     if "role" in detail and ("does not exist" in detail or "not permitted" in detail):
         return "ROLE_OR_POOLER_USERNAME_REJECTED"
-    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail:
+    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail or "self-signed certificate" in detail or "unable to get local issuer certificate" in detail:
         return "TLS_CERTIFICATE_VERIFICATION_FAILED"
     if "ssl" in detail or "tls" in detail:
         return "TLS_NEGOTIATION_FAILED"
