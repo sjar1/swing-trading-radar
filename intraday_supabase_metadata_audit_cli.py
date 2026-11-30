@@ -12,6 +12,10 @@ def main():
     if not url or os.environ.get("INTRADAY_PAPER_ORDERS")!="0":
         print("BLOCKED: separate audit secret missing or trading kill switch not set")
         return 2
+    ca_path=os.environ.get("INTRADAY_SUPABASE_CA_CERT_PATH","")
+    if not ca_path or not os.path.isfile(ca_path):
+        print("BLOCKED: Supabase CA certificate is not configured")
+        return 2
     try:
         parsed=urlsplit(url)
         if parsed.scheme not in ("postgresql","postgres") or not parsed.hostname or not parsed.username:
@@ -19,7 +23,7 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",
+        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path,
                              options="-c default_transaction_read_only=on -c statement_timeout=8000") as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT current_setting('transaction_read_only')")
