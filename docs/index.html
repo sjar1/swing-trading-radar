@@ -76,6 +76,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
 <p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
 <div id="lifecycle-capacity" class="metric"></div>
+<p id="paper-execution-why" class="muted">Checking latest PAPER execution decision...</p>
 <div id="lifecycle-alerts" class="risk-alerts" role="status" aria-live="polite">Checking risk alerts...</div>
 <div id="lifecycle-rows" class="lifecycle-grid" aria-label="Position risk cards"></div>
 <p class="muted">Entry risk is an illustrative entry-to-reference-stop estimate, not current downside or guaranteed maximum loss. Unprotected holdings have no verified stop; references are recommendations only. Maximum shares are calculated from original entry-to-stop risk and the 1% equity budget, not from current market value. Proposed reductions are illustrative, not sell instructions. Buying capacity is informational, not permission to place an order. Current-price stop distance is an estimate based on reported market value, not an order or guaranteed maximum loss. A position can be within the current-price budget and still violate the original entry-risk budget. Snapshots may be stale.</p></section>
@@ -329,6 +330,14 @@ async function loadLifecycle(){
    ' | Cash: '+money(cash)+' | 25% per-position cap: '+money(equity*.25)+
    ' | Conservative 4% risk headroom: '+money(Math.max(0,equity*.04-Math.max(0,occupied)*budget))+
    ' | New-position capacity: '+(free===null?'unknown':free===0?'0 (slots full)':'subject to all risk gates');
+  const execution=diag.execution_reason||'not reported';
+  const qualified=Number(diag.qualified_momentum_signals);
+  const executed=Array.isArray(data.orders_submitted_this_run)?data.orders_submitted_this_run.length:null;
+  const execLine='Latest PAPER execution: '+(Number.isFinite(qualified)?qualified:'unknown')+
+    ' qualifying signals | '+(executed===null?'unknown':executed)+' orders submitted | Decision: '+execution+
+    ' | Broker snapshot: '+new Date(data.generated_at).toLocaleString()+
+    '. A different Signals timestamp may reflect a separate scan.';
+  byId('paper-execution-why').textContent=execLine;
   rows.replaceChildren();
   const notices=[];
   if(stale)notices.push('STALE DATA — broker snapshot is more than 45 minutes old or has no valid timestamp.');
@@ -383,7 +392,7 @@ async function loadLifecycle(){
    const saved=await getData('risk_alerts');
    if(saved.generated_at){const stamp=document.createElement('p');stamp.className='muted';stamp.textContent='Scheduled scan alert report: '+new Date(saved.generated_at).toLocaleString();alerts.append(stamp);}
   }catch(_error){/* Older scans may not have generated the alert report yet. */}
- }catch(error){status.textContent='Lifecycle snapshot unavailable: '+error.message;capacity.textContent='';rows.replaceChildren();alerts.textContent='Unable to verify risk alerts until broker snapshot is available.';}
+ }catch(error){status.textContent='Lifecycle snapshot unavailable: '+error.message;capacity.textContent='';byId('paper-execution-why').textContent='PAPER execution decision unavailable.';rows.replaceChildren();alerts.textContent='Unable to verify risk alerts until broker snapshot is available.';}
 }
 loadLifecycle();
 setInterval(loadLifecycle,60000);
