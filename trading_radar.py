@@ -49,7 +49,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
     if not (2<=price<=25 and dollar_vol>=5_000_000): return None
     trend=price>x.ema20 and price>x.ema50
-    momentum=trend and price>x.high20 and x.rvol>=1.75 and 55<=x.rsi<=75 and x.macdh>0
+    # Cautious expansion: 10-day breakout with strong volume, or 20-day breakout.\n    momentum=trend and (price>x.high20 or (price>x.high10 and x.rvol>=2.0)) and x.rvol>=1.5 and 55<=x.rsi<=75 and x.macdh>0
     squeeze=(price>x.ema20 and price>x.high10 and x.rvol>=3 and 60<=x.rsi<=80
              and short_interest is not None and short_interest>=.15
              and days_to_cover is not None and days_to_cover>=3)
@@ -66,8 +66,8 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
         score=round(100*(sum(raw.values())-raw["short"])/80)
     else: score=sum(raw.values())
     score=min(100,score)
-    result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
-            "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),
+    momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=2.0)),\n                     "relative_volume":bool(x.rvol>=1.5), "rsi":bool(55<=x.rsi<=75),\n                     "macd_positive":bool(x.macdh>0)}\n    result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
+            "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),\n            "momentum_checks":momentum_checks,\n            "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
             "score":score,"strategy":selected[0] if selected else "watch",
             "qualified":bool(selected and score>=70),
             "short_data_verified":short_interest is not None and days_to_cover is not None,
@@ -85,8 +85,7 @@ def run():
         try:
             df=yf.download(ticker,period="1y",auto_adjust=True,progress=False)
             if isinstance(df.columns,pd.MultiIndex): df.columns=df.columns.get_level_values(0)
-            if df.empty: continue
-            item=evaluate(ticker,df)
+            if df.empty: continue\n            # Daily bars can include a partially formed session: never compare\n            # its incomplete volume with full-day rolling volume.\n            from zoneinfo import ZoneInfo\n            market_date=datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date()\n            df=df[df.index.date < market_date]\n            if df.empty: continue\n            item=evaluate(ticker,df)
             if item:
                 results.append(item)
 
@@ -96,7 +95,7 @@ def run():
     results.sort(key=lambda x:x["score"],reverse=True)
     if not results and errors:
         raise RuntimeError("All ticker downloads failed; preserving last good dashboard data: " + "; ".join(errors[:3]))
-    payload={"generated_at":datetime.now(timezone.utc).isoformat(),"data_policy":"Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.","signals":results,"errors":errors}
+    rejection_counts={}\n    for item in results:\n        for reason in item.get("momentum_rejection_reasons", []):\n            rejection_counts[reason]=rejection_counts.get(reason,0)+1\n    payload={"generated_at":datetime.now(timezone.utc).isoformat(),"momentum_rejection_counts":rejection_counts,"data_policy":"Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.","signals":results,"errors":errors}
     (OUT/"signals.json").write_text(json.dumps(payload,indent=2))
     history=OUT/"history.json"
     old=json.loads(history.read_text()) if history.exists() else []
