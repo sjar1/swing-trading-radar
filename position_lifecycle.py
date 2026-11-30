@@ -24,6 +24,7 @@ def evaluate(snapshot):
     equity = number(snapshot.get("equity"))
     budget = equity * 0.01 if equity is not None and equity > 0 else None
     coverage = {x.get("ticker"): x for x in snapshot.get("protective_coverage", [])}
+    metadata = snapshot.get("entry_metadata_summary") or {}
     results = []
     for position in snapshot.get("positions", []):
         ticker = position.get("ticker", "UNKNOWN")
@@ -46,7 +47,17 @@ def evaluate(snapshot):
             findings.append("price_at_or_below_reference_stop")
         if stop is None or stop <= 0:
             findings.append("missing_reference_stop")
-        # Original stop and 3R target are not recoverable from this snapshot.
+        original = metadata.get(ticker) or {}
+        filled_at = original.get("entry_filled_at") if original.get("status") == "filled" else None
+        original_stop = number(original.get("original_stop")) if filled_at else None
+        original_target = number(original.get("original_3r_target")) if filled_at else None
+        try:
+            entered = datetime.fromisoformat(filled_at.replace("Z", "+00:00"))
+            age_days = max(0, (datetime.now(timezone.utc) - entered).total_seconds() / 86400) if entered.tzinfo else None
+        except (AttributeError, ValueError, TypeError):
+            age_days = None
+        if original_target is not None and current is not None and current >= original_target:
+            findings.append("original_3r_target_reached_review_only")
         results.append({
             "ticker": ticker, "shares": qty, "current_price_estimate": round(current, 4) if current is not None else None,
             "reference_stop": stop, "protective_order_visible": visible,
@@ -54,8 +65,9 @@ def evaluate(snapshot):
             "risk_budget": round(budget, 2) if budget is not None else None,
             "illustrative_max_shares": max_qty, "illustrative_reduction": reduction,
             "flags": findings, "review_required": bool(findings),
-            "original_3r_target": None, "holding_age_days": None,
-            "data_limitations": "Original stop/target and entry timestamp not verified; no automatic exit recommendation."
+            "original_stop": original_stop, "original_3r_target": original_target,
+            "entry_filled_at": filled_at, "holding_age_days": round(age_days, 2) if age_days is not None else None,
+            "data_limitations": "Original entry metadata shown only after broker-confirmed fill; legacy positions may remain unknown. No automatic exit recommendation."
         })
     return {"generated_at": datetime.now(timezone.utc).isoformat(),
             "source_snapshot_at": snapshot.get("generated_at"),
