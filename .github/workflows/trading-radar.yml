@@ -23,7 +23,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - name: Validate Python syntax before trading steps
-        run: python -m py_compile alpaca_paper.py trading_radar.py paper_trade.py test_alpaca_lifecycle.py
+        run: python -m py_compile alpaca_paper.py account_risk_audit.py trading_radar.py paper_trade.py test_alpaca_lifecycle.py
       - run: python -m unittest -v test_trading_radar.py test_alpaca_lifecycle.py
       - name: Refresh stock universe from liquidity, volatility and momentum
         continue-on-error: true # preserve daily scan and paper account on data-provider outages
@@ -31,6 +31,13 @@ jobs:
       - run: python trading_radar.py --run
       - name: Update simulated paper account
         run: python paper_trade.py
+      - name: Reconcile separate PAPER account identities (read only)
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: python account_risk_audit.py
       - name: Execute Alpaca paper trades
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -45,6 +52,7 @@ jobs:
           git add docs/data/signals.json docs/data/history.json docs/data/paper_account.json
           if [ -f docs/data/universe.json ]; then git add docs/data/universe.json; fi
           if [ -f docs/data/alpaca_paper.json ]; then git add docs/data/alpaca_paper.json; fi
+          if [ -f docs/data/account_risk_audit.json ]; then git add docs/data/account_risk_audit.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update trading radar snapshots"
             git pull --rebase origin main
