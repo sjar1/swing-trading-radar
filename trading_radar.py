@@ -49,7 +49,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
     if not (2<=price<=25 and dollar_vol>=5_000_000): return None
     trend=price>x.ema20 and price>x.ema50
-    momentum=trend and price>x.high20 and x.rvol>=2 and 55<=x.rsi<=75 and x.macdh>0
+    momentum=trend and price>x.high20 and x.rvol>=1.75 and 55<=x.rsi<=75 and x.macdh>0
     squeeze=(price>x.ema20 and price>x.high10 and x.rvol>=3 and 60<=x.rsi<=80
              and short_interest is not None and short_interest>=.15
              and days_to_cover is not None and days_to_cover>=3)
@@ -57,7 +57,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     modes=[("squeeze",squeeze,2.5),("reversal",reversal,1.75),("momentum",momentum,2)]
     selected=next(((name,mult) for name,ok,mult in modes if ok),None)
     # Transparent ranking heuristic; not a probability.
-    volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<2 else 14 if x.rvol<3 else 20
+    volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<1.75 else 14 if x.rvol<3 else 20
     raw={"trend":25 if trend else 8 if price>x.ema20 else 0,
          "volume":volume_pts,"short":20 if squeeze else 10 if short_interest is not None and short_interest>=.15 else 0,
          "breakout":15 if price>x.high20 else 10 if price>x.high10 else 0,
@@ -69,7 +69,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
             "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),
             "score":score,"strategy":selected[0] if selected else "watch",
-            "qualified":bool(selected and score>=75),
+            "qualified":bool(selected and score>=70),
             "short_data_verified":short_interest is not None and days_to_cover is not None,
             "catalyst_verified":bool(catalyst)}
     if selected:
