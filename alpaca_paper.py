@@ -411,7 +411,7 @@ def submit_authorized_ford_paper_stop(readiness, reconciliation):
 def ford_protective_order_status(submission):
     """Read broker order state for dashboard; never submit or modify orders."""
     base = {"ticker": "F", "source": "alpaca_paper", "status": "unavailable"}
-    client_id = "radar-protect-f-" + datetime.now(timezone.utc).strftime("%Y%m%d")
+    client_id = "radar-protect-f-20261130"
     if submission.get("client_order_id"):
         client_id = submission["client_order_id"]
     try:
