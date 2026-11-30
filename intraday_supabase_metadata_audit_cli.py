@@ -8,36 +8,46 @@ from urllib.parse import urlsplit
 from intraday_production_metadata_inventory import inspect
 
 def _safe_connection_failure(exc):
-    """Classify PostgreSQL connection failures without logging host/user/password."""
-    errors=[]
+    """Classify PostgreSQL failures without exposing credentials or hostnames."""
+    items=[]
     current=exc
     for _ in range(4):
-        if current is None:break
-        errors.append(str(current).lower())
+        if current is None:
+            break
+        items.append(current)
         current=getattr(current,"__cause__",None)
-    detail=" ".join(errors)
-    if "password authentication failed" in detail or "28p01" in detail:
+    codes={str(getattr(item,"sqlstate","") or "").upper() for item in items}
+    if "28P01" in codes:
         return "AUTHENTICATION_REJECTED"
+    if "28000" in codes:
+        return "INVALID_AUTHORIZATION"
+    if "3D000" in codes:
+        return "DATABASE_NAME_REJECTED"
+    if "42501" in codes:
+        return "INSUFFICIENT_PRIVILEGES"
+    detail=" ".join(str(item).lower() for item in items)
+    if "password authentication failed" in detail:
+        return "AUTHENTICATION_REJECTED"
+    if "tenant or user not found" in detail or "invalid tenant" in detail or "unknown tenant" in detail:
+        return "POOLER_PROJECT_OR_USERNAME_REJECTED"
+    if "unsupported startup parameter" in detail or "unsupported parameter" in detail:
+        return "POOLER_STARTUP_OPTION_REJECTED"
     if "role" in detail and ("does not exist" in detail or "not permitted" in detail):
         return "ROLE_OR_POOLER_USERNAME_REJECTED"
-    if "unsupported startup parameter" in detail or "unsupported parameter" in detail or "invalid connection option" in detail:
-        return "POOLER_STARTUP_OPTION_REJECTED"
-    if "tenant or user not found" in detail:
-        return "POOLER_PROJECT_OR_USERNAME_REJECTED"
-    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail or "certificate verify" in detail:
+    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail:
         return "TLS_CERTIFICATE_VERIFICATION_FAILED"
     if "ssl" in detail or "tls" in detail:
         return "TLS_NEGOTIATION_FAILED"
     if "name or service not known" in detail or "could not translate host name" in detail or "nodename nor servname" in detail:
         return "DNS_RESOLUTION_FAILED"
-    if "server closed the connection unexpectedly" in detail or "consuming input failed" in detail:
-        return "POOLER_CLOSED_CONNECTION"
     if "connection refused" in detail:
         return "CONNECTION_REFUSED"
     if "timed out" in detail or "timeout expired" in detail:
         return "CONNECTION_TIMEOUT"
     if "no pg_hba.conf entry" in detail:
         return "POSTGRES_ACCESS_RULE_REJECTED"
+    if "server closed the connection unexpectedly" in detail or "consuming input failed" in detail:
+        return "POOLER_CLOSED_CONNECTION"
     if "database" in detail and "does not exist" in detail:
         return "DATABASE_NAME_REJECTED"
     if "fatal" in detail or "connection failed" in detail or "pooler" in detail:
