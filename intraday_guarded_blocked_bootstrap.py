@@ -42,6 +42,12 @@ def main():
         with urlopen(request, timeout=15) as response:
             swing = json.loads(response.read())
         ensure_distinct_accounts(intraday.get("id"), swing.get("id"))
+        # Also reject cross-field matches: Alpaca UUIDs and account numbers
+        # are both recognized identifiers in account identity configuration.
+        intraday_ids = {x for x in (intraday.get("id"), intraday.get("account_number")) if isinstance(x, str) and x.strip()}
+        swing_ids = {x for x in (swing.get("id"), swing.get("account_number")) if isinstance(x, str) and x.strip()}
+        if intraday_ids & swing_ids:
+            raise ValueError("shared_paper_account_blocked")
         print("Verified distinct swing/intraday PAPER broker identities; no account identifiers logged")
     except Exception as exc:
         print("BLOCKED: account isolation failed (" + type(exc).__name__ + ")")
