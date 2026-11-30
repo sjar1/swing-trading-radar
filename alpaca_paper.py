@@ -120,6 +120,65 @@ def legacy_stop_plan(position, equity, reference_stop=None):
             "quantity": qty}
 
 
+def atr_stop_recommendation(position, equity, history, multiplier=2.0):
+    """Advisory only: 14-day ATR stop based on latest completed daily bar."""
+    import pandas as pd
+    from trading_radar import indicators
+    result = {"ticker": position["symbol"], "action": "review_only",
+              "order_submitted": False, "method": "2x_ATR14"}
+    if history is None or len(history) < 65:
+        return {**result, "status": "insufficient_market_history"}
+    try:
+        bars = indicators(history)
+        latest = bars.iloc[-1]
+        price = float(latest["Close"])
+        atr = float(latest["atr"])
+        qty = float(position["qty"])
+        entry = float(position["avg_entry_price"])
+        if not all(map(math.isfinite, (price, atr, qty, entry, equity))) or min(price, atr, qty, entry, equity) <= 0:
+            return {**result, "status": "invalid_market_data"}
+        stop = round(price - multiplier * atr, 2)
+        if stop <= 0 or stop >= price:
+            return {**result, "status": "invalid_stop_price"}
+        # Entry-based budget is an accounting check, not a guaranteed maximum loss.
+        entry_risk = max(0.0, qty * (entry - stop))
+        current_downside = qty * (price - stop)
+        budget = equity * MAX_TRADE_RISK
+        return {**result, "status": "within_entry_risk_budget" if entry_risk <= budget else "exceeds_entry_risk_budget",
+                "reference_price": round(price, 2), "atr14": round(atr, 4),
+                "suggested_stop": stop, "quantity": qty,
+                "entry_risk_dollars": round(entry_risk, 2),
+                "current_price_to_stop_dollars": round(current_downside, 2),
+                "maximum_entry_risk_dollars": round(budget, 2),
+                "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"}
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+        return {**result, "status": "invalid_market_data"}
+
+
+def build_atr_stop_recommendations(positions, equity):
+    """Download daily price history for held tickers; fail safely on data gaps."""
+    import yfinance as yf
+    recommendations = []
+    for position in positions:
+        symbol = position["symbol"]
+        try:
+            history = yf.download(symbol, period="6mo", interval="1d",
+                                  auto_adjust=True, progress=False, timeout=12)
+            if hasattr(history.columns, "nlevels") and history.columns.nlevels > 1:
+                history.columns = history.columns.get_level_values(0)
+            # Avoid a possibly incomplete session candle: use completed bars only.
+            if not history.empty:
+                from zoneinfo import ZoneInfo
+                market_date = datetime.now(timezone.utc).astimezone(ZoneInfo("America/New_York")).date()
+                history = history[history.index.date < market_date]
+            item = atr_stop_recommendation(position, equity, history)
+        except Exception:
+            item = {"ticker": symbol, "action": "review_only", "order_submitted": False,
+                    "method": "2x_ATR14", "status": "market_data_unavailable"}
+        recommendations.append(item)
+    return recommendations
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -157,6 +216,7 @@ def main():
     used = held | pending
     lifecycle_audit = position_lifecycle_audit(positions, open_orders)
     legacy_stop_plans = [legacy_stop_plan(p, equity) for p in positions]
+    atr_stop_recommendations = build_atr_stop_recommendations(positions, equity)
     # Reserve two slots for the separate intraday strategy whenever it shares
     # this PAPER account. Existing holdings are never liquidated to make room.
     intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
@@ -252,6 +312,7 @@ def main():
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
         "legacy_stop_plans": legacy_stop_plans,
+        "atr_stop_recommendations": atr_stop_recommendations,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
