@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation
+from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run
 
 
 class LifecycleAuditTests(unittest.TestCase):
@@ -33,6 +33,32 @@ class LifecycleAuditTests(unittest.TestCase):
         plan = atr_stop_recommendation(p, 10000, None)
         self.assertEqual(plan["status"], "insufficient_market_history")
         self.assertFalse(plan["order_submitted"])
+
+    def test_dry_run_candidate_does_not_submit(self):
+        positions = [{"symbol": "F", "qty": "14"}]
+        rec = [{"ticker": "F", "status": "within_entry_risk_budget",
+                "suggested_stop": 11.62, "reference_price": 12.33}]
+        result = protective_order_dry_run(positions, [], rec)[0]
+        self.assertEqual(result["status"], "candidate_requires_manual_approval")
+        self.assertEqual(result["proposed_order"]["qty"], "14")
+        self.assertFalse(result["order_submitted"])
+
+    def test_dry_run_detects_nested_sell_conflict(self):
+        positions = [{"symbol": "F", "qty": "14"}]
+        rec = [{"ticker": "F", "status": "within_entry_risk_budget",
+                "suggested_stop": 11.62, "reference_price": 12.33}]
+        orders = [{"symbol": "F", "side": "buy", "legs": [
+            {"symbol": "F", "side": "sell", "type": "stop"}]}]
+        result = protective_order_dry_run(positions, orders, rec)[0]
+        self.assertEqual(result["status"], "existing_sell_order_review_required")
+        self.assertNotIn("proposed_order", result)
+
+    def test_dry_run_blocks_over_budget(self):
+        positions = [{"symbol": "GRAB", "qty": "258"}]
+        rec = [{"ticker": "GRAB", "status": "exceeds_entry_risk_budget"}]
+        result = protective_order_dry_run(positions, [], rec)[0]
+        self.assertEqual(result["status"], "risk_or_market_data_review_required")
+        self.assertNotIn("proposed_order", result)
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
