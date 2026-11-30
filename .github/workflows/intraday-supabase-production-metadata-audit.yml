@@ -21,16 +21,8 @@ jobs:
           python-version: '3.11'
       - name: Install PostgreSQL client
         run: python -m pip install 'psycopg[binary]>=3.2,<4'
-      - name: Configure trusted Supabase CA certificate
-        env:
-          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
-        run: |
-          if [ -z "$SUPABASE_CA_PEM" ]; then echo 'BLOCKED: missing Supabase CA certificate secret'; exit 2; fi
-          printf '%s\\n' "$SUPABASE_CA_PEM" > "$RUNNER_TEMP/intraday_supabase_ca.pem"
-          chmod 600 "$RUNNER_TEMP/intraday_supabase_ca.pem"
       - name: Inspect Supabase metadata without writes
         env:
           INTRADAY_SUPABASE_AUDIT_DATABASE_URL: ${{ secrets.INTRADAY_SUPABASE_AUDIT_DATABASE_URL }}
           INTRADAY_PAPER_ORDERS: '0'
-          INTRADAY_SUPABASE_CA_CERT_PATH: ${{ runner.temp }}/intraday_supabase_ca.pem
         run: python intraday_supabase_metadata_audit_cli.py
