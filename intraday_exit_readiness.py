@@ -5,7 +5,7 @@ assessment requires complete fill history, exact ownership and no uncertain
 orders before it can certify a *plan* (not an executable controller).
 """
 from intraday_fill_attribution import attribute_positions,AttributionBlocked
-from intraday_order_ownership import verify_order_ownership
+from intraday_order_ownership import verify_order_ownership,OwnershipBlocked
 
 class ExitReadinessBlocked(RuntimeError):
     pass
@@ -18,7 +18,7 @@ def assess(*,positions,open_orders,intents,fills,account_verified,
         ownership=verify_order_ownership(open_orders,intents)
         attribution=attribute_positions(positions,fills,intents,
             fills_complete=True,dedicated_account=True)
-    except (AttributionBlocked,ValueError,TypeError,KeyError) as exc:
+    except (AttributionBlocked,OwnershipBlocked,ValueError,TypeError,KeyError) as exc:
         raise ExitReadinessBlocked("unverified_position_or_order_ownership") from exc
     except Exception as exc:
         raise ExitReadinessBlocked("ownership_verification_failed") from exc
