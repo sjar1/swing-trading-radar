@@ -47,6 +47,37 @@ class SupabaseAuditCliTests(unittest.TestCase):
         self.assertTrue(seen["autocommit"])
         self.assertNotIn("options",seen)
         self.assertNotIn("secret",out.getvalue())
+    def test_system_ca_bundle_does_not_require_project_ca_secret(self):
+        with patch.dict(os.environ,{
+            "INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
+            "INTRADAY_PAPER_ORDERS":"0",
+            "INTRADAY_SUPABASE_CA_PEM":""
+        }),patch.object(cli.os.path,"isfile",return_value=True):
+            class SimulatedConnect(Exception):
+                pass
+            def stop_at_connection(*args,**kwargs):
+                self.assertEqual(kwargs["sslmode"],"verify-full")
+                self.assertEqual(kwargs["sslrootcert"],"/etc/ssl/certs/ca-certificates.crt")
+                raise SimulatedConnect()
+            driver=types.SimpleNamespace(connect=stop_at_connection)
+            with patch.dict(sys.modules,{"psycopg":driver}):
+                output=io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    self.assertEqual(cli.main(),3)
+                self.assertNotIn("CA_CERTIFICATE_SECRET_MISSING",output.getvalue())
+                self.assertNotIn("VERIFIED_CA_TRUST_STORE_UNAVAILABLE",output.getvalue())
+
+    def test_no_system_ca_and_no_project_ca_fails_closed(self):
+        with patch.dict(os.environ,{
+            "INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
+            "INTRADAY_PAPER_ORDERS":"0",
+            "INTRADAY_SUPABASE_CA_PEM":""
+        }),patch.object(cli.os.path,"isfile",return_value=False):
+            output=io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(cli.main(),2)
+            self.assertIn("VERIFIED_CA_TRUST_STORE_UNAVAILABLE",output.getvalue())
+
     def test_fail_closed_missing_trading_kill_switch(self):
         with patch.dict(os.environ,{"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://a:b@c/postgres","INTRADAY_PAPER_ORDERS":"1"}):
             with contextlib.redirect_stdout(io.StringIO()):self.assertEqual(cli.main(),2)
