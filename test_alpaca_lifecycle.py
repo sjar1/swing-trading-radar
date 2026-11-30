@@ -1,6 +1,7 @@
 import unittest
+from unittest.mock import patch
 import pandas as pd
-from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run, ford_execution_readiness
+from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run, ford_execution_readiness, ford_broker_reconciliation
 
 
 class LifecycleAuditTests(unittest.TestCase):
@@ -77,6 +78,21 @@ class LifecycleAuditTests(unittest.TestCase):
         p[0]["qty"] = "14"
         sells = [{"symbol": "F", "side": "sell"}]
         self.assertEqual(ford_execution_readiness(p, sells, candidate, "ACTIVE", True)["status"], "sell_order_conflict")
+
+    def test_broker_reconciliation_blocks_incomplete_history(self):
+        ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
+        with patch("alpaca_paper.request", return_value=[{}] * 500):
+            result = ford_broker_reconciliation(ready, {"qty": "14"})
+        self.assertEqual(result["status"], "order_history_incomplete")
+        self.assertFalse(result["execution_enabled"])
+
+    def test_broker_reconciliation_blocks_active_sell(self):
+        ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
+        orders = [{"symbol": "F", "side": "sell", "status": "new"}]
+        with patch("alpaca_paper.request", return_value=orders):
+            result = ford_broker_reconciliation(ready, {"qty": "14"})
+        self.assertEqual(result["status"], "historical_sell_order_conflict")
+        self.assertFalse(result["order_submitted"])
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
