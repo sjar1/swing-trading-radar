@@ -1,38 +1,38 @@
 {
-  "generated_at": "2026-11-30T14:57:56.188483+00:00",
+  "generated_at": "2026-11-30T15:00:10.903093+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "daily",
-  "equity": 7427.72,
+  "equity": 7425.86,
   "cash": 5299.38,
-  "buying_power": 12266.73,
+  "buying_power": 12264.74,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 170.4906,
-      "unrealized_pl": 12.0106
+      "market_value": 170.6586,
+      "unrealized_pl": 12.1786
     },
     {
       "ticker": "GRAB",
       "shares": "258",
       "entry": 3.2,
-      "market_value": 743.04,
-      "unrealized_pl": -82.56
+      "market_value": 740.976,
+      "unrealized_pl": -84.624
     },
     {
       "ticker": "LYFT",
       "shares": "43",
       "entry": 17.89,
-      "market_value": 754.435,
-      "unrealized_pl": -14.835
+      "market_value": 754.865,
+      "unrealized_pl": -14.405
     },
     {
       "ticker": "RIOT",
       "shares": "25",
       "entry": 17.8904,
-      "market_value": 460.375,
-      "unrealized_pl": 13.115
+      "market_value": 460.25,
+      "unrealized_pl": 12.99
     }
   ],
   "orders_submitted_this_run": [],
@@ -81,28 +81,28 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.27,
+      "maximum_risk_dollars": 74.26,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.27,
+      "maximum_risk_dollars": 74.26,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LYFT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.27,
+      "maximum_risk_dollars": 74.26,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.27,
+      "maximum_risk_dollars": 74.26,
       "status": "original_stop_reference_required"
     }
   ],
@@ -119,7 +119,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.94,
-      "maximum_entry_risk_dollars": 74.27,
+      "maximum_entry_risk_dollars": 74.26,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -134,7 +134,7 @@
       "quantity": 258.0,
       "entry_risk_dollars": 159.96,
       "current_price_to_stop_dollars": 74.82,
-      "maximum_entry_risk_dollars": 74.27,
+      "maximum_entry_risk_dollars": 74.26,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -149,7 +149,7 @@
       "quantity": 43.0,
       "entry_risk_dollars": 77.83,
       "current_price_to_stop_dollars": 76.11,
-      "maximum_entry_risk_dollars": 74.27,
+      "maximum_entry_risk_dollars": 74.26,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -164,7 +164,7 @@
       "quantity": 25.0,
       "entry_risk_dollars": 88.01,
       "current_price_to_stop_dollars": 82.0,
-      "maximum_entry_risk_dollars": 74.27,
+      "maximum_entry_risk_dollars": 74.26,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -209,5 +209,21 @@
       "status": "risk_or_market_data_review_required",
       "reason": "exceeds_entry_risk_budget"
     }
-  ]
+  ],
+  "ford_protective_execution_readiness": {
+    "ticker": "F",
+    "mode": "PAPER_PREPARATION_ONLY",
+    "order_submitted": false,
+    "execution_enabled": false,
+    "status": "preliminary_checks_passed",
+    "quantity": 14,
+    "stop_price": 11.62,
+    "remaining_gates": [
+      "full_order_history",
+      "fresh_broker_quote",
+      "broker_position_recheck",
+      "idempotent_client_order_id",
+      "explicit_execution_enablement"
+    ]
+  }
 }
