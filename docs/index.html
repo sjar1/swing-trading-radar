@@ -223,6 +223,8 @@ async function loadAlpaca(){
    'Last paper sync: '+(a.generated_at||'Unknown'),
    positions.length?positions.map(x=>x.ticker+': '+x.shares+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
    'Orders submitted in latest scan: '+orders.length+' (not necessarily filled)',
+   'Protective coverage: '+(a.protective_coverage||[]).map(x=>x.ticker+' '+(x.status==='protected_visible'?'protected':x.status==='blocked_risk_or_data'?'needs risk review':x.status==='eligible_for_broker_reconciliation_and_explicit_approval'?'awaiting approval':'review')).join(' | '),
+   'Bot audit: Swing PAPER | Intraday dry-run (execution unverified); reserved intraday slots: '+(a.strategy_operations_audit?.intraday_reserved_slots??'unknown'),
    'Ford PAPER protective stop: '+(a.ford_protective_order_status?.status||'Not yet monitored')+
    ' | Stop: '+(a.ford_protective_order_status?.stop_price||'—')+
    ' | Filled: '+(a.ford_protective_order_status?.filled_quantity||'0')+
