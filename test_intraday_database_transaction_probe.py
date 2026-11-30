@@ -20,7 +20,7 @@ class Cursor:
         if c.stage==0:
             if len(c.statements)==2:return c.session
             return ("reserved",)
-        return (0,) if c.rollback_called else (1,)
+        return (0,) if c.stage==1 else (1,)
 
 class Connection:
     def __init__(self,stage,session):
