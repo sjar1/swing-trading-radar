@@ -94,6 +94,25 @@ class LifecycleAuditTests(unittest.TestCase):
         self.assertEqual(result["status"], "historical_sell_order_conflict")
         self.assertFalse(result["order_submitted"])
 
+    def test_stale_quote_reports_age_without_enabling_execution(self):
+        from datetime import datetime, timezone
+        ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
+        now = datetime(2026, 11, 30, 15, 0, tzinfo=timezone.utc)
+        def mock_request(method, path):
+            if "/v2/orders?" in path:
+                return []
+            if path == "/v2/positions/F":
+                return {"qty": "14"}
+            raise AssertionError(path)
+        with patch("alpaca_paper.request", side_effect=mock_request), patch(
+            "alpaca_paper.market_data_request",
+            return_value={"quote": {"t": "2026-11-30T14:55:00Z", "bp": 12.2, "ap": 12.3}}
+        ):
+            result = ford_broker_reconciliation(ready, {"qty": "14"}, now=now)
+        self.assertEqual(result["status"], "quote_stale")
+        self.assertEqual(result["quote_age_seconds"], 300.0)
+        self.assertFalse(result["execution_enabled"])
+
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
         findings = position_lifecycle_audit(positions, [])
