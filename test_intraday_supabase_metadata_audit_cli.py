@@ -35,7 +35,7 @@ class SupabaseAuditCliTests(unittest.TestCase):
             self.assertIn("SET SESSION statement_timeout = 8000",conn.cur.sql)
             self.assertIn("SHOW default_transaction_read_only",conn.cur.sql)
             return inv
-        env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://audit.example:secret@db.example.com:5432/postgres",
+        env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres",
              "INTRADAY_PAPER_ORDERS":"0"}
         with patch.dict(os.environ,env),patch.dict(sys.modules,{"psycopg":mock_driver}),patch.object(cli,"inspect",side_effect=audit),patch.object(cli.os.path,"isfile",return_value=True):
             out=io.StringIO()
@@ -50,6 +50,20 @@ class SupabaseAuditCliTests(unittest.TestCase):
     def test_fail_closed_missing_trading_kill_switch(self):
         with patch.dict(os.environ,{"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":"postgresql://a:b@c/postgres","INTRADAY_PAPER_ORDERS":"1"}):
             with contextlib.redirect_stdout(io.StringIO()):self.assertEqual(cli.main(),2)
+    def test_incorrect_pooler_url_structure_blocked_before_connect(self):
+        examples=[
+            ("postgresql://postgres.projectref:secret@aws-0-us-east-1.pooler.supabase.com:5432/postgres","AUDIT_URL_REQUIRES_CUSTOM_ROLE_DOT_PROJECT_REF"),
+            ("postgresql://intraday_audit_reader.projectref:secret@aws-0-us-east-1.pooler.supabase.com:6543/postgres","AUDIT_URL_POOLER_PORT_OR_DATABASE_INCORRECT"),
+            ("postgresql://intraday_audit_reader.projectref:secret@db.projectref.supabase.co:5432/postgres","AUDIT_URL_NOT_SUPABASE_SHARED_POOLER")]
+        for url,expected in examples:
+            with self.subTest(expected=expected):
+                env={"INTRADAY_SUPABASE_AUDIT_DATABASE_URL":url,"INTRADAY_PAPER_ORDERS":"0"}
+                with patch.dict(os.environ,env),patch.object(cli.os.path,"isfile",return_value=True):
+                    output=io.StringIO()
+                    with contextlib.redirect_stdout(output):
+                        self.assertEqual(cli.main(),3)
+                    self.assertIn(expected,output.getvalue())
+                    self.assertNotIn("secret",output.getvalue())
     def test_pooler_error_classification_is_sanitized(self):
         self.assertEqual(cli._safe_connection_failure(RuntimeError("unsupported startup parameter: options")),"POOLER_STARTUP_OPTION_REJECTED")
 if __name__=="__main__":unittest.main()
