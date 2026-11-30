@@ -219,6 +219,36 @@ def protective_order_dry_run(positions, open_orders, recommendations):
     return plans
 
 
+def protective_coverage_report(positions, open_orders, recommendations, equity):
+    """Read-only portfolio coverage and risk eligibility; never authorizes orders."""
+    by_symbol = {r.get("ticker"): r for r in recommendations}
+    result = []
+    for p in positions:
+        symbol = p.get("symbol")
+        related = [o for parent in open_orders for o in [parent, *(parent.get("legs") or [])]
+                   if o.get("symbol") == symbol and o.get("side") == "sell"]
+        protective = [o for o in related if o.get("type") in ("stop", "stop_limit", "trailing_stop")
+                      or o.get("stop_price") is not None]
+        rec = by_symbol.get(symbol, {})
+        row = {"ticker": symbol, "mode": "READ_ONLY", "order_submitted": False,
+               "protective_order_visible": bool(protective),
+               "sell_order_conflict": bool(related),
+               "suggested_stop": rec.get("suggested_stop"),
+               "entry_risk_dollars": rec.get("entry_risk_dollars"),
+               "risk_budget_dollars": round(equity * MAX_TRADE_RISK, 2)}
+        if protective:
+            row["status"] = "protected_visible"
+        elif related:
+            row["status"] = "sell_order_requires_review"
+        elif rec.get("status") == "within_entry_risk_budget":
+            row["status"] = "eligible_for_broker_reconciliation_and_explicit_approval"
+        else:
+            row["status"] = "blocked_risk_or_data"
+            row["reason"] = rec.get("status", "missing_recommendation")
+        result.append(row)
+    return result
+
+
 def ford_execution_readiness(positions, open_orders, dry_run_plans, account_status, market_open):
     """Readiness gate only. No broker writes; no live execution switch."""
     result = {"ticker": "F", "mode": "PAPER_PREPARATION_ONLY",
@@ -475,6 +505,7 @@ def main():
     legacy_stop_plans = [legacy_stop_plan(p, equity) for p in positions]
     atr_stop_recommendations = build_atr_stop_recommendations(positions, equity)
     protective_stop_dry_run = protective_order_dry_run(positions, open_orders, atr_stop_recommendations)
+    coverage = protective_coverage_report(positions, open_orders, atr_stop_recommendations, equity)
     # Reserve two slots for the separate intraday strategy whenever it shares
     # this PAPER account. Existing holdings are never liquidated to make room.
     intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
@@ -573,6 +604,8 @@ def main():
         "orders_submitted_this_run": new_orders,
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
+        "protective_coverage": coverage,
+        "strategy_operations_audit": {"swing_mode": "ALPACA_PAPER_ONLY", "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW", "shared_account_assumption": os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1", "intraday_reserved_slots": intraday_reserved_slots, "intraday_execution_verified": False, "note": "Intraday workflow uses separate credentials and disabled order flag; account identity not verified."},
         "legacy_stop_plans": legacy_stop_plans,
         "atr_stop_recommendations": atr_stop_recommendations,
         "protective_stop_dry_run": protective_stop_dry_run,
