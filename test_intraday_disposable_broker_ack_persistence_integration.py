@@ -66,8 +66,8 @@ class DisposableAckPersistenceIntegration(unittest.TestCase):
                 with setup.cursor() as cur:
                     cur.execute(sql.SQL("CREATE TABLE {}.order_intents (client_order_id TEXT PRIMARY KEY,state TEXT NOT NULL,broker_order_id TEXT,version BIGINT NOT NULL)").format(sql.Identifier(schema)))
                     cur.execute(sql.SQL("INSERT INTO {}.order_intents VALUES (%s,'unknown',NULL,0)").format(sql.Identifier(schema)),(client,))
-                    cur.execute(sql.SQL("""CREATE FUNCTION {}.reject_ack() RETURNS trigger LANGUAGE plpgsql AS $
-                        BEGIN RAISE EXCEPTION 'injected durable write failure'; END $""").format(sql.Identifier(schema)))
+                    cur.execute(sql.SQL("""CREATE FUNCTION {}.reject_ack() RETURNS trigger LANGUAGE plpgsql AS $body$
+                        BEGIN RAISE EXCEPTION 'injected durable write failure'; END $body$""").format(sql.Identifier(schema)))
                     cur.execute(sql.SQL("""CREATE TRIGGER reject_ack BEFORE UPDATE ON {}.order_intents
                         FOR EACH ROW EXECUTE FUNCTION {}.reject_ack()""").format(sql.Identifier(schema),sql.Identifier(schema)))
                 calls=[]
