@@ -1,0 +1,67 @@
+"""Manual, read-only Alpaca PAPER FILL activity probe.
+
+Only aggregate counts are printed. No database or broker writes. Activity
+pagination is bounded and never certifies full account-history completeness.
+"""
+import json
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from intraday_engine import api, PAPER
+from intraday_paper_activity_reader import ActivityHistoryBlocked
+
+def run():
+    if not all(os.getenv(k) for k in ("ALPACA_INTRADAY_API_KEY",
+            "ALPACA_INTRADAY_API_SECRET","ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID")):
+        raise ActivityHistoryBlocked("missing_paper_credentials_or_account_pin")
+    account=api(PAPER,"/v2/account")
+    if not isinstance(account,dict) or account.get("id")!=os.environ["ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"]:
+        raise ActivityHistoryBlocked("account_identity_mismatch")
+    if account.get("status")!="ACTIVE":
+        raise ActivityHistoryBlocked("paper_account_not_active")
+    # Narrow window reduces exposure and avoids implying historical completeness.
+    now=datetime.now(timezone.utc)
+    start=(now-timedelta(days=1)).isoformat()
+    end=now.isoformat()
+    from urllib.parse import urlencode
+    from decimal import Decimal,InvalidOperation
+    seen=set()
+    pages=0
+    count=0
+    token=None
+    while pages<10:
+        query=dict(after=start,until=end,direction="asc",page_size=100)
+        if token is not None:
+            query["page_token"]=token
+        rows=api(PAPER,"/v2/account/activities/FILL?"+urlencode(query))
+        if not isinstance(rows,list) or len(rows)>100:
+            raise ActivityHistoryBlocked("invalid_broker_activity_page")
+        pages+=1
+        for row in rows:
+            if not isinstance(row,dict) or not isinstance(row.get("id"),str) or not row["id"] or row["id"] in seen:
+                raise ActivityHistoryBlocked("duplicate_or_invalid_fill")
+            seen.add(row["id"])
+            if not isinstance(row.get("order_id"),str) or not row["order_id"] or not isinstance(row.get("symbol"),str) or row.get("side") not in ("buy","sell"):
+                raise ActivityHistoryBlocked("invalid_fill_identity")
+            try:
+                qty=Decimal(str(row["qty"]))
+            except (KeyError,TypeError,ValueError,InvalidOperation) as exc:
+                raise ActivityHistoryBlocked("invalid_fill_qty") from exc
+            if not qty.is_finite() or qty<=0:
+                raise ActivityHistoryBlocked("invalid_fill_qty")
+            count+=1
+        if len(rows)<100:
+            return dict(status="READ_ONLY_WINDOW_CHECK_PASSED",fill_count=count,
+                        pages=pages,window_pages_complete=True,
+                        account_history_complete=False,position_attribution_certified=False,
+                        execution_enabled=False,broker_writes=0)
+        token=rows[-1]["id"]
+    raise ActivityHistoryBlocked("activity_page_limit_reached")
+
+if __name__=="__main__":
+    try:
+        print(json.dumps(run(),sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"status":"BLOCKED","reason":type(exc).__name__,
+                          "execution_enabled":False,"broker_writes":0}))
+        sys.exit(3)
