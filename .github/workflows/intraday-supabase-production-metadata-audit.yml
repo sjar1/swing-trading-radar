@@ -28,5 +28,6 @@ jobs:
       - name: Inspect Supabase metadata without writes
         env:
           INTRADAY_SUPABASE_AUDIT_DATABASE_URL: ${{ secrets.INTRADAY_SUPABASE_AUDIT_DATABASE_URL }}
+          INTRADAY_SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
           INTRADAY_PAPER_ORDERS: '0'
         run: python intraday_supabase_metadata_audit_cli.py
