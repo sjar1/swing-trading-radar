@@ -67,7 +67,7 @@ def audit():
                 "position_count": len(positions), "pending_buy_order_count": len(pending_buys),
                 "open_order_count": len(orders), "intraday_tagged_open_orders": len(owned_intraday),
                 "unprotected_symbols": unprotected,
-                "swing_max_positions": 4, "intraday_reserved_slots_configured": 2,
+                "swing_max_positions": 10, "intraday_reserved_slots_configured": 2,
                 "conservative_available_slots": max(0, 4-len(positions)-len(pending_buys)),
                 "risk_budget_per_position": round(equity*0.01, 2),
                 "risk_exposure_verified": False,
