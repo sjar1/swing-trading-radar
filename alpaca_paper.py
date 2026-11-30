@@ -122,6 +122,20 @@ def main():
                   and fresh_signal(s, now.date())]
     candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
     new_orders = []
+    diagnostics = {
+        "market_open": market_open,
+        "signals_seen": len(payload.get("signals", [])),
+        "qualified_momentum_signals": len(candidates),
+        "occupied_position_slots": len(used),
+        "maximum_position_slots": MAX_OPEN_POSITIONS,
+        "execution_reason": (
+            "market_closed" if not market_open else
+            "position_capacity_reached" if len(used) >= MAX_OPEN_POSITIONS else
+            "no_qualified_momentum_signals" if not candidates else
+            "evaluating_candidates"
+        ),
+    }
+    print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
     for signal in candidates:
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
@@ -178,6 +192,7 @@ def main():
             for p in positions_after
         ],
         "orders_submitted_this_run": new_orders,
+        "execution_diagnostics": diagnostics,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
