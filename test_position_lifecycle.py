@@ -36,12 +36,15 @@ class LifecycleClassificationTests(unittest.TestCase):
         s["positions"][0]["market_value"] = 700
         s["entry_metadata_summary"] = {"TEST": {
             "status": "filled", "entry_filled_at": "2026-11-28T15:00:00+00:00",
-            "original_stop": 9, "original_3r_target": 6
+            "original_stop": 9, "original_3r_target": 13
         }}
         row = evaluate(s)["positions"][0]
         self.assertIn("reference_stop_review", row["review_categories"])
-        self.assertIn("profit_target_review", row["review_categories"])
+        self.assertNotIn("profit_target_review", row["review_categories"])
         self.assertIsNotNone(row["holding_age_days"])
+        s["positions"][0]["market_value"] = 1400
+        target_row = evaluate(s)["positions"][0]
+        self.assertIn("profit_target_review", target_row["review_categories"])
 
     def test_legacy_metadata_remains_unknown(self):
         row = evaluate(self.snapshot())["positions"][0]
