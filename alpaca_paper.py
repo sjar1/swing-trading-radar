@@ -96,6 +96,30 @@ def position_lifecycle_audit(positions, open_orders):
     return findings
 
 
+def legacy_stop_plan(position, equity, reference_stop=None):
+    """Plan-only: never invent a stop or place an order for a legacy holding."""
+    symbol = position["symbol"]
+    qty = float(position["qty"])
+    entry = float(position["avg_entry_price"])
+    result = {"ticker": symbol, "action": "review_only", "order_submitted": False,
+              "maximum_risk_dollars": round(equity * MAX_TRADE_RISK, 2)}
+    if not math.isfinite(qty) or qty <= 0 or not math.isfinite(entry) or entry <= 0:
+        return {**result, "status": "invalid_position"}
+    if reference_stop is None:
+        return {**result, "status": "original_stop_reference_required"}
+    try:
+        stop = float(reference_stop)
+    except (ValueError, TypeError):
+        return {**result, "status": "invalid_stop_reference"}
+    if not math.isfinite(stop) or stop <= 0 or stop >= entry:
+        return {**result, "status": "invalid_stop_reference"}
+    entry_risk = qty * (entry - stop)
+    return {**result, "status": ("within_entry_risk_budget" if entry_risk <= equity * MAX_TRADE_RISK
+                                else "exceeds_entry_risk_budget"),
+            "reference_stop": round(stop, 2), "entry_risk_dollars": round(entry_risk, 2),
+            "quantity": qty}
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -132,6 +156,7 @@ def main():
     pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
     used = held | pending
     lifecycle_audit = position_lifecycle_audit(positions, open_orders)
+    legacy_stop_plans = [legacy_stop_plan(p, equity) for p in positions]
     # Reserve two slots for the separate intraday strategy whenever it shares
     # this PAPER account. Existing holdings are never liquidated to make room.
     intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
@@ -226,6 +251,7 @@ def main():
         "orders_submitted_this_run": new_orders,
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
+        "legacy_stop_plans": legacy_stop_plans,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
