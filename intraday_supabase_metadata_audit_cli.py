@@ -20,14 +20,18 @@ def _safe_connection_failure(exc):
         return "AUTHENTICATION_REJECTED"
     if "role" in detail and ("does not exist" in detail or "not permitted" in detail):
         return "ROLE_OR_POOLER_USERNAME_REJECTED"
+    if "unsupported startup parameter" in detail or "unsupported parameter" in detail or "invalid connection option" in detail:
+        return "POOLER_STARTUP_OPTION_REJECTED"
     if "tenant or user not found" in detail:
         return "POOLER_PROJECT_OR_USERNAME_REJECTED"
-    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail:
+    if "certificate verify failed" in detail or "certificate verification failed" in detail or "hostname mismatch" in detail or "certificate verify" in detail:
         return "TLS_CERTIFICATE_VERIFICATION_FAILED"
     if "ssl" in detail or "tls" in detail:
         return "TLS_NEGOTIATION_FAILED"
     if "name or service not known" in detail or "could not translate host name" in detail or "nodename nor servname" in detail:
         return "DNS_RESOLUTION_FAILED"
+    if "server closed the connection unexpectedly" in detail or "consuming input failed" in detail:
+        return "POOLER_CLOSED_CONNECTION"
     if "connection refused" in detail:
         return "CONNECTION_REFUSED"
     if "timed out" in detail or "timeout expired" in detail:
@@ -36,6 +40,8 @@ def _safe_connection_failure(exc):
         return "POSTGRES_ACCESS_RULE_REJECTED"
     if "database" in detail and "does not exist" in detail:
         return "DATABASE_NAME_REJECTED"
+    if "fatal" in detail or "connection failed" in detail or "pooler" in detail:
+        return "POSTGRES_SERVER_REJECTED_CONNECTION"
     return "CONNECTION_FAILED_UNCLASSIFIED"
 
 def main():
@@ -54,10 +60,13 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path,
-                             options="-c default_transaction_read_only=on -c statement_timeout=8000") as conn:
+        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path) as conn:
+            # Session poolers may drop PostgreSQL startup options. Set and
+            # verify read-only mode explicitly before any catalog inspection.
             with conn.cursor() as cur:
-                cur.execute("SELECT current_setting('transaction_read_only')")
+                cur.execute("SET SESSION default_transaction_read_only = on")
+                cur.execute("SET SESSION statement_timeout = 8000")
+                cur.execute("SHOW default_transaction_read_only")
                 if cur.fetchone()[0]!="on":
                     raise ValueError("read_only_not_enforced")
             result=inspect(conn=conn)
