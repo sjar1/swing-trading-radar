@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run
+from alpaca_paper import position_lifecycle_audit, legacy_stop_plan, atr_stop_recommendation, protective_order_dry_run, ford_execution_readiness
 
 
 class LifecycleAuditTests(unittest.TestCase):
@@ -59,6 +59,24 @@ class LifecycleAuditTests(unittest.TestCase):
         result = protective_order_dry_run(positions, [], rec)[0]
         self.assertEqual(result["status"], "risk_or_market_data_review_required")
         self.assertNotIn("proposed_order", result)
+
+    def test_ford_readiness_never_enables_execution(self):
+        p = [{"symbol": "F", "qty": "14"}]
+        candidate = [{"ticker": "F", "status": "candidate_requires_manual_approval",
+                      "proposed_order": {"qty": "14", "stop_price": "11.62"}}]
+        result = ford_execution_readiness(p, [], candidate, "ACTIVE", True)
+        self.assertEqual(result["status"], "preliminary_checks_passed")
+        self.assertFalse(result["execution_enabled"])
+        self.assertFalse(result["order_submitted"])
+
+    def test_ford_readiness_blocks_changed_quantity_and_sell_orders(self):
+        p = [{"symbol": "F", "qty": "13"}]
+        candidate = [{"ticker": "F", "status": "candidate_requires_manual_approval",
+                      "proposed_order": {"qty": "14", "stop_price": "11.62"}}]
+        self.assertEqual(ford_execution_readiness(p, [], candidate, "ACTIVE", True)["status"], "quantity_or_stop_invalid")
+        p[0]["qty"] = "14"
+        sells = [{"symbol": "F", "side": "sell"}]
+        self.assertEqual(ford_execution_readiness(p, sells, candidate, "ACTIVE", True)["status"], "sell_order_conflict")
 
     def test_missing_protection_is_review_only(self):
         positions = [{"symbol": "F"}]
