@@ -38,13 +38,9 @@ class DurablePilotAdapter:
         return row
 
     def mark_unknown(self,client):
-        # Only an already-reserved intent can transition. Transactional
-        # row locking in transition prevents concurrent double-submission.
-        if self.read_intent(client)!=("reserved",None):
-            raise DurableAdapterBlocked("intent_not_fresh")
-        with self.connect() as conn:
-            result=transition(conn,client,"unknown")
-        return result["state"]=="unknown"
+        # A BLOCKED session is never permission to prepare a broker POST.
+        # No caller may use this adapter to change production intent state.
+        raise DurableAdapterBlocked("production_submission_transition_disabled")
 
     def record_ack(self,client,ack):
         if not isinstance(ack,dict) or ack.get("client_order_id")!=client:
