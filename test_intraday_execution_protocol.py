@@ -35,6 +35,27 @@ class ProtocolTests(unittest.TestCase):
     def test_unknown_submission_blocks_flatten(self):
         s=PilotState("intraday-1");s.submit_attempt();s.timeout()
         with self.assertRaises(SafetyStop):s.flatten_plan([],True,True)
+    def test_multiple_fills_require_confirmed_flatten(self):
+        s=PilotState("intraday-1")
+        s.submit_attempt();s.acknowledge("broker-1","intraday-1")
+        s.fill(2);s.fill(3)
+        self.assertEqual(s.position_qty,5)
+        plan=s.flatten_plan(["exit-1"],True,True)
+        self.assertEqual(plan["close_after_cancel_ack"],5)
+        with self.assertRaises(SafetyStop):s.close_plan([],True)
+        s.cancel_ack([])
+        self.assertEqual(s.close_plan([],True)["close_qty"],5)
+        with self.assertRaises(SafetyStop):s.close_ack([{"qty":"1"}],[])
+        self.assertTrue(s.close_ack([],[])["flat"])
+        self.assertEqual(s.position_qty,0)
+    def test_no_close_without_attribution(self):
+        s=PilotState("intraday-1")
+        s.submit_attempt();s.acknowledge("broker-1","intraday-1");s.fill(1)
+        with self.assertRaises(SafetyStop):s.close_plan([],False)
+    def test_duplicate_ack_after_fill_rejected(self):
+        s=PilotState("intraday-1")
+        s.submit_attempt();s.acknowledge("broker-1","intraday-1");s.fill(1)
+        with self.assertRaises(SafetyStop):s.acknowledge("broker-1","intraday-1")
     def test_no_broker_writes(self):
         s=PilotState("intraday-1")
         self.assertEqual(s.submit_attempt()["broker_writes"],0)
