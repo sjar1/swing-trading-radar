@@ -71,6 +71,18 @@ def main():
         parsed=urlsplit(url)
         if parsed.scheme not in ("postgresql","postgres") or not parsed.hostname or not parsed.username:
             raise ValueError("invalid_connection_configuration")
+        # Validate the intended session pooler and dedicated audit role locally.
+        # Never display host, username, project reference or password.
+        if not parsed.hostname.endswith(".pooler.supabase.com"):
+            raise ValueError("AUDIT_URL_NOT_SUPABASE_SHARED_POOLER")
+        if parsed.port != 5432 or parsed.path != "/postgres":
+            raise ValueError("AUDIT_URL_POOLER_PORT_OR_DATABASE_INCORRECT")
+        if not parsed.username.startswith("intraday_audit_reader.") or len(parsed.username.split(".")) != 2 or not parsed.username.split(".")[1]:
+            raise ValueError("AUDIT_URL_REQUIRES_CUSTOM_ROLE_DOT_PROJECT_REF")
+        if not parsed.password:
+            raise ValueError("AUDIT_URL_PASSWORD_MISSING")
+        if parsed.query:
+            raise ValueError("AUDIT_URL_UNEXPECTED_QUERY_PARAMETERS")
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
@@ -102,7 +114,7 @@ def main():
         print(json.dumps(summary,sort_keys=True))
         return 3 if writable or not result["required_columns_present"] else 0
     except Exception as exc:
-        reason=_safe_connection_failure(exc) if type(exc).__name__=="OperationalError" else type(exc).__name__
+        reason=_safe_connection_failure(exc) if type(exc).__name__=="OperationalError" else (str(exc) if isinstance(exc,ValueError) and str(exc).startswith("AUDIT_URL_") else type(exc).__name__)
         print(json.dumps({"status":"BLOCKED","reason":reason,
                           "production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
         return 3
