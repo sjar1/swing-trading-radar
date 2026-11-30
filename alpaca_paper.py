@@ -548,7 +548,7 @@ def main():
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
     candidates = [s for s in payload.get("signals", []) if market_open
-                  if s.get("qualified") is True and s.get("strategy") == "momentum"
+                  if s.get("qualified") is True and s.get("strategy") in ("momentum", "momentum_pullback")
                   and fresh_signal(s, now.date())]
     candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
     new_orders = []
@@ -557,6 +557,8 @@ def main():
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
         "momentum_rejection_counts": payload.get("momentum_rejection_counts", {}),
+        "pullback_rejection_counts": payload.get("pullback_rejection_counts", {}),
+        "qualified_strategy_counts": payload.get("qualified_strategy_counts", {}),
         "occupied_position_slots": len(used),
         "maximum_position_slots": MAX_OPEN_POSITIONS,
         "swing_position_capacity": effective_max_positions,
