@@ -88,6 +88,7 @@ def main():
                 session = cur.fetchone()
                 cur.execute("SELECT client_order_id,state FROM intraday_paper.order_intents WHERE session_date=%s", (day,))
                 intents = cur.fetchall()
+        # Alpaca's session window begins at midnight in New York, not UTC.
         start = now.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(__import__("datetime").timezone.utc).isoformat()
         orders = api(PAPER, "/v2/orders?status=all&limit=500&nested=false&after="+quote(start))
         positions = api(PAPER, "/v2/positions")
