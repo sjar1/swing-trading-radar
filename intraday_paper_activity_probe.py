@@ -61,7 +61,24 @@ def run():
 if __name__=="__main__":
     try:
         print(json.dumps(run(),sort_keys=True))
+    except ActivityHistoryBlocked as exc:
+        # Errors here contain only fixed, developer-authored reason codes.
+        reason=str(exc)
+        allowed={
+            "missing_paper_credentials_or_account_pin",
+            "account_identity_mismatch","paper_account_not_active",
+            "invalid_broker_activity_page","duplicate_or_invalid_fill",
+            "invalid_fill_identity","invalid_fill_qty",
+            "activity_page_limit_reached",
+        }
+        print(json.dumps({"status":"BLOCKED",
+                          "reason":reason if reason in allowed else "unclassified_validation_failure",
+                          "execution_enabled":False,"broker_writes":0}))
+        sys.exit(3)
     except Exception as exc:
-        print(json.dumps({"status":"BLOCKED","reason":type(exc).__name__,
+        # Never echo exceptions from network/HTTP clients: they can contain URLs
+        # or other response data. Only disclose the exception class.
+        print(json.dumps({"status":"BLOCKED","reason":"broker_request_or_unexpected_error",
+                          "error_type":type(exc).__name__,
                           "execution_enabled":False,"broker_writes":0}))
         sys.exit(3)
