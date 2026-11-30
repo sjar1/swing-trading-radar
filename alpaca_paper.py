@@ -112,7 +112,12 @@ def main():
     existing_risk = 0.0
     # Conservatively reserve full 1% risk budget for each existing holding/order.
     existing_risk = len(used) * MAX_TRADE_RISK * equity
-    candidates = [s for s in payload.get("signals", [])
+    # Daily scheduled scans may occur after the closing bell. Never queue stale
+    # day orders outside regular market hours; still publish the account snapshot.
+    market_open = bool(request("GET", "/v2/clock").get("is_open"))
+    if not market_open:
+        print("Market closed: account snapshot only; no new PAPER orders")
+    candidates = [s for s in payload.get("signals", []) if market_open
                   if s.get("qualified") is True and s.get("strategy") == "momentum"
                   and fresh_signal(s, now.date())]
     candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
