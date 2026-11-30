@@ -55,18 +55,24 @@ class AckConstraintsRolesRecovery(unittest.TestCase):
                     cur.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(sql.Identifier(schema),sql.Identifier(role)))
                     cur.execute(sql.SQL("GRANT SELECT ON {}.sessions, {}.order_intents TO {}").format(sql.Identifier(schema),sql.Identifier(schema),sql.Identifier(role)))
                 # SET ROLE emulates a restricted connection with SELECT but no UPDATE.
+                # PostgreSQL SELECT FOR UPDATE needs UPDATE privilege too, so
+                # permission failure occurs BEFORE any injected broker GET.
                 with psycopg.connect(url) as restricted:
                     with restricted.cursor() as cur:
                         cur.execute(sql.SQL("SET ROLE {}").format(sql.Identifier(role)))
+                        cur.execute(sql.SQL("SELECT state FROM {}.order_intents WHERE client_order_id=%s").format(sql.Identifier(schema)),(client,))
+                        self.assertEqual(cur.fetchone(),("unknown",))
                     with self.assertRaises(RehearsalBlocked):run(restricted)
-                self.assertEqual(len(calls),1)  # SELECT allowed; UPDATE denied
-                # A connection closing before outer COMMIT must roll back the ACK.
+                self.assertEqual(len(calls),0)
+                # Begin an OUTER transaction explicitly, so persist uses a
+                # nested savepoint. Closing the connection without COMMIT
+                # must discard the order ACK despite the savepoint release.
                 interrupted=psycopg.connect(url)
                 try:
+                    with interrupted.cursor() as cur:
+                        cur.execute("BEGIN")
                     result=run(interrupted)
                     self.assertEqual(result["version"],1)
-                    # persist used a nested transaction/savepoint. Outer transaction
-                    # remains uncommitted and connection loss rolls it back.
                 finally:
                     interrupted.close()
                 with psycopg.connect(url) as observer:
@@ -81,7 +87,7 @@ class AckConstraintsRolesRecovery(unittest.TestCase):
                         self.assertEqual(cur.fetchone(),("filled","broker-crash",1))
                 with psycopg.connect(url) as replay:
                     with self.assertRaises(RehearsalBlocked):run(replay)
-                self.assertEqual(len(calls),3)
+                self.assertEqual(len(calls),2)
             finally:
                 with setup.cursor() as cur:
                     cur.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
