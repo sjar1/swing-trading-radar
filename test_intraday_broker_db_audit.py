@@ -8,7 +8,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result["problems"],[])
         self.assertTrue(result["durable_session_blocked"])
     def test_unblocked_session_is_not_read_only_ready(self):
-        self.assertIn("durable_session_unexpectedly_unblocked",compare((False,),[],[],[])["problems"])
+        self.assertIn("durable_session_unexpectedly_unblocked",compare((True,),[],[],[])["problems"])
     def test_clean_still_no_execution(self):
         r=compare((False,),[],[],[])
         self.assertFalse(r["execution_enabled"])
