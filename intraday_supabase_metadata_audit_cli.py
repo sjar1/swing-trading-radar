@@ -95,7 +95,12 @@ def main():
                 if not ca_pem.endswith("\n"):
                     cert.write("\n")
             os.chmod(ca_path,0o600)
-            with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=ca_path) as conn:
+            # Prefer the runner's maintained public CA bundle. A stale project
+            # certificate secret can otherwise reject a correctly chained
+            # pooler certificate. Both paths require hostname verification.
+            system_ca = "/etc/ssl/certs/ca-certificates.crt"
+            trust_path = system_ca if os.path.isfile(system_ca) else ca_path
+            with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",sslrootcert=trust_path) as conn:
                 # Session poolers may drop PostgreSQL startup options. Set and
                 # verify read-only mode explicitly before any catalog inspection.
                 with conn.cursor() as cur:
