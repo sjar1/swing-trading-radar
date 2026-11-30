@@ -1,5 +1,6 @@
 import unittest
 import pandas as pd
+from unittest.mock import patch
 from trading_radar import position, indicators, evaluate
 
 class RadarTests(unittest.TestCase):
@@ -45,5 +46,37 @@ class RadarTests(unittest.TestCase):
         result=evaluate("TEST",df)
         self.assertFalse(result["momentum_checks"]["relative_volume"])
         self.assertFalse(result["qualified"])
+
+    def test_pullback_qualifies_with_recovery_and_3r(self):
+        idx=pd.date_range("2025-01-01",periods=70,freq="B")
+        df=pd.DataFrame({"Open":11.8,"High":12.1,"Low":11.6,"Close":12.0,
+            "Volume":1000000,"ema20":11.5,"ema50":10.5,"rvol":1.3,
+            "rsi":57.0,"macdh":0.1,"atr":0.4,"high10":12.5,
+            "high20":13.0},index=idx)
+        df.loc[idx[-2],"High"]=11.9
+        df.loc[idx[-2],"ema20"]=11.45
+        df.loc[idx[-3],"Low"]=11.48
+        with patch("trading_radar.indicators",return_value=df):
+            signal=evaluate("TEST",df)
+        self.assertEqual(signal["strategy"],"momentum_pullback")
+        self.assertTrue(signal["qualified"])
+        self.assertEqual(signal["pullback_rejection_reasons"],[])
+        self.assertLess(signal["stop_reference"],signal["price"])
+        plan=position(signal["price"],signal["stop_reference"],5000)
+        self.assertEqual(plan["target_3r"],round(signal["price"]+3*(signal["price"]-signal["stop_reference"]),2))
+
+    def test_pullback_rejects_missing_recovery(self):
+        idx=pd.date_range("2025-01-01",periods=70,freq="B")
+        df=pd.DataFrame({"Open":11.8,"High":12.1,"Low":11.6,"Close":12.0,
+            "Volume":1000000,"ema20":11.5,"ema50":10.5,"rvol":1.3,
+            "rsi":57.0,"macdh":0.1,"atr":0.4,"high10":12.5,
+            "high20":13.0},index=idx)
+        df.loc[idx[-2],"High"]=12.2
+        df.loc[idx[-2],"ema20"]=11.45
+        df.loc[idx[-3],"Low"]=11.48
+        with patch("trading_radar.indicators",return_value=df):
+            signal=evaluate("TEST",df)
+        self.assertFalse(signal["qualified"])
+        self.assertIn("recovery",signal["pullback_rejection_reasons"])
 
 if __name__=="__main__":unittest.main()
