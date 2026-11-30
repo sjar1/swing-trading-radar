@@ -488,6 +488,54 @@ def quote_path(value):
     return quote(value, safe="")
 
 
+def reconcile_entry_metadata(positions, submitted_orders):
+    """Read-only metadata ledger; never assume a submitted order was filled."""
+    path = DATA / "entry_metadata.json"
+    try:
+        existing = json.loads(path.read_text())
+        records = existing.get("entries", {}) if isinstance(existing, dict) else {}
+        if not isinstance(records, dict):
+            records = {}
+    except (OSError, ValueError, TypeError):
+        records = {}
+    for item in submitted_orders:
+        ticker = item["ticker"]
+        records[ticker] = {
+            "ticker": ticker, "client_order_id": item["client_order_id"],
+            "broker_order_id": item.get("id"),
+            "planned_limit": item["limit"], "original_stop": item["stop"],
+            "original_3r_target": item["target"], "planned_shares": item["qty"],
+            "submitted_at": item["submitted_at"], "entry_filled_at": None,
+            "entry_price_verified": None, "status": "submitted_unverified"
+        }
+    held = {p["symbol"]: p for p in positions}
+    for ticker, item in records.items():
+        client_id = item.get("client_order_id")
+        if not client_id:
+            continue
+        try:
+            order = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote_path(client_id))
+            if not isinstance(order, dict) or order.get("symbol") != ticker or order.get("side") != "buy":
+                item["status"] = "broker_identity_mismatch"
+                continue
+            item["status"] = str(order.get("status") or "unknown")
+            if item["status"] == "filled" and order.get("filled_at") and ticker in held:
+                item["entry_filled_at"] = order["filled_at"]
+                try:
+                    item["entry_price_verified"] = float(order["filled_avg_price"])
+                except (ValueError, TypeError, KeyError):
+                    item["entry_price_verified"] = None
+            elif item["status"] != "filled":
+                item["entry_filled_at"] = None
+                item["entry_price_verified"] = None
+        except (RuntimeError, URLError, ValueError, TypeError):
+            item["status"] = "broker_lookup_unavailable"
+    DATA.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"generated_at": datetime.now(timezone.utc).isoformat(),
+                                "mode": "PAPER_READ_ONLY_METADATA", "entries": records}, indent=2) + "\n")
+    return records
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -604,7 +652,7 @@ def main():
             if "HTTP 404" not in str(error):
                 raise
         submitted = request("POST", "/v2/orders", order)
-        new_orders.append({"ticker": ticker, "id": submitted.get("id"), "qty": plan["qty"],
+        new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
                            "limit": plan["limit"], "stop": plan["stop"], "target": plan["target"]})
         used.add(ticker)
         buying_power -= plan["qty"] * plan["limit"]
@@ -614,6 +662,7 @@ def main():
     # Read-only account snapshot for the public dashboard. Avoid credentials and personal identifiers.
     account_after = request("GET", "/v2/account")
     positions_after = request("GET", "/v2/positions")
+    entry_metadata = reconcile_entry_metadata(positions_after, new_orders)
     snapshot = {
         "generated_at": now.isoformat(),
         "mode": "ALPACA_PAPER_ONLY",
@@ -629,6 +678,7 @@ def main():
             for p in positions_after
         ],
         "orders_submitted_this_run": new_orders,
+        "entry_metadata_summary": {ticker: {"status": item.get("status"), "original_stop": item.get("original_stop"), "original_3r_target": item.get("original_3r_target"), "entry_filled_at": item.get("entry_filled_at")} for ticker, item in entry_metadata.items()},
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
         "protective_coverage": coverage,
