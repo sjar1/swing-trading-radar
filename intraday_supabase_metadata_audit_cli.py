@@ -19,7 +19,7 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        with psycopg.connect(url,connect_timeout=8,sslmode="verify-full",
+        with psycopg.connect(url,autocommit=True,connect_timeout=8,sslmode="verify-full",
                              options="-c default_transaction_read_only=on -c statement_timeout=8000") as conn:
             with conn.cursor() as cur:
                 cur.execute("SELECT current_setting('transaction_read_only')")
