@@ -4,7 +4,7 @@ on:
   schedule:
     # Scan throughout the US trading session; Alpaca order checks remain PAPER-only.
     # UTC window covers both EST and EDT; broker clock should gate execution.
-    - cron: '*/30 14-20 * * 1-5'
+    - cron: '*/30 13-20 * * 1-5'
     - cron: '30 22 * * 1-5'
 permissions:
   contents: write
