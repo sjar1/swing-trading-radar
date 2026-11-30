@@ -8,7 +8,8 @@ class Cursor:
     def __exit__(self,*a):return False
     def execute(self,query,params):
         self.db.calls.append((str(query),params))
-        # psycopg.sql.Composed stringifies as an object repr, not SQL text.\n        if query.as_string().lstrip().startswith("UPDATE "):
+        # psycopg.sql.Composed stringifies as an object repr, not SQL text.
+        if query.as_string().lstrip().startswith("UPDATE "):
             self.db.state,self.db.version=params[0],params[1]
     def fetchone(self):return (self.db.state,self.db.version)
 
