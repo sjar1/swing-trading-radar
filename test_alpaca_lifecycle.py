@@ -88,7 +88,7 @@ class LifecycleAuditTests(unittest.TestCase):
 
     def test_broker_reconciliation_blocks_active_sell(self):
         ready = {"status": "preliminary_checks_passed", "stop_price": 11.62}
-        orders = [{"symbol": "F", "side": "sell", "status": "new"}]
+        orders = [{"id": "existing-sell-1", "created_at": "2026-11-30T10:00:00Z", "symbol": "F", "side": "sell", "status": "new"}]
         with patch("alpaca_paper.request", return_value=orders):
             result = ford_broker_reconciliation(ready, {"qty": "14"})
         self.assertEqual(result["status"], "historical_sell_order_conflict")
