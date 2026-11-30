@@ -10,6 +10,10 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(x["target_3r"],13)
     def test_invalid_stop(self):
         self.assertEqual(position(10,10)["shares"],0)
+    def test_three_to_one_target(self):
+        p=position(20,19,5000)
+        self.assertEqual(p["target_3r"],23)
+        self.assertLessEqual(p["risk"],50)
     def test_indicators(self):
         idx=pd.date_range("2025-01-01",periods=90,freq="B")
         close=pd.Series([10+i*.05 for i in range(90)],index=idx)
