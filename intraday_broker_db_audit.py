@@ -54,6 +54,15 @@ def compare(session, intents, broker_orders, positions, history_complete=True):
             "position_count": len(positions),
             "execution_enabled": False}
 
+def audit_exit_code(result):
+    """Treat incomplete, blocked, or unverified reconciliation as a failed audit."""
+    if not isinstance(result, dict):
+        return 3
+    if result.get("safe_to_trade") is not True or result.get("problems"):
+        return 3
+    return 0
+
+
 def main():
     if not os.getenv("INTRADAY_DATABASE_URL"):
         print("BLOCKED: database secret missing")
@@ -82,10 +91,9 @@ def main():
         complete = isinstance(orders, list) and len(orders) < 500
         result = compare(session, intents, orders, positions, history_complete=complete)
         print(json.dumps({"date": day, **result}, sort_keys=True))
-        # This is an observational audit; missing session is expected before bootstrap.
-        # Fail the job for unreadable snapshots or incomplete history.
-        return 3 if any(p in result["problems"] for p in
-               ("invalid_snapshot","broker_history_incomplete","invalid_intent","invalid_broker_order")) else 0
+        # A successful GitHub job must mean the durable broker/database state
+        # actually reconciled. Never report green for a blocked/missing session.
+        return audit_exit_code(result)
     except Exception as exc:
         print(f"BLOCKED: reconciliation audit failed ({type(exc).__name__})")
         return 3
