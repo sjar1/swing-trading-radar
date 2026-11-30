@@ -219,6 +219,28 @@ def protective_order_dry_run(positions, open_orders, recommendations):
     return plans
 
 
+def intraday_slot_reservation(audit_path=None, now=None):
+    """Release reservation only on a recent independent PAPER account identity audit."""
+    path = audit_path or DATA / "account_risk_audit.json"
+    now = now or datetime.now(timezone.utc)
+    base = {"reserved_slots": 2, "account_separation_verified": False,
+            "reason": "account_separation_unverified"}
+    try:
+        report = json.loads(Path(path).read_text())
+        timestamp = datetime.fromisoformat(report["generated_at"].replace("Z", "+00:00"))
+        age = (now - timestamp).total_seconds()
+        if timestamp.tzinfo is None or age < 0 or age > 36 * 3600:
+            return {**base, "reason": "account_audit_stale"}
+        if report.get("mode") != "PAPER_READ_ONLY" or report.get("status") != "verified_read_only":
+            return {**base, "reason": "account_audit_not_verified"}
+        if report.get("account_relationship") != "separate":
+            return {**base, "reason": "accounts_shared_or_unverified"}
+        return {"reserved_slots": 0, "account_separation_verified": True,
+                "reason": "fresh_separate_paper_accounts_verified"}
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        return {**base, "reason": "account_audit_unavailable"}
+
+
 def protective_coverage_report(positions, open_orders, recommendations, equity):
     """Read-only portfolio coverage and risk eligibility; never authorizes orders."""
     by_symbol = {r.get("ticker"): r for r in recommendations}
@@ -506,9 +528,10 @@ def main():
     atr_stop_recommendations = build_atr_stop_recommendations(positions, equity)
     protective_stop_dry_run = protective_order_dry_run(positions, open_orders, atr_stop_recommendations)
     coverage = protective_coverage_report(positions, open_orders, atr_stop_recommendations, equity)
-    # Reserve two slots for the separate intraday strategy whenever it shares
-    # this PAPER account. Existing holdings are never liquidated to make room.
-    intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0
+    # Release the legacy reservation only with a fresh independent broker
+    # identity audit. Fail closed to two reserved slots if evidence expires.
+    slot_audit = intraday_slot_reservation(now=now)
+    intraday_reserved_slots = slot_audit["reserved_slots"]
     effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
     existing_risk = 0.0
     # Conservatively reserve full 1% risk budget for each existing holding/order.
@@ -537,6 +560,7 @@ def main():
         "maximum_position_slots": MAX_OPEN_POSITIONS,
         "swing_position_capacity": effective_max_positions,
         "intraday_reserved_slots": intraday_reserved_slots,
+        "account_separation_audit": slot_audit,
         "execution_reason": (
             "market_closed" if not market_open else
             "position_capacity_reached" if len(used) >= effective_max_positions else
@@ -605,7 +629,7 @@ def main():
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
         "protective_coverage": coverage,
-        "strategy_operations_audit": {"swing_mode": "ALPACA_PAPER_ONLY", "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW", "shared_account_assumption": os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1", "intraday_reserved_slots": intraday_reserved_slots, "intraday_execution_verified": False, "note": "Intraday workflow uses separate credentials and disabled order flag; account identity not verified."},
+        "strategy_operations_audit": {"swing_mode": "ALPACA_PAPER_ONLY", "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW", "account_separation_verified": slot_audit["account_separation_verified"], "reservation_reason": slot_audit["reason"], "intraday_reserved_slots": intraday_reserved_slots, "intraday_execution_verified": False, "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."},
         "legacy_stop_plans": legacy_stop_plans,
         "atr_stop_recommendations": atr_stop_recommendations,
         "protective_stop_dry_run": protective_stop_dry_run,
