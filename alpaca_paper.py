@@ -365,6 +365,48 @@ def ford_broker_reconciliation(readiness, expected_position, now=None):
                 "failed_stage": stage, "failure_type": type(error).__name__}
 
 
+def submit_authorized_ford_paper_stop(readiness, reconciliation):
+    """One explicitly authorized PAPER stop; revalidate immediately before POST."""
+    base = {"ticker": "F", "execution_enabled": True, "order_submitted": False}
+    if os.getenv("FORD_PAPER_STOP_AUTHORIZED") != "YES_14_SHARES_AT_11_62":
+        return {**base, "execution_enabled": False, "status": "authorization_not_enabled"}
+    if BASE != "https://paper-api.alpaca.markets":
+        return {**base, "status": "non_paper_endpoint_blocked"}
+    if readiness.get("status") != "preliminary_checks_passed" or reconciliation.get("status") != "broker_checks_passed_read_only":
+        return {**base, "status": "reconciliation_not_passed"}
+    if readiness.get("quantity") != 14 or float(readiness.get("stop_price", 0)) != 11.62:
+        return {**base, "status": "authorization_terms_mismatch"}
+    # Never trust an earlier quote, position or order-history snapshot.
+    try:
+        clock = request("GET", "/v2/clock")
+        account = request("GET", "/v2/account")
+        if not clock.get("is_open") or account.get("status") != "ACTIVE" or account.get("trading_blocked") or account.get("account_blocked"):
+            return {**base, "status": "account_or_market_not_ready"}
+        fresh = ford_broker_reconciliation(readiness, {"qty": "14"})
+        if fresh.get("status") != "broker_checks_passed_read_only" or fresh.get("verified_quantity") != 14:
+            return {**base, "status": "final_reconciliation_failed", "final_check": fresh.get("status")}
+        client_id = fresh["proposed_client_order_id"]
+        # Recheck open orders at the last possible moment.
+        open_orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+        if not isinstance(open_orders, list) or len(open_orders) >= 500:
+            return {**base, "status": "open_orders_incomplete"}
+        for parent in open_orders:
+            for order in [parent, *(parent.get("legs") or [])]:
+                if order.get("symbol") == "F" and order.get("side") == "sell":
+                    return {**base, "status": "existing_sell_order_conflict"}
+        payload = {"symbol": "F", "qty": "14", "side": "sell", "type": "stop",
+                   "time_in_force": "gtc", "stop_price": "11.62",
+                   "client_order_id": client_id}
+        submitted = request("POST", "/v2/orders", payload)
+        return {**base, "status": "submitted_to_alpaca_paper",
+                "order_submitted": True, "order_id": submitted.get("id"),
+                "client_order_id": client_id, "quantity": 14, "stop_price": 11.62}
+    except (RuntimeError, URLError, ValueError, KeyError, TypeError) as error:
+        # Network errors after POST are ambiguous: do not retry automatically.
+        return {**base, "status": "submission_or_verification_uncertain",
+                "failure_type": type(error).__name__, "manual_reconciliation_required": True}
+
+
 def quote_path(value):
     return quote(value, safe="")
 
@@ -423,6 +465,7 @@ def main():
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
     ford_readiness = ford_execution_readiness(positions, open_orders, protective_stop_dry_run, account.get("status"), market_open)
     ford_broker_checks = ford_broker_reconciliation(ford_readiness, next((p for p in positions if p.get("symbol") == "F"), {})) if ford_readiness.get("status") == "preliminary_checks_passed" else {"ticker": "F", "status": "preliminary_checks_not_passed", "execution_enabled": False, "order_submitted": False}
+    ford_stop_submission = submit_authorized_ford_paper_stop(ford_readiness, ford_broker_checks) if not intraday else {"ticker": "F", "status": "intraday_execution_excluded", "order_submitted": False}
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
     candidates = [s for s in payload.get("signals", []) if market_open
@@ -509,6 +552,7 @@ def main():
         "protective_stop_dry_run": protective_stop_dry_run,
         "ford_protective_execution_readiness": ford_readiness,
         "ford_broker_reconciliation": ford_broker_checks,
+        "ford_protective_stop_submission": ford_stop_submission,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
