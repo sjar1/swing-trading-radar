@@ -23,7 +23,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - name: Validate Python syntax before trading steps
-        run: python -m py_compile alpaca_paper.py account_risk_audit.py trading_radar.py paper_trade.py test_alpaca_lifecycle.py
+        run: python -m py_compile alpaca_paper.py account_risk_audit.py trading_radar.py paper_trade.py test_alpaca_lifecycle.py risk_alerts.py
       - run: python -m unittest -v test_trading_radar.py test_alpaca_lifecycle.py
       - name: Refresh stock universe from liquidity, volatility and momentum
         continue-on-error: true # preserve daily scan and paper account on data-provider outages
@@ -44,6 +44,9 @@ jobs:
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           FORD_PAPER_STOP_AUTHORIZED: YES_14_SHARES_AT_11_62
         run: python alpaca_paper.py
+      - name: Generate read-only risk alerts from broker snapshot
+        if: always()
+        run: python risk_alerts.py
       - name: Preserve historical data
         if: always()
         run: |
@@ -53,6 +56,7 @@ jobs:
           if [ -f docs/data/universe.json ]; then git add docs/data/universe.json; fi
           if [ -f docs/data/alpaca_paper.json ]; then git add docs/data/alpaca_paper.json; fi
           if [ -f docs/data/account_risk_audit.json ]; then git add docs/data/account_risk_audit.json; fi
+          if [ -f docs/data/risk_alerts.json ]; then git add docs/data/risk_alerts.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update trading radar snapshots"
             git pull --rebase origin main
