@@ -253,6 +253,65 @@ def ford_execution_readiness(positions, open_orders, dry_run_plans, account_stat
                                 "explicit_execution_enablement"]}
 
 
+def ford_broker_reconciliation(readiness, expected_position, now=None):
+    """Read-only broker checks. Fail closed on incomplete history or stale quotes."""
+    from datetime import timedelta
+    now = now or datetime.now(timezone.utc)
+    base = {"ticker": "F", "mode": "PAPER_PREPARATION_ONLY",
+            "execution_enabled": False, "order_submitted": False}
+    if readiness.get("status") != "preliminary_checks_passed":
+        return {**base, "status": "preliminary_checks_not_passed"}
+    try:
+        # Alpaca order-history endpoint uses pagination via after/before;
+        # explicitly reject a full page rather than assuming completeness.
+        history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+        if not isinstance(history, list) or len(history) >= 500:
+            return {**base, "status": "order_history_incomplete"}
+        for parent in history:
+            for order in [parent, *(parent.get("legs") or [])]:
+                if order.get("symbol") != "F" or order.get("side") != "sell":
+                    continue
+                if order.get("status") in ("new", "accepted", "pending_new", "partially_filled",
+                                           "held", "stopped", "suspended", "accepted_for_bidding",
+                                           "pending_replace", "pending_cancel", "calculated"):
+                    return {**base, "status": "historical_sell_order_conflict"}
+        current = request("GET", "/v2/positions/F")
+        original_qty = float(expected_position["qty"])
+        current_qty = float(current["qty"])
+        if not math.isfinite(current_qty) or current_qty <= 0 or current_qty != original_qty:
+            return {**base, "status": "broker_position_changed"}
+        quote = request("GET", "/v2/stocks/F/quotes/latest?feed=iex")
+        item = quote.get("quote") or {}
+        timestamp = datetime.fromisoformat(item["t"].replace("Z", "+00:00"))
+        bid = float(item["bp"])
+        ask = float(item["ap"])
+        stop = float(readiness["stop_price"])
+        if timestamp.tzinfo is None or not 0 <= (now - timestamp).total_seconds() <= 120:
+            return {**base, "status": "quote_stale"}
+        if not all(map(math.isfinite, (bid, ask, stop))) or not 0 < bid <= ask or not 0 < stop < bid:
+            return {**base, "status": "quote_or_stop_invalid"}
+        client_id = "radar-protect-f-" + now.strftime("%Y%m%d")
+        try:
+            existing = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote_path(client_id))
+            if existing:
+                return {**base, "status": "duplicate_client_order_id"}
+        except RuntimeError as error:
+            if "HTTP 404" not in str(error):
+                raise
+        return {**base, "status": "broker_checks_passed_read_only",
+                "verified_quantity": int(current_qty), "stop_price": stop,
+                "quote_bid": bid, "quote_ask": ask, "quote_timestamp": timestamp.isoformat(),
+                "proposed_client_order_id": client_id,
+                "remaining_gates": ["complete_paginated_order_history",
+                                    "explicit_execution_enablement"]}
+    except (KeyError, TypeError, ValueError, OverflowError, RuntimeError, URLError):
+        return {**base, "status": "broker_reconciliation_unavailable"}
+
+
+def quote_path(value):
+    return quote(value, safe="")
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -306,6 +365,7 @@ def main():
     # day orders outside regular market hours; still publish the account snapshot.
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
     ford_readiness = ford_execution_readiness(positions, open_orders, protective_stop_dry_run, account.get("status"), market_open)
+    ford_broker_checks = ford_broker_reconciliation(ford_readiness, next((p for p in positions if p.get("symbol") == "F"), {})) if ford_readiness.get("status") == "preliminary_checks_passed" else {"ticker": "F", "status": "preliminary_checks_not_passed", "execution_enabled": False, "order_submitted": False}
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
     candidates = [s for s in payload.get("signals", []) if market_open
@@ -391,6 +451,7 @@ def main():
         "atr_stop_recommendations": atr_stop_recommendations,
         "protective_stop_dry_run": protective_stop_dry_run,
         "ford_protective_execution_readiness": ford_readiness,
+        "ford_broker_reconciliation": ford_broker_checks,
     }
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
