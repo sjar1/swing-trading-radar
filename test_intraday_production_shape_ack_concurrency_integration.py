@@ -48,7 +48,7 @@ class AckConcurrencyPermissions(unittest.TestCase):
                     locker.rollback()
                 # Database-level read-only enforcement also prevents ACK writes.
                 with psycopg.connect(url) as readonly:
-                    with readonly.cursor() as cur:cur.execute("SET default_transaction_read_only = on")
+                    with readonly.cursor() as cur:cur.execute("SET TRANSACTION READ ONLY")
                     with self.assertRaises(RehearsalBlocked):run(readonly)
                 self.assertEqual(len(calls),1)
                 with psycopg.connect(url) as conn:
