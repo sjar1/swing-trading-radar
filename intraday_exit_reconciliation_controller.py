@@ -37,13 +37,15 @@ def reconcile(*,get,broker_base,account_verified,expected_symbol,
     if state in ("planned","cancel_unknown") and not evidence["open_order_ids"]:
         # Order absence is not evidence of a confirmed cancellation.
         reason="order_absence_requires_terminal_order_status"
+    elif previous_qty is not None and qty<previous:
+        # Detect quantity reductions before generic close-readiness reasons.
+        # Position snapshots alone do not establish fill attribution.
+        reason="partial_fill_requires_fill_history"
     elif state=="cancel_confirmed" and qty>0:
         reason="close_requires_separate_explicit_authorization"
     elif state=="close_unknown" and qty==0 and not evidence["open_order_ids"]:
         # Position snapshot is insufficient for fill attribution.
         reason="flat_snapshot_requires_fill_history"
-    elif previous_qty is not None and qty<previous:
-        reason="partial_fill_requires_fill_history"
     return {"state":state,"suggested_event":event,"reason":reason,
             "observed_qty":str(qty),"open_order_ids":evidence["open_order_ids"],
             "broker_writes":0,"execution_enabled":False,
