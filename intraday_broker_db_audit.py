@@ -14,8 +14,10 @@ def compare(session, intents, broker_orders, positions, history_complete=True):
         problems.append("broker_history_incomplete")
     if session is None:
         problems.append("durable_session_missing")
-    elif session[0] is not True:
-        problems.append("durable_session_blocked")
+    elif not isinstance(session, (tuple, list)) or not session or session[0] is not False:
+        # This read-only audit expects an initialized, deliberately BLOCKED
+        # durable session. Being unblocked is not an audit success.
+        problems.append("durable_session_unexpectedly_unblocked")
     if not isinstance(intents, list) or not isinstance(broker_orders, list) or not isinstance(positions, list):
         return {"safe_to_trade": False, "problems": ["invalid_snapshot"]}
     by_client = {}
@@ -52,7 +54,7 @@ def compare(session, intents, broker_orders, positions, history_complete=True):
     return {"safe_to_trade": False, "problems": sorted(set(problems)),
             "intent_count": len(by_client), "broker_order_count": len(broker),
             "position_count": len(positions),
-            "execution_enabled": False}
+            "execution_enabled": False, "durable_session_blocked": bool(session is not None and isinstance(session, (tuple, list)) and session and session[0] is False)}
 
 def audit_exit_code(result):
     """Treat incomplete, blocked, or unverified reconciliation as a failed audit."""
