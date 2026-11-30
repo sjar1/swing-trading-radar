@@ -46,8 +46,8 @@ def main():
         # are both recognized identifiers in account identity configuration.
         intraday_ids = {x for x in (intraday.get("id"), intraday.get("account_number")) if isinstance(x, str) and x.strip()}
         swing_ids = {x for x in (swing.get("id"), swing.get("account_number")) if isinstance(x, str) and x.strip()}
-        if intraday_ids & swing_ids:
-            raise ValueError("shared_paper_account_blocked")
+        if not intraday_ids or not swing_ids or intraday_ids & swing_ids:
+            raise ValueError("shared_or_unverifiable_paper_account")
         print("Verified distinct swing/intraday PAPER broker identities; no account identifiers logged")
     except Exception as exc:
         print("BLOCKED: account isolation failed (" + type(exc).__name__ + ")")
