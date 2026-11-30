@@ -21,8 +21,12 @@ class SchemaAuditTests(unittest.TestCase):
     def test_no_writes(self):
         r=audit(conn=self.db)
         self.assertEqual((r["database_writes"],r["broker_writes"]),(0,0))
-    def test_read_only_transaction(self):self.assertEqual(self.db.sql[0],"SET TRANSACTION READ ONLY")
-    def test_only_select(self):self.assertTrue(self.db.sql[1].lstrip().startswith("SELECT"))
+    def test_read_only_transaction(self):
+        audit(conn=self.db)
+        self.assertEqual(self.db.sql[0],"SET TRANSACTION READ ONLY")
+    def test_only_select(self):
+        audit(conn=self.db)
+        self.assertTrue(self.db.sql[1].lstrip().startswith("SELECT"))
     def test_no_execution(self):self.assertFalse(audit(conn=self.db)["execution_enabled"])
     def test_no_production_ack(self):self.assertFalse(audit(conn=self.db)["production_ack_writes_enabled"])
     def test_not_certified(self):self.assertFalse(audit(conn=self.db)["atomic_ack_writer_certified"])
