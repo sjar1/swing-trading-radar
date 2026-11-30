@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-30T15:36:00.177248+00:00",
+  "generated_at": "2026-11-30T15:38:15.873939+00:00",
   "momentum_rejection_counts": {
     "breakout": 29,
     "relative_volume": 29,
@@ -7,6 +7,15 @@
     "macd_positive": 20,
     "trend": 23
   },
+  "pullback_rejection_counts": {
+    "trend": 28,
+    "recovery": 15,
+    "relative_volume": 29,
+    "atr": 19,
+    "macd": 20,
+    "rsi": 22
+  },
+  "qualified_strategy_counts": {},
   "data_policy": "Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.",
   "signals": [
     {
@@ -22,6 +31,18 @@
         "rsi": true,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend"
+      ],
       "momentum_rejection_reasons": [
         "breakout"
       ],
@@ -44,6 +65,20 @@
         "rsi": true,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume"
+      ],
       "momentum_rejection_reasons": [
         "relative_volume"
       ],
@@ -66,6 +101,19 @@
         "rsi": true,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume"
+      ],
       "momentum_rejection_reasons": [
         "breakout",
         "relative_volume"
@@ -89,6 +137,20 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "breakout",
         "relative_volume",
@@ -113,6 +175,20 @@
         "rsi": true,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume"
+      ],
       "momentum_rejection_reasons": [
         "breakout",
         "relative_volume"
@@ -136,6 +212,20 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": true,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "recovery",
+        "relative_volume",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "breakout",
         "relative_volume",
@@ -161,6 +251,19 @@
         "rsi": true,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": true,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "relative_volume",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "breakout",
         "relative_volume",
@@ -185,6 +288,21 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -211,6 +329,20 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -236,6 +368,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -262,6 +410,22 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -287,6 +451,22 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -312,6 +492,23 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -338,6 +535,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -364,6 +577,22 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -389,6 +618,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -415,6 +660,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -441,6 +702,23 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -467,6 +745,21 @@
         "rsi": false,
         "macd_positive": true
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -492,6 +785,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -518,6 +827,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -544,6 +869,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -570,6 +911,23 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -596,6 +954,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -622,6 +996,23 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -648,6 +1039,23 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -674,6 +1082,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -700,6 +1124,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "macd",
+        "atr"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -726,6 +1166,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
@@ -752,6 +1208,22 @@
         "rsi": false,
         "macd_positive": false
       },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "recovery",
+        "relative_volume",
+        "rsi",
+        "macd"
+      ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
