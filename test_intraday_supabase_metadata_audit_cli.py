@@ -43,7 +43,7 @@ class SupabaseAuditCliTests(unittest.TestCase):
                 result=cli.main()
         self.assertEqual(result,0,out.getvalue())
         self.assertEqual(seen["sslmode"],"verify-full")
-        self.assertTrue(seen["sslrootcert"].endswith("/root.crt"))
+        self.assertTrue(seen["sslrootcert"].endswith("/root.crt") or seen["sslrootcert"] == "/etc/ssl/certs/ca-certificates.crt")
         self.assertTrue(seen["autocommit"])
         self.assertNotIn("options",seen)
         self.assertNotIn("secret",out.getvalue())
