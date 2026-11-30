@@ -12,9 +12,9 @@ def main():
     if not url or os.environ.get("INTRADAY_PAPER_ORDERS")!="0":
         print("BLOCKED: separate audit secret missing or trading kill switch not set")
         return 2
-    ca_path=os.environ.get("INTRADAY_SUPABASE_CA_CERT_PATH","")
+    ca_path="/etc/ssl/certs/ca-certificates.crt"
     if not ca_path or not os.path.isfile(ca_path):
-        print("BLOCKED: Supabase CA certificate is not configured")
+        print("BLOCKED: system CA trust store is unavailable")
         return 2
     try:
         parsed=urlsplit(url)
