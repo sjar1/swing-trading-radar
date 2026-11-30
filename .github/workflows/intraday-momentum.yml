@@ -33,8 +33,6 @@ jobs:
         run: python intraday_lifecycle.py
       - name: Run offline crash and equity fault injection
         run: python intraday_fault_injection.py
-      - name: Run offline crash and equity fault injection
-        run: python intraday_fault_injection.py
       - name: Upload diagnostics artifact
         if: always()
         uses: actions/upload-artifact@v4
