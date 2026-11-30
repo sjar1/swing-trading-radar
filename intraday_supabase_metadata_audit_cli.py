@@ -65,12 +65,12 @@ def main():
         return 2
     ca_pem=os.environ.get("INTRADAY_SUPABASE_CA_PEM","")
     system_ca="/etc/ssl/certs/ca-certificates.crt"
-    # Never lower TLS verification requirements. A valid system trust bundle is
-    # sufficient; require an explicit project CA only when it is unavailable.
-    if not os.path.isfile(system_ca) and (
-        "-----BEGIN CERTIFICATE-----" not in ca_pem or
-        "-----END CERTIFICATE-----" not in ca_pem
-    ):
+    has_project_ca=("-----BEGIN CERTIFICATE-----" in ca_pem and
+                    "-----END CERTIFICATE-----" in ca_pem)
+    if ca_pem and not has_project_ca:
+        print(json.dumps({"status":"BLOCKED","reason":"SUPABASE_CA_CERTIFICATE_SECRET_INVALID","production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
+        return 2
+    if not has_project_ca and not os.path.isfile(system_ca):
         print(json.dumps({"status":"BLOCKED","reason":"VERIFIED_CA_TRUST_STORE_UNAVAILABLE","production_ack_writes_enabled":False,"automatic_trading_enabled":False}))
         return 2
     try:
@@ -92,11 +92,12 @@ def main():
         import psycopg
         # Enforce TLS and read-only transactions at the client, in addition
         # to requiring a server-side role with no table write privileges.
-        # System trust is preferred on GitHub-hosted Ubuntu. When unavailable,
-        # use the explicitly supplied project CA as a strict verified fallback.
+        # The Supabase project CA is authoritative for the pooler when provided.
+        # Its certificate chain may not exist in Ubuntu's public trust bundle.
+        # Never accept an unverified TLS connection or skip hostname checks.
         with tempfile.TemporaryDirectory(prefix="intraday-supabase-ca-") as tmp:
             trust_path=system_ca
-            if not os.path.isfile(system_ca):
+            if has_project_ca:
                 trust_path=os.path.join(tmp,"root.crt")
                 with open(trust_path,"w",encoding="ascii") as cert:
                     cert.write(ca_pem)
