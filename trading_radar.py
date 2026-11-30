@@ -55,7 +55,22 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
              and short_interest is not None and short_interest>=.15
              and days_to_cover is not None and days_to_cover>=3)
     reversal=(price>x.ema20 and price>x.high10 and x.rvol>=1.5 and 45<=x.rsi<=65 and catalyst)
-    modes=[("squeeze",squeeze,2.5),("reversal",reversal,1.75),("momentum",momentum,2)]
+    # Pullback: established rising trend, recent test of EMA20, then a
+    # completed-session recovery. Require meaningful volume and bounded RSI.
+    prior=d.iloc[-2]
+    recent=d.iloc[-6:-1]
+    pullback_checks={
+        "trend": bool(price>x.ema20>x.ema50 and x.ema20>prior.ema20),
+        "recent_ema20_test": bool((recent.Low<=recent.ema20*1.015).any()),
+        "recovery": bool(price>float(prior.High) and price>float(x.Open)),
+        "relative_volume": bool(x.rvol>=1.1),
+        "rsi": bool(48<=x.rsi<=68),
+        "macd": bool(x.macdh>0),
+        "atr": bool(math.isfinite(float(x.atr)) and x.atr>0 and x.atr/price<=0.08),
+    }
+    pullback=all(pullback_checks.values())
+    modes=[("squeeze",squeeze,2.5),("reversal",reversal,1.75),
+           ("momentum",momentum,2),("momentum_pullback",pullback,1.5)]
     selected=next(((name,mult) for name,ok,mult in modes if ok),None)
     # Transparent ranking heuristic; not a probability.
     volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<1.75 else 14 if x.rvol<3 else 20
@@ -63,9 +78,11 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
          "volume":volume_pts,"short":20 if squeeze else 10 if short_interest is not None and short_interest>=.15 else 0,
          "breakout":15 if price>x.high20 else 10 if price>x.high10 else 0,
          "catalyst":15 if catalyst else 0,"market":5 if trend else 0}
-    if selected and selected[0]!="squeeze":
+    if selected and selected[0]!="squeeze" and selected[0]!="momentum_pullback":
         score=round(100*(sum(raw.values())-raw["short"])/80)
     else: score=sum(raw.values())
+    if selected and selected[0]=="momentum_pullback":
+        score=round(min(100,65+min(15,max(0,(float(x.rvol)-1.1)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
     score=min(100,score)
     momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=2.0)),
                      "relative_volume":bool(x.rvol>=1.5), "rsi":bool(55<=x.rsi<=75),
@@ -73,6 +90,8 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
             "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),
             "momentum_checks":momentum_checks,
+            "pullback_checks":pullback_checks,
+            "pullback_rejection_reasons":[name for name,passed in pullback_checks.items() if not passed],
             "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
             "score":score,"strategy":selected[0] if selected else "watch",
             "qualified":bool(selected and score >= (65 if selected[0] == "momentum" else 70)),
@@ -80,6 +99,11 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
             "catalyst_verified":bool(catalyst)}
     if selected:
         stop=round(price-selected[1]*float(x.atr),2)
+        if selected[0]=="momentum_pullback":
+            stop=round(min(stop,float(recent.Low.min())-0.1*float(x.atr)),2)
+            if stop<=0 or (price-stop)/price>0.10:
+                result["qualified"]=False
+                result["pullback_rejection_reasons"].append("stop_distance")
         result.update({"entry_limit":round(price*1.01,2),"stop_reference":stop,
                        "sizing_at_close":position(price,stop)})
     return result
@@ -109,10 +133,17 @@ def run():
     if not results and errors:
         raise RuntimeError("All ticker downloads failed; preserving last good dashboard data: " + "; ".join(errors[:3]))
     rejection_counts={}
+    pullback_rejection_counts={}
+    strategy_counts={}
     for item in results:
+        if item.get("qualified"):
+            name=item["strategy"]
+            strategy_counts[name]=strategy_counts.get(name,0)+1
+        for reason in item.get("pullback_rejection_reasons", []):
+            pullback_rejection_counts[reason]=pullback_rejection_counts.get(reason,0)+1
         for reason in item.get("momentum_rejection_reasons", []):
             rejection_counts[reason]=rejection_counts.get(reason,0)+1
-    payload={"generated_at":datetime.now(timezone.utc).isoformat(),"momentum_rejection_counts":rejection_counts,"data_policy":"Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.","signals":results,"errors":errors}
+    payload={"generated_at":datetime.now(timezone.utc).isoformat(),"momentum_rejection_counts":rejection_counts,"pullback_rejection_counts":pullback_rejection_counts,"qualified_strategy_counts":strategy_counts,"data_policy":"Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.","signals":results,"errors":errors}
     (OUT/"signals.json").write_text(json.dumps(payload,indent=2))
     history=OUT/"history.json"
     old=json.loads(history.read_text()) if history.exists() else []
