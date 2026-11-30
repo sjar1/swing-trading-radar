@@ -15,8 +15,6 @@ def review(*,records,now):
         raise ProvenanceBlocked("missing_or_unexpected_provenance")
     if not isinstance(now,datetime) or now.tzinfo is None or now.utcoffset() is None:
         raise ProvenanceBlocked("invalid_review_clock")
-    if now>datetime.now(timezone.utc).replace(year=now.year+1):
-        raise ProvenanceBlocked("invalid_review_clock")
     verified={}
     issues=[]
     for key in REQUIRED:
