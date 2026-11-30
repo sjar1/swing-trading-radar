@@ -25,9 +25,14 @@ def run():
         raise ActivityHistoryBlocked("account_identity_mismatch") from exc
     if identity.get("account_identity_verified") is not True:
         raise ActivityHistoryBlocked("account_identity_mismatch")
-    # Check account status through a separate broker read; no state changes.
+    # Recheck account status through a separate broker read. Require a stable
+    # identity on this second snapshot as well, not just an ACTIVE status.
     account=api(PAPER,"/v2/account")
-    if not isinstance(account,dict) or account.get("status")!="ACTIVE":
+    expected=os.environ["ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"].strip()
+    if not isinstance(account,dict) or expected not in (
+            account.get("id"),account.get("account_number")):
+        raise ActivityHistoryBlocked("account_identity_mismatch")
+    if account.get("status")!="ACTIVE":
         raise ActivityHistoryBlocked("paper_account_not_active")
     # Narrow window reduces exposure and avoids implying historical completeness.
     now=datetime.now(timezone.utc)
