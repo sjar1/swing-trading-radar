@@ -69,7 +69,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=2.0)),\n                     "relative_volume":bool(x.rvol>=1.5), "rsi":bool(55<=x.rsi<=75),\n                     "macd_positive":bool(x.macdh>0)}\n    result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
             "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),\n            "momentum_checks":momentum_checks,\n            "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
             "score":score,"strategy":selected[0] if selected else "watch",
-            "qualified":bool(selected and score>=70),
+            "qualified":bool(selected and score >= (65 if selected[0] == "momentum" else 70)),
             "short_data_verified":short_interest is not None and days_to_cover is not None,
             "catalyst_verified":bool(catalyst)}
     if selected:
