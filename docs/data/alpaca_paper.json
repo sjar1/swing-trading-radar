@@ -1,59 +1,54 @@
 {
-  "generated_at": "2026-11-30T17:15:45.488628+00:00",
+  "generated_at": "2026-11-30T17:30:55.795965+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7418.67,
+  "equity": 7415.71,
   "cash": 6849.6,
-  "buying_power": 14268.27,
+  "buying_power": 14265.31,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 171.5322,
-      "unrealized_pl": 13.0522
+      "market_value": 171.3474,
+      "unrealized_pl": 12.8674
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 397.54,
-      "unrealized_pl": -47.26
+      "market_value": 394.76,
+      "unrealized_pl": -50.04
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 30,
+    "signals_seen": 29,
     "qualified_momentum_signals": 4,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 3,
+    "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 157.18,
+      "total": 82.84,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 8.82,
+          "reserved_risk": 8.68,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
-          "reserved_risk": 74.18,
-          "source": "full_budget_reserved_unverified_stop"
-        },
-        {
-          "ticker": "LYFT",
-          "reserved_risk": 74.18,
+          "reserved_risk": 74.16,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 296.72
+      "budget": 296.66
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 139.54,
+    "available_risk_budget": 213.82,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -78,13 +73,6 @@
       "open_sell_orders": 0,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
-    },
-    {
-      "ticker": "LYFT",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
-      "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
     }
   ],
   "protective_coverage": [
@@ -96,7 +84,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.62,
       "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.18,
+      "risk_budget_dollars": 74.16,
       "status": "protected_visible"
     },
     {
@@ -107,20 +95,9 @@
       "sell_order_conflict": false,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.18,
+      "risk_budget_dollars": 74.16,
       "status": "blocked_risk_or_data",
       "reason": "exceeds_entry_risk_budget"
-    },
-    {
-      "ticker": "LYFT",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 16.08,
-      "entry_risk_dollars": 3.62,
-      "risk_budget_dollars": 74.18,
-      "status": "sell_order_requires_review"
     }
   ],
   "strategy_operations_audit": {
@@ -137,21 +114,14 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.18,
+      "maximum_risk_dollars": 74.16,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.18,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "LYFT",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 74.18,
+      "maximum_risk_dollars": 74.16,
       "status": "original_stop_reference_required"
     }
   ],
@@ -168,7 +138,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.94,
-      "maximum_entry_risk_dollars": 74.18,
+      "maximum_entry_risk_dollars": 74.16,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -183,22 +153,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 40.31,
-      "maximum_entry_risk_dollars": 74.18,
-      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "LYFT",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 17.85,
-      "atr14": 0.8826,
-      "suggested_stop": 16.08,
-      "quantity": 2.0,
-      "entry_risk_dollars": 3.62,
-      "current_price_to_stop_dollars": 3.54,
-      "maximum_entry_risk_dollars": 74.18,
+      "maximum_entry_risk_dollars": 74.16,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -218,14 +173,6 @@
       "order_canceled": false,
       "status": "risk_or_market_data_review_required",
       "reason": "exceeds_entry_risk_budget"
-    },
-    {
-      "ticker": "LYFT",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
     }
   ],
   "ford_protective_execution_readiness": {
