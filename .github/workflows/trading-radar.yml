@@ -61,6 +61,7 @@ jobs:
           if [ -f docs/data/account_risk_audit.json ]; then git add docs/data/account_risk_audit.json; fi
           if [ -f docs/data/risk_alerts.json ]; then git add docs/data/risk_alerts.json; fi
           if [ -f docs/data/position_lifecycle.json ]; then git add docs/data/position_lifecycle.json; fi
+          if [ -f docs/data/entry_metadata.json ]; then git add docs/data/entry_metadata.json; fi
           if ! git diff --cached --quiet; then
             git commit -m "Update trading radar snapshots"
             git pull --rebase origin main
