@@ -8,7 +8,7 @@ class Cursor:
     def __exit__(self,*a):return False
     def execute(self,query,params):
         self.db.calls.append((str(query),params))
-        if str(query).startswith("UPDATE"):
+        # psycopg.sql.Composed stringifies as an object repr, not SQL text.\n        if query.as_string().lstrip().startswith("UPDATE "):
             self.db.state,self.db.version=params[0],params[1]
     def fetchone(self):return (self.db.state,self.db.version)
 
@@ -36,7 +36,9 @@ class ExitJournalTests(unittest.TestCase):
         self.assertFalse(r["execution_enabled"])
     def test_stale_replay_blocks(self):
         db=DB();x=kw(db);record(**x)
+        self.assertEqual((db.state,db.version),("cancel_unknown",1))
         with self.assertRaises(ExitJournalBlocked):record(**x)
+        self.assertEqual((db.state,db.version),("cancel_unknown",1))
     def test_production_schema_blocks_before_db(self):
         db=DB();x=kw(db);x["schema"]="intraday_paper"
         with self.assertRaises(ExitJournalBlocked):record(**x)
