@@ -111,7 +111,7 @@ def main():
     used = held | pending\n    # Reserve two slots for the separate intraday strategy whenever it shares\n    # this PAPER account. Existing holdings are never liquidated to make room.\n    intraday_reserved_slots = 2 if os.getenv("RADAR_SHARED_INTRADAY_ACCOUNT", "1") == "1" else 0\n    effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
     existing_risk = 0.0
     # Conservatively reserve full 1% risk budget for each existing holding/order.
-    existing_risk = len(used) * MAX_TRADE_RISK * equity
+    existing_risk = len(used) * MAX_TRADE_RISK * equity\n    # Include any existing intraday holdings/orders in the shared risk budget.\n    # This is a conservative per-symbol reserve, not a substitute for broker\n    # reconciliation of actual stops or an account-wide risk ledger.
     # Daily scheduled scans may occur after the closing bell. Never queue stale
     # day orders outside regular market hours; still publish the account snapshot.
     market_open = bool(request("GET", "/v2/clock").get("is_open"))
