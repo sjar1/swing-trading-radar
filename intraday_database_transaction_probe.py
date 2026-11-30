@@ -56,6 +56,14 @@ def main():
         return 0 if output["status"]=="isolated_transaction_rollback_verified" else 2
     except Exception as exc:
         output["reason"]=type(exc).__name__
+        try:
+            import psycopg
+            if isinstance(exc,psycopg.Error):
+                state=getattr(exc,"sqlstate",None)
+                output["failure_category"]=({"42501":"database_permission_denied","42P01":"database_schema_missing","3F000":"database_schema_missing","23505":"historical_probe_session_already_exists","28P01":"database_authentication_failed","28000":"database_authentication_failed","08001":"database_connection_unavailable","08006":"database_connection_unavailable","57P03":"database_connection_unavailable"}).get(state,"database_error_unclassified")
+            else:output["failure_category"]="probe_validation_error"
+        except ImportError:
+            output["failure_category"]="database_driver_unavailable"
         print(json.dumps(output,sort_keys=True))
         return 3
 if __name__=="__main__":sys.exit(main())
