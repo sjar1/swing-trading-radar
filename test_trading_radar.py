@@ -22,4 +22,28 @@ class RadarTests(unittest.TestCase):
         self.assertEqual(len(out),90)
         self.assertTrue(pd.notna(out.iloc[-1].atr))
         self.assertIsNotNone(evaluate("TEST",df))
+    def test_momentum_diagnostics_and_risk_target(self):
+        idx=pd.date_range("2025-01-01",periods=100,freq="B")
+        close=pd.Series([8+i*.08 for i in range(100)],index=idx)
+        df=pd.DataFrame({"Open":close,"High":close+.12,"Low":close-.12,
+                         "Close":close,"Volume":1000000},index=idx)
+        df.loc[idx[-1],"Volume"]=2500000
+        result=evaluate("TEST",df)
+        self.assertIn("momentum_checks",result)
+        self.assertIn("momentum_rejection_reasons",result)
+        if result["strategy"]=="momentum":
+            self.assertTrue(result["momentum_checks"]["relative_volume"])
+            stop=result["stop_reference"]
+            plan=position(result["price"],stop,5000)
+            self.assertEqual(plan["target_3r"],round(result["price"]+3*(result["price"]-stop),2))
+
+    def test_weak_volume_is_rejected(self):
+        idx=pd.date_range("2025-01-01",periods=100,freq="B")
+        close=pd.Series([8+i*.08 for i in range(100)],index=idx)
+        df=pd.DataFrame({"Open":close,"High":close+.12,"Low":close-.12,
+                         "Close":close,"Volume":1000000},index=idx)
+        result=evaluate("TEST",df)
+        self.assertFalse(result["momentum_checks"]["relative_volume"])
+        self.assertFalse(result["qualified"])
+
 if __name__=="__main__":unittest.main()
