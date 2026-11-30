@@ -417,7 +417,8 @@ async function loadExitReview(){
   status.textContent='Lifecycle report: '+(Number.isFinite(when)?new Date(when).toLocaleString():'Unknown')+
    ' | Broker source: '+(Number.isFinite(source)?new Date(source).toLocaleString():'Unknown')+
    (stale?' | STALE — confirm in Alpaca':' | read-only review')+
-   ' | '+Number(report.review_count||0)+' flagged positions';
+   ' | '+Number(report.review_count||0)+' flagged positions'+
+   (report.capacity_full?' | Capacity full (not a sell signal)':'');
   cards.replaceChildren();
   if(report.error)throw new Error(report.error);
   const labels={
@@ -447,6 +448,12 @@ async function loadExitReview(){
    const flags=document.createElement('p');flags.className='lifecycle-note';
    flags.textContent=(item.flags||[]).length?(item.flags||[]).map(x=>labels[x]||x).join(' • '):'No exit-review flags from the latest report.';
    card.append(flags);
+   if(Array.isArray(item.review_categories)){
+    const categories=document.createElement('p');categories.className='lifecycle-note';
+    const categoryLabels={risk_protection_review:'Risk protection',reference_stop_review:'Reference stop',profit_target_review:'Profit target',capacity_occupancy_review:'Capacity occupied (not an exit signal)'};
+    categories.textContent='Review categories: '+(item.review_categories.length?item.review_categories.map(x=>categoryLabels[x]||x).join(' • '):'None');
+    card.append(categories);
+   }
    const note=document.createElement('p');note.className='lifecycle-note';
    note.textContent='Decision: manual review only. '+(item.original_3r_target==null?'Original profit target not verified. ':'')+
     (item.holding_age_days==null?'Entry date not verified. ':'')+
