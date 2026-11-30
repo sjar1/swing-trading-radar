@@ -23,8 +23,8 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - name: Validate Python syntax before trading steps
-        run: python -m py_compile alpaca_paper.py trading_radar.py paper_trade.py
-      - run: python -m unittest -v test_trading_radar.py
+        run: python -m py_compile alpaca_paper.py trading_radar.py paper_trade.py test_alpaca_lifecycle.py
+      - run: python -m unittest -v test_trading_radar.py test_alpaca_lifecycle.py
       - name: Refresh stock universe from liquidity, volatility and momentum
         continue-on-error: true # preserve daily scan and paper account on data-provider outages
         run: python refresh_universe.py
