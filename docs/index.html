@@ -326,14 +326,15 @@ async function loadLifecycle(){
    const budget=Number(cov.risk_budget_dollars);
    const maxShares=validStop&&Number.isFinite(budget)&&budget>=0?Math.floor((budget+1e-9)/(entry-stop)):null;
    const reduceBy=maxShares===null?null:Math.max(0,Math.ceil(qty)-maxShares);
-   const review=!cov.protective_order_visible || reduceBy===null || reduceBy>0;
-   const reviewLabel=review?'REVIEW REQUIRED'+(reduceBy>0?' — reduce '+reduceBy+' shares (illustrative)':''):'Coverage visible / sizing OK';
+   const protectedAboveEntry=Boolean(cov.protective_order_visible)&&Number.isFinite(stop)&&stop>=entry;
+   const review=!cov.protective_order_visible || (!protectedAboveEntry&&(reduceBy===null||reduceBy>0));
+   const reviewLabel=review?'REVIEW REQUIRED'+(reduceBy>0?' — reduce '+reduceBy+' shares (illustrative)':''):(protectedAboveEntry?'Protected — stop at/above entry':'Coverage visible / sizing OK');
    const fields=[p.ticker,String(p.shares),money(entry),
      money(pl)+' ('+plPct.toFixed(1)+'%)',
      cov.protective_order_visible?'Visible protective sell': 'UNPROTECTED / REVIEW',
      Number.isFinite(stop)&&stop>0?money(stop):'Unavailable',
      risk===null?'Unknown':money(risk)+' / '+money(cov.risk_budget_dollars),
-     maxShares===null?'Unknown':String(maxShares)+' maximum',reviewLabel];
+     protectedAboveEntry?'Not applicable':maxShares===null?'Unknown':String(maxShares)+' maximum',reviewLabel];
    const tr=document.createElement('tr');
    for(const field of fields){const td=document.createElement('td');td.textContent=field;tr.appendChild(td);}
    rows.appendChild(tr);
