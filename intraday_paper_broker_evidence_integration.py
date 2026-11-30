@@ -9,6 +9,7 @@ from datetime import datetime,timedelta,timezone
 from urllib.parse import urlencode
 from decimal import Decimal,InvalidOperation
 from intraday_engine import api,PAPER
+from intraday_paper_order_history_reader import fetch as fetch_order_history, OrderHistoryBlocked
 class EvidenceBlocked(RuntimeError):pass
 
 def inspect(*,get,expected_account_id,after,until,page_size=100,max_pages=10):
@@ -36,6 +37,11 @@ def inspect(*,get,expected_account_id,after,until,page_size=100,max_pages=10):
         raise EvidenceBlocked("duplicate_order")
     if any(not isinstance(p,dict) or not isinstance(p.get("symbol"),str) or not p["symbol"] for p in positions):
         raise EvidenceBlocked("invalid_position")
+    try:
+        order_history=fetch_order_history(get=get,broker_base=PAPER,
+            account_verified=True,after=after,until=until)
+    except OrderHistoryBlocked as exc:
+        raise EvidenceBlocked("order_history_unverified") from exc
     seen=set()
     token=None
     count=0
@@ -65,6 +71,8 @@ def inspect(*,get,expected_account_id,after,until,page_size=100,max_pages=10):
                     "open_intraday_client_ids":sum(o["client_order_id"].startswith("intraday-") for o in orders),
                     "open_non_intraday_client_ids":sum(not o["client_order_id"].startswith("intraday-") for o in orders),
                     "fill_events_in_window":count,"fill_pages":page+1,
+                    "historical_orders_in_window":order_history["window_order_count"],
+                    "order_window_pages_complete":order_history["window_pages_complete"],
                     "window_pages_complete":True,"account_history_complete":False,
                     "account_exclusive_use_verified":False,
                     "position_attribution_certified":False,"safe_to_trade":False,
