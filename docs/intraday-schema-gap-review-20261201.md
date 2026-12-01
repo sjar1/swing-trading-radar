@@ -18,3 +18,10 @@
 
 ## Current safety behavior
 The isolated restore workflow intentionally reports `SCHEMA_INCOMPLETE` when expected tables are absent. Do not change it to pass merely by adding tables to the recovery copy: that would break parity and obscure the actual production gap.
+
+## Disposable rehearsal result — PASS (2026-12-01)
+- GitHub Actions run: https://github.com/sjar1/swing-trading-radar/actions/runs/46746637957
+- Workflow: `intraday-schema-remediation-rehearsal-batch.yml`, job `disposable-rehearsal` — **success**.
+- **7/7 tests passed**: candidate table existence, repeatable DDL, no destructive SQL/grants, no PUBLIC table privileges, positive required fill prices, receipt SHA-256 digest shape, heartbeat migration create/repeat/rollback.
+- Expected PostgreSQL constraint errors for intentionally invalid input were caught by tests; these do not indicate failed tests.
+- **Still blocked:** independent restore origin/backup provenance, production role and RLS review, complete column/constraint/grant schema fingerprints, scoped migration authorization, and separately authorized PAPER pilot. No Supabase changes or Alpaca orders were made by this rehearsal.
