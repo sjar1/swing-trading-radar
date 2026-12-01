@@ -17,6 +17,9 @@ class RecoveryTests(unittest.TestCase):
     def test_network_error_never_retry(self):
         with patch("intraday_broker_recovery.api",side_effect=TimeoutError):
             self.assertFalse(inspect(ID,"unknown")["retry_submission"])
+    def test_unconfigured_transport_fails_closed(self):
+        self.assertFalse(inspect(ID,"unknown")["retry_submission"])
+        self.assertFalse(inspect(ID,"unknown")["execution_enabled"])
     def test_no_broker_post(self):
         with patch("intraday_broker_recovery.api",return_value={"client_order_id":ID,"id":"b1","status":"accepted"}) as call:
             inspect(ID,"unknown")
