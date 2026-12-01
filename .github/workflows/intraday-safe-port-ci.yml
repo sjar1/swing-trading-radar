@@ -8,6 +8,9 @@ on:
       - 'test_intraday_alpaca_fill_parser.py'
       - 'test_intraday_broker_recovery.py'
       - '.github/workflows/intraday-safe-port-ci.yml'
+      - 'intraday_atomic_fill_ingestion.py'
+      - 'test_intraday_atomic_fill_ingestion.py'
+      - 'intraday_fill_ledger_disposable.sql'
       - 'intraday_ledger.py'
       - 'test_intraday_ledger.py'
       - 'intraday_crash_recovery.py'
@@ -33,6 +36,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       INTRADAY_PAPER_ORDERS: '0'
     steps:
@@ -42,6 +58,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install disposable PostgreSQL test dependencies
+        run: python -m pip install 'psycopg[binary]>=3.1,<4'
       - name: Verify integration checkout and offline test dependencies
         shell: bash
         run: |
@@ -69,11 +87,21 @@ jobs:
           test -f test_intraday_crash_recovery.py
           test -f intraday_durable_exit_recovery.py
           test -f test_intraday_durable_exit_recovery.py
-          python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py intraday_fill_attribution.py intraday_exit_snapshot_guard.py intraday_account_identity.py intraday_protective_exit_protocol.py intraday_durable_fill_reconciliation.py intraday_atomic_recovery_snapshot.py intraday_ledger.py intraday_crash_recovery.py intraday_durable_exit_recovery.py
+          test -f intraday_atomic_fill_ingestion.py
+          test -f test_intraday_atomic_fill_ingestion.py
+          test -f intraday_fill_ledger_disposable.sql
+          python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py intraday_fill_attribution.py intraday_exit_snapshot_guard.py intraday_account_identity.py intraday_protective_exit_protocol.py intraday_durable_fill_reconciliation.py intraday_atomic_recovery_snapshot.py intraday_ledger.py intraday_crash_recovery.py intraday_durable_exit_recovery.py intraday_atomic_fill_ingestion.py
       - name: Offline broker evidence tests only
         run: |
           test "$INTRADAY_PAPER_ORDERS" = 0
           python -m unittest -v test_intraday_alpaca_fill_parser.py test_intraday_broker_recovery.py test_intraday_fill_attribution.py test_intraday_exit_snapshot_guard.py test_intraday_account_identity.py test_intraday_protective_exit_protocol.py test_intraday_durable_fill_reconciliation.py test_intraday_atomic_recovery_snapshot.py test_intraday_ledger.py test_intraday_crash_recovery.py test_intraday_durable_exit_recovery.py
+      - name: Atomic fill ingestion against disposable local PostgreSQL
+        env:
+          INTRADAY_FILL_TEST_DISPOSABLE: 'YES'
+          INTRADAY_FILL_TEST_DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/postgres'
+        run: |
+          set -euo pipefail
+          python -m unittest -v test_intraday_atomic_fill_ingestion.py
       - name: Safety scope
         if: always()
         run: |
