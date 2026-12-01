@@ -75,6 +75,22 @@ jobs:
             exit 1;
           }
           test -s "$backup_dir/intraday.dump"
+          # Validate archive readability before attempting recovery; print no data.
+          docker run --rm --network host --user "$runner_uid:$runner_gid" \
+            --read-only --tmpfs /tmp:rw,nosuid \
+            -v "$backup_dir:/backup:ro" postgres:18 \
+            pg_restore --list /backup/intraday.dump > "$backup_dir/archive-list.txt" || {
+            echo 'BLOCKED: logical backup archive is unreadable'; exit 1;
+          }
+          grep -q 'TABLE ' "$backup_dir/archive-list.txt" || {
+            echo 'BLOCKED: backup archive contains no table definitions'; exit 1;
+          }
+          # Integrity digest is deliberately not persisted or published.
+          sha256sum "$backup_dir/intraday.dump" > "$backup_dir/archive.sha256"
+          (cd "$backup_dir" && sha256sum --check --status archive.sha256) || {
+            echo 'BLOCKED: backup archive checksum verification failed'; exit 1;
+          }
+          echo 'PASS: logical archive readable and checksum verified'
           unset PRODUCTION_DATABASE_URL
           unset PGOPTIONS
           echo 'Restoring ONLY to disposable PostgreSQL service'
