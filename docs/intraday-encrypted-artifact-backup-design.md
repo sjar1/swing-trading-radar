@@ -72,3 +72,9 @@ Real-source temporary logical restore succeeded in GitHub run 46747341159, but t
 - Synthetic fixture encrypted using ephemeral in-run AES-256-GCM key; encrypted file uploaded to GitHub Actions (artifact 15542058506, one-day retention), downloaded on the **second** bounded attempt, authenticated/decrypted and compared byte-for-byte to source. Local runner files were cleaned up.
 - GitHub logs: `PASS: downloaded encrypted synthetic artifact`; `PASS: encrypted artifact round-tripped through GitHub Actions storage`; `PASS: downloaded artifact authenticated and decrypted using ephemeral in-run key`.
 - This is **not** an independently retained key recovery test, a PostgreSQL restore, or an authorized upload of production rows. Existing production migration and order blocks unchanged.
+
+## Synthetic PostgreSQL encrypted restore PASS (2026-12-01)
+- GitHub Actions run https://github.com/sjar1/swing-trading-radar/actions/runs/46749291395, job `synthetic-postgres-restore` (143007645597): **SUCCESS**. All steps completed.
+- Synthetic-only PostgreSQL 18 service generated `intraday_paper.sessions` with two synthetic rows, enabled RLS and a primary key. An isolated logical dump was encrypted with a unique ephemeral AES-256-GCM key, uploaded to GitHub Actions (artifact ID `15540208622`, 1-day retention), downloaded with bounded retry, authenticated/decrypted, and restored into a separate disposable database. The workflow validated two rows, `trading_blocked` defaults, RLS, and the primary key.
+- Job log: `PASS: encrypted synthetic PostgreSQL dump uploaded, downloaded, authenticated, restored and validated`.
+- **This is not independent key custody, production backup retention, a full managed Supabase restore, or evidence a production database migration is safe.** No production secrets or live orders used. The production backup upload workflow remains a draft in `docs/`.
