@@ -94,7 +94,7 @@ def main():
         # A refused proposal is a successful fail-closed result for a no-submit
         # diagnostic, except for missing/inconsistent integration prerequisites.
         reason=str(exc)
-        if reason in {"market_entry_window_closed","preflight_failed"}:
+        if reason == "market_entry_window_closed":
             print(json.dumps({"status":"EXPECTED_SAFETY_BLOCK","reason":reason,
                               "execution_enabled":False,"orders_submitted":0,
                               "broker_requests_post":0},sort_keys=True))
