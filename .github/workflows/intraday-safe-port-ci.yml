@@ -11,6 +11,8 @@ on:
       - 'intraday_atomic_fill_ingestion.py'
       - 'test_intraday_atomic_fill_ingestion.py'
       - 'intraday_fill_ledger_disposable.sql'
+      - 'intraday_fill_checkpoint_disposable.sql'
+      - 'test_intraday_checkpoint_disposable.py'
       - 'intraday_ledger.py'
       - 'test_intraday_ledger.py'
       - 'intraday_crash_recovery.py'
@@ -90,6 +92,8 @@ jobs:
           test -f intraday_atomic_fill_ingestion.py
           test -f test_intraday_atomic_fill_ingestion.py
           test -f intraday_fill_ledger_disposable.sql
+          test -f intraday_fill_checkpoint_disposable.sql
+          test -f test_intraday_checkpoint_disposable.py
           python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py intraday_fill_attribution.py intraday_exit_snapshot_guard.py intraday_account_identity.py intraday_protective_exit_protocol.py intraday_durable_fill_reconciliation.py intraday_atomic_recovery_snapshot.py intraday_ledger.py intraday_crash_recovery.py intraday_durable_exit_recovery.py intraday_atomic_fill_ingestion.py
       - name: Offline broker evidence tests only
         run: |
@@ -102,6 +106,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m unittest -v test_intraday_atomic_fill_ingestion.py
+          python -m unittest -v test_intraday_checkpoint_disposable.py
       - name: Safety scope
         if: always()
         run: |
