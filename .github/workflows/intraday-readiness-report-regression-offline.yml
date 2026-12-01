@@ -63,6 +63,14 @@ jobs:
               'deployment_permitted': False,
               'paper_orders_submitted': False,
               'required_warnings_present': all(s in source for s in required),
+              'evidence_provenance': {
+                  'source': 'github_actions_offline_static_validation',
+                  'production_supabase_audited': False,
+                  'supabase_restore_tested': False,
+                  'alpaca_account_reconciled': False,
+                  'production_identity_attested': False,
+                  'independent_review_completed': False,
+              },
               'outstanding_evidence': [
                   'independent_producer_authentication',
                   'production_role_and_rls_inventory',
@@ -91,6 +99,14 @@ jobs:
           assert report['deployment_permitted'] is False
           assert report['paper_orders_submitted'] is False
           assert report['required_warnings_present'] is True
+          provenance = report['evidence_provenance']
+          assert provenance['source'] == 'github_actions_offline_static_validation'
+          for field in (
+              'production_supabase_audited', 'supabase_restore_tested',
+              'alpaca_account_reconciled', 'production_identity_attested',
+              'independent_review_completed',
+          ):
+              assert provenance[field] is False, field
           assert isinstance(report['outstanding_evidence'], list)
           expected_evidence = {
               'independent_producer_authentication',
