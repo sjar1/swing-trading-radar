@@ -39,6 +39,11 @@ class MigrationTests(unittest.TestCase):
   query_as_runtime("""INSERT INTO intraday_paper.equity_samples
    (id,session_date,sampled_at,equity) VALUES (1,'2026-12-01',now(),5000)""")
   self.assertEqual(query_as_runtime("SELECT count(*) FROM intraday_paper.order_events"),[(1,)])
+  query_as_runtime("""INSERT INTO intraday_paper.order_events
+   (client_order_id,broker_status,event_at) VALUES ('intraday-test-1','filled',now())""")
+  query_as_runtime("""INSERT INTO intraday_paper.equity_samples
+   (session_date,sampled_at,equity) VALUES ('2026-12-01',now()+interval '1 second',5001)""")
+  self.assertEqual(query_as_runtime("SELECT count(*) FROM intraday_paper.order_events"),[(2,)])
   with self.assertRaises(psycopg.Error):
    query_as_runtime("""INSERT INTO intraday_paper.order_events
      (id,client_order_id,broker_status,event_at) VALUES (2,'intraday-missing','new',now())""")
