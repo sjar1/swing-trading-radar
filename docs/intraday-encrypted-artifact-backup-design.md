@@ -66,3 +66,9 @@ Real-source temporary logical restore succeeded in GitHub run 46747341159, but t
 - Run https://github.com/sjar1/swing-trading-radar/actions/runs/46748489413, job 143004798329: **FAIL** at `actions/download-artifact@v4` with `Artifact not found for name` immediately after a successful upload.
 - GitHub Actions API independently confirmed the uploaded encrypted **synthetic-only** artifact exists (ID 15541412180, created 2026-12-01 21:24:40 UTC, 1-day retention); no production data or secret used. The test did not reach authenticated decryption of downloaded bytes.
 - Updated the synthetic workflow to download with GitHub CLI and bounded retries (six attempts, 5-second gaps), commit `95a3ab9315eecec46510f30178f0d62a14c97b39`. A new workflow dispatch on `main` is needed to confirm this correction. No retained production backup, database migration or Alpaca order activated.
+
+## Synthetic encrypted artifact round-trip PASS (2026-12-01)
+- GitHub Actions run https://github.com/sjar1/swing-trading-radar/actions/runs/46748763266, job `synthetic-encrypted-upload` (143005759863): **SUCCESS**.
+- Synthetic fixture encrypted using ephemeral in-run AES-256-GCM key; encrypted file uploaded to GitHub Actions (artifact 15542058506, one-day retention), downloaded on the **second** bounded attempt, authenticated/decrypted and compared byte-for-byte to source. Local runner files were cleaned up.
+- GitHub logs: `PASS: downloaded encrypted synthetic artifact`; `PASS: encrypted artifact round-tripped through GitHub Actions storage`; `PASS: downloaded artifact authenticated and decrypted using ephemeral in-run key`.
+- This is **not** an independently retained key recovery test, a PostgreSQL restore, or an authorized upload of production rows. Existing production migration and order blocks unchanged.
