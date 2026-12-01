@@ -1,0 +1,28 @@
+name: Intraday PAPER Heartbeat Security Inventory Read Only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test fail-closed security inventory
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python -m unittest -v test_intraday_heartbeat_security_inventory.py
+      - name: Install read-only database client
+        run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Inspect production catalog and privileges without writes
+        env:
+          INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python intraday_heartbeat_security_inventory.py
