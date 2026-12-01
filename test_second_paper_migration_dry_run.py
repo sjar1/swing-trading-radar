@@ -35,9 +35,9 @@ class MigrationTests(unittest.TestCase):
    (client_order_id,session_date,symbol,strategy,reserved_risk)
    VALUES ('intraday-test-1','2026-12-01','TEST','vwap_reclaim',10)""")
   query_as_runtime("""INSERT INTO intraday_paper.order_events
-   (id,client_order_id,broker_status,event_at) VALUES (1,'intraday-test-1','accepted',now())""")
+   (client_order_id,broker_status,event_at) VALUES ('intraday-test-1','accepted',now())""")
   query_as_runtime("""INSERT INTO intraday_paper.equity_samples
-   (id,session_date,sampled_at,equity) VALUES (1,'2026-12-01',now(),5000)""")
+   (session_date,sampled_at,equity) VALUES ('2026-12-01',now(),5000)""")
   self.assertEqual(query_as_runtime("SELECT count(*) FROM intraday_paper.order_events"),[(1,)])
   query_as_runtime("""INSERT INTO intraday_paper.order_events
    (client_order_id,broker_status,event_at) VALUES ('intraday-test-1','filled',now())""")
@@ -46,7 +46,7 @@ class MigrationTests(unittest.TestCase):
   self.assertEqual(query_as_runtime("SELECT count(*) FROM intraday_paper.order_events"),[(2,)])
   with self.assertRaises(psycopg.Error):
    query_as_runtime("""INSERT INTO intraday_paper.order_events
-     (id,client_order_id,broker_status,event_at) VALUES (2,'intraday-missing','new',now())""")
+     (client_order_id,broker_status,event_at) VALUES ('intraday-missing','new',now())""")
  def test_reject_forbidden_operations(self):
   for sql in ("DELETE FROM intraday_paper.order_intents WHERE false",
               "UPDATE intraday_paper.order_events SET broker_status='new' WHERE false",
