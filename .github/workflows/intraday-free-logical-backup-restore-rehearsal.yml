@@ -43,21 +43,43 @@ jobs:
           # Use pinned PostgreSQL 16 clients; ubuntu-latest does not guarantee PG16 packages.
           # The container connects to the disposable service via host-gateway and to Supabase via DNS.
           backup_dir="$(mktemp -d)"
+          chmod 700 "$backup_dir"
           trap 'rm -rf "$backup_dir"' EXIT
+          # Docker runs with the runner's uid/gid so it can write into the
+          # private bind mount. Keep source data out of runner log output.
+          runner_uid="$(id -u)"
+          runner_gid="$(id -g)"
           echo 'Exporting intraday_paper schema and table data without printing contents'
-          docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid \
+          docker run --rm --network host --user "$runner_uid:$runner_gid" \
+            --read-only --tmpfs /tmp:rw,nosuid \
             -e PGOPTIONS -e PGCONNECT_TIMEOUT \
             -e PGDATABASE_URL="$PRODUCTION_DATABASE_URL" \
             -v "$backup_dir:/backup" postgres:16 \
             sh -c 'pg_dump --dbname="$PGDATABASE_URL" --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/intraday.dump' \
             2>"$backup_dir/dump-error.log" || {
-            echo 'BLOCKED: export failed. No production writes were attempted.'; exit 1;
+            echo 'BLOCKED: export failed. No production writes were attempted.'
+            # Only classify known errors; never print the raw stderr or URL.
+            if grep -Eqi 'permission denied|could not open output file' "$backup_dir/dump-error.log"; then
+              echo 'Failure category: temporary backup file permissions'
+            elif grep -Eqi 'server version mismatch|server version:|aborting because of server version' "$backup_dir/dump-error.log"; then
+              echo 'Failure category: PostgreSQL server/client version incompatibility'
+            elif grep -Eqi 'SSL|certificate|authentication failed|password authentication' "$backup_dir/dump-error.log"; then
+              echo 'Failure category: TLS or authentication configuration'
+            elif grep -Eqi 'could not translate host|could not connect|connection refused|timeout expired' "$backup_dir/dump-error.log"; then
+              echo 'Failure category: database connectivity'
+            elif grep -Eqi 'pg_dump: error: query failed|insufficient privilege' "$backup_dir/dump-error.log"; then
+              echo 'Failure category: database read permissions or query compatibility'
+            else
+              echo 'Failure category: undetermined (raw diagnostics withheld to protect secrets)'
+            fi
+            exit 1;
           }
           test -s "$backup_dir/intraday.dump"
           unset PRODUCTION_DATABASE_URL
           unset PGOPTIONS
           echo 'Restoring ONLY to disposable PostgreSQL service'
-          docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid \
+          docker run --rm --network host --user "$runner_uid:$runner_gid" \
+            --read-only --tmpfs /tmp:rw,nosuid \
             -v "$backup_dir:/backup:ro" postgres:16 \
             pg_restore --exit-on-error --no-owner --no-acl \
             --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
