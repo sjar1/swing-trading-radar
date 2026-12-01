@@ -45,3 +45,8 @@ Real-source temporary logical restore succeeded in GitHub run 46747341159, but t
 - Prepared local encryption helper: `scripts/intraday_backup_envelope.py` uses AES-256-GCM with unique random nonce and authenticated scope metadata; 64 MiB maximum and private destination creation. This helper has **not yet been CI-tested**.
 - Disposable tests: `test_intraday_backup_envelope.py` for roundtrip, tampering, truncation and wrong-key rejection. No production data required.
 - **No secrets or backup artifacts created, no backup workflow activated.** Before activation, audit the draft's TLS verification, dependency/action pinning, privilege restrictions, restore-from-downloaded-artifact testing, and handling of GitHub-hosted runners and retention limits. Production data retention requires separate explicit authorization.
+
+## Encryption test run and correction (2026-12-01)
+- GitHub Actions run https://github.com/sjar1/swing-trading-radar/actions/runs/46747919395: FAILED before tests due to Python import path (`ModuleNotFoundError` for `intraday_backup_envelope`). Dependency installation was successful; no backup artifact or production connection attempted.
+- Corrected `test_intraday_backup_envelope.py` to import from repository `scripts/` directory, commit `84953be3c4d2503461451ee7d764c5bdea103070`.
+- Local synthetic test run passed for round-trip, ciphertext tampering, truncated envelope and wrong key. GitHub-hosted CI **must be rerun on main** to establish CI PASS; original run remains a recorded failure.
