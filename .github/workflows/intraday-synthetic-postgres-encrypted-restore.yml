@@ -38,7 +38,7 @@ jobs:
           umask 077
           test "$INTRADAY_PAPER_ORDERS" = '0'
           mkdir -m 700 -p private encrypted-artifact
-          docker run --rm --network host postgres:18 psql "$PG_SOURCE" -X -v ON_ERROR_STOP=1 <<'SQL'
+          docker run --rm -i --network host postgres:18 psql "$PG_SOURCE" -X -v ON_ERROR_STOP=1 <<'SQL'
           CREATE SCHEMA intraday_paper;
           CREATE TABLE intraday_paper.sessions (
             id integer PRIMARY KEY,
