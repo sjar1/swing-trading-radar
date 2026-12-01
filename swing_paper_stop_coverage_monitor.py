@@ -1,6 +1,9 @@
 """Read-only broker-side coverage monitor for existing swing PAPER positions."""
 import os
 import sys
+import json
+from datetime import datetime, timezone
+from pathlib import Path
 from decimal import Decimal, InvalidOperation
 from intraday_alpaca_paper_authenticated_get import make_authenticated_paper_transport
 from intraday_alpaca_paper_readonly import fetch_paper_evidence, PaperReadOnlyBlocked
@@ -61,6 +64,12 @@ if __name__ == "__main__":
     try:
         findings = inspect()
         print("Swing PAPER stop monitor: READ ONLY")
+        report = {"checked_at": datetime.now(timezone.utc).isoformat(), "source": "alpaca_paper_readonly", "findings": findings, "all_visible_full": bool(findings) and all(f["coverage"] == "VISIBLE_FULL" for f in findings)}
+        output = os.environ.get("SWING_STOP_REPORT_PATH", "")
+        if output:
+            path = Path(output)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
         for f in findings:
             print(f["symbol"], "held:", f["shares"], "visible stop remaining:", f["visible_stop_remaining"], "status:", f["coverage"])
         if any(f["coverage"] != "VISIBLE_FULL" for f in findings):
