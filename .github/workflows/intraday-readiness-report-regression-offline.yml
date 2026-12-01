@@ -35,6 +35,54 @@ jobs:
               raise SystemExit('FAIL: missing required readiness controls: ' + repr(missing))
           print('PASS: deployment warnings and paper-order disable flag retained')
           PY
+      - name: Write machine-readable readiness report
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p readiness-report
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          source = Path('.github/workflows/intraday-identity-deployment-gate-offline.yml').read_text()
+          required = [
+              'Production deployment authorization: **NOT GRANTED**',
+              'Readiness: BLOCKED',
+              'Supabase backup/PITR verification and isolated restore evidence',
+              'Broker lifetime fills, position reconciliation',
+              'Protective exits, durable heartbeat',
+              'Alpaca orders: **not submitted**',
+              "INTRADAY_PAPER_ORDERS: '0'",
+          ]
+          report = {
+              'schema_version': 1,
+              'commit': os.environ.get('GITHUB_SHA', ''),
+              'run_id': os.environ.get('GITHUB_RUN_ID', ''),
+              'scope': 'offline_workflow_text_only',
+              'production_readiness': 'BLOCKED',
+              'deployment_permitted': False,
+              'paper_orders_submitted': False,
+              'required_warnings_present': all(s in source for s in required),
+              'outstanding_evidence': [
+                  'independent_producer_authentication',
+                  'production_role_and_rls_inventory',
+                  'backup_pitr_and_isolated_restore',
+                  'broker_lifetime_fill_and_position_reconciliation',
+                  'protective_exits_and_durable_heartbeat',
+                  'explicit_pilot_authorization',
+              ],
+          }
+          Path('readiness-report/report.json').write_text(json.dumps(report, indent=2) + '\n')
+          print('Readiness report created: BLOCKED')
+          PY
+      - name: Upload readiness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intraday-offline-readiness-report
+          path: readiness-report/report.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish regression scope
         if: always()
         shell: bash
