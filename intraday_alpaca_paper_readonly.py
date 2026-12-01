@@ -73,6 +73,11 @@ def fetch_all_paper_orders(transport, max_pages=10, page_size=100):
         if len(page) < page_size:
             return {"orders": all_orders, "complete": True, "execution_enabled": False}
         token = page[-1].get("submitted_at")
+        # Timestamp-only pagination cannot prove completeness when multiple
+        # orders share the boundary timestamp: the next page may skip ties.
+        # Refuse to certify a full page in that case.
+        if len(page) >= 2 and page[-2].get("submitted_at") == token:
+            raise PaperReadOnlyBlocked("ambiguous_timestamp_page_boundary")
         if not isinstance(token, str) or not token or token in seen_tokens:
             raise PaperReadOnlyBlocked("pagination_not_progressing")
         seen_tokens.add(token)
