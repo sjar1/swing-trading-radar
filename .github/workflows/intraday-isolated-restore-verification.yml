@@ -1,0 +1,90 @@
+name: Intraday Isolated Restore Verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Verify independently restored database using read-only catalog queries
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+          RESTORED_DATABASE_URL: ${{ secrets.INTRADAY_ISOLATED_RESTORE_DATABASE_URL }}
+          PRODUCTION_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os
+          import psycopg
+          from psycopg.conninfo import conninfo_to_dict
+          from intraday_production_schema_guard import EXPECTED
+
+          if os.environ.get('INTRADAY_PAPER_ORDERS') != '0':
+              raise SystemExit('Paper orders must remain disabled')
+          restored = os.environ.get('RESTORED_DATABASE_URL', '')
+          production = os.environ.get('PRODUCTION_DATABASE_URL', '')
+          if not restored or not production:
+              raise SystemExit('BLOCKED: isolated restore and production URLs must be configured separately')
+          try:
+              a, b = conninfo_to_dict(restored), conninfo_to_dict(production)
+              identity = lambda d: (d.get('host','').lower(), d.get('port','5432'), d.get('dbname','postgres'))
+              if not a.get('host') or not b.get('host') or identity(a) == identity(b):
+                  raise ValueError('Missing host or matching production/restore database endpoints')
+              if a.get('host','').lower() in ('localhost','127.0.0.1'):
+                  raise ValueError('Local database cannot establish Supabase restore evidence')
+          except Exception:
+              raise SystemExit('BLOCKED: isolated restore endpoint must differ from production')
+          try:
+              with psycopg.connect(restored, connect_timeout=10,
+                    options='-c default_transaction_read_only=on -c statement_timeout=8000') as conn:
+                  with conn.transaction():
+                      with conn.cursor() as cur:
+                          cur.execute('SET TRANSACTION READ ONLY')
+                          cur.execute("SELECT current_setting('transaction_read_only')")
+                          assert cur.fetchone()[0] == 'on'
+                          cur.execute("""SELECT table_name FROM information_schema.tables
+                              WHERE table_schema='intraday_paper' AND table_type='BASE TABLE'""")
+                          tables = {r[0] for r in cur.fetchall()}
+                          missing = sorted(set(EXPECTED) - tables)
+                          cur.execute("""SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+                              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                              WHERE n.nspname='intraday_paper' AND c.relkind IN ('r','p')""")
+                          rls = cur.fetchall()
+              print('Isolated endpoint differs from production endpoint: YES')
+              print('Restored database connection and read-only catalog inspection: PASS')
+              print('Expected tables missing in restored database:', ', '.join(missing) if missing else 'none')
+              print('RLS enabled tables:', sum(bool(r[1]) for r in rls), '/', len(rls))
+              print('FORCE RLS tables:', sum(bool(r[2]) for r in rls), '/', len(rls))
+              print('Backup/PITR control-plane verification: NOT PERFORMED')
+              print('Restore origin and point-in-time verification: NOT PERFORMED')
+              print('Production migration and trading authorization: BLOCKED')
+          except Exception:
+              print('BLOCKED: isolated restore verification failed; inspect secret and connectivity privately')
+              raise SystemExit(1)
+          PY
+      - name: Report scope and limitations
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Isolated restore verification'
+            echo ''
+            echo "- Database inspection: **${{ job.status }}**"
+            echo '- Restore endpoint must differ from production endpoint'
+            echo '- Read-only catalog queries only; no database writes'
+            echo '- No Alpaca API calls or orders'
+            echo '- Backup/PITR entitlement, backup age and actual restore provenance require independent control-plane evidence'
+            echo '- No production schema or security changes authorized'
+            echo '- Production readiness remains BLOCKED'
+          } >> "$GITHUB_STEP_SUMMARY"
