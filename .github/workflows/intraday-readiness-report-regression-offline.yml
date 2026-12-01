@@ -75,6 +75,27 @@ jobs:
           Path('readiness-report/report.json').write_text(json.dumps(report, indent=2) + '\n')
           print('Readiness report created: BLOCKED')
           PY
+      - name: Validate readiness report integrity
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path('readiness-report/report.json')
+          assert path.is_file(), 'Missing readiness report'
+          report = json.loads(path.read_text())
+          assert report['schema_version'] == 1
+          assert report['scope'] == 'offline_workflow_text_only'
+          assert report['production_readiness'] == 'BLOCKED'
+          assert report['deployment_permitted'] is False
+          assert report['paper_orders_submitted'] is False
+          assert report['required_warnings_present'] is True
+          assert isinstance(report['outstanding_evidence'], list)
+          assert len(report['outstanding_evidence']) == 6
+          assert all(isinstance(x, str) and x for x in report['outstanding_evidence'])
+          print('PASS: machine-readable report is complete and remains fail-closed')
+          PY
       - name: Upload readiness report
         if: always()
         uses: actions/upload-artifact@v4
