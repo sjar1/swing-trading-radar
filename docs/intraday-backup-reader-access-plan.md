@@ -42,3 +42,12 @@ ORDER BY grantee, table_name, privilege_type;
 2. Explicitly approve any CREATE ROLE/GRANT production writes in a separate step.
 3. Validate effective no-write privileges and complete export on a disposable or read-only controlled exercise.
 4. Separately authorize any encrypted production-data artifact upload/retention. No migrations or Alpaca orders are included.
+
+## Live production metadata inspection — 2026-12-01 (READ ONLY)
+- Queried Supabase production project `zcmednujkztbhefzcdyy` via metadata-only SELECT; no schema or data mutations.
+- `intraday_audit_reader`: LOGIN true, SUPERUSER false, INHERIT true, CREATEROLE false, CREATEDB false, REPLICATION false, BYPASSRLS false.
+- No `intraday_backup_reader` role was returned by the role inventory query; no role was created.
+- `intraday_paper.equity_samples`, `order_events`, `order_intents`, `sessions`: owner `postgres`, RLS enabled, FORCE RLS false, **zero policies**, `intraday_audit_reader` has SELECT on each and USAGE on schema.
+- **Blocking interpretation:** SELECT grants do not establish actual row visibility. With RLS enabled and no applicable policies, a non-owner/non-bypass reader normally sees no rows. Do not assert backup completeness or attempt to fix with broad RLS policies, owner status or BYPASSRLS. Check effective memberships and actual visibility using an approved scoped connection; avoid printing row content.
+- Supabase reference: https://supabase.com/docs/guides/database/postgres/row-level-security
+- **Decision remains NO-GO** for dedicated reader provisioning, production backup uploads, and scheduled retention until the owner separately authorizes a reviewed solution. No production writes or Alpaca orders.
