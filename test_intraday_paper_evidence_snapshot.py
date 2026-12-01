@@ -38,7 +38,7 @@ class PaperSnapshotTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)
 
     def test_incomplete_order_pages_block_positions(self):
-        transport, calls = transport_for(orders=[{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"}])
+        transport, calls = transport_for(orders=[{"id": f"o{i}", "submitted_at": f"2026-12-01T00:00:{i:02d}Z"} for i in range(100)])
         with self.assertRaises(PaperReadOnlyBlocked):
             collect_paper_snapshot(transport, "paper-a", max_order_pages=1)
         self.assertEqual(len(calls), 2)
