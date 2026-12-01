@@ -1,0 +1,47 @@
+name: Swing PAPER Overnight Stop Audit (read only)
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekdays 22:15 UTC is after regular US close year-round.
+    - cron: '15 22 * * 1-5'
+    # Weekdays 12:30 UTC is before regular US open year-round.
+    - cron: '30 12 * * 1-5'
+permissions:
+  contents: read
+concurrency:
+  group: swing-paper-overnight-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SWING_OVERNIGHT_AUDIT: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit PAPER overnight stop duration and linked bracket legs
+        id: audit
+        continue-on-error: true
+        run: python swing_paper_overnight_stop_audit.py
+      - name: Report overnight exposure
+        if: always()
+        env:
+          RESULT: ${{ steps.audit.outcome }}
+        shell: bash
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo '### ALERT: PAPER overnight stop protection is not verified durable' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Review Alpaca PAPER Orders; no orders were changed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo '### Visible GTC stop quantity matched. Broker execution is not guaranteed.' >> "$GITHUB_STEP_SUMMARY"
