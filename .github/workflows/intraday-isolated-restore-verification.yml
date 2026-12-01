@@ -38,7 +38,7 @@ jobs:
               raise SystemExit('BLOCKED: isolated restore and production URLs must be configured separately')
           try:
               a, b = conninfo_to_dict(restored), conninfo_to_dict(production)
-              identity = lambda d: (d.get('host','').lower(), d.get('port','5432'), d.get('dbname','postgres'))
+              identity = lambda d: (d.get('host','').lower(), str(d.get('port','5432')), d.get('dbname','postgres'), d.get('user','').lower())
               if not a.get('host') or not b.get('host') or identity(a) == identity(b):
                   raise ValueError('Missing host or matching production/restore database endpoints')
               if a.get('host','').lower() in ('localhost','127.0.0.1'):
@@ -69,9 +69,32 @@ jobs:
               print('Backup/PITR control-plane verification: NOT PERFORMED')
               print('Restore origin and point-in-time verification: NOT PERFORMED')
               print('Production migration and trading authorization: BLOCKED')
-          except Exception:
-              print('BLOCKED: isolated restore verification failed; inspect secret and connectivity privately')
-              raise SystemExit(1)
+          except Exception as exc:
+              # Report only safe categories, never raw driver errors or credentials.
+              if isinstance(exc, psycopg.OperationalError):
+                  msg = str(exc).lower()
+                  if 'authentication failed' in msg:
+                      category = 'AUTHENTICATION'
+                  elif 'could not translate host name' in msg or 'name or service not known' in msg:
+                      category = 'DNS'
+                  elif 'timed out' in msg or 'timeout' in msg:
+                      category = 'TIMEOUT'
+                  elif 'ssl' in msg or 'certificate' in msg:
+                      category = 'TLS'
+                  elif 'no pg_hba.conf entry' in msg:
+                      category = 'ACCESS_POLICY'
+                  else:
+                      category = 'CONNECTIVITY_OTHER'
+              elif isinstance(exc, psycopg.errors.InsufficientPrivilege):
+                  category = 'PERMISSIONS'
+              elif isinstance(exc, psycopg.Error):
+                  category = 'SQL_ERROR'
+              elif isinstance(exc, AssertionError):
+                  category = 'READ_ONLY_CHECK'
+              else:
+                  category = 'OTHER'
+              print('BLOCKED: isolated restore verification failed; diagnostic category:', category)
+              raise SystemExit(1) from None
           PY
       - name: Report scope and limitations
         if: always()
