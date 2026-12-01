@@ -99,14 +99,19 @@ jobs:
           assert report['deployment_permitted'] is False
           assert report['paper_orders_submitted'] is False
           assert report['required_warnings_present'] is True
+          import os
+          assert report['commit'] == os.environ['GITHUB_SHA'], 'Report commit provenance mismatch'
+          assert report['run_id'] == os.environ['GITHUB_RUN_ID'], 'Report run provenance mismatch'
           provenance = report['evidence_provenance']
-          assert provenance['source'] == 'github_actions_offline_static_validation'
-          for field in (
-              'production_supabase_audited', 'supabase_restore_tested',
-              'alpaca_account_reconciled', 'production_identity_attested',
-              'independent_review_completed',
-          ):
-              assert provenance[field] is False, field
+          expected_provenance = {
+              'source': 'github_actions_offline_static_validation',
+              'production_supabase_audited': False,
+              'supabase_restore_tested': False,
+              'alpaca_account_reconciled': False,
+              'production_identity_attested': False,
+              'independent_review_completed': False,
+          }
+          assert provenance == expected_provenance, 'Missing or overstated evidence provenance'
           assert isinstance(report['outstanding_evidence'], list)
           expected_evidence = {
               'independent_producer_authentication',
