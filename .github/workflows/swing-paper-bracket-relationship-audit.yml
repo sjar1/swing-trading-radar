@@ -1,0 +1,27 @@
+name: Swing PAPER Bracket Relationship Audit (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Inspect PAPER bracket orders and linked legs (GET only)
+        run: python swing_paper_bracket_relationship_audit.py
+      - name: Read-only statement
+        if: always()
+        run: echo 'Read-only audit; no orders submitted, modified or canceled.' >> "$GITHUB_STEP_SUMMARY"
