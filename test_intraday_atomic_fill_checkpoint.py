@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 import psycopg
 from intraday_atomic_fill_checkpoint import ingest_checkpointed
 from intraday_checkpoint_advancement import CheckpointBlocked
@@ -75,6 +76,41 @@ class AtomicFillCheckpointTests(unittest.TestCase):
         ingest_checkpointed(self.conn,"paper-a",1,[fill()])
         ingest_checkpointed(self.conn,"paper-b",1,[fill()])
         self.assertEqual(self.counts(),(2,2))
+
+
+    def test_invalid_inputs_leave_database_unchanged(self):
+        for account, sequence, activities in [
+            ("", 1, [fill()]),
+            ("paper-a", 0, [fill()]),
+            ("paper-a", True, [fill()]),
+            ("paper-a", 1, {"not": "a list"}),
+            ("paper-a", 1, [float("nan")]),
+        ]:
+            with self.subTest(account=account, sequence=sequence):
+                with self.assertRaises(CheckpointBlocked):
+                    ingest_checkpointed(self.conn, account, sequence, activities)
+        self.assertEqual(self.counts(), (0, 0))
+
+    def test_concurrent_identical_worker_replay_is_serialized(self):
+        def worker(_):
+            with psycopg.connect(self.url, connect_timeout=5) as conn:
+                return ingest_checkpointed(conn, "paper-a", 1, [fill()])["status"]
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(worker, range(2)))
+        self.assertEqual(sorted(results), ["advanced", "already_applied"])
+        self.assertEqual(self.counts(), (1, 1))
+
+    def test_concurrent_conflicting_worker_replay_rejected(self):
+        def worker(qty):
+            with psycopg.connect(self.url, connect_timeout=5) as conn:
+                try:
+                    return ingest_checkpointed(conn, "paper-a", 1, [fill(qty=qty)])["status"]
+                except CheckpointBlocked:
+                    return "blocked"
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(worker, ["1", "2"]))
+        self.assertEqual(sorted(results), ["advanced", "blocked"])
+        self.assertEqual(self.counts(), (1, 1))
 
 
 if __name__ == "__main__":
