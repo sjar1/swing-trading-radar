@@ -1,0 +1,40 @@
+name: Intraday SECOND PAPER Account Identity (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_READONLY_PROBE: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require isolated intraday PAPER credentials and account reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$ALPACA_PAPER_READONLY_PROBE" = YES
+          if [ -z "$APCA_API_KEY_ID" ] || [ -z "$APCA_API_SECRET_KEY" ] || [ -z "$ALPACA_PAPER_EXPECTED_ACCOUNT_ID" ]; then
+            echo 'BLOCKED: set ALPACA_INTRADAY_API_KEY, ALPACA_INTRADAY_API_SECRET and ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID repository secrets'
+            exit 1
+          fi
+      - name: Verify dedicated PAPER account identity without orders
+        run: python intraday_alpaca_paper_identity_probe.py
+      - name: Summarize read-only scope
+        if: always()
+        run: |
+          echo 'Dedicated intraday account identity check only. No positions or orders accessed or changed.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Passing identity does not enable trading or certify recovery readiness.' >> "$GITHUB_STEP_SUMMARY"
