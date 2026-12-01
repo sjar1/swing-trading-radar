@@ -1,0 +1,21 @@
+name: Intraday PAPER Fill Parser Offline Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate synthetic fill parser and fail-closed behavior
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python -m unittest -v test_intraday_alpaca_fill_parser.py
