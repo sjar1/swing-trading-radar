@@ -1,0 +1,21 @@
+name: Intraday PAPER Offline Fill Reconciliation Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-reconciliation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify fail-closed fill and position comparisons
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python -m unittest -v test_intraday_offline_fill_reconciliation.py
