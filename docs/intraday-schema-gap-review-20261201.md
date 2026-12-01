@@ -1,0 +1,20 @@
+# Intraday missing-table remediation: isolated review (2026-12-01)
+
+**Status: BLOCKED for production and automated PAPER orders.** No production database changes are authorized.
+
+## Evidence
+- GitHub Actions run 46746391354: recovery endpoint reachable; production/recovery base-table inventories match.
+- Both Supabase projects currently contain only `intraday_paper.sessions`, `equity_samples`, `order_intents`, and `order_events`.
+- The trading-code guard expects four additional tables: `broker_fills`, `fill_checkpoint`, `fill_checkpoint_receipts`, and `heartbeat_replay_watermarks`.
+- The existing candidate definitions **are available** on branch `feature/paper-readonly-evidence-report-20261201` at `intraday_production_migration_candidate.sql`; they have not been deployed to either project.
+- Offline rehearsal workflow: `.github/workflows/intraday-schema-remediation-rehearsal-batch.yml` (uses disposable PostgreSQL only). Also review `intraday_production_migration_review.md` on that feature branch.
+
+## Safe sequence
+1. Review the candidate against actual ledger/heartbeat code and run disposable PostgreSQL migration/constraint tests.
+2. Review production and recovery column/constraint/policy/role fingerprints, not only table names. The recovery was reconstructed, not independently restored from a backup.
+3. Establish independently verified backup provenance and recovery-point evidence. Free-plan/manual logical backup is not the same as managed PITR.
+4. Rehearse candidate migration **on a new disposable database**, not the retained recovery copy, and test scoped roles, RLS, grants, duplicate fills, checkpoint monotonicity and heartbeat replay.
+5. Require separate explicit approval before any production migration or enabling Alpaca PAPER orders.
+
+## Current safety behavior
+The isolated restore workflow intentionally reports `SCHEMA_INCOMPLETE` when expected tables are absent. Do not change it to pass merely by adding tables to the recovery copy: that would break parity and obscure the actual production gap.
