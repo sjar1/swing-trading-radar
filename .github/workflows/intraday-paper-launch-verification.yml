@@ -1,0 +1,51 @@
+name: Intraday Paper Launch Verification
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/intraday-paper-launch-verification.yml'
+      - 'tests/**'
+      - 'scripts/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Paper-only preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check isolation test suite is present
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          paths = list(Path('.').rglob('test*.py'))
+          candidates = [p for p in paths if any(s in str(p).lower() for s in ('intraday', 'permission', 'isolation', 'database'))]
+          print('Relevant Python test files:', *map(str, candidates), sep='\n - ')
+          if not candidates:
+              raise SystemExit('BLOCKED: No relevant database/isolation Python test files found; do not enable PAPER execution.')
+          PY
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          python -m pip install pytest 'psycopg[binary]>=3.1,<4'
+      - name: Run database and isolation tests
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          paths = [str(p) for p in Path('.').rglob('test*.py') if any(s in str(p).lower() for s in ('intraday', 'permission', 'isolation', 'database'))]
+          raise SystemExit(subprocess.call(['python','-m','pytest','-q',*paths]))
+          PY
+      - name: Launch status
+        if: always()
+        run: echo 'This workflow verifies tests only. It never places trades or enables execution.'
