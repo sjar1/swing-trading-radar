@@ -1,0 +1,71 @@
+name: Intraday Production Evidence Batch Readonly
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-production-evidence-batch-readonly
+  cancel-in-progress: false
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PostgreSQL client
+        run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Verify fail-closed security and readiness logic offline
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: |
+          python -m unittest -v \
+            test_intraday_production_identity_preflight.py \
+            test_intraday_paper_readiness_inventory.py
+      - name: Collect bounded read-only Supabase inventory
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+          INTRADAY_PRODUCTION_READONLY_INVENTORY: 'YES'
+          INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INTRADAY_DATABASE_URL" || { echo 'Missing INTRADAY_DATABASE_URL secret'; exit 1; }
+          python intraday_production_readonly_security_inventory.py > /tmp/intraday-production-inventory.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d = json.loads(Path('/tmp/intraday-production-inventory.json').read_text())
+          assert d['mode'] == 'read_only'
+          assert d['production_changes'] is False
+          assert d['paper_orders'] is False
+          assert d['backup_pitr'] == 'UNVERIFIED_CONTROL_PLANE_REQUIRED'
+          assert d['restore_drill'] == 'NOT_PERFORMED'
+          print('Read-only inventory collected; production approval remains BLOCKED')
+          print('Schema compatible:', d['schema_compatible'])
+          print('Candidate missing tables:', d['candidate_missing_tables'])
+          print('Candidate column drift count:', d['candidate_column_drift_count'])
+          print('RLS enabled/forced/total:', d['rls_enabled_table_count'], d['rls_forced_table_count'], d['intraday_table_count'])
+          print('Outstanding blockers:', ', '.join(d['blockers']))
+          PY
+      - name: Publish evidence scope
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Production read-only evidence batch'
+            echo ''
+            echo "- Workflow result: **${{ job.status }}**"
+            echo '- Production Supabase: bounded catalog SELECT queries in read-only transaction'
+            echo '- No schema changes or data writes'
+            echo '- No Alpaca orders or brokerage API access'
+            echo '- Backup/PITR and isolated restore: NOT VERIFIED'
+            echo '- Independent producer authentication: NOT VERIFIED'
+            echo '- Deployment / pilot authorization: BLOCKED'
+            echo '- Review job logs for aggregate inventory counts and blockers'
+          } >> "$GITHUB_STEP_SUMMARY"
