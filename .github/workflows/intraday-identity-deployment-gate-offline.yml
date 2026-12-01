@@ -26,6 +26,15 @@ jobs:
         with:
           ref: feature/paper-readonly-evidence-report-20261201
           persist-credentials: false
+      - name: Verify pinned feature source
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="$(git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/feature/paper-readonly-evidence-report-20261201 | cut -f1)"
+          test -n "$expected"
+          test "$actual" = "$expected"
+          echo "Validated pinned feature source: ${actual:0:12}"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -36,3 +45,19 @@ jobs:
           INTRADAY_FILL_TEST_DISPOSABLE: 'YES'
           INTRADAY_FILL_TEST_DATABASE_URL: postgresql://ledger_test:disposable_test_only@localhost:5432/ledger_test
         run: python -m unittest -v test_intraday_identity_isolation_disposable.py test_intraday_production_identity_preflight.py
+      - name: Report fail-closed validation scope
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Disposable identity and deployment gate"
+            echo ""
+            echo "- Workflow result: **${{ job.status }}**"
+            echo "- Source: feature/paper-readonly-evidence-report-20261201"
+            echo "- Scope: disposable local PostgreSQL and offline preflight only"
+            echo "- Production Supabase writes: **not performed**"
+            echo "- Alpaca orders: **not submitted**"
+            echo "- Production deployment authorization: **NOT GRANTED**"
+            echo ""
+            echo "Passing these tests does not prove production authentication, backup recovery, broker reconciliation or protective exits."
+          } >> "$GITHUB_STEP_SUMMARY"
