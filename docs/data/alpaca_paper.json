@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-12-01T16:00:49.598014+00:00",
+  "generated_at": "2026-12-01T16:15:55.121498+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7415.66,
+  "equity": 7414.21,
   "cash": 6849.55,
-  "buying_power": 14265.21,
+  "buying_power": 14263.76,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 169.96,
-      "unrealized_pl": 11.48
+      "market_value": 170.59,
+      "unrealized_pl": 12.11
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 396.15,
-      "unrealized_pl": -48.65
+      "market_value": 394.065,
+      "unrealized_pl": -50.735
     }
   ],
   "orders_submitted_this_run": [],
@@ -26,29 +26,29 @@
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 30,
-    "qualified_momentum_signals": 10,
+    "qualified_momentum_signals": 11,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 81.44,
+      "total": 82.05,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 7.28,
+          "reserved_risk": 7.91,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
-          "reserved_risk": 74.16,
+          "reserved_risk": 74.14,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 296.63
+      "budget": 296.54
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 215.19,
+    "available_risk_budget": 214.49,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -84,7 +84,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.61,
       "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.16,
+      "risk_budget_dollars": 74.14,
       "status": "protected_visible"
     },
     {
@@ -95,7 +95,7 @@
       "sell_order_conflict": false,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.16,
+      "risk_budget_dollars": 74.14,
       "status": "blocked_risk_or_data",
       "reason": "exceeds_entry_risk_budget"
     }
@@ -114,14 +114,14 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.16,
+      "maximum_risk_dollars": 74.14,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.16,
+      "maximum_risk_dollars": 74.14,
       "status": "original_stop_reference_required"
     }
   ],
@@ -138,7 +138,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.8,
-      "maximum_entry_risk_dollars": 74.16,
+      "maximum_entry_risk_dollars": 74.14,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -153,7 +153,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 38.92,
-      "maximum_entry_risk_dollars": 74.16,
+      "maximum_entry_risk_dollars": 74.14,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
