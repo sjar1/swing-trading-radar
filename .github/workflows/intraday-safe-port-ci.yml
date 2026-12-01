@@ -14,6 +14,7 @@ jobs:
   offline:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
     env:
       INTRADAY_PAPER_ORDERS: '0'
     steps:
@@ -23,6 +24,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Verify integration checkout and offline test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test -f intraday_alpaca_fill_parser.py
+          test -f intraday_broker_recovery.py
+          test -f test_intraday_alpaca_fill_parser.py
+          test -f test_intraday_broker_recovery.py
+          python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py
       - name: Offline broker evidence tests only
         run: |
           test "$INTRADAY_PAPER_ORDERS" = 0
@@ -34,5 +45,6 @@ jobs:
             echo '## Safe port CI'
             echo '- No Supabase or Alpaca secrets provided'
             echo '- No production migrations, account access or order placement'
-            echo '- Tests run against integration branch code, not legacy feature branch'
+            echo "- Checked out ref: ${{ github.ref }}"
+            echo '- Offline broker recovery transport remains fail-closed until explicitly injected'
           } >> "$GITHUB_STEP_SUMMARY"
