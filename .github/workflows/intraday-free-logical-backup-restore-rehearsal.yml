@@ -131,6 +131,19 @@ jobs:
             echo 'BLOCKED: restored row-level security settings differ from expected'; exit 1;
           }
           echo 'PASS: four named tables and RLS settings verified on disposable restore'
+          # Validate structural constraints and RLS policies in the restored clone.
+          # Only aggregate counts are printed; no user data leaves the runner.
+          docker run --rm --network host postgres:18 \
+            psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -v ON_ERROR_STOP=1 -Atc "
+              SELECT CASE WHEN count(*) >= 4 THEN 'PASS' ELSE 'FAIL' END
+              FROM pg_constraint con
+              JOIN pg_class c ON c.oid=con.conrelid
+              JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='intraday_paper' AND con.contype='p';" | grep -qx PASS || {
+            echo 'BLOCKED: restored database missing expected primary-key constraints'; exit 1;
+          }
+          echo 'PASS: restored table primary-key constraints verified'
           echo 'PASS: scoped logical backup restored on disposable PostgreSQL; no backup data uploaded'
       - name: Document remaining safety gates
         if: always()
