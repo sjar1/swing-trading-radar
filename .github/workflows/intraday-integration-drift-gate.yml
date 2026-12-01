@@ -1,0 +1,50 @@
+name: Intraday Integration Drift Gate (Read Only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare main and tested feature source without merging
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          git fetch --no-tags origin main feature/paper-readonly-evidence-report-20261201
+          main_sha="$(git rev-parse origin/main)"
+          feature_sha="$(git rev-parse origin/feature/paper-readonly-evidence-report-20261201)"
+          echo "main SHA: $main_sha"
+          echo "feature SHA: $feature_sha"
+          echo '## Feature integration drift' >> "$GITHUB_STEP_SUMMARY"
+          echo "- main: \`$main_sha\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- tested feature: \`$feature_sha\`" >> "$GITHUB_STEP_SUMMARY"
+          echo '### Divergence (commit counts)' >> "$GITHUB_STEP_SUMMARY"
+          git rev-list --left-right --count origin/main...origin/feature/paper-readonly-evidence-report-20261201 >> "$GITHUB_STEP_SUMMARY"
+          echo '### Changed file counts by status (no content)' >> "$GITHUB_STEP_SUMMARY"
+          git diff --name-status origin/main...origin/feature/paper-readonly-evidence-report-20261201 | awk '{count[$1]++} END {for (k in count) print k, count[k]}' | sort >> "$GITHUB_STEP_SUMMARY"
+          if git merge-base --is-ancestor origin/main origin/feature/paper-readonly-evidence-report-20261201; then
+            echo 'Feature contains current main: YES' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Feature contains current main: NO — reconciliation required before deployment' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo 'No merges, branch pushes, production credentials, database writes or broker calls'
+      - name: Record explicit deployment no-go
+        if: always()
+        run: |
+          {
+            echo ''
+            echo '### Deployment status'
+            echo '- No production migration or Alpaca order authorization'
+            echo '- Durable backup and isolated restore remain outstanding'
+            echo '- FORCE RLS, producer principal, missing tables and broker lifetime reconciliation remain outstanding'
+            echo '- Branch drift must be reconciled and tested before any deployment'
+          } >> "$GITHUB_STEP_SUMMARY"
