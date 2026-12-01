@@ -32,12 +32,13 @@ class RuntimeSqlPermissions(unittest.TestCase):
     c.execute("SET LOCAL ROLE intraday_paper_test")
     c.execute("INSERT INTO intraday_paper.sessions (session_date,prior_close_equity,peak_equity,last_equity,drawdown,trading_blocked,revision) VALUES ('2026-12-03',5000,5000,5000,0,TRUE,0)")
     c.execute("INSERT INTO intraday_paper.equity_samples(session_date,sampled_at,equity) VALUES ('2026-12-03',now(),5000)")
- def test_bootstrap_omitted_revision_is_blocked_by_fixture(self):
+ def test_bootstrap_omitted_revision_uses_verified_default(self):
   with psycopg.connect(DSN) as conn:
    with conn.cursor() as c:
     c.execute("SET LOCAL ROLE intraday_paper_test")
-    with self.assertRaises(psycopg.errors.NotNullViolation):
-     c.execute("INSERT INTO intraday_paper.sessions (session_date,prior_close_equity,peak_equity,last_equity,drawdown,trading_blocked) VALUES ('2026-12-04',5000,5000,5000,0,TRUE)")
+    c.execute("INSERT INTO intraday_paper.sessions (session_date,prior_close_equity,peak_equity,last_equity,drawdown,trading_blocked) VALUES ('2026-12-04',5000,5000,5000,0,TRUE)")
+    c.execute("SELECT revision FROM intraday_paper.sessions WHERE session_date='2026-12-04'")
+    self.assertEqual(c.fetchone()[0],0)
  def test_disallow_cross_schema(self):
   self.run_as("intraday_paper_test","SELECT * FROM swing_paper.positions",expect_allowed=False)
  def test_disallow_destructive_sql(self):
