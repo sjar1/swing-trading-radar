@@ -1,0 +1,65 @@
+name: Intraday Audit Reader Visibility Check (Manual Only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader-visibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: intraday-backup
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      READER_DATABASE_URL: ${{ secrets.INTRADAY_AUDIT_READER_DATABASE_URL }}
+    steps:
+      - name: Confirm dedicated reader credential configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          if [ -z "${READER_DATABASE_URL:-}" ]; then
+            echo 'BLOCKED: environment secret INTRADAY_AUDIT_READER_DATABASE_URL is not configured.'
+            exit 1
+          fi
+      - name: Read-only reader identity and visibility test (no data printed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          # Prevent psql/driver diagnostics from revealing the connection URL.
+          export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=15000'
+          export PGCONNECT_TIMEOUT=10
+          if ! docker run --rm --network host \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT \
+            -e PGDATABASE_URL="$READER_DATABASE_URL" postgres:18 \
+            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              BEGIN READ ONLY;
+              SELECT CASE WHEN current_user = '\''intraday_audit_reader'\'' THEN '\''IDENTITY_OK'\'' ELSE '\''IDENTITY_BAD'\'' END;
+              SELECT CASE WHEN count(*) > 0 THEN '\''NONEMPTY'\'' ELSE '\''EMPTY'\'' END FROM intraday_paper.sessions;
+              SELECT CASE WHEN count(*) > 0 THEN '\''NONEMPTY'\'' ELSE '\''EMPTY'\'' END FROM intraday_paper.equity_samples;
+              SELECT CASE WHEN count(*) = 0 THEN '\''EMPTY'\'' ELSE '\''NONEMPTY'\'' END FROM intraday_paper.order_intents;
+              SELECT CASE WHEN count(*) = 0 THEN '\''EMPTY'\'' ELSE '\''NONEMPTY'\'' END FROM intraday_paper.order_events;
+              ROLLBACK;"' >"$tmp/result" 2>"$tmp/err"; then
+            echo 'BLOCKED: reader authentication, TLS, or read-only SQL failed; raw diagnostics withheld.'
+            exit 1
+          fi
+          if ! grep -qx 'IDENTITY_OK' "$tmp/result"; then
+            echo 'BLOCKED: supplied credential is not the expected audit reader.'
+            exit 1
+          fi
+          if [ "$(grep -xc 'NONEMPTY' "$tmp/result")" -lt 2 ]; then
+            echo 'BLOCKED: restricted reader could not see both known nonempty tables. RLS may be filtering all rows.'
+            exit 1
+          fi
+          echo 'PASS: restricted audit-reader identity and nonempty visibility in sessions/equity_samples.'
+          echo 'CAUTION: This test does NOT establish complete row parity or a production-backup-ready account.'
+      - name: Record scope
+        if: always()
+        shell: bash
+        run: |
+          echo '## Reader-only visibility check' >> "$GITHUB_STEP_SUMMARY"
+          echo "Outcome: **${{ job.status }}**" >> "$GITHUB_STEP_SUMMARY"
+          echo 'No rows, passwords, dumps, or artifacts published; no database writes or Alpaca orders.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'A successful visibility check does not prove full backup completeness or TLS verify-full.' >> "$GITHUB_STEP_SUMMARY"
