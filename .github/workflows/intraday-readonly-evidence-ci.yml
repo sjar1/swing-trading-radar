@@ -19,5 +19,5 @@ jobs:
         env:
           INTRADAY_PAPER_ORDERS: '0'
         run: |
-          python -m py_compile intraday_paper_evidence_report.py test_intraday_paper_evidence_report.py intraday_readonly_reconciliation.py test_intraday_readonly_reconciliation.py intraday_persisted_heartbeat_review.py test_intraday_persisted_heartbeat_review.py
-          python -m unittest -v test_intraday_paper_evidence_report.py test_intraday_readonly_reconciliation.py test_intraday_persisted_heartbeat_review.py
+          python -m py_compile intraday_paper_evidence_report.py test_intraday_paper_evidence_report.py intraday_readonly_reconciliation.py test_intraday_readonly_reconciliation.py intraday_persisted_heartbeat_review.py test_intraday_persisted_heartbeat_review.py intraday_launch_readiness.py test_intraday_launch_readiness.py
+          python -m unittest -v test_intraday_paper_evidence_report.py test_intraday_readonly_reconciliation.py test_intraday_persisted_heartbeat_review.py test_intraday_launch_readiness.py
