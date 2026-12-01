@@ -114,6 +114,42 @@ jobs:
           path: readiness-report/report.json
           if-no-files-found: error
           retention-days: 30
+      - name: Publish readiness evidence table
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          report = json.loads(Path('readiness-report/report.json').read_text())
+          labels = {
+              'independent_producer_authentication': 'Independent producer authentication',
+              'production_role_and_rls_inventory': 'Production roles and row-level security inventory',
+              'backup_pitr_and_isolated_restore': 'Backup/PITR and isolated restore verification',
+              'broker_lifetime_fill_and_position_reconciliation': 'Broker fill history and position reconciliation',
+              'protective_exits_and_durable_heartbeat': 'Protective exits and durable heartbeat',
+              'explicit_pilot_authorization': 'Explicit pilot authorization',
+          }
+          lines = [
+              '## Production readiness evidence',
+              '',
+              '**Deployment: BLOCKED** — this is an offline report, not a production audit.',
+              '',
+              '| Requirement | Evidence status |',
+              '| --- | --- |',
+          ]
+          for key in report['outstanding_evidence']:
+              lines.append(f"| {labels[key]} | Not independently verified |")
+          lines += [
+              '',
+              f"Offline warning checks: {'PASS' if report['required_warnings_present'] else 'FAIL'}",
+              '',
+              'No production database writes or Alpaca orders were performed.',
+          ]
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('\n'.join(lines) + '\n')
+          PY
       - name: Publish regression scope
         if: always()
         shell: bash
