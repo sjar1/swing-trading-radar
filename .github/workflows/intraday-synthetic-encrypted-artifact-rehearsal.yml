@@ -33,9 +33,6 @@ jobs:
           python scripts/intraday_backup_envelope.py encrypt private/synthetic.dump encrypted-artifact/backup.enc
           python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc private/check.dump
           cmp private/synthetic.dump private/check.dump
-          # Test key is transferred only via the runner-generated output artifact
-          # below? NO: never upload test keys. Use a single job for download test.
-          rm -rf private
       - uses: actions/upload-artifact@v4
         with:
           name: intraday-synthetic-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
@@ -52,12 +49,15 @@ jobs:
         run: |
           set -euo pipefail
           cmp encrypted-artifact/backup.enc downloaded-artifact/backup.enc
+          export INTRADAY_BACKUP_ENCRYPTION_KEY_B64="$(cat private/test-key)"
+          python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc private/downloaded-restored.dump
+          cmp private/synthetic.dump private/downloaded-restored.dump
           python - <<'PY'
           from pathlib import Path
           payload=Path('downloaded-artifact/backup.enc').read_bytes()
           assert payload.startswith(b'ITBK1') and len(payload)>37
           print('PASS: encrypted artifact round-tripped through GitHub Actions storage')
-          print('NOTE: separate-job decryption/restore requires secure key custody and is not tested here')
+          print('PASS: downloaded artifact authenticated and decrypted using ephemeral in-run key')
           PY
       - name: Cleanup synthetic artifacts on runner
         if: always()
@@ -68,6 +68,6 @@ jobs:
             echo '## Synthetic encrypted artifact storage rehearsal'
             echo '- No production database, backup secret, migrations or Alpaca orders'
             echo '- Only synthetic encrypted bytes uploaded, retention 1 day'
-            echo '- Artifact upload/download and byte equality tested'
-            echo '- Full separate-job authenticated restore NOT established by this workflow'
+            echo '- Artifact upload/download, authentication, decryption and byte equality tested'
+            echo '- Cross-run recovery with independently retained key and PostgreSQL restore NOT established'
           } >> "$GITHUB_STEP_SUMMARY"
