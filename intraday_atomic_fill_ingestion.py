@@ -3,11 +3,11 @@
 All records validated before writes; conflicting duplicates abort the whole batch.
 """
 from intraday_alpaca_fill_parser import normalize_fills
-from decimal import Decimal
+
 
 FIELDS=("order_id","symbol","side","quantity","filled_at")
 def ingest(conn,account_id,activities,fail_after=None):
-    records=normalize_fills(activities,account_id)
+    records=sorted(normalize_fills(activities,account_id), key=lambda r: (r["account_id"],r["fill_id"]))
     # Duplicate fill IDs within the batch are rejected by normalize_fills.
     inserted=0
     with conn.transaction():
