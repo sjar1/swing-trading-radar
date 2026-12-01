@@ -57,5 +57,22 @@ class PaperReadOnlyTests(unittest.TestCase):
             fetch_all_paper_orders(lambda method,url:[{"not_id":"x"}],page_size=1)
 
 
+    def test_duplicate_order_id_across_pages_fails_closed(self):
+        calls = []
+        def fake(method, url):
+            calls.append(url)
+            if len(calls) == 1:
+                return [{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"}]
+            return [{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"}]
+        with self.assertRaises(PaperReadOnlyBlocked):
+            fetch_all_paper_orders(fake, max_pages=2, page_size=1)
+
+    def test_duplicate_order_id_within_page_fails_closed(self):
+        page = [{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"},
+                {"id": "o1", "submitted_at": "2026-12-01T00:00:01Z"}]
+        with self.assertRaises(PaperReadOnlyBlocked):
+            fetch_all_paper_orders(lambda method, url: page, page_size=2)
+
+
 if __name__ == "__main__":
     unittest.main()
