@@ -1,0 +1,74 @@
+name: Intraday Free Logical Backup Restore Rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      PRODUCTION_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+      PGCONNECT_TIMEOUT: '10'
+      PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=120000'
+    steps:
+      - name: Install PostgreSQL 16 client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16
+      - name: Export only intraday_paper and restore to disposable PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          test -n "$PRODUCTION_DATABASE_URL" || { echo 'Missing database URL secret'; exit 1; }
+          test "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -ge 16
+          backup_dir="$(mktemp -d)"
+          trap 'rm -rf "$backup_dir"' EXIT
+          echo 'Exporting intraday_paper schema and table data without printing contents'
+          pg_dump --dbname="$PRODUCTION_DATABASE_URL" --format=custom --schema=intraday_paper --no-owner --no-acl --file="$backup_dir/intraday.dump" 2>"$backup_dir/dump-error.log" || {
+            echo 'BLOCKED: export failed. No production writes were attempted.'; exit 1;
+          }
+          test -s "$backup_dir/intraday.dump"
+          unset PRODUCTION_DATABASE_URL
+          unset PGOPTIONS
+          echo 'Restoring ONLY to disposable PostgreSQL service'
+          pg_restore --exit-on-error --no-owner --no-acl --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' "$backup_dir/intraday.dump" > /dev/null 2>"$backup_dir/restore-error.log" || {
+            echo 'BLOCKED: isolated restore failed. Review compatibility privately; no production writes.'; exit 1;
+          }
+          psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -v ON_ERROR_STOP=1 -At <<'SQL'
+          SELECT CASE WHEN COUNT(*) >= 4 THEN 'DISPOSABLE_RESTORE_TABLES_PRESENT' ELSE 'DISPOSABLE_RESTORE_INCOMPLETE' END
+          FROM information_schema.tables WHERE table_schema='intraday_paper' AND table_type='BASE TABLE';
+          SQL
+          echo 'PASS: scoped logical backup restored on disposable PostgreSQL; no backup data uploaded'
+      - name: Document remaining safety gates
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Free-plan scoped logical restore rehearsal'
+            echo ''
+            echo "- Execution: **${{ job.status }}**"
+            echo '- Production: read-only pg_dump of intraday_paper schema and table data'
+            echo '- Restore target: disposable PostgreSQL service on this runner only'
+            echo '- No backup artifact uploaded or persisted; temporary files deleted'
+            echo '- Supabase managed auth/storage/roles and PITR NOT covered'
+            echo '- Backup durability, full-platform recovery, account isolation and production migration approval remain BLOCKED'
+            echo '- Alpaca orders: disabled'
+          } >> "$GITHUB_STEP_SUMMARY"
