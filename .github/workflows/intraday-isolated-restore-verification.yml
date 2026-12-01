@@ -61,6 +61,19 @@ jobs:
                               FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                               WHERE n.nspname='intraday_paper' AND c.relkind IN ('r','p')""")
                           rls = cur.fetchall()
+              # Compare current schemas without modifying either database.
+              with psycopg.connect(production, connect_timeout=10,
+                    options='-c default_transaction_read_only=on -c statement_timeout=8000') as prod_conn:
+                  with prod_conn.cursor() as prod_cur:
+                      prod_cur.execute("""SELECT table_name FROM information_schema.tables
+                          WHERE table_schema='intraday_paper' AND table_type='BASE TABLE'""")
+                      production_tables = {row[0] for row in prod_cur.fetchall()}
+              if tables != production_tables:
+                  raise ValueError('SCHEMA_PARITY_MISMATCH')
+              print('Production and recovery table inventories match: YES')
+              if missing:
+                  print('Trading-code expected tables absent from BOTH databases:', ', '.join(missing))
+                  raise ValueError('SCHEMA_INCOMPLETE')
               print('Isolated endpoint differs from production endpoint: YES')
               print('Restored database connection and read-only catalog inspection: PASS')
               print('Expected tables missing in restored database:', ', '.join(missing) if missing else 'none')
@@ -89,6 +102,8 @@ jobs:
                   category = 'PERMISSIONS'
               elif isinstance(exc, psycopg.Error):
                   category = 'SQL_ERROR'
+              elif isinstance(exc, ValueError) and str(exc) in ('SCHEMA_INCOMPLETE', 'SCHEMA_PARITY_MISMATCH'):
+                  category = str(exc)
               elif isinstance(exc, AssertionError):
                   category = 'READ_ONLY_CHECK'
               else:
