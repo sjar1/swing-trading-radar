@@ -1,0 +1,41 @@
+name: LUNR RIOT PAPER Stop Diagnostic (read only)
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: 'Select the PAPER stop to inspect WITHOUT placing any order'
+        required: true
+        type: choice
+        options:
+          - LUNR
+          - RIOT
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      PAPER_STOP_SYMBOL: ${{ inputs.symbol }}
+      PAPER_STOP_AUTHORIZATION: ${{ inputs.symbol == 'LUNR' && 'SELL_30_LUNR_STOP_8.99' || 'SELL_21_RIOT_STOP_16.72' }}
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Read-only broker evidence and preflight diagnostics
+        run: python lunr_riot_paper_stop_diagnostic.py
+      - name: Safety disclosure
+        if: always()
+        run: |
+          {
+            echo '### Diagnostic ONLY: no broker order submitted'
+            echo 'Inspect broker order status and failure codes before any retry.'
+          } >> "$GITHUB_STEP_SUMMARY"
