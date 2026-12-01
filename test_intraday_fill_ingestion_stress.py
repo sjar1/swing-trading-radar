@@ -51,7 +51,7 @@ class StressTests(unittest.TestCase):
     def test_reversed_order_overlap_never_corrupts(self):
         batches=[[fill("a"),fill("b")],[fill("b"),fill("a")]]
         results=self.parallel(batches)
-        self.assertTrue(all(x[0] in ("ok","blocked") for x in results))
+        self.assertEqual([x[0] for x in results],["ok","ok"])
         rows=self.rows()
         self.assertEqual(len(rows),len({r[0] for r in rows}))
         self.assertTrue(set(r[0] for r in rows).issubset({"a","b"}))
@@ -64,7 +64,7 @@ class StressTests(unittest.TestCase):
     def test_conflicting_batches_do_not_mix(self):
         results=self.parallel([[fill("a","1"),fill("b","1")],
                                [fill("b","2"),fill("a","2")]])
-        self.assertTrue(any(r[0]=="ok" for r in results))
+        self.assertEqual(sorted(r[0] for r in results),["blocked","ok"])
         rows=self.rows()
         self.assertEqual(len(rows),2)
         self.assertEqual(len({str(r[1]) for r in rows}),1)
@@ -95,6 +95,13 @@ class StressTests(unittest.TestCase):
                 release.set()
                 future.result(timeout=6)
         self.assertEqual(self.rows(),[])
+    def test_opposite_order_identical_batches_repeat(self):
+        for _ in range(5):
+            with psycopg.connect(self.url,autocommit=True) as c:
+                c.execute("TRUNCATE intraday_paper.broker_fills_disposable")
+            results=self.parallel([[fill("a"),fill("b")],[fill("b"),fill("a")]])
+            self.assertEqual([r[0] for r in results],["ok","ok"])
+            self.assertEqual(len(self.rows()),2)
     def test_replay_after_overlap(self):
         self.parallel([[fill("a"),fill("b")],[fill("b"),fill("a")]])
         with psycopg.connect(self.url,autocommit=True) as c:
