@@ -1,0 +1,42 @@
+name: Swing PAPER GTC Validation (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SWING_OVERNIGHT_AUDIT: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify future swing bracket orders use GTC
+        run: python test_swing_bracket_gtc.py
+      - name: Inspect current broker stop duration without changing orders
+        id: audit
+        continue-on-error: true
+        run: python swing_paper_overnight_stop_audit.py
+      - name: Report validation separately from broker coverage
+        if: always()
+        env:
+          RESULT: ${{ steps.audit.outcome }}
+        shell: bash
+        run: |
+          if [ "$RESULT" = success ]; then
+            echo 'Future-order GTC test passed; current PAPER stop coverage visible as GTC.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Future-order GTC test passed if previous step green; current broker stop duration still needs review.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Read-only broker audit may intentionally alert on existing Day bracket legs.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo 'No orders submitted, replaced, or canceled.' >> "$GITHUB_STEP_SUMMARY"
