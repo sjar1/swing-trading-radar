@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-12-01T04:52:43.769803+00:00",
+  "generated_at": "2026-12-01T11:03:12.876673+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "daily",
-  "equity": 7421.15,
-  "cash": 6849.6,
-  "buying_power": 14270.75,
+  "equity": 7427.7,
+  "cash": 6849.55,
+  "buying_power": 14277.25,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 172.62,
-      "unrealized_pl": 14.14
+      "market_value": 172.34,
+      "unrealized_pl": 13.86
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 398.93,
-      "unrealized_pl": -45.87
+      "market_value": 405.8105,
+      "unrealized_pl": -38.9895
     }
   ],
   "orders_submitted_this_run": [],
@@ -28,40 +28,40 @@
     "signals_seen": 30,
     "qualified_momentum_signals": 0,
     "momentum_rejection_counts": {
-      "breakout": 29,
+      "breakout": 30,
+      "rsi": 26,
       "relative_volume": 29,
-      "rsi": 25,
-      "macd_positive": 20,
-      "trend": 23
+      "trend": 24,
+      "macd_positive": 12
     },
     "pullback_rejection_counts": {
-      "trend": 28,
-      "recovery": 15,
-      "relative_volume": 29,
+      "trend": 29,
+      "recovery": 12,
+      "relative_volume": 19,
       "atr": 18,
-      "macd": 20,
-      "rsi": 21
+      "macd": 12,
+      "rsi": 17
     },
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 84.14999999999999,
+      "total": 83.94,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 9.94,
+          "reserved_risk": 9.66,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
-          "reserved_risk": 74.21,
+          "reserved_risk": 74.28,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 296.85
+      "budget": 297.11
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 212.7,
+    "available_risk_budget": 213.17,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -95,9 +95,9 @@
       "order_submitted": false,
       "protective_order_visible": true,
       "sell_order_conflict": true,
-      "suggested_stop": 11.62,
+      "suggested_stop": 11.61,
       "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.21,
+      "risk_budget_dollars": 74.28,
       "status": "protected_visible"
     },
     {
@@ -108,7 +108,7 @@
       "sell_order_conflict": false,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.21,
+      "risk_budget_dollars": 74.28,
       "status": "blocked_risk_or_data",
       "reason": "exceeds_entry_risk_budget"
     }
@@ -127,14 +127,14 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.21,
+      "maximum_risk_dollars": 74.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.21,
+      "maximum_risk_dollars": 74.28,
       "status": "original_stop_reference_required"
     }
   ],
@@ -145,13 +145,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "within_entry_risk_budget",
-      "reference_price": 12.33,
-      "atr14": 0.3563,
-      "suggested_stop": 11.62,
+      "reference_price": 12.31,
+      "atr14": 0.3494,
+      "suggested_stop": 11.61,
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
-      "current_price_to_stop_dollars": 9.94,
-      "maximum_entry_risk_dollars": 74.21,
+      "current_price_to_stop_dollars": 9.8,
+      "maximum_entry_risk_dollars": 74.28,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -160,13 +160,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "exceeds_entry_risk_budget",
-      "reference_price": 2.87,
-      "atr14": 0.1453,
+      "reference_price": 2.86,
+      "atr14": 0.1399,
       "suggested_stop": 2.58,
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
-      "current_price_to_stop_dollars": 40.31,
-      "maximum_entry_risk_dollars": 74.21,
+      "current_price_to_stop_dollars": 38.92,
+      "maximum_entry_risk_dollars": 74.28,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -220,6 +220,6 @@
     "filled_at": null,
     "canceled_at": null,
     "rejected_at": null,
-    "checked_at": "2026-12-01T04:52:45.996978+00:00"
+    "checked_at": "2026-12-01T11:03:14.224981+00:00"
   }
 }
