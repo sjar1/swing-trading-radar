@@ -25,3 +25,11 @@ The isolated restore workflow intentionally reports `SCHEMA_INCOMPLETE` when exp
 - **7/7 tests passed**: candidate table existence, repeatable DDL, no destructive SQL/grants, no PUBLIC table privileges, positive required fill prices, receipt SHA-256 digest shape, heartbeat migration create/repeat/rollback.
 - Expected PostgreSQL constraint errors for intentionally invalid input were caught by tests; these do not indicate failed tests.
 - **Still blocked:** independent restore origin/backup provenance, production role and RLS review, complete column/constraint/grant schema fingerprints, scoped migration authorization, and separately authorized PAPER pilot. No Supabase changes or Alpaca orders were made by this rehearsal.
+
+## Read-only production/recovery structural comparison (2026-12-01)
+- Both projects: four tables; column counts `equity_samples=4`, `order_events=7`, `order_intents=10`, `sessions=8`.
+- Constraint counts match by table: `4, 3, 9, 6` respectively. This is **count parity**, not definition parity.
+- Both projects: owner `postgres` for all four tables; RLS enabled on all four.
+- **Material difference:** production `FORCE RLS=false` for all four; recovery `FORCE RLS=true` for all four. Recovery was reconstructed with stricter RLS and is not an exact restore.
+- No production or recovery schema modifications were performed during this inspection.
+- Still required: compare actual column types/defaults, constraint definitions, indexes, policies, grants, and object dependencies; establish backup provenance and separate deployment authorization.
