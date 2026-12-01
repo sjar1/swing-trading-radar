@@ -1,67 +1,54 @@
 {
-  "generated_at": "2026-12-01T11:03:12.876673+00:00",
+  "generated_at": "2026-12-01T14:45:39.978148+00:00",
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "daily",
-  "equity": 7427.7,
+  "scan_type": "intraday",
+  "equity": 7413.18,
   "cash": 6849.55,
-  "buying_power": 14277.25,
+  "buying_power": 14262.73,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 172.34,
-      "unrealized_pl": 13.86
+      "market_value": 170.2582,
+      "unrealized_pl": 11.7782
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 405.8105,
-      "unrealized_pl": -38.9895
+      "market_value": 393.37,
+      "unrealized_pl": -51.43
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
-    "market_open": false,
-    "signals_seen": 30,
-    "qualified_momentum_signals": 0,
-    "momentum_rejection_counts": {
-      "breakout": 30,
-      "rsi": 26,
-      "relative_volume": 29,
-      "trend": 24,
-      "macd_positive": 12
-    },
-    "pullback_rejection_counts": {
-      "trend": 29,
-      "recovery": 12,
-      "relative_volume": 19,
-      "atr": 18,
-      "macd": 12,
-      "rsi": 17
-    },
+    "market_open": true,
+    "signals_seen": 29,
+    "qualified_momentum_signals": 8,
+    "momentum_rejection_counts": {},
+    "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 83.94,
+      "total": 81.75999999999999,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 9.66,
+          "reserved_risk": 7.63,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
-          "reserved_risk": 74.28,
+          "reserved_risk": 74.13,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 297.11
+      "budget": 296.53
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 213.17,
+    "available_risk_budget": 214.77,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -70,7 +57,7 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "market_closed"
+    "execution_reason": "unverified_existing_position_risk"
   },
   "position_lifecycle_audit": [
     {
@@ -97,7 +84,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.61,
       "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.28,
+      "risk_budget_dollars": 74.13,
       "status": "protected_visible"
     },
     {
@@ -108,7 +95,7 @@
       "sell_order_conflict": false,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.28,
+      "risk_budget_dollars": 74.13,
       "status": "blocked_risk_or_data",
       "reason": "exceeds_entry_risk_budget"
     }
@@ -127,14 +114,14 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.28,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.28,
+      "maximum_risk_dollars": 74.13,
       "status": "original_stop_reference_required"
     }
   ],
@@ -151,7 +138,7 @@
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.8,
-      "maximum_entry_risk_dollars": 74.28,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -166,7 +153,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 38.92,
-      "maximum_entry_risk_dollars": 74.28,
+      "maximum_entry_risk_dollars": 74.13,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -193,7 +180,7 @@
     "mode": "PAPER_PREPARATION_ONLY",
     "order_submitted": false,
     "execution_enabled": false,
-    "status": "account_or_market_not_ready"
+    "status": "no_approved_candidate"
   },
   "ford_broker_reconciliation": {
     "ticker": "F",
@@ -203,23 +190,11 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "execution_enabled": false,
-    "order_submitted": false,
-    "status": "authorization_not_enabled"
+    "status": "intraday_execution_excluded",
+    "order_submitted": false
   },
   "ford_protective_order_status": {
     "ticker": "F",
-    "source": "alpaca_paper",
-    "status": "new",
-    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
-    "client_order_id": "radar-protect-f-20261130",
-    "quantity": "14",
-    "filled_quantity": "0",
-    "stop_price": "11.62",
-    "submitted_at": "2026-11-30T15:22:28.203151Z",
-    "filled_at": null,
-    "canceled_at": null,
-    "rejected_at": null,
-    "checked_at": "2026-12-01T11:03:14.224981+00:00"
+    "status": "not_checked_intraday"
   }
 }
