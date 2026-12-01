@@ -1,0 +1,35 @@
+name: GRAB PAPER Stop Status (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  status:
+    if: github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      GRAB_STOP_STATUS_AUDIT: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm read-only credentials and disabled trading
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$GRAB_STOP_STATUS_AUDIT" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"
+      - name: Verify exact GRAB stop broker status via GET
+        run: python grab_paper_stop_status_audit.py
