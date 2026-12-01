@@ -39,7 +39,7 @@ def run():
         symbol_sells=[o for o in open_orders if isinstance(o,dict) and ((o.get("symbol")==symbol and o.get("side")=="sell") or any(isinstance(leg,dict) and leg.get("symbol")==symbol and leg.get("side")=="sell" for leg in (o.get("legs") or [])))]
         print("Open sell orders or legs for",symbol,":",len(symbol_sells))
         if symbol_sells:
-            for o in symbol_sells: print("EXISTING_SELL status:",o.get("status"),"type:",o.get("type"),"qty:",o.get("qty"),"stop:",o.get("stop_price"))
+            for o in symbol_sells: print("EXISTING_SELL status:",o.get("status"),"type:",o.get("type"),"qty:",o.get("qty"),"filled_qty:",o.get("filled_qty"),"limit_price:",o.get("limit_price"),"stop:",o.get("stop_price"),"order_class:",o.get("order_class"),"time_in_force:",o.get("time_in_force"),"client_order_id:",o.get("client_order_id"),"created_at:",o.get("created_at"),"legs:",[{"symbol":leg.get("symbol"),"side":leg.get("side"),"type":leg.get("type"),"status":leg.get("status"),"qty":leg.get("qty"),"limit_price":leg.get("limit_price"),"stop_price":leg.get("stop_price")} for leg in (o.get("legs") or []) if isinstance(leg,dict)])
             print("Do not submit again; review broker orders.")
             return 0
         positions=fetch_paper_evidence("/v2/positions",transport=transport)
