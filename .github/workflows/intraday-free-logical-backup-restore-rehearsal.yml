@@ -93,6 +93,28 @@ jobs:
             echo 'BLOCKED: disposable restore contains fewer than four expected source tables'; exit 1;
           }
           echo "Disposable restored table count: $restored_count"
+          # Verify restored table identity and nonempty schema objects without
+          # printing production data or requiring access to production writes.
+          docker run --rm --network host postgres:18 \
+            psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -v ON_ERROR_STOP=1 -Atc "
+              SELECT CASE WHEN count(*)=4 THEN 'PASS' ELSE 'FAIL' END
+              FROM information_schema.tables
+              WHERE table_schema='intraday_paper' AND table_name IN
+              ('equity_samples','order_events','order_intents','sessions')
+              AND table_type='BASE TABLE';" | grep -qx PASS || {
+            echo 'BLOCKED: one or more required existing tables absent after restore'; exit 1;
+          }
+          docker run --rm --network host postgres:18 \
+            psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -v ON_ERROR_STOP=1 -Atc "
+              SELECT CASE WHEN count(*)=4 AND bool_and(c.relrowsecurity)
+              THEN 'PASS' ELSE 'FAIL' END
+              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='intraday_paper' AND c.relkind='r';" | grep -qx PASS || {
+            echo 'BLOCKED: restored row-level security settings differ from expected'; exit 1;
+          }
+          echo 'PASS: four named tables and RLS settings verified on disposable restore'
           echo 'PASS: scoped logical backup restored on disposable PostgreSQL; no backup data uploaded'
       - name: Document remaining safety gates
         if: always()
