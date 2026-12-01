@@ -67,6 +67,32 @@ jobs:
           fully_attested = evaluate(clean, backup_restore_verified=True, producer_identity_verified=True)
           assert fully_attested['deployment_permitted'] is False
           assert 'separate_production_change_approval_required' in fully_attested['blockers']
+          # Reject malformed and attacker-controlled inventory fields.
+          for key in REQUIRED:
+              for bad in (-1, True, False, 1.5, '0', None):
+                  hostile = dict(clean)
+                  hostile[key] = bad
+                  result = evaluate(hostile, True, True)
+                  assert result['deployment_permitted'] is False, (key, bad)
+                  assert 'missing_or_invalid_inventory' in result['blockers'], (key, bad)
+
+          # Nonzero unauthorized access or privileged ownership must be flagged.
+          expected = {
+              'anon_accessible_tables': 'anon_accessible_tables',
+              'authenticated_accessible_tables': 'authenticated_accessible_tables',
+              'service_role_accessible_tables': 'service_role_accessible_tables',
+              'tables_owned_by_privileged_roles': 'privileged_ownership_requires_review',
+              'privileged_role_membership_edges': 'privileged_membership_requires_review',
+              'intraday_tables_without_forced_rls': 'forced_rls_missing',
+          }
+          for key, blocker in expected.items():
+              hostile = dict(clean)
+              hostile[key] = 1
+              result = evaluate(hostile, True, True)
+              assert result['deployment_permitted'] is False
+              assert blocker in result['blockers'], (key, result)
+
+          print('PASS: malformed inventories and unsafe privileges fail closed')
           print('PASS: missing, unverified and fully attested inventories all block deployment')
           PY
       - name: Report fail-closed validation scope
