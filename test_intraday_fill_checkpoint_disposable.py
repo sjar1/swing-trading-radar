@@ -26,7 +26,7 @@ class CheckpointTests(unittest.TestCase):
             c.execute("DROP SCHEMA IF EXISTS intraday_paper CASCADE")
     def setUp(self):
         with psycopg.connect(self.url,autocommit=True) as c:
-            c.execute("TRUNCATE intraday_paper.broker_fills_disposable, intraday_paper.fill_checkpoint_disposable")
+            c.execute("TRUNCATE intraday_paper.broker_fills_disposable, intraday_paper.fill_checkpoint_disposable, intraday_paper.fill_checkpoint_receipts_disposable")
     def state(self,account="a"):
         with psycopg.connect(self.url) as c:
             fills=c.execute("SELECT fill_id FROM intraday_paper.broker_fills_disposable WHERE account_id=%s ORDER BY fill_id",(account,)).fetchall()
