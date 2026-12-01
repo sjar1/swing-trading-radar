@@ -1,0 +1,23 @@
+name: Intraday PAPER Read Only Snapshot Report
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  broker-snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Read-only broker account and fill summary
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: python intraday_paper_readonly_snapshot_report.py
