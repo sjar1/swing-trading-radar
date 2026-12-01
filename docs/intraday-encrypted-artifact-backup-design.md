@@ -50,3 +50,9 @@ Real-source temporary logical restore succeeded in GitHub run 46747341159, but t
 - GitHub Actions run https://github.com/sjar1/swing-trading-radar/actions/runs/46747919395: FAILED before tests due to Python import path (`ModuleNotFoundError` for `intraday_backup_envelope`). Dependency installation was successful; no backup artifact or production connection attempted.
 - Corrected `test_intraday_backup_envelope.py` to import from repository `scripts/` directory, commit `84953be3c4d2503461451ee7d764c5bdea103070`.
 - Local synthetic test run passed for round-trip, ciphertext tampering, truncated envelope and wrong key. GitHub-hosted CI **must be rerun on main** to establish CI PASS; original run remains a recorded failure.
+
+## CI evidence: disposable encryption validation PASS (2026-12-01)
+- GitHub Actions run https://github.com/sjar1/swing-trading-radar/actions/runs/46748153508, job `crypto-disposable` (143003574638): SUCCESS.
+- Log: `test_roundtrip_tamper_wrong_key_and_truncation ... ok`, `Ran 1 test in 0.035s`, `OK`.
+- Covers synthetic-data authenticated round-trip and tamper, truncated-envelope and wrong-key rejection. Does **not** test actual production export, GitHub encrypted artifact upload/download, key custody, or fully isolated restore from a retained artifact.
+- Production backup workflow remains inert under docs/; no new secret, artifact, database migration, or Alpaca order was created by this test.
