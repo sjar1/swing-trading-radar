@@ -37,8 +37,8 @@ jobs:
               conn.execute(open("sql/second_paper_disposable_schema.sql").read())
               conn.execute(open("sql/shared_paper_disposable_isolation.sql").read())
           PY
-      - name: Test actual feature SQL privileges and known revision blocker
+      - name: Test actual feature SQL privileges and verified revision default
         run: python -m unittest -v test_shared_paper_feature_sql_permissions.py
       - name: Scope
         if: always()
-        run: echo 'Disposable PostgreSQL only. No Supabase credentials, broker credentials, or production writes. Revision mismatch remains a known blocker.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Disposable PostgreSQL only. No Supabase credentials, broker credentials, or production writes. Revision default is verified from production read-only metadata; all other compatibility gates remain.' >> "$GITHUB_STEP_SUMMARY"
