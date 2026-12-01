@@ -38,7 +38,7 @@ jobs:
               conn.execute(open("sql/shared_paper_disposable_isolation.sql").read())
           PY
       - name: Test actual feature SQL privileges and verified revision default
-        run: python -m unittest -v test_shared_paper_feature_sql_permissions.py test_shared_paper_durable_sql_permissions.py test_shared_paper_equity_sql_permissions.py test_shared_paper_recovery_readonly_sql.py
+        run: python -m unittest -v test_shared_paper_feature_sql_permissions.py test_shared_paper_durable_sql_permissions.py test_shared_paper_equity_sql_permissions.py test_shared_paper_recovery_readonly_sql.py test_shared_paper_recovery_transaction_isolation.py
       - name: Scope
         if: always()
         run: echo 'Disposable PostgreSQL only. No Supabase credentials, broker credentials, or production writes. Revision default is verified from production read-only metadata; all other compatibility gates remain.' >> "$GITHUB_STEP_SUMMARY"
