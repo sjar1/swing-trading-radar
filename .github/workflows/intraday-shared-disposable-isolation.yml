@@ -1,0 +1,47 @@
+name: Intraday SHARED Database Disposable Isolation Test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SHARED_ISOLATION_DISPOSABLE: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Build disposable shared-database fixture
+        run: |
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect(host='localhost',user='postgres',password='postgres',dbname='postgres',autocommit=True) as c:
+              c.execute(open('sql/second_paper_disposable_schema.sql').read())
+              c.execute(open('sql/shared_paper_disposable_isolation.sql').read())
+          PY
+      - name: Prove positive and negative access boundaries
+        run: python -m unittest -v test_shared_paper_disposable_isolation.py
+      - name: Summary
+        if: always()
+        run: echo 'Disposable simulated swing schema only. No Supabase or Alpaca credentials, production migration, or broker orders.' >> "$GITHUB_STEP_SUMMARY"
