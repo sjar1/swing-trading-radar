@@ -1,0 +1,46 @@
+name: Intraday SECOND PAPER Full Order Evidence (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require dedicated PAPER identity and disable trading
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_PAPER_EXPECTED_ACCOUNT_ID"
+      - name: Collect bounded paginated broker evidence
+        run: |
+          python - <<'PY'
+          import os
+          from intraday_alpaca_paper_authenticated_get import make_authenticated_paper_transport
+          from intraday_paper_evidence_snapshot import collect_paper_snapshot
+          t=make_authenticated_paper_transport(os.environ["APCA_API_KEY_ID"],os.environ["APCA_API_SECRET_KEY"])
+          result=collect_paper_snapshot(t,os.environ["ALPACA_PAPER_EXPECTED_ACCOUNT_ID"],max_order_pages=10)
+          print("SECOND PAPER EVIDENCE:",result)
+          assert result["account_identity_verified"] and result["order_pages_complete"]
+          assert not result["execution_enabled"] and not result["certified"]
+          PY
+      - name: Disclosure
+        if: always()
+        run: |
+          echo 'Bounded broker order pagination; no fill-ledger reconciliation, lifetime certification, or orders submitted.' >> "$GITHUB_STEP_SUMMARY"
