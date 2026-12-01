@@ -1,0 +1,130 @@
+name: Intraday Synthetic PostgreSQL Encrypted Restore Rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-postgres-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: synthetic_test
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: synthetic_source
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U synthetic_test -d synthetic_source"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      PG_SOURCE: postgresql://synthetic_test:disposable_only@localhost:5432/synthetic_source
+      PG_RESTORE: postgresql://synthetic_test:disposable_only@localhost:5432/synthetic_restored
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'cryptography==44.0.2'
+      - name: Create synthetic PostgreSQL fixture and encrypt logical dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          mkdir -m 700 -p private encrypted-artifact
+          docker run --rm --network host postgres:18 psql "$PG_SOURCE" -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA intraday_paper;
+          CREATE TABLE intraday_paper.sessions (
+            id integer PRIMARY KEY,
+            trading_blocked boolean NOT NULL DEFAULT true,
+            note text NOT NULL
+          );
+          ALTER TABLE intraday_paper.sessions ENABLE ROW LEVEL SECURITY;
+          INSERT INTO intraday_paper.sessions(id, note) VALUES (1, 'SYNTHETIC_ONLY'), (2, 'SYNTHETIC_ONLY');
+          SQL
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD/private:/backup" postgres:18 \
+            pg_dump --dbname="$PG_SOURCE" --schema=intraday_paper \
+            --format=custom --no-owner --no-acl --file=/backup/synthetic.dump
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD/private:/backup:ro" postgres:18 \
+            pg_restore --list /backup/synthetic.dump > /dev/null
+          python - <<'PY'
+          import base64, os
+          from pathlib import Path
+          Path('private/test-key').write_text(base64.b64encode(os.urandom(32)).decode())
+          PY
+          export INTRADAY_BACKUP_ENCRYPTION_KEY_B64="$(cat private/test-key)"
+          python scripts/intraday_backup_envelope.py encrypt private/synthetic.dump encrypted-artifact/backup.enc
+          rm private/synthetic.dump
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intraday-synthetic-pg-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          path: encrypted-artifact/backup.enc
+          if-no-files-found: error
+          retention-days: 1
+      - name: Download encrypted synthetic PostgreSQL backup with retry
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT_NAME: intraday-synthetic-pg-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloaded-artifact
+          for attempt in 1 2 3 4 5 6; do
+            if gh run download "${{ github.run_id }}" --name "$ARTIFACT_NAME" --dir downloaded-artifact; then
+              test -s downloaded-artifact/backup.enc
+              exit 0
+            fi
+            echo "Encrypted synthetic artifact not yet available (attempt $attempt/6)"
+            sleep 5
+          done
+          echo 'BLOCKED: synthetic encrypted artifact unavailable'
+          exit 1
+      - name: Authenticate, decrypt and restore into disposable PostgreSQL database
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export INTRADAY_BACKUP_ENCRYPTION_KEY_B64="$(cat private/test-key)"
+          python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc private/recovered.dump
+          docker run --rm --network host postgres:18 psql "$PG_SOURCE" -X -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE synthetic_restored'
+          docker run --rm --network host --user "$(id -u):$(id -g)" \
+            -v "$PWD/private:/backup:ro" postgres:18 \
+            pg_restore --exit-on-error --no-owner --no-acl \
+            --dbname="$PG_RESTORE" /backup/recovered.dump
+          result="$(docker run --rm --network host postgres:18 psql "$PG_RESTORE" \
+            -X -v ON_ERROR_STOP=1 -Atc "
+            SELECT CASE WHEN
+              (SELECT count(*) FROM intraday_paper.sessions)=2
+              AND (SELECT count(*) FROM intraday_paper.sessions WHERE trading_blocked)=2
+              AND (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE n.nspname='intraday_paper' AND c.relname='sessions' AND c.relrowsecurity)=1
+              AND (SELECT count(*) FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid
+                JOIN pg_namespace n ON n.oid=t.relnamespace
+                WHERE n.nspname='intraday_paper' AND t.relname='sessions' AND c.contype='p')=1
+            THEN 'PASS' ELSE 'FAIL' END")"
+          test "$result" = PASS
+          echo 'PASS: encrypted synthetic PostgreSQL dump uploaded, downloaded, authenticated, restored and validated'
+      - name: Clean up and document scope
+        if: always()
+        shell: bash
+        run: |
+          rm -rf private encrypted-artifact downloaded-artifact
+          {
+            echo '## Synthetic PostgreSQL encrypted restore rehearsal'
+            echo "- Result: **${{ job.status }}**"
+            echo '- Synthetic fixture only; PostgreSQL service on runner'
+            echo '- AES-256-GCM encrypted artifact uploaded and downloaded; one-day retention'
+            echo '- Decrypt and pg_restore to separate disposable database; schema, RLS, rows and PK checked'
+            echo '- No production database secrets, no production backup or migration, no Alpaca orders'
+            echo '- Does not prove cross-run key custody, persistent recovery, or full Supabase restore'
+          } >> "$GITHUB_STEP_SUMMARY"
