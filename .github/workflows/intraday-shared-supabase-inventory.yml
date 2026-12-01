@@ -1,0 +1,27 @@
+name: Intraday SHARED Supabase Isolation Inventory
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SHARED_DB_AUDIT: 'YES'
+      INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Inspect shared database metadata only
+        run: python intraday_shared_supabase_inventory.py
+      - name: Summary
+        if: always()
+        run: echo 'Shared database read-only inventory only; no production migration, broker orders, or backup verification.' >> "$GITHUB_STEP_SUMMARY"
