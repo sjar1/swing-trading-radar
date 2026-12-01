@@ -1,54 +1,95 @@
 {
-  "generated_at": "2026-12-01T18:45:49.622934+00:00",
+  "generated_at": "2026-12-01T19:01:05.449582+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7417.08,
-  "cash": 6849.55,
-  "buying_power": 14266.63,
+  "equity": 7416.8,
+  "cash": 6506.95,
+  "buying_power": 13079.95,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 172.06,
-      "unrealized_pl": 13.58
+      "market_value": 171.71,
+      "unrealized_pl": 13.23
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 395.4689,
-      "unrealized_pl": -49.3311
+      "market_value": 395.8442,
+      "unrealized_pl": -48.9558
+    },
+    {
+      "ticker": "LUNR",
+      "shares": "30",
+      "entry": 11.42,
+      "market_value": 342.3,
+      "unrealized_pl": -0.3
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "RIOT",
+      "id": "89426ab9-568e-4940-b5c0-ac750d4a6d45",
+      "client_order_id": "radar-20261201-RIOT",
+      "submitted_at": "2026-12-01T19:01:05.449582+00:00",
+      "qty": 21,
+      "limit": 20.09,
+      "stop": 16.7,
+      "target": 30.26
+    },
+    {
+      "ticker": "LUNR",
+      "id": "a58e9c5f-0d99-4fbb-9265-e8ac4891ae7a",
+      "client_order_id": "radar-20261201-LUNR",
+      "submitted_at": "2026-12-01T19:01:05.449582+00:00",
+      "qty": 30,
+      "limit": 11.52,
+      "stop": 9.12,
+      "target": 18.72
+    }
+  ],
+  "entry_metadata_summary": {
+    "RIOT": {
+      "status": "partially_filled",
+      "original_stop": 16.7,
+      "original_3r_target": 30.26,
+      "entry_filled_at": null
+    },
+    "LUNR": {
+      "status": "filled",
+      "original_stop": 9.12,
+      "original_3r_target": 18.72,
+      "entry_filled_at": "2026-12-01T19:01:08.291969279Z"
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 29,
-    "qualified_momentum_signals": 10,
+    "signals_seen": 28,
+    "qualified_momentum_signals": 9,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 83.55,
+      "total": 85.48,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 9.38,
+          "reserved_risk": 9.03,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
-          "reserved_risk": 74.17,
-          "source": "full_budget_reserved_unverified_stop"
+          "reserved_risk": 76.45,
+          "source": "broker_visible_full_quantity_stop"
         }
       ],
       "budget": 296.68
     },
-    "unverified_risk_coverage": true,
-    "available_risk_budget": 213.13,
+    "unverified_risk_coverage": false,
+    "available_risk_budget": 211.2,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -57,7 +98,7 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "unverified_existing_position_risk"
+    "execution_reason": "evaluating_candidates"
   },
   "position_lifecycle_audit": [
     {
@@ -69,9 +110,9 @@
     },
     {
       "ticker": "GRAB",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 0,
-      "review_reason": "no_visible_protective_stop",
+      "protective_sell_order_visible": true,
+      "open_sell_orders": 1,
+      "review_reason": "none",
       "action": "review_only"
     }
   ],
@@ -91,13 +132,12 @@
       "ticker": "GRAB",
       "mode": "READ_ONLY",
       "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": false,
+      "protective_order_visible": true,
+      "sell_order_conflict": true,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
       "risk_budget_dollars": 74.17,
-      "status": "blocked_risk_or_data",
-      "reason": "exceeds_entry_risk_budget"
+      "status": "protected_visible"
     }
   ],
   "strategy_operations_audit": {
@@ -171,8 +211,8 @@
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
-      "status": "risk_or_market_data_review_required",
-      "reason": "exceeds_entry_risk_budget"
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     }
   ],
   "ford_protective_execution_readiness": {
