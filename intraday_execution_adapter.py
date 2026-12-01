@@ -50,6 +50,10 @@ def proposal(account,positions,open_orders,history,session,intents,calendar,cloc
             "planned_risk":str(risk),"persisted_reservations":0,
             "broker_requests_post":0}
 
+def expected_no_submit_refusal(reason):
+    """Only a closed entry window is a normal outcome for this diagnostic."""
+    return reason == "market_entry_window_closed"
+
 def main():
     if os.getenv("INTRADAY_PAPER_ORDERS")=="1":
         print("BLOCKED: execution switch cannot enable adapter")
@@ -94,7 +98,7 @@ def main():
         # A refused proposal is a successful fail-closed result for a no-submit
         # diagnostic, except for missing/inconsistent integration prerequisites.
         reason=str(exc)
-        if reason == "market_entry_window_closed":
+        if expected_no_submit_refusal(reason):
             print(json.dumps({"status":"EXPECTED_SAFETY_BLOCK","reason":reason,
                               "execution_enabled":False,"orders_submitted":0,
                               "broker_requests_post":0},sort_keys=True))
