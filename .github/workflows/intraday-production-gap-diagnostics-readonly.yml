@@ -1,0 +1,78 @@
+name: Intraday Production Gap Diagnostics Readonly
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Read-only schema, RLS, ownership and privilege gap diagnostics
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+          INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          test -n "$INTRADAY_DATABASE_URL"
+          python - <<'PY'
+          import os, json
+          import psycopg
+          from intraday_production_schema_guard import EXPECTED
+          url = os.environ['INTRADAY_DATABASE_URL']
+          if 'localhost' in url or '127.0.0.1' in url:
+              raise SystemExit('Production inventory requires a remote database')
+          try:
+              with psycopg.connect(url, connect_timeout=10, options='-c default_transaction_read_only=on -c statement_timeout=8000') as conn:
+                  with conn.transaction():
+                      with conn.cursor() as c:
+                          c.execute('SET TRANSACTION READ ONLY')
+                          c.execute("SELECT current_setting('transaction_read_only')")
+                          assert c.fetchone()[0] == 'on'
+                          c.execute("SELECT table_name FROM information_schema.tables WHERE table_schema='intraday_paper' AND table_type='BASE TABLE'")
+                          present = {r[0] for r in c.fetchall()}
+                          missing = sorted(set(EXPECTED) - present)
+                          c.execute("""SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+                              FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                              WHERE n.nspname='intraday_paper' AND c.relkind IN ('r','p') ORDER BY c.relname""")
+                          rls = [{'table':name,'enabled':enabled,'forced':forced} for name,enabled,forced in c.fetchall()]
+                          c.execute("""SELECT count(*) FROM information_schema.role_table_grants
+                              WHERE table_schema='intraday_paper' AND grantee IN ('PUBLIC','anon','authenticated')""")
+                          broad_grants = c.fetchone()[0]
+                          c.execute("""SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                              JOIN pg_roles r ON r.oid=c.relowner WHERE n.nspname='intraday_paper'
+                              AND c.relkind IN ('r','p') AND (r.rolsuper OR r.rolbypassrls)""")
+                          privileged_owners = c.fetchone()[0]
+              print('Expected table count:',len(EXPECTED))
+              print('Missing expected tables:', json.dumps(missing))
+              print('RLS status:',json.dumps(rls,sort_keys=True))
+              print('Broad PUBLIC/anon/authenticated grants:',broad_grants)
+              print('Privileged table owners:',privileged_owners)
+              print('No changes performed. Production readiness: BLOCKED.')
+          except Exception:
+              print('Read-only diagnostics failed; inspect connectivity and permissions privately')
+              raise SystemExit(1)
+          PY
+      - name: Publish explicit no-go status
+        if: always()
+        run: |
+          {
+            echo '## Production gap diagnostics'
+            echo ''
+            echo "- Diagnostic execution: **${{ job.status }}**"
+            echo '- Production transaction: read-only'
+            echo '- No schema changes, no data writes, no Alpaca calls'
+            echo '- Missing schema and FORCE RLS require separate reviewed remediation'
+            echo '- Backup/PITR restore, producer identity, broker reconciliation and pilot approval remain unverified'
+            echo '- **Trading deployment remains BLOCKED**'
+          } >> "$GITHUB_STEP_SUMMARY"
