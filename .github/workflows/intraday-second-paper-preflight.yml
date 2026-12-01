@@ -1,0 +1,64 @@
+name: Intraday SECOND PAPER Consolidated Preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      INTRADAY_RLS_DISPOSABLE: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Initialize disposable test database
+        run: |
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect(host='localhost',user='postgres',password='postgres',dbname='postgres',autocommit=True) as c:
+              c.execute(open('intraday_rls_disposable.sql').read())
+          PY
+      - name: Test RLS behavior and cross-tenant writes
+        run: python -m unittest -v test_intraday_rls_disposable.py
+  persistent-read-only-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      INTRADAY_SCHEMA_INVENTORY: 'YES'
+      INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Inspect actual schema and constraints without modifications
+        run: python intraday_schema_inventory.py
+      - name: Safety summary
+        if: always()
+        run: echo 'Persistent DB metadata read only; no migrations, account secrets printed, broker writes or execution.' >> "$GITHUB_STEP_SUMMARY"
