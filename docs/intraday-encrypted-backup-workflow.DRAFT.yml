@@ -1,0 +1,62 @@
+# Inert encrypted backup workflow draft — NOT ACTIVE
+# This is stored under docs/, NOT .github/workflows/. Do not move until
+# explicitly authorized to retain encrypted production data in GitHub artifacts.
+name: DRAFT Intraday Encrypted Backup
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intraday-encrypted-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: intraday-backup
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      PGCONNECT_TIMEOUT: '10'
+      PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=120000'
+      INTRADAY_BACKUP_ENCRYPTION_KEY_B64: ${{ secrets.INTRADAY_BACKUP_ENCRYPTION_KEY_B64 }}
+      PRODUCTION_DATABASE_URL: ${{ secrets.INTRADAY_BACKUP_READONLY_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned cryptography
+        run: python -m pip install 'cryptography==44.0.2'
+      - name: Export, verify, encrypt, authenticate and delete plaintext
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test -n "$PRODUCTION_DATABASE_URL"
+          test -n "$INTRADAY_BACKUP_ENCRYPTION_KEY_B64"
+          temp_dir="$(mktemp -d)"
+          trap 'rm -rf "$temp_dir"' EXIT
+          # REVIEW REQUIRED: use a matching pg_dump client, validate TLS verify-full
+          # and hostname, and enforce read-only role privileges before activation.
+          pg_dump --dbname="$PRODUCTION_DATABASE_URL" --schema=intraday_paper \
+            --format=custom --no-owner --no-acl --file="$temp_dir/source.dump"
+          pg_restore --list "$temp_dir/source.dump" >/dev/null
+          python scripts/intraday_backup_envelope.py encrypt \
+            "$temp_dir/source.dump" "$temp_dir/backup.enc"
+          python scripts/intraday_backup_envelope.py decrypt \
+            "$temp_dir/backup.enc" "$temp_dir/verified.dump"
+          cmp -s "$temp_dir/source.dump" "$temp_dir/verified.dump"
+          pg_restore --list "$temp_dir/verified.dump" >/dev/null
+          mkdir -p encrypted-artifact
+          mv "$temp_dir/backup.enc" encrypted-artifact/backup.enc
+          rm -f "$temp_dir/source.dump" "$temp_dir/verified.dump"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intraday-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: encrypted-artifact/backup.enc
+          if-no-files-found: error
+          retention-days: 7
+# DRAFT GAPS: pin actions to audited SHAs, verify TLS, test actual restore from
+# downloaded artifact, fail closed on oversized dumps, review fork/PR secret
+# exposure and GitHub environment protection, audit role access, alerts.
