@@ -36,4 +36,4 @@ jobs:
           INTRADAY_PAPER_ORDERS: '0'
           INTRADAY_HEARTBEAT_TEST_DISPOSABLE: 'YES'
           INTRADAY_HEARTBEAT_TEST_DATABASE_URL: postgresql://intraday_test:disposable_only@localhost:5432/intraday_test
-        run: python -m unittest -v test_intraday_heartbeat_ledger_disposable.py
+        run: python -m unittest -v test_intraday_heartbeat_ledger_disposable.py test_intraday_heartbeat_inspection.py
