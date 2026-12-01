@@ -39,11 +39,26 @@ jobs:
           path: encrypted-artifact/backup.enc
           retention-days: 1
           if-no-files-found: error
-      - name: Download and validate encrypted artifact bytes
-        uses: actions/download-artifact@v4
-        with:
-          name: intraday-synthetic-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
-          path: downloaded-artifact
+      - name: Download encrypted artifact with bounded retry
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARTIFACT_NAME: intraday-synthetic-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          mkdir -p downloaded-artifact
+          for attempt in 1 2 3 4 5 6; do
+            if gh run download "${{ github.run_id }}" --name "$ARTIFACT_NAME" --dir downloaded-artifact; then
+              test -s downloaded-artifact/backup.enc
+              echo 'PASS: downloaded encrypted synthetic artifact'
+              exit 0
+            fi
+            echo "Artifact download not yet available (attempt $attempt/6)"
+            sleep 5
+          done
+          echo 'BLOCKED: encrypted synthetic artifact download failed after bounded retries'
+          exit 1
       - name: Check downloaded envelope is identical to uploaded envelope
         shell: bash
         run: |
