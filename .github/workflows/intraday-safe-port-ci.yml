@@ -39,6 +39,8 @@ on:
       - 'test_grab_paper_one_time_stop.py'
       - 'grab_paper_stop_status_audit.py'
       - 'test_grab_paper_stop_status_audit.py'
+      - 'swing_paper_stop_coverage_monitor.py'
+      - 'test_swing_paper_stop_coverage_monitor.py'
       - 'intraday_ledger.py'
       - 'test_intraday_ledger.py'
       - 'intraday_crash_recovery.py'
@@ -146,10 +148,13 @@ jobs:
           test -f test_grab_paper_one_time_stop.py
           test -f grab_paper_stop_status_audit.py
           test -f test_grab_paper_stop_status_audit.py
+          test -f swing_paper_stop_coverage_monitor.py
+          test -f test_swing_paper_stop_coverage_monitor.py
           python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py intraday_fill_attribution.py intraday_exit_snapshot_guard.py intraday_account_identity.py intraday_protective_exit_protocol.py intraday_durable_fill_reconciliation.py intraday_atomic_recovery_snapshot.py intraday_ledger.py intraday_crash_recovery.py intraday_durable_exit_recovery.py intraday_atomic_fill_ingestion.py intraday_checkpoint_advancement.py intraday_atomic_fill_checkpoint.py intraday_checkpoint_integrity.py intraday_recovery_readiness_gate.py intraday_alpaca_paper_readonly.py intraday_paper_evidence_snapshot.py intraday_alpaca_paper_authenticated_get.py intraday_alpaca_paper_identity_probe.py intraday_alpaca_paper_inventory_probe.py intraday_alpaca_paper_reconciliation_diagnostic.py intraday_swing_paper_readonly_audit.py
       - name: Offline broker evidence tests only
         run: |
           test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m unittest -v test_swing_paper_stop_coverage_monitor.py
           python -m unittest -v test_grab_paper_stop_status_audit.py
           python -m unittest -v test_grab_paper_one_time_stop.py
           python -m unittest -v test_intraday_swing_paper_readonly_audit.py
