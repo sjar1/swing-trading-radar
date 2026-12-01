@@ -1,0 +1,62 @@
+name: Swing PAPER Stop Watch (scheduled read only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 14-21 * * 1-5'
+permissions:
+  contents: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SWING_STOP_MONITOR: 'YES'
+      SWING_STOP_REPORT_PATH: 'stop-monitor-report.json'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Enforce paper-only read-only mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$SWING_STOP_MONITOR" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"
+      - name: Inspect protective stop coverage
+        id: inspect
+        continue-on-error: true
+        run: python swing_paper_stop_coverage_monitor.py
+      - name: Save timestamped audit artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: swing-paper-stop-coverage-${{ github.run_id }}
+          path: stop-monitor-report.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Summarize status
+        if: always()
+        shell: bash
+        env:
+          RESULT: ${{ steps.inspect.outcome }}
+        run: |
+          if [ "$RESULT" = success ]; then
+            echo '### PAPER stop watch: visible quantity coverage matched' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo '### ALERT: PAPER stop coverage missing, uncertain, or monitor blocked' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Review the run logs and Alpaca PAPER Orders. No orders were changed.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo 'Read-only evidence; not a guarantee of stop execution.' >> "$GITHUB_STEP_SUMMARY"
