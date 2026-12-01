@@ -92,6 +92,24 @@ jobs:
               assert result['deployment_permitted'] is False
               assert blocker in result['blockers'], (key, result)
 
+          # Every combination of evidence flags must remain non-authorizing.
+          for backup_verified in (False, True):
+              for identity_verified in (False, True):
+                  result = evaluate(clean, backup_verified, identity_verified)
+                  assert result['deployment_permitted'] is False
+                  assert 'separate_production_change_approval_required' in result['blockers']
+                  assert ('backup_restore_unverified' in result['blockers']) == (not backup_verified)
+                  assert ('producer_identity_unverified' in result['blockers']) == (not identity_verified)
+
+          # Evidence flags cannot compensate for incomplete inventory.
+          for missing_key in REQUIRED:
+              incomplete = dict(clean)
+              del incomplete[missing_key]
+              result = evaluate(incomplete, True, True)
+              assert result['deployment_permitted'] is False
+              assert 'missing_or_invalid_inventory' in result['blockers']
+
+          print('PASS: all evidence combinations remain non-authorizing')
           print('PASS: malformed inventories and unsafe privileges fail closed')
           print('PASS: missing, unverified and fully attested inventories all block deployment')
           PY
