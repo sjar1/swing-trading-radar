@@ -1,0 +1,21 @@
+name: Intraday PAPER Heartbeat Provenance Gate Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-provenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test fail-closed heartbeat evidence provenance
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python -m unittest -v test_intraday_heartbeat_provenance_gate.py
