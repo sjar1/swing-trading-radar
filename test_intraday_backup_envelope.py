@@ -1,11 +1,13 @@
 """Disposable-only tests for the backup envelope; no production credentials."""
 import base64
 import os
+import sys
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / 'scripts'))
 from intraday_backup_envelope import decrypt, encrypt
 
 class BackupEnvelopeTests(unittest.TestCase):
