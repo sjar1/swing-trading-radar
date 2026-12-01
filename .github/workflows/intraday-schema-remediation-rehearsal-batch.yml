@@ -1,0 +1,58 @@
+name: Intraday Schema Remediation Rehearsal Batch
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  disposable-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ledger_test
+          POSTGRES_PASSWORD: disposable_test_only
+          POSTGRES_DB: ledger_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledger_test -d ledger_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Rehearse schema and heartbeat migrations on disposable database
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+          INTRADAY_FILL_TEST_DISPOSABLE: 'YES'
+          INTRADAY_FILL_TEST_DATABASE_URL: postgresql://ledger_test:disposable_test_only@localhost:5432/ledger_test
+          INTRADAY_HEARTBEAT_TEST_DISPOSABLE: 'YES'
+          INTRADAY_HEARTBEAT_TEST_DATABASE_URL: postgresql://ledger_test:disposable_test_only@localhost:5432/ledger_test
+        run: |
+          python -m unittest -v \
+            test_intraday_production_migration_review.py \
+            test_intraday_heartbeat_migration_rehearsal.py
+      - name: Summarize migration no-go conditions
+        if: always()
+        run: |
+          {
+            echo '## Combined disposable migration rehearsal'
+            echo ''
+            echo "- Test result: **${{ job.status }}**"
+            echo '- Database: disposable PostgreSQL service only'
+            echo '- No production Supabase secrets loaded'
+            echo '- No Alpaca access; paper orders disabled'
+            echo '- Production schema gaps: broker_fills, fill_checkpoint, fill_checkpoint_receipts, heartbeat_replay_watermarks'
+            echo '- Production FORCE RLS and privileged ownership require reviewed remediation'
+            echo '- No production migrations authorized by this workflow'
+            echo '- Backup/PITR and isolated restore evidence required before any production change'
+          } >> "$GITHUB_STEP_SUMMARY"
