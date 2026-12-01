@@ -1,0 +1,59 @@
+name: LUNR RIOT PAPER Stop (manual one-time)
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: 'Choose one approved PAPER stop'
+        required: true
+        type: choice
+        options:
+          - LUNR
+          - RIOT
+      authorization:
+        description: 'For LUNR type SELL_30_LUNR_STOP_8.99; for RIOT type SELL_21_RIOT_STOP_16.72'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: lunr-riot-paper-one-time-stop
+  cancel-in-progress: false
+jobs:
+  submit:
+    if: (inputs.symbol == 'LUNR' && inputs.authorization == 'SELL_30_LUNR_STOP_8.99') || (inputs.symbol == 'RIOT' && inputs.authorization == 'SELL_21_RIOT_STOP_16.72')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      PAPER_STOP_SYMBOL: ${{ inputs.symbol }}
+      PAPER_STOP_AUTHORIZATION: ${{ inputs.authorization }}
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Enforce PAPER-only safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"
+      - name: Broker preflight and single authorized stop submission
+        run: python lunr_riot_paper_one_time_stop.py
+      - name: Execution caveat
+        if: always()
+        run: |
+          {
+            echo '## PAPER stop submission'
+            echo 'A green check does not prove a stop was filled or remains active.'
+            echo 'If blocked or uncertain, inspect Alpaca PAPER Orders before retrying.'
+            echo 'No automatic retry is configured.'
+          } >> "$GITHUB_STEP_SUMMARY"
