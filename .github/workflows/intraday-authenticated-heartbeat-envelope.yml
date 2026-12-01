@@ -1,0 +1,21 @@
+name: Intraday PAPER Authenticated Heartbeat Envelope Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-authentication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify heartbeat signatures and replay protection
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python -m unittest -v test_intraday_authenticated_heartbeat_envelope.py
