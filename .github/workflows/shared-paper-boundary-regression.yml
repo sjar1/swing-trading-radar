@@ -1,0 +1,19 @@
+name: Shared PAPER Workflow Boundary Regression (Offline)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - name: Verify broker credential and workflow safety boundaries
+        run: python -m unittest -v test_shared_paper_workflow_boundaries.py
+      - name: Scope
+        if: always()
+        run: echo 'Offline static checks only; no database credentials, Alpaca credentials, orders, or production writes.' >> "$GITHUB_STEP_SUMMARY"
