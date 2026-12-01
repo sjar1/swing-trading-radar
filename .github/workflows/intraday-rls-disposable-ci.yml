@@ -1,0 +1,57 @@
+name: Intraday RLS Disposable Isolation CI
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'intraday_rls_disposable.sql'
+      - 'test_intraday_rls_disposable.py'
+      - '.github/workflows/intraday-rls-disposable-ci.yml'
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      INTRADAY_RLS_DISPOSABLE: 'YES'
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Create disposable roles, tables and policies
+        run: |
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect(host='localhost',user='postgres',password='postgres',dbname='postgres',autocommit=True) as c:
+              c.execute(open('intraday_rls_disposable.sql').read())
+          PY
+      - name: Verify cross-tenant isolation and write constraints
+        run: python -m unittest -v test_intraday_rls_disposable.py
+      - name: No production side effects
+        if: always()
+        run: echo 'Disposable local PostgreSQL only. No Alpaca or Supabase credentials, migrations or orders.' >> "$GITHUB_STEP_SUMMARY"
