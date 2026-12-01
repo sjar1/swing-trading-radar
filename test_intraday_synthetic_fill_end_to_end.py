@@ -19,7 +19,7 @@ def compare(account,broker,stored):
     l={row["fill_id"]:row for row in stored}
     if len(b)!=len(broker) or len(l)!=len(stored):
         return {"status":"BLOCKED_DUPLICATE","certified":False}
-    fields=("order_id","symbol","side","quantity")
+    fields=("order_id","symbol","side","quantity","price")
     return {"status":"SYNTHETIC_COMPARISON_UNCERTIFIED",
         "missing":len(b.keys()-l.keys()),"unexpected":len(l.keys()-b.keys()),
         "mismatched":sum(any(b[k][f]!=l[k][f] for f in fields) for k in b.keys()&l.keys()),
@@ -45,16 +45,16 @@ class EndToEnd(unittest.TestCase):
         with self.conn.cursor() as c:
             for r in records:
                 c.execute(f"""INSERT INTO {TABLE}
-                    (account_id,fill_id,order_id,symbol,side,quantity,filled_at)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s)""",
-                    tuple(r[k] for k in ("account_id","fill_id","order_id","symbol","side","quantity","filled_at")))
+                    (account_id,fill_id,order_id,symbol,side,quantity,price,filled_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    tuple(r[k] for k in ("account_id","fill_id","order_id","symbol","side","quantity","price","filled_at")))
     def read(self,account="a"):
         with self.conn.transaction():
             with self.conn.cursor() as c:
                 c.execute("SET TRANSACTION READ ONLY")
-                c.execute(f"""SELECT account_id,fill_id,order_id,symbol,side,quantity
+                c.execute(f"""SELECT account_id,fill_id,order_id,symbol,side,quantity,price
                     FROM {TABLE} WHERE account_id=%s""",(account,))
-                keys=("account_id","fill_id","order_id","symbol","side","quantity")
+                keys=("account_id","fill_id","order_id","symbol","side","quantity","price")
                 return [dict(zip(keys,row)) for row in c.fetchall()]
     def test_matching_nonempty_synthetic_history(self):
         records=normalize_fills([fixture(),fixture("f2","sell","0.5")],"a")
