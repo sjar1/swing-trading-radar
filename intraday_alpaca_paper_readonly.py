@@ -9,7 +9,7 @@ from urllib.parse import urlencode, urlsplit
 
 PAPER_HOST = "paper-api.alpaca.markets"
 ALLOWED_PATHS = frozenset({
-    "/v2/account", "/v2/orders", "/v2/positions", "/v2/account/activities",
+    "/v2/account", "/v2/orders", "/v2/orders:by_client_order_id", "/v2/positions", "/v2/account/activities",
 })
 
 
