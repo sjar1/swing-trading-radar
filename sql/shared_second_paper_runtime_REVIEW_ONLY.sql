@@ -1,0 +1,13 @@
+-- REVIEW ONLY — DO NOT EXECUTE ON PRODUCTION OR ANY CONNECTED DATABASE.
+-- Illustrative least-privilege permissions for the SHARED Supabase project.
+-- Must be adapted after real runtime SQL inventory, backup restore, clone tests and approval.
+-- Intentionally excludes CREATE ROLE, ALTER ROLE, DROP POLICY and all production mutations.
+-- Desired role: intraday_paper_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT
+-- Desired schema: GRANT USAGE ON SCHEMA intraday_paper TO intraday_paper_runtime;
+-- Desired tables:
+-- GRANT SELECT,INSERT,UPDATE ON intraday_paper.sessions,intraday_paper.order_intents TO intraday_paper_runtime;
+-- GRANT SELECT,INSERT ON intraday_paper.order_events,intraday_paper.equity_samples TO intraday_paper_runtime;
+-- Desired sequences:
+-- GRANT USAGE ON SEQUENCE intraday_paper.order_events_id_seq,intraday_paper.equity_samples_id_seq TO intraday_paper_runtime;
+-- RLS policy definitions require isolated clone review and explicit approval.
+-- No permissions or changes to original swing account objects are proposed.
