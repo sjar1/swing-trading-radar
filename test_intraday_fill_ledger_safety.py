@@ -74,7 +74,10 @@ class FillLedgerSafety(unittest.TestCase):
                 broker={"f1","f2"}
                 self.assertEqual(broker-ledger,{"f2"})
                 self.assertEqual(ledger-broker,set())
-                with self.assertRaises(errors.ReadOnlySqlTransaction):
+        with self.assertRaises(errors.ReadOnlySqlTransaction):
+            with self.conn.transaction():
+                with self.conn.cursor() as c:
+                    c.execute("SET TRANSACTION READ ONLY")
                     c.execute(f"DELETE FROM {TABLE}")
     def test_schema_repeat_and_rollback_in_transaction(self):
         with self.conn.transaction():
@@ -83,7 +86,6 @@ class FillLedgerSafety(unittest.TestCase):
                 c.execute("CREATE TABLE intraday_paper.rollback_probe (id int)")
                 c.execute("SELECT to_regclass('intraday_paper.rollback_probe')")
                 self.assertIsNotNone(c.fetchone()[0])
-                c.execute("ROLLBACK TO SAVEPOINT rollback_probe") if False else None
         # Separate savepoint demonstrates rollback of a migration-like DDL operation.
         with self.conn.transaction():
             with self.conn.cursor() as c:
