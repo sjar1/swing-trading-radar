@@ -3,7 +3,11 @@
 Never resubmits orders. A missing broker order is NOT proof of non-submission.
 """
 from urllib.parse import quote
-from intraday_engine import api,PAPER
+PAPER = "https://paper-api.alpaca.markets"
+
+def api(base, path):
+    """Fail closed: no implicit broker transport in the isolated recovery module."""
+    raise RecoveryBlocked("broker_transport_not_configured")
 
 class RecoveryBlocked(RuntimeError):
     pass
