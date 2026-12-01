@@ -5,7 +5,7 @@ CREATE TABLE intraday_paper.sessions(
  peak_equity numeric(18,4) NOT NULL CHECK(peak_equity>0),
  last_equity numeric(18,4) NOT NULL CHECK(last_equity>0),
  drawdown numeric(18,4) NOT NULL CHECK(drawdown>=0),
- trading_blocked boolean NOT NULL, revision bigint NOT NULL CHECK(revision>=0),
+ trading_blocked boolean NOT NULL, revision bigint NOT NULL DEFAULT 0 CHECK(revision>=0),
  updated_at timestamptz NOT NULL DEFAULT now());
 CREATE TABLE intraday_paper.order_intents(
  client_order_id text PRIMARY KEY CHECK(client_order_id ~ '^intraday-[A-Za-z0-9-]+$'),
