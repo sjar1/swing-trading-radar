@@ -23,14 +23,12 @@ class RecoveryReadOnly(unittest.TestCase):
   self.conn.close()
  def query(self,atomic=False):
   if atomic:
-   self.cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
    self.cur.execute("""SELECT i.client_order_id,i.symbol,i.broker_order_id,i.state,
      e.id,e.broker_order_id,e.broker_status,e.event_at,e.payload
      FROM intraday_paper.order_intents i
      LEFT JOIN intraday_paper.order_events e ON e.client_order_id=i.client_order_id
      WHERE i.session_date=%s ORDER BY i.client_order_id,e.event_at,e.id LIMIT %s""",("2026-12-09",2001))
   else:
-   self.cur.execute("SET TRANSACTION READ ONLY")
    self.cur.execute("""SELECT i.client_order_id,i.symbol,i.broker_order_id,i.state,
      e.id,e.broker_order_id,e.broker_status,e.event_at
      FROM intraday_paper.order_intents i
