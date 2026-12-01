@@ -45,6 +45,30 @@ jobs:
           INTRADAY_FILL_TEST_DISPOSABLE: 'YES'
           INTRADAY_FILL_TEST_DATABASE_URL: postgresql://ledger_test:disposable_test_only@localhost:5432/ledger_test
         run: python -m unittest -v test_intraday_identity_isolation_disposable.py test_intraday_production_identity_preflight.py
+      - name: Assert production readiness remains blocked (offline)
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        shell: bash
+        run: |
+          python - <<'PY'
+          from intraday_production_identity_preflight import evaluate, REQUIRED
+
+          missing = evaluate({})
+          assert missing['deployment_permitted'] is False
+          assert 'missing_or_invalid_inventory' in missing['blockers']
+
+          clean = {key: 0 for key in REQUIRED}
+          clean['intraday_policy_count'] = 1
+          unverified = evaluate(clean)
+          assert unverified['deployment_permitted'] is False
+          assert 'backup_restore_unverified' in unverified['blockers']
+          assert 'producer_identity_unverified' in unverified['blockers']
+
+          fully_attested = evaluate(clean, backup_restore_verified=True, producer_identity_verified=True)
+          assert fully_attested['deployment_permitted'] is False
+          assert 'separate_production_change_approval_required' in fully_attested['blockers']
+          print('PASS: missing, unverified and fully attested inventories all block deployment')
+          PY
       - name: Report fail-closed validation scope
         if: always()
         shell: bash
