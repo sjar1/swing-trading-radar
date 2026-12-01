@@ -41,3 +41,11 @@ The isolated restore workflow intentionally reports `SCHEMA_INCOMPLETE` when exp
 - **DIFFERENCE — FORCE RLS:** recovery forces RLS on four tables; production does not. Both enable RLS; both have zero policies.
 - **SECURITY IMPLICATION:** RLS enabled without policies normally denies access to non-bypass roles. Verify dedicated audit-reader effective privileges before asserting read-only application access. Do not disable RLS or add broad grants merely to obtain a green check.
 - **RECOMMENDATION:** create a reviewed *recovery-only* reconciliation plan for these differences, but retain original mismatch evidence and require independently proven backup/restore provenance before certifying disaster recovery. No database writes were made.
+
+## Successful real-source logical backup rehearsal (2026-12-01)
+- GitHub Actions workflow `intraday-free-logical-backup-restore-rehearsal.yml`, run https://github.com/sjar1/swing-trading-radar/actions/runs/46747341159, job `disposable-restore`: **SUCCESS**.
+- A read-only `pg_dump --format=custom --schema=intraday_paper --no-owner --no-acl` exported production schema and rows; backup archive readability and SHA-256 integrity passed.
+- `pg_restore --exit-on-error --no-owner --no-acl` succeeded on a disposable PostgreSQL 18 service; four source tables, RLS enabled and primary-key constraints confirmed.
+- Temporary backup was deleted; **no persistent backup**, retention or recovery point was established. Role/grant parity cannot be claimed because dump deliberately omits ownership/ACL. No Supabase Auth/Storage/managed services/PITR covered. Not evidence that separately reconstructed recovery project is an exact restored clone.
+- No production writes, recovery database writes, or Alpaca orders.
+- Next gates: retention-safe backup storage and periodic verify/restore, separately verify role/RLS parity and broker safety gates; explicit authorization required before production schema migration and PAPER order enablement.
