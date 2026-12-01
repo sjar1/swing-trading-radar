@@ -56,3 +56,8 @@ Real-source temporary logical restore succeeded in GitHub run 46747341159, but t
 - Log: `test_roundtrip_tamper_wrong_key_and_truncation ... ok`, `Ran 1 test in 0.035s`, `OK`.
 - Covers synthetic-data authenticated round-trip and tamper, truncated-envelope and wrong-key rejection. Does **not** test actual production export, GitHub encrypted artifact upload/download, key custody, or fully isolated restore from a retained artifact.
 - Production backup workflow remains inert under docs/; no new secret, artifact, database migration, or Alpaca order was created by this test.
+
+## Next isolated gate: encrypted GitHub artifact round trip (2026-12-01)
+- Added manual-only `.github/workflows/intraday-synthetic-encrypted-artifact-rehearsal.yml`. It creates a random ephemeral key and synthetic bytes inside one runner; encrypts, uploads a **synthetic encrypted artifact** with 1-day retention, downloads it, authenticates/decrypts, checks byte equality, and deletes runner files. No production secrets or databases accessed. The ephemeral key is never uploaded.
+- This is a synthetic storage-transport test, not a PostgreSQL restore, cross-run key recovery, or production backup. Needs an actual successful Actions run to establish PASS.
+- Real retained backups remain blocked until owner sets password-manager key custody, reviews GitHub access/environment restrictions, and explicitly approves production data retention. Production migrations and trading remain blocked.
