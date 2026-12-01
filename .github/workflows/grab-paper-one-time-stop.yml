@@ -1,0 +1,52 @@
+name: GRAB 139 PAPER Stop (manual one-time)
+on:
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: 'Type exactly SELL_139_GRAB_STOP_2.65 to authorize PAPER submission'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: grab-139-stop-265-one-time
+  cancel-in-progress: false
+jobs:
+  submit:
+    if: github.ref == 'refs/heads/integration/intraday-safe-port-20261201' && inputs.authorization == 'SELL_139_GRAB_STOP_2.65'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      GRAB_PAPER_STOP_AUTHORIZATION: ${{ inputs.authorization }}
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm exact order and credential gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$GRAB_PAPER_STOP_AUTHORIZATION" = SELL_139_GRAB_STOP_2.65
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"
+      - name: Preflight and submit exactly one PAPER GRAB sell stop
+        run: python grab_paper_one_time_stop.py
+      - name: Safety statement
+        if: always()
+        run: |
+          {
+            echo '## GRAB PAPER stop'
+            echo 'Exact intent: sell 139 GRAB, stop-market at $2.65, GTC, PAPER only.'
+            echo 'A successful workflow is not proof of fill or ongoing protection.'
+            echo 'If failed or uncertain, inspect Alpaca PAPER Orders before retrying.'
+          } >> "$GITHUB_STEP_SUMMARY"
