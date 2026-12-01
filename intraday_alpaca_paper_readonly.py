@@ -50,6 +50,7 @@ def fetch_all_paper_orders(transport, max_pages=10, page_size=100):
         raise PaperReadOnlyBlocked("invalid_page_size")
     all_orders = []
     seen_tokens = set()
+    seen_ids = set()
     after = None
     for _ in range(max_pages):
         params = {"status": "all", "limit": page_size, "direction": "asc", "nested": "true"}
@@ -65,6 +66,9 @@ def fetch_all_paper_orders(transport, max_pages=10, page_size=100):
         for order in page:
             if not isinstance(order, dict) or not isinstance(order.get("id"), str) or not order["id"]:
                 raise PaperReadOnlyBlocked("invalid_order")
+            if order["id"] in seen_ids:
+                raise PaperReadOnlyBlocked("duplicate_order_across_pages")
+            seen_ids.add(order["id"])
         all_orders.extend(page)
         if len(page) < page_size:
             return {"orders": all_orders, "complete": True, "execution_enabled": False}
