@@ -1,0 +1,73 @@
+name: Intraday Synthetic Encrypted Artifact Restore Rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-encrypted-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'cryptography==44.0.2'
+      - name: Create synthetic PostgreSQL-format-free fixture and encrypt
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          mkdir -p private encrypted-artifact
+          python - <<'PY'
+          import base64, os
+          from pathlib import Path
+          # A per-run disposable test key, not a production backup key.
+          Path('private/test-key').write_text(base64.b64encode(os.urandom(32)).decode())
+          Path('private/synthetic.dump').write_bytes(b'SYNTHETIC BACKUP ARTIFACT RESTORE TEST ONLY')
+          PY
+          export INTRADAY_BACKUP_ENCRYPTION_KEY_B64="$(cat private/test-key)"
+          python scripts/intraday_backup_envelope.py encrypt private/synthetic.dump encrypted-artifact/backup.enc
+          python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc private/check.dump
+          cmp private/synthetic.dump private/check.dump
+          # Test key is transferred only via the runner-generated output artifact
+          # below? NO: never upload test keys. Use a single job for download test.
+          rm -rf private
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intraday-synthetic-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          path: encrypted-artifact/backup.enc
+          retention-days: 1
+          if-no-files-found: error
+      - name: Download and validate encrypted artifact bytes
+        uses: actions/download-artifact@v4
+        with:
+          name: intraday-synthetic-encrypted-${{ github.run_id }}-${{ github.run_attempt }}
+          path: downloaded-artifact
+      - name: Check downloaded envelope is identical to uploaded envelope
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp encrypted-artifact/backup.enc downloaded-artifact/backup.enc
+          python - <<'PY'
+          from pathlib import Path
+          payload=Path('downloaded-artifact/backup.enc').read_bytes()
+          assert payload.startswith(b'ITBK1') and len(payload)>37
+          print('PASS: encrypted artifact round-tripped through GitHub Actions storage')
+          print('NOTE: separate-job decryption/restore requires secure key custody and is not tested here')
+          PY
+      - name: Cleanup synthetic artifacts on runner
+        if: always()
+        shell: bash
+        run: |
+          rm -rf private encrypted-artifact downloaded-artifact
+          {
+            echo '## Synthetic encrypted artifact storage rehearsal'
+            echo '- No production database, backup secret, migrations or Alpaca orders'
+            echo '- Only synthetic encrypted bytes uploaded, retention 1 day'
+            echo '- Artifact upload/download and byte equality tested'
+            echo '- Full separate-job authenticated restore NOT established by this workflow'
+          } >> "$GITHUB_STEP_SUMMARY"
