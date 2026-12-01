@@ -22,3 +22,5 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python -m unittest -v test_trading_radar.py
+      - name: Read-only intraday evidence report tests
+        run: python -m unittest -v test_intraday_paper_evidence_report.py
