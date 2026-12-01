@@ -1,0 +1,38 @@
+name: Intraday SECOND PAPER Inventory (read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_INVENTORY_PROBE: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require dedicated second PAPER account secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$ALPACA_PAPER_INVENTORY_PROBE" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_PAPER_EXPECTED_ACCOUNT_ID"
+      - name: Inspect second PAPER positions and sampled orders
+        run: python intraday_alpaca_paper_inventory_probe.py
+      - name: Scope disclosure
+        if: always()
+        run: |
+          echo 'Read-only sampled inventory; not full order/fill reconciliation or execution certification.' >> "$GITHUB_STEP_SUMMARY"
