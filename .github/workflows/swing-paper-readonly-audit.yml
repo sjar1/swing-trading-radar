@@ -1,0 +1,48 @@
+name: Swing PAPER Account Audit (manual, read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: swing-paper-readonly-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      SWING_PAPER_READONLY_AUDIT: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify disabled execution and required credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$SWING_PAPER_READONLY_AUDIT" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"
+      - name: Inspect swing PAPER holdings and visible stops (GET only)
+        run: python intraday_swing_paper_readonly_audit.py
+      - name: Safety statement
+        if: always()
+        run: |
+          {
+            echo '## Swing PAPER read-only audit'
+            echo '- Manual and branch restricted; no order submission or cancellation'
+            echo '- Compares current positions with a stored dashboard snapshot'
+            echo '- Samples open orders and visible sell stops only'
+            echo '- Not a complete protective coverage audit, fill reconciliation or trading certification'
+          } >> "$GITHUB_STEP_SUMMARY"
