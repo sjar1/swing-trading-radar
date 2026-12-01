@@ -5,7 +5,7 @@ All records validated before writes; conflicting duplicates abort the whole batc
 from intraday_alpaca_fill_parser import normalize_fills
 
 
-FIELDS=("order_id","symbol","side","quantity","filled_at")
+FIELDS=("order_id","symbol","side","quantity","price","filled_at")
 def ingest(conn,account_id,activities,fail_after=None):
     records=sorted(normalize_fills(activities,account_id), key=lambda r: (r["account_id"],r["fill_id"]))
     # Duplicate fill IDs within the batch are rejected by normalize_fills.
@@ -13,7 +13,7 @@ def ingest(conn,account_id,activities,fail_after=None):
     with conn.transaction():
         with conn.cursor() as cur:
             for record in records:
-                cur.execute("""SELECT order_id,symbol,side,quantity,filled_at
+                cur.execute("""SELECT order_id,symbol,side,quantity,price,filled_at
                     FROM intraday_paper.broker_fills_disposable
                     WHERE account_id=%s AND fill_id=%s FOR UPDATE""",
                     (account_id,record["fill_id"]))
@@ -24,14 +24,14 @@ def ingest(conn,account_id,activities,fail_after=None):
                         raise ValueError("conflicting_duplicate_fill")
                 else:
                     cur.execute("""INSERT INTO intraday_paper.broker_fills_disposable
-                        (account_id,fill_id,order_id,symbol,side,quantity,filled_at)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        (account_id,fill_id,order_id,symbol,side,quantity,price,filled_at)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
                         ON CONFLICT (account_id,fill_id) DO NOTHING
                         RETURNING fill_id""",
-                        tuple(record[k] for k in ("account_id","fill_id","order_id","symbol","side","quantity","filled_at")))
+                        tuple(record[k] for k in ("account_id","fill_id","order_id","symbol","side","quantity","price","filled_at")))
                     if cur.fetchone() is None:
                         # A concurrent writer may have inserted a different record.
-                        cur.execute("""SELECT order_id,symbol,side,quantity,filled_at
+                        cur.execute("""SELECT order_id,symbol,side,quantity,price,filled_at
                             FROM intraday_paper.broker_fills_disposable
                             WHERE account_id=%s AND fill_id=%s FOR UPDATE""",
                             (account_id,record["fill_id"]))
