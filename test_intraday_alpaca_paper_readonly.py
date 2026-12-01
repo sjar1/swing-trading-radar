@@ -74,5 +74,18 @@ class PaperReadOnlyTests(unittest.TestCase):
             fetch_all_paper_orders(lambda method, url: page, page_size=2)
 
 
+    def test_ambiguous_full_page_timestamp_boundary_blocks(self):
+        page = [{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"},
+                {"id": "o2", "submitted_at": "2026-12-01T00:00:00Z"}]
+        with self.assertRaisesRegex(PaperReadOnlyBlocked, "ambiguous_timestamp_page_boundary"):
+            fetch_all_paper_orders(lambda method, url: page, page_size=2)
+
+    def test_partial_page_same_timestamp_can_finish(self):
+        page = [{"id": "o1", "submitted_at": "2026-12-01T00:00:00Z"},
+                {"id": "o2", "submitted_at": "2026-12-01T00:00:00Z"}]
+        result = fetch_all_paper_orders(lambda method, url: page, page_size=3)
+        self.assertTrue(result["complete"])
+
+
 if __name__ == "__main__":
     unittest.main()
