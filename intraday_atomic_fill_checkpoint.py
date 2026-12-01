@@ -3,7 +3,6 @@
 The outer transaction encloses fill ingestion and checkpoint receipt advancement.
 No broker transport or production connection is configured by this module.
 """
-import hashlib
 import json
 from intraday_atomic_fill_ingestion import ingest
 from intraday_checkpoint_advancement import advance, CheckpointBlocked
@@ -12,7 +11,16 @@ from intraday_checkpoint_advancement import advance, CheckpointBlocked
 def ingest_checkpointed(conn, account_id, sequence, activities, fail_after_fills=False):
     # Canonical payload digest prevents an identical sequence with changed activities
     # from being accepted. Never use a cursor timestamp alone as the receipt.
-    payload = json.dumps(activities, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    if not isinstance(account_id, str) or not account_id.strip():
+        raise CheckpointBlocked("invalid_account")
+    if type(sequence) is not int or sequence < 1:
+        raise CheckpointBlocked("invalid_sequence")
+    if not isinstance(activities, list):
+        raise CheckpointBlocked("invalid_activities")
+    try:
+        payload = json.dumps(activities, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise CheckpointBlocked("invalid_activities") from exc
     with conn.transaction():
         with conn.cursor() as cur:
             # Per-account advisory transaction lock serializes the complete fill and
