@@ -90,8 +90,19 @@ def main():
         result["synthetic_example"]=True
         print(json.dumps(result,sort_keys=True))
         return 0
+    except AdapterBlocked as exc:
+        # A refused proposal is a successful fail-closed result for a no-submit
+        # diagnostic, except for missing/inconsistent integration prerequisites.
+        reason=str(exc)
+        if reason in {"market_entry_window_closed","preflight_failed"}:
+            print(json.dumps({"status":"EXPECTED_SAFETY_BLOCK","reason":reason,
+                              "execution_enabled":False,"orders_submitted":0,
+                              "broker_requests_post":0},sort_keys=True))
+            return 0
+        print("BLOCKED: adapter dry run refused ("+reason+")")
+        return 3
     except Exception as exc:
-        print("BLOCKED: adapter dry run refused ("+(str(exc) if isinstance(exc,AdapterBlocked) else type(exc).__name__)+")")
+        print("BLOCKED: adapter dry run refused ("+type(exc).__name__+")")
         return 3
 
 if __name__=="__main__":
