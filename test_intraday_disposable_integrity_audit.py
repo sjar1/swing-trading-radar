@@ -27,7 +27,7 @@ class IntegrityAuditTests(unittest.TestCase):
             c.execute("DROP SCHEMA IF EXISTS intraday_paper CASCADE")
     def setUp(self):
         with psycopg.connect(self.url,autocommit=True) as c:
-            c.execute("TRUNCATE intraday_paper.broker_fills_disposable, intraday_paper.fill_checkpoint_disposable")
+            c.execute("TRUNCATE intraday_paper.broker_fills_disposable, intraday_paper.fill_checkpoint_disposable, intraday_paper.fill_checkpoint_receipts_disposable")
     def ingest(self,activities,seq=1,account="a"):
         with psycopg.connect(self.url,autocommit=True) as c:
             ingest_checkpoint(c,account,activities,seq)
