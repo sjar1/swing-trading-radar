@@ -1,0 +1,48 @@
+name: PAPER Identity Probe (manual, approval gated)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: paper-identity-probe
+  cancel-in-progress: false
+jobs:
+  identity:
+    if: github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_READONLY_PROBE: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_PAPER_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify protected environment and credentials are present
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$ALPACA_PAPER_READONLY_PROBE" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_PAPER_EXPECTED_ACCOUNT_ID"
+      - name: Verify PAPER account identity only (one GET)
+        run: python intraday_alpaca_paper_identity_probe.py
+      - name: Safety statement
+        if: always()
+        run: |
+          {
+            echo '## PAPER account identity probe'
+            echo '- Manually dispatched, protected environment'
+            echo '- One GET to the PAPER account endpoint; no order submission'
+            echo '- No account IDs, balances, positions or credentials printed'
+            echo '- Identity match is not full broker reconciliation or trading approval'
+          } >> "$GITHUB_STEP_SUMMARY"
