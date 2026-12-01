@@ -1,0 +1,47 @@
+name: Intraday SECOND PAPER Migration Dry Run
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migration-dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      INTRADAY_MIGRATION_DISPOSABLE: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: integration/intraday-safe-port-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'psycopg[binary]>=3.1,<4'
+      - name: Apply observed-schema clone and proposed migration to disposable DB
+        run: |
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect(host='localhost',user='postgres',password='postgres',dbname='postgres',autocommit=True) as c:
+              c.execute(open('sql/second_paper_disposable_schema.sql').read())
+              c.execute(open('sql/second_paper_dedicated_runtime_review.sql').read())
+          PY
+      - name: Verify runtime role and ledger behavior
+        run: python -m unittest -v test_second_paper_migration_dry_run.py
+      - name: Summary
+        if: always()
+        run: echo 'Disposable schema clone only. No Supabase connections, migrations, secrets or Alpaca orders.' >> "$GITHUB_STEP_SUMMARY"
