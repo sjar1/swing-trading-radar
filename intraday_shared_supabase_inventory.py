@@ -8,7 +8,7 @@ import psycopg
 try:
  with psycopg.connect(url,sslmode="require",connect_timeout=10,options="-c default_transaction_read_only=on") as conn:
   with conn.cursor() as c:
-   c.execute("BEGIN READ ONLY")
+   c.execute("SET TRANSACTION READ ONLY")
    c.execute("SELECT current_setting('transaction_read_only'),current_database(),current_user")
    read_only,dbname,role=c.fetchone()
    if read_only!="on":raise RuntimeError("Read-only transaction not enforced")
@@ -24,11 +24,12 @@ try:
       FROM pg_policies WHERE schemaname='intraday_paper' ORDER BY tablename,policyname""")
    policies=[dict(schema=s,table=t,policy=p,roles=rs,command=cmd,using=q,check=w)
      for s,t,p,rs,cmd,q,w in c.fetchall()]
+   # PUBLIC is pseudo-role grantee OID 0, not a PostgreSQL role name.
    c.execute("""SELECT n.nspname,c.relname,
-      has_table_privilege('PUBLIC',c.oid,'SELECT'),
-      has_table_privilege('PUBLIC',c.oid,'INSERT'),
-      has_table_privilege('PUBLIC',c.oid,'UPDATE'),
-      has_table_privilege('PUBLIC',c.oid,'DELETE')
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0 AND a.privilege_type='SELECT'),
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0 AND a.privilege_type='INSERT'),
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0 AND a.privilege_type='UPDATE'),
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(c.relacl,acldefault('r',c.relowner))) a WHERE a.grantee=0 AND a.privilege_type='DELETE')
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='intraday_paper' AND c.relkind IN ('r','p') ORDER BY c.relname""")
    public_access=[dict(schema=s,table=t,select=sel,insert=ins,update=upd,delete=dele)
@@ -41,8 +42,9 @@ try:
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='intraday_paper' AND c.relkind='S' ORDER BY c.relname""")
    sequences=[dict(schema=s,name=n,owner=o) for s,n,o in c.fetchall()]
-   c.execute("""SELECT nspname,has_schema_privilege('PUBLIC',oid,'USAGE'),
-      has_schema_privilege('PUBLIC',oid,'CREATE')
+   c.execute("""SELECT nspname,
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(nspacl,acldefault('n',nspowner))) a WHERE a.grantee=0 AND a.privilege_type='USAGE'),
+      EXISTS(SELECT 1 FROM aclexplode(COALESCE(nspacl,acldefault('n',nspowner))) a WHERE a.grantee=0 AND a.privilege_type='CREATE')
       FROM pg_namespace WHERE nspname='intraday_paper'""")
    schema_public=[dict(schema=s,public_usage=u,public_create=cr) for s,u,cr in c.fetchall()]
    print(json.dumps(dict(database_name=dbname,connected_role=role,read_only=True,
@@ -51,6 +53,6 @@ try:
     backup_restoration_verified=False,account_isolation_verified=False,
     production_migration_allowed=False,orders_enabled=False),default=str))
    print("AUDIT ONLY: schema metadata, no row data, no credentials, no database writes")
-except Exception:
- print("BLOCKED: shared database metadata audit failed; inspect permissions/connection without exposing credentials")
+except Exception as exc:
+ print("BLOCKED: shared database metadata audit failed",type(exc).__name__,"SQLSTATE:",getattr(exc,"sqlstate",None))
  sys.exit(1)
