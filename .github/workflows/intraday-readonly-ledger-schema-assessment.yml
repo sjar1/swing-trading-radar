@@ -1,0 +1,26 @@
+name: Intraday PAPER Read Only Ledger Schema Assessment
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/paper-readonly-evidence-report-20261201
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install read-only database client
+        run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Test fail-closed schema classification
+        run: python -m unittest -v test_intraday_ledger_schema_assessment.py
+      - name: Inspect production Supabase column metadata only
+        env:
+          INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: python intraday_ledger_schema_assessment.py
