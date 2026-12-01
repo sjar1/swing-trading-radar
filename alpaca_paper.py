@@ -689,7 +689,7 @@ def main():
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
-            "type": "limit", "time_in_force": "day",
+            "type": "limit", "time_in_force": "gtc",
             "limit_price": str(plan["limit"]),
             "order_class": "bracket",
             "take_profit": {"limit_price": str(plan["target"])},
