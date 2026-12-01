@@ -33,3 +33,11 @@ The isolated restore workflow intentionally reports `SCHEMA_INCOMPLETE` when exp
 - **Material difference:** production `FORCE RLS=false` for all four; recovery `FORCE RLS=true` for all four. Recovery was reconstructed with stricter RLS and is not an exact restore.
 - No production or recovery schema modifications were performed during this inspection.
 - Still required: compare actual column types/defaults, constraint definitions, indexes, policies, grants, and object dependencies; establish backup provenance and separate deployment authorization.
+
+## Detailed read-only schema fingerprint comparison (2026-12-01)
+- **MATCH:** all four table column types and nullability; all constraint definitions; all eight index definitions; policy inventories (zero policies in each).
+- **DIFFERENCE — column defaults:** production `sessions.drawdown DEFAULT 0` and `sessions.trading_blocked DEFAULT true`; recovery has no defaults for these two columns. All other compared column defaults match.
+- **DIFFERENCE — grants:** production grants `intraday_audit_reader` SELECT on each of the four tables; recovery has no corresponding grants. This may also require an isolated role/identity recreation review. No grants to anon/authenticated/public were identified in this comparison.
+- **DIFFERENCE — FORCE RLS:** recovery forces RLS on four tables; production does not. Both enable RLS; both have zero policies.
+- **SECURITY IMPLICATION:** RLS enabled without policies normally denies access to non-bypass roles. Verify dedicated audit-reader effective privileges before asserting read-only application access. Do not disable RLS or add broad grants merely to obtain a green check.
+- **RECOMMENDATION:** create a reviewed *recovery-only* reconciliation plan for these differences, but retain original mismatch evidence and require independently proven backup/restore provenance before certifying disaster recovery. No database writes were made.
