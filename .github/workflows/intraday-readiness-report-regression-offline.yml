@@ -1,0 +1,50 @@
+name: Intraday Readiness Report Regression Offline
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/intraday-identity-deployment-gate-offline.yml'
+      - '.github/workflows/intraday-readiness-report-regression-offline.yml'
+permissions:
+  contents: read
+jobs:
+  guard-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify deployment warnings are retained
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          source = Path('.github/workflows/intraday-identity-deployment-gate-offline.yml').read_text()
+          required = (
+              'Production deployment authorization: **NOT GRANTED**',
+              'Readiness: BLOCKED',
+              'Supabase backup/PITR verification and isolated restore evidence',
+              'Broker lifetime fills, position reconciliation',
+              'Protective exits, durable heartbeat',
+              'Alpaca orders: **not submitted**',
+              "INTRADAY_PAPER_ORDERS: '0'",
+          )
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit('FAIL: missing required readiness controls: ' + repr(missing))
+          print('PASS: deployment warnings and paper-order disable flag retained')
+          PY
+      - name: Publish regression scope
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Offline readiness report regression'
+            echo ''
+            echo '- This job validates workflow text, not production readiness.'
+            echo '- Production database access: none'
+            echo '- Alpaca orders: none'
+            echo '- Production deployment authorization: NOT GRANTED'
+            echo '- Readiness: BLOCKED pending independent evidence'
+          } >> "$GITHUB_STEP_SUMMARY"
