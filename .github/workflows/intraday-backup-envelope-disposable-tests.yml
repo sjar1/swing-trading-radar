@@ -1,0 +1,36 @@
+name: Intraday Backup Envelope Disposable Tests
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crypto-disposable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install reviewed crypto dependency
+        run: python -m pip install 'cryptography==44.0.2'
+      - name: Run synthetic-data authenticated encryption tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          python -m unittest -v test_intraday_backup_envelope.py
+      - name: Summarize isolation
+        if: always()
+        run: |
+          {
+            echo '## Intraday encrypted backup disposable tests'
+            echo '- Synthetic bytes only; no production database connection'
+            echo '- No GitHub production backup secrets loaded'
+            echo '- No artifact uploaded and no retained backup'
+            echo '- No migrations or Alpaca orders'
+          } >> "$GITHUB_STEP_SUMMARY"
