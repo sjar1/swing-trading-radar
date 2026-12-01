@@ -56,6 +56,14 @@ jobs:
           ]
           report = {
               'schema_version': 1,
+              'audit_trail': {
+                  'generated_at_utc': __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),
+                  'repository': os.environ.get('GITHUB_REPOSITORY', ''),
+                  'workflow': os.environ.get('GITHUB_WORKFLOW', ''),
+                  'event': os.environ.get('GITHUB_EVENT_NAME', ''),
+                  'run_attempt': os.environ.get('GITHUB_RUN_ATTEMPT', ''),
+                  'scope': 'offline_static_validation_only',
+              },
               'commit': os.environ.get('GITHUB_SHA', ''),
               'run_id': os.environ.get('GITHUB_RUN_ID', ''),
               'scope': 'offline_workflow_text_only',
@@ -89,11 +97,22 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
           path = Path('readiness-report/report.json')
           assert path.is_file(), 'Missing readiness report'
           report = json.loads(path.read_text())
           assert report['schema_version'] == 1
+          from datetime import datetime, timezone
+          audit = report['audit_trail']
+          assert audit['repository'] == os.environ['GITHUB_REPOSITORY']
+          assert audit['workflow'] == os.environ['GITHUB_WORKFLOW']
+          assert audit['event'] == os.environ['GITHUB_EVENT_NAME']
+          assert audit['run_attempt'] == os.environ['GITHUB_RUN_ATTEMPT']
+          assert audit['scope'] == 'offline_static_validation_only'
+          timestamp = datetime.fromisoformat(audit['generated_at_utc'])
+          assert timestamp.tzinfo is not None
+          assert abs((datetime.now(timezone.utc) - timestamp).total_seconds()) < 300
           assert report['scope'] == 'offline_workflow_text_only'
           assert report['production_readiness'] == 'BLOCKED'
           assert report['deployment_permitted'] is False
