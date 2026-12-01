@@ -1,0 +1,48 @@
+name: PAPER Reconciliation Diagnostic (manual, read only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: paper-reconciliation-diagnostic
+  cancel-in-progress: false
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/integration/intraday-safe-port-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: alpaca-paper-identity-probe
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_RECON_DIAGNOSTIC: 'YES'
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify disabled execution and credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test "$ALPACA_PAPER_RECON_DIAGNOSTIC" = YES
+          test -n "$APCA_API_KEY_ID"
+          test -n "$APCA_API_SECRET_KEY"
+          test -n "$ALPACA_PAPER_EXPECTED_ACCOUNT_ID"
+      - name: Compare PAPER inventory to stored swing snapshot (GET only)
+        run: python intraday_alpaca_paper_reconciliation_diagnostic.py
+      - name: Safety statement
+        if: always()
+        run: |
+          {
+            echo '## PAPER reconciliation diagnostic'
+            echo '- Read-only manual diagnostic; no orders'
+            echo '- Intraday PAPER credentials are compared with a stored swing dashboard snapshot'
+            echo '- Discrepancies are expected if the PAPER accounts differ'
+            echo '- Account equivalence, fill history, protective stops and trading readiness remain unverified'
+          } >> "$GITHUB_STEP_SUMMARY"
