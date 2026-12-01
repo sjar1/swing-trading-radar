@@ -8,6 +8,12 @@ on:
       - 'test_intraday_alpaca_fill_parser.py'
       - 'test_intraday_broker_recovery.py'
       - '.github/workflows/intraday-safe-port-ci.yml'
+      - 'intraday_fill_attribution.py'
+      - 'test_intraday_fill_attribution.py'
+      - 'intraday_exit_snapshot_guard.py'
+      - 'test_intraday_exit_snapshot_guard.py'
+      - 'intraday_account_identity.py'
+      - 'test_intraday_account_identity.py'
 permissions:
   contents: read
 jobs:
@@ -33,11 +39,17 @@ jobs:
           test -f intraday_broker_recovery.py
           test -f test_intraday_alpaca_fill_parser.py
           test -f test_intraday_broker_recovery.py
-          python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py
+          test -f intraday_fill_attribution.py
+          test -f test_intraday_fill_attribution.py
+          test -f intraday_exit_snapshot_guard.py
+          test -f test_intraday_exit_snapshot_guard.py
+          test -f intraday_account_identity.py
+          test -f test_intraday_account_identity.py
+          python -m py_compile intraday_alpaca_fill_parser.py intraday_broker_recovery.py intraday_fill_attribution.py intraday_exit_snapshot_guard.py intraday_account_identity.py
       - name: Offline broker evidence tests only
         run: |
           test "$INTRADAY_PAPER_ORDERS" = 0
-          python -m unittest -v test_intraday_alpaca_fill_parser.py test_intraday_broker_recovery.py
+          python -m unittest -v test_intraday_alpaca_fill_parser.py test_intraday_broker_recovery.py test_intraday_fill_attribution.py test_intraday_exit_snapshot_guard.py test_intraday_account_identity.py
       - name: Safety scope
         if: always()
         run: |
