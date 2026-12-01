@@ -50,6 +50,13 @@ class MigrationTests(unittest.TestCase):
    with self.subTest(sql=sql),self.assertRaises(psycopg.Error):
     query_as_runtime(sql)
  def test_runtime_can_update_intent(self):
-  query_as_runtime("UPDATE intraday_paper.order_intents SET state='accepted',version=1 WHERE client_order_id='intraday-test-1'")
-  self.assertEqual(query_as_runtime("SELECT state FROM intraday_paper.order_intents WHERE client_order_id='intraday-test-1'"),[('accepted',)])
+  # Give this test its own row so it does not depend on unittest alphabetical ordering.
+  query_as_runtime("""INSERT INTO intraday_paper.sessions
+   (session_date,prior_close_equity,peak_equity,last_equity,drawdown,trading_blocked,revision)
+   VALUES ('2026-12-02',5000,5000,5000,0,false,0)""")
+  query_as_runtime("""INSERT INTO intraday_paper.order_intents
+   (client_order_id,session_date,symbol,strategy,reserved_risk)
+   VALUES ('intraday-test-update','2026-12-02','TEST','vwap_reclaim',10)""")
+  query_as_runtime("UPDATE intraday_paper.order_intents SET state='accepted',version=1 WHERE client_order_id='intraday-test-update'")
+  self.assertEqual(query_as_runtime("SELECT state,version FROM intraday_paper.order_intents WHERE client_order_id='intraday-test-update'"),[('accepted',1)])
 if __name__=="__main__":unittest.main()
