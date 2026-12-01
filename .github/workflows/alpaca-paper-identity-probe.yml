@@ -15,9 +15,9 @@ jobs:
     env:
       INTRADAY_PAPER_ORDERS: '0'
       ALPACA_PAPER_READONLY_PROBE: 'YES'
-      APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
-      APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
-      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_PAPER_EXPECTED_ACCOUNT_ID }}
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+      ALPACA_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
         with:
