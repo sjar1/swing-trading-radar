@@ -38,3 +38,10 @@ Status: DESIGN ONLY. No scheduled export, artifact upload, secret creation, data
 
 ## Evidence
 Real-source temporary logical restore succeeded in GitHub run 46747341159, but that workflow deleted the archive and did not upload an artifact. Existing production/recovery FORCE RLS, default and audit-grant mismatches remain documented in `docs/intraday-schema-gap-review-20261201.md`.
+
+## Owner-selected key custody and prepared implementation (2026-12-01)
+- Key custody selection: **password manager**, with an independent recovery copy protected by the owner's password-manager recovery procedures. Generate the random 32-byte key locally; never transmit it in chat or store it in git.
+- Inert workflow draft: `docs/intraday-encrypted-backup-workflow.DRAFT.yml` (outside `.github/workflows/`; not executable by GitHub Actions).
+- Prepared local encryption helper: `scripts/intraday_backup_envelope.py` uses AES-256-GCM with unique random nonce and authenticated scope metadata; 64 MiB maximum and private destination creation. This helper has **not yet been CI-tested**.
+- Disposable tests: `test_intraday_backup_envelope.py` for roundtrip, tampering, truncation and wrong-key rejection. No production data required.
+- **No secrets or backup artifacts created, no backup workflow activated.** Before activation, audit the draft's TLS verification, dependency/action pinning, privilege restrictions, restore-from-downloaded-artifact testing, and handling of GitHub-hosted runners and retention limits. Production data retention requires separate explicit authorization.
