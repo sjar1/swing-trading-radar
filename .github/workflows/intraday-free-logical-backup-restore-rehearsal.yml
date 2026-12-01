@@ -27,10 +27,12 @@ jobs:
       PGCONNECT_TIMEOUT: '10'
       PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=120000'
     steps:
-      - name: Install PostgreSQL 16 client
+      - name: Verify PostgreSQL client tools from PostgreSQL 16 service container
+        shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq postgresql-client-16
+          set -euo pipefail
+          docker run --rm postgres:16 pg_dump --version
+          docker run --rm postgres:16 pg_restore --version
       - name: Export only intraday_paper and restore to disposable PostgreSQL
         shell: bash
         run: |
@@ -38,24 +40,37 @@ jobs:
           umask 077
           test "$INTRADAY_PAPER_ORDERS" = '0'
           test -n "$PRODUCTION_DATABASE_URL" || { echo 'Missing database URL secret'; exit 1; }
-          test "$(pg_dump --version | grep -oE '[0-9]+' | head -1)" -ge 16
+          # Use pinned PostgreSQL 16 clients; ubuntu-latest does not guarantee PG16 packages.
+          # The container connects to the disposable service via host-gateway and to Supabase via DNS.
           backup_dir="$(mktemp -d)"
           trap 'rm -rf "$backup_dir"' EXIT
           echo 'Exporting intraday_paper schema and table data without printing contents'
-          pg_dump --dbname="$PRODUCTION_DATABASE_URL" --format=custom --schema=intraday_paper --no-owner --no-acl --file="$backup_dir/intraday.dump" 2>"$backup_dir/dump-error.log" || {
+          docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT \
+            -e PGDATABASE_URL="$PRODUCTION_DATABASE_URL" \
+            -v "$backup_dir:/backup" postgres:16 \
+            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/intraday.dump' \
+            2>"$backup_dir/dump-error.log" || {
             echo 'BLOCKED: export failed. No production writes were attempted.'; exit 1;
           }
           test -s "$backup_dir/intraday.dump"
           unset PRODUCTION_DATABASE_URL
           unset PGOPTIONS
           echo 'Restoring ONLY to disposable PostgreSQL service'
-          pg_restore --exit-on-error --no-owner --no-acl --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' "$backup_dir/intraday.dump" > /dev/null 2>"$backup_dir/restore-error.log" || {
+          docker run --rm --network host --read-only --tmpfs /tmp:rw,noexec,nosuid \
+            -v "$backup_dir:/backup:ro" postgres:16 \
+            pg_restore --exit-on-error --no-owner --no-acl \
+            --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            /backup/intraday.dump > /dev/null 2>"$backup_dir/restore-error.log" || {
             echo 'BLOCKED: isolated restore failed. Review compatibility privately; no production writes.'; exit 1;
           }
-          psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -v ON_ERROR_STOP=1 -At <<'SQL'
-          SELECT CASE WHEN COUNT(*) >= 4 THEN 'DISPOSABLE_RESTORE_TABLES_PRESENT' ELSE 'DISPOSABLE_RESTORE_INCOMPLETE' END
-          FROM information_schema.tables WHERE table_schema='intraday_paper' AND table_type='BASE TABLE';
-          SQL
+          restored_count="$(docker run --rm --network host postgres:16 \
+            psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -v ON_ERROR_STOP=1 -Atc "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='intraday_paper' AND table_type='BASE TABLE'")"
+          test "$restored_count" -ge 4 || {
+            echo 'BLOCKED: disposable restore contains fewer than four expected source tables'; exit 1;
+          }
+          echo "Disposable restored table count: $restored_count"
           echo 'PASS: scoped logical backup restored on disposable PostgreSQL; no backup data uploaded'
       - name: Document remaining safety gates
         if: always()
