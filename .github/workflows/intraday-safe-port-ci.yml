@@ -1,0 +1,38 @@
+name: Intraday Safe Port CI
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'intraday_alpaca_fill_parser.py'
+      - 'intraday_broker_recovery.py'
+      - 'test_intraday_alpaca_fill_parser.py'
+      - 'test_intraday_broker_recovery.py'
+      - '.github/workflows/intraday-safe-port-ci.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Offline broker evidence tests only
+        run: |
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m unittest -v test_intraday_alpaca_fill_parser.py test_intraday_broker_recovery.py
+      - name: Safety scope
+        if: always()
+        run: |
+          {
+            echo '## Safe port CI'
+            echo '- No Supabase or Alpaca secrets provided'
+            echo '- No production migrations, account access or order placement'
+            echo '- Tests run against integration branch code, not legacy feature branch'
+          } >> "$GITHUB_STEP_SUMMARY"
