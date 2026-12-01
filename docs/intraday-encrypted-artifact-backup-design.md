@@ -1,0 +1,40 @@
+# Encrypted GitHub Actions backup artifacts — design (NOT DEPLOYED)
+
+Status: DESIGN ONLY. No scheduled export, artifact upload, secret creation, database migration, or trading enablement is authorized by this document.
+
+## Scope and threat model
+- Source: production Supabase `intraday_paper` schema and table rows only, via dedicated least-privilege **read-only** database credentials with TLS verification; do not use Alpaca credentials.
+- Excludes Supabase Auth, Storage, other schemas, role membership, database-wide objects and point-in-time recovery. `pg_dump --no-owner --no-acl` also omits grants and ownership.
+- GitHub Actions artifacts are accessible to users and tokens with sufficient repository Actions permissions; **encryption is mandatory before upload**. Encryption does not prevent deletion, denial of service, or leakage through compromised runner/repository secrets.
+- GitHub is not an independent offsite immutable backup. Artifact retention is finite and repository administrators can delete artifacts.
+
+## Key management and encryption
+1. Generate a 256-bit random symmetric key **outside the repository and outside CI**, and store it securely in a password manager or managed KMS with an independently recoverable copy. Never put key, plaintext dumps, URL, checksums of sensitive rows, or decrypted bytes in git, logs, workflow outputs, or unencrypted artifacts.
+2. Store key as a GitHub Actions environment secret `INTRADAY_BACKUP_ENCRYPTION_KEY_B64` in a restricted `intraday-backup` environment. A base64 key is encoding, not encryption; use strict base64 validation and require exactly 32 decoded bytes.
+3. Use a pinned and reviewed implementation of AES-256-GCM (authenticated encryption) with a new unpredictable 96-bit nonce per backup. Never reuse a nonce with the same key. Prefer a vetted implementation and pin dependencies/versions; avoid unauthenticated openssl enc CBC. Define a versioned envelope containing format version, nonce, ciphertext, tag, schema scope, UTC timestamp, and a non-secret source identifier; authenticate metadata as AAD. Reject malformed envelopes and failed authentication.
+4. Encrypt on the runner immediately after `pg_dump`, before any artifact upload; remove plaintext in a `trap` on success/failure. Use a restrictive umask and private temporary directory. Do not log secret values or raw command errors that might contain connection strings. Do not upload on encryption failure.
+5. Key rotation: record non-secret key version in envelope and keep retired keys until all backups under them expire. Lost keys make artifacts unrecoverable. Rotate after suspected compromise and immediately stop affected workflow.
+
+## Proposed workflow (requires review and explicit activation)
+- Manual `workflow_dispatch` only initially; no cron. Job `permissions: contents: read`, restricted environment `intraday-backup`, concurrency lock, timeouts and hard-fail guards `INTRADAY_PAPER_ORDERS=0`.
+- Verify read-only database connection and `pg_dump` compatibility, TLS chain and hostname; limit dump to `intraday_paper`; use custom-format archive. Database role must not own objects or have writes; `default_transaction_read_only=on` is an additional guard, not a substitute for least privilege.
+- Verify dump archive with `pg_restore --list` and validate expected table names; encrypt, locally authenticate/decrypt into temporary files and check `pg_restore --list` again before upload. Never publish plaintext, checksum of plaintext, or secret metadata.
+- Upload **encrypted envelope only** using pinned `actions/upload-artifact`, `if-no-files-found: error`, `include-hidden-files: false`, `overwrite: false`, `retention-days: 7` initially. Use a unique run ID and attempt for artifact name. Validate repository/org retention cap. Artifact upload does not certify restore.
+- A separate **manual restore verification** workflow downloads a selected artifact, checks envelope version and AEAD tag, decrypts **only into an isolated disposable PostgreSQL** database, validates table inventory, row counts and constraints, and then destroys the environment and plaintext. Never target production or the persistent recovery project from this workflow.
+- Add an explicit failure alert and a visible last-success timestamp; success requires both backup and restore rehearsal. Backups older than agreed RPO are stale and must fail readiness checks.
+
+## Proposed policy
+- Initial retention: 7 days, one backup per manually triggered run, no scheduled production export until verified and separately authorized. A 7-day limit is a starting point, not a durable DR guarantee.
+- Recovery objectives (RPO/RTO), frequency, legal/compliance requirements, GitHub access controls, artifact deletion rights, and off-platform key custody require owner approval.
+- At least one periodic independent restore test and eventual off-GitHub encrypted copy are recommended for meaningful disaster recovery.
+- Do not claim disaster-recovery readiness from an encrypted upload alone. A source-scoped dump is not a full Supabase backup.
+
+## Deployment gates / owner actions
+1. Owner chooses a key-custody location and safely generates/retains the key; never send the key in chat.
+2. Owner configures restricted GitHub environment and encryption secret, plus least-privilege database read credentials, and reviews repository access.
+3. Review and test crypto and restore code on disposable data, including wrong-key, truncated artifact, tampering, interrupted upload and secret absence.
+4. Obtain **separate authorization** to create/activate the backup workflow and to export and retain production rows in GitHub encrypted artifacts.
+5. Obtain separate explicit authorization for any production schema migration or Alpaca PAPER order activation. Neither is part of backup approval.
+
+## Evidence
+Real-source temporary logical restore succeeded in GitHub run 46747341159, but that workflow deleted the archive and did not upload an artifact. Existing production/recovery FORCE RLS, default and audit-grant mismatches remain documented in `docs/intraday-schema-gap-review-20261201.md`.
