@@ -7,6 +7,7 @@ No raw broker records or credentials are printed or uploaded.
 import json
 import os
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode, urlsplit, parse_qs
 from urllib.request import Request, urlopen
 
@@ -57,6 +58,12 @@ def collect(*, key, secret, transport=None, now=None):
         if symbol in seen_symbols:
             raise ValueError("Duplicate PAPER position symbol")
         seen_symbols.add(symbol)
+        try:
+            qty = Decimal(str(position.get("qty", "")))
+        except (InvalidOperation, ValueError):
+            raise ValueError("Invalid PAPER position quantity") from None
+        if not qty.is_finite() or qty <= 0:
+            raise ValueError("Invalid PAPER position quantity")
     orders = []
     seen_ids = set()
     previous_cursor = None
