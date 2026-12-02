@@ -1,0 +1,35 @@
+import unittest
+from swing_paper_consolidated_evidence import build_report
+
+class ConsolidatedEvidenceTests(unittest.TestCase):
+    def test_missing_snapshot_blocks(self):
+        self.assertEqual(build_report({})["status"], "BLOCKED")
+    def test_invalid_snapshot_blocks(self):
+        self.assertFalse(build_report(None)["execution_ready"])
+    def test_verified_empty_snapshot_is_not_authorization(self):
+        data={"account":{"equity":"10000"},"positions":[],"orders":[],
+              "evidence":{"inventory_complete":True,"nested_orders_verified":True,
+                          "price_units_verified":True,"exit_protection_verified":True}}
+        report=build_report(data)
+        self.assertEqual(report["status"],"EVIDENCE_COMPLETE_NOT_AUTHORIZED")
+        self.assertFalse(report["orders_enabled"])
+    def test_uncovered_position_blocks(self):
+        data={"account":{"equity":"10000"},
+              "positions":[{"asset_class":"us_equity","symbol":"F","qty":"10"}],
+              "orders":[],
+              "evidence":{"inventory_complete":True,"nested_orders_verified":True,
+                          "price_units_verified":True,"exit_protection_verified":True}}
+        report=build_report(data)
+        self.assertIn("stop_coverage_gap",report["blockers"])
+        self.assertEqual(report["status"],"BLOCKED")
+    def test_canceled_stop_blocks(self):
+        data={"account":{"equity":"10000"},
+              "positions":[{"asset_class":"us_equity","symbol":"F","qty":"10"}],
+              "orders":[{"id":"1","asset_class":"us_equity","symbol":"F","status":"canceled",
+                         "side":"sell","type":"stop","qty":"10","filled_qty":"0"}],
+              "evidence":{"inventory_complete":True,"nested_orders_verified":True,
+                          "price_units_verified":True,"exit_protection_verified":True}}
+        self.assertIn("stop_coverage_gap",build_report(data)["blockers"])
+
+if __name__=="__main__":
+    unittest.main()
