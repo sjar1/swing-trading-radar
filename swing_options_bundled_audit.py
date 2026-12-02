@@ -20,6 +20,7 @@ from swing_options_signal_diagnostic import signal_diagnostic
 from swing_options_exposure_diagnostic import options_exposure_diagnostic
 from swing_options_stop_coverage import stop_coverage_diagnostic
 from swing_options_order_structure import order_structure_diagnostic
+from swing_options_market_clock import market_clock_diagnostic
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -155,6 +156,16 @@ def main():
         positions = get_json(PAPER + "/v2/positions", key, secret)
         orders = get_json(PAPER + "/v2/orders?" + urlencode({"status": "open", "limit": 500}), key, secret)
         inventory = summarize_inventory(positions, orders)
+        try:
+            clock = get_json(PAPER + '/v2/clock', key, secret)
+            clock_status = market_clock_diagnostic(clock, datetime.now(timezone.utc))
+        except (HTTPError, URLError, TimeoutError, ValueError, TypeError):
+            clock_status = {'market_clock_retrieved': False,
+                            'market_clock_timestamp_recent_120s': False,
+                            'market_clock_reports_open': False,
+                            'market_clock_reports_closed': False,
+                            'market_session_verified': False,
+                            'options_market_session_verified': False}
         contracts, pages, more = collect_candidates(fetch_page)
         snapshots = {}
         for start in range(0, len(contracts), BATCH_SIZE):
@@ -172,6 +183,7 @@ def main():
         result.update(options_exposure_diagnostic(positions, orders))
         result.update(stop_coverage_diagnostic(positions, orders))
         result.update(order_structure_diagnostic(orders))
+        result.update(clock_status)
         try:
             with open('docs/data/signals.json', encoding='utf-8') as handle:
                 signals_payload = json.load(handle)
@@ -183,7 +195,7 @@ def main():
         result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
                        "pages_scanned": pages, "additional_pages_unscanned": more,
                        "candidate_selection": "up_to_60_oi_qualified_from_3_pages",
-                       "market_session_verified": False, "exit_controls_verified": False,
+                       "options_market_session_verified": False, "exit_controls_verified": False,
                        "strategy_signal_verified": False, "execution_ready": False,
                        "orders_enabled": False})
         print(json.dumps(result, sort_keys=True))
