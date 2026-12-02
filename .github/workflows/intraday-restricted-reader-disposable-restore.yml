@@ -1,0 +1,140 @@
+name: Intraday Restricted Reader Disposable Restore (Manual Only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader-disposable-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    environment: intraday-backup
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      READER_DATABASE_URL: ${{ secrets.INTRADAY_AUDIT_READER_DATABASE_URL }}
+      SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+    steps:
+      - name: Restricted reader export and isolated restore with exact count parity
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          if [ -z "${READER_DATABASE_URL:-}" ] || [ -z "${SUPABASE_CA_PEM:-}" ]; then
+            echo 'BLOCKED: reader URL or CA secret missing'; exit 1
+          fi
+          python3 - <<'PY'
+          import os, sys
+          from urllib.parse import urlsplit, parse_qs
+          try:
+              u = urlsplit(os.environ['READER_DATABASE_URL'])
+              ok = (u.scheme in ('postgresql','postgres')
+                    and u.username == 'intraday_audit_reader.zcmednujkztbhefzcdyy'
+                    and u.hostname == 'aws-1-us-west-2.pooler.supabase.com'
+                    and u.port == 5432 and u.path == '/postgres'
+                    and parse_qs(u.query).get('sslmode') == ['verify-full']
+                    and set(parse_qs(u.query)) == {'sslmode'})
+          except Exception:
+              ok = False
+          if not ok:
+              print('BLOCKED: unexpected reader endpoint or TLS parameters'); sys.exit(1)
+          PY
+          tmp="$(mktemp -d)"
+          chmod 700 "$tmp"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$tmp/ca.pem"
+          chmod 600 "$tmp/ca.pem"
+          uid="$(id -u)"; gid="$(id -g)"
+          export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=120000'
+          export PGCONNECT_TIMEOUT=10
+          # Source access: PostgreSQL 18 client, verified CA, read-only, no data output.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT current_user;
+              SELECT count(*) FROM intraday_paper.sessions;
+              SELECT count(*) FROM intraday_paper.equity_samples;
+              SELECT count(*) FROM intraday_paper.order_intents;
+              SELECT count(*) FROM intraday_paper.order_events;"' >"$tmp/source-counts" 2>"$tmp/source-error"; then
+            echo 'BLOCKED: source identity/count query failed; diagnostics withheld'; exit 1
+          fi
+          mapfile -t source < "$tmp/source-counts"
+          if [ "${#source[@]}" -ne 5 ] || [ "${source[0]}" != 'intraday_audit_reader' ]; then
+            echo 'BLOCKED: wrong source role or unexpected result shape'; exit 1
+          fi
+          for i in 1 2 3 4; do
+            if [[ ! "${source[$i]}" =~ ^[0-9]+$ ]]; then
+              echo 'BLOCKED: invalid aggregate count'; exit 1
+            fi
+          done
+          if [ "${source[1]}" -eq 0 ] || [ "${source[2]}" -eq 0 ]; then
+            echo 'BLOCKED: known populated tables invisible'; exit 1
+          fi
+          # pg_dump defaults row_security=off and fails for non-bypass readers.
+          # Explicit --enable-row-security exports only rows visible under the reviewed policies.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
+            echo 'BLOCKED: restricted reader pg_dump failed; diagnostics withheld'; exit 1
+          fi
+          test -s "$tmp/reader.dump" || { echo 'BLOCKED: empty dump'; exit 1; }
+          if ! docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/reader.dump >"$tmp/archive-list" 2>"$tmp/list-error"; then
+            echo 'BLOCKED: unreadable archive'; exit 1
+          fi
+          for table in sessions equity_samples order_intents order_events; do
+            grep -Eq "TABLE intraday_paper $table " "$tmp/archive-list" || {
+              echo 'BLOCKED: expected table absent from archive'; exit 1;
+            }
+          done
+          # Restore is local to a disposable service. Role is NOLOGIN and cannot connect.
+          docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -v ON_ERROR_STOP=1 -c 'CREATE ROLE intraday_audit_reader NOLOGIN;' >/dev/null
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -v "$tmp:/backup:ro" postgres:18 pg_restore --exit-on-error --no-owner --no-acl \
+            --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            /backup/reader.dump > /dev/null 2>"$tmp/restore-error"; then
+            echo 'BLOCKED: disposable restore failed; diagnostics withheld'; exit 1
+          fi
+          docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT count(*) FROM intraday_paper.sessions;
+              SELECT count(*) FROM intraday_paper.equity_samples;
+              SELECT count(*) FROM intraday_paper.order_intents;
+              SELECT count(*) FROM intraday_paper.order_events;" > "$tmp/restored-counts" 2>"$tmp/verify-error" || {
+            echo 'BLOCKED: disposable count verification failed'; exit 1;
+          }
+          tail -n +2 "$tmp/source-counts" > "$tmp/source-rows"
+          if ! cmp -s "$tmp/source-rows" "$tmp/restored-counts"; then
+            echo 'BLOCKED: source reader and disposable restore row counts differ'; exit 1
+          fi
+          echo 'PASS: restricted-reader scoped dump, disposable restore, and exact four-table row-count parity.'
+          echo 'CAUTION: This is an ephemeral rehearsal; no retained production backup or full Supabase recovery.'
+      - name: Scope and safety summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Restricted-reader disposable restore'
+            echo "Outcome: **${{ job.status }}**"
+            echo 'Production read-only source; no production backup artifact uploaded.'
+            echo 'Temporary archive removed; restore used disposable PostgreSQL only.'
+            echo 'No migrations, production writes, or Alpaca orders.'
+          } >> "$GITHUB_STEP_SUMMARY"
