@@ -31,7 +31,7 @@
 ## Outstanding hardening / decisions
 
 - Confirm first **scheduled** run and artifact retention before declaring unattended operation verified.
-- Pin third-party GitHub Actions to reviewed immutable commit SHAs in a separate, carefully validated change; currently `actions/checkout@v4`, `actions/setup-python@v5`, `actions/upload-artifact@v4` and `actions/download-artifact@v4` are version tags.
+- GitHub Actions dependencies were pinned to immutable commit SHAs in commit `5b894694390444ccb57f59ccff05296f66f0382e`; verify their execution on the next scheduled run. Review and update pinned versions intentionally rather than relying on floating tags.
 - Review GitHub environment protection rules, repository access and artifact download permissions; do not change secrets or protection rules without review.
 - Test a password-manager-sourced key against a retained artifact in an isolated recovery environment. The key is known to be stored, but independent recovery from password-manager custody has **not** been verified.
 - Define recovery point objective (RPO), recovery time objective (RTO) and whether full Supabase project recovery is required. A daily backup normally leaves up to about 24 hours between scheduled recovery points, plus queue delays and any failed runs.
