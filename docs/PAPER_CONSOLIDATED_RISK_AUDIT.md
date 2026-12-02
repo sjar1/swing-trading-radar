@@ -89,3 +89,7 @@ fails CI rather than being published as a successful audit.
 ```bash
 python swing_paper_scenario_evidence_validator.py paper-scenario-evidence.json
 ```
+
+The validator also rejects any unexpected top-level fields (including account
+or snapshot payloads) and enforces a deterministic missing-snapshot-first
+scenario order. Regression tests cover both constraints.
