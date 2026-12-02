@@ -71,7 +71,18 @@ def summarize_inventory(positions, orders):
     # to an actual open position must all be checked before reserving risk.
     stop_orders = [x for x in orders if x.get("type") in ("stop", "stop_limit", "trailing_stop")]
     unmatched_stops = 0
+    invalid_stop_prices = 0
+    stop_price_direction_conflicts = 0
     for order in stop_orders:
+        # Trailing stops have trail_price/trail_percent instead of stop_price.
+        # Their dynamic trigger cannot be priced as a fixed protective stop.
+        if order.get("type") in ("stop", "stop_limit"):
+            try:
+                stop = Decimal(str(order.get("stop_price")))
+                if not stop.is_finite() or stop <= 0:
+                    invalid_stop_prices += 1
+            except (InvalidOperation, ValueError, TypeError):
+                invalid_stop_prices += 1
         matches = [p for p in positions if p.get("symbol") == order.get("symbol") and p.get("symbol")]
         if len(matches) != 1 or order.get("side") not in ("sell", "buy"):
             unmatched_stops += 1
@@ -86,6 +97,15 @@ def summarize_inventory(positions, orders):
                 unmatched_stops += 1
             elif order_qty > abs(qty):
                 unmatched_stops += 1
+            elif order.get("type") in ("stop", "stop_limit"):
+                try:
+                    stop = Decimal(str(order.get("stop_price")))
+                    entry = Decimal(str(position.get("avg_entry_price")))
+                    if stop.is_finite() and stop > 0 and entry.is_finite() and entry > 0:
+                        if (qty > 0 and stop >= entry) or (qty < 0 and stop <= entry):
+                            stop_price_direction_conflicts += 1
+                except (InvalidOperation, TypeError, ValueError):
+                    pass
         except (InvalidOperation, TypeError, ValueError):
             unmatched_stops += 1
     return {"open_positions_count": len(positions), "open_option_positions_count": option_positions,
@@ -95,6 +115,9 @@ def summarize_inventory(positions, orders):
             "protective_stop_order_count": len(stop_orders),
             "unmatched_or_oversized_stop_order_count": unmatched_stops,
             "stop_price_risk_verified": False,
+            "invalid_fixed_stop_price_count": invalid_stop_prices,
+            "stop_price_vs_entry_direction_conflicts": stop_price_direction_conflicts,
+            "dynamic_trailing_stops_unpriced_count": sum(x.get("type") == "trailing_stop" for x in stop_orders),
             "inventory_retrieved": True, "open_orders_page_limit": 500,
             "open_orders_completeness_verified": False,
             "open_orders_at_page_limit": len(orders) >= 500,
