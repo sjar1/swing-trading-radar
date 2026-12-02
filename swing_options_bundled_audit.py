@@ -24,6 +24,8 @@ from swing_options_market_clock import market_clock_diagnostic
 from swing_options_inventory_completeness import inventory_completeness_diagnostic
 from swing_options_asset_class import asset_class_diagnostic
 from swing_options_signal_alignment import signal_underlying_alignment
+from swing_options_batch_quality import (snapshot_quality_diagnostic,
+    equity_inventory_quality_diagnostic)
 from swing_options_batch_safeguards import (order_remaining_diagnostic,
     option_contract_diagnostic, risk_gate_summary)
 
@@ -191,6 +193,8 @@ def main():
         result.update(inventory_completeness_diagnostic(positions, orders))
         result.update(asset_class_diagnostic(positions, orders))
         result.update(order_remaining_diagnostic(orders))
+        result.update(equity_inventory_quality_diagnostic(positions))
+        result.update(snapshot_quality_diagnostic(contracts, snapshots, now))
         result.update(option_contract_diagnostic(contracts, UNDERLYING, now))
         result.update(clock_status)
         try:
