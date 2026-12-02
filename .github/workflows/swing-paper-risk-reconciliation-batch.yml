@@ -84,10 +84,12 @@ jobs:
       - name: Independently validate evidence artifact invariants
         run: python swing_paper_evidence_validator.py risk-evidence.json --require-no-snapshot
       - name: Run synthetic offline scenario matrix
-        run: python swing_paper_evidence_scenarios.py
+        run: python swing_paper_evidence_scenarios.py --output paper-scenario-evidence.json
       - name: Upload consolidated evidence
         uses: actions/upload-artifact@v4
         with:
           name: paper-risk-evidence
-          path: risk-evidence.json
+          path: |
+            risk-evidence.json
+            paper-scenario-evidence.json
           retention-days: 7
