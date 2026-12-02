@@ -71,3 +71,8 @@ options allocation above the configured ten-percent cap, pending replacements,
 and unpriced buy orders. It is not a copy of account data and is never a permission to
 place orders. The consolidated workflow generates both artifacts automatically
 on integration-branch changes.
+
+The GitHub Actions **Summary** tab also displays an aggregate-only table of
+synthetic scenarios, statuses, and blocker counts. It does not show symbols,
+order IDs, broker snapshots, or account data. The summary explicitly states
+that live broker verification and order execution remain disabled.
