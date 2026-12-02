@@ -7,7 +7,6 @@ jobs:
   broker-read-only:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    environment: paper-readonly
     env:
       ALPACA_PAPER_ORDERS: '0'
       INTRADAY_PAPER_ORDERS: '0'
@@ -25,7 +24,9 @@ jobs:
         run: |
           test "$ALPACA_PAPER_ORDERS" = 0
           test "$INTRADAY_PAPER_ORDERS" = 0
-          test -n "$ALPACA_PAPER_API_KEY"
-          test -n "$ALPACA_PAPER_SECRET_KEY"
+          if [ -z "$ALPACA_PAPER_API_KEY" ] || [ -z "$ALPACA_PAPER_SECRET_KEY" ]; then
+            echo "PAPER_READ_ONLY_NOT_CONFIGURED: expected repository secrets unavailable"
+            exit 1
+          fi
       - name: Run read-only broker inventory (counts only; no artifacts)
         run: python short_hold_paper_history_collector.py
