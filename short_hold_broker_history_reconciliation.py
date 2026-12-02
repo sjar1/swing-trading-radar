@@ -79,6 +79,10 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         if filled is None or filled <= 0:
             reasons.append("entry_filled_quantity_unverified")
     exits = [o for o in rows if o.get("symbol") == symbol and o.get("side") == "sell"]
+    if any(o.get("symbol") == symbol and o.get("side") not in ("buy", "sell") for o in rows):
+        reasons.append("unknown_order_side")
+    if any(o.get("side") == "sell" and not o.get("symbol") for o in rows):
+        reasons.append("unattributed_exit_order")
     if any(o.get("status") not in ACTIVE | FINAL for o in exits):
         reasons.append("unknown_exit_status")
     if any(o.get("status") == "partially_filled" or ((dec(o.get("filled_qty")) or 0) > 0
@@ -88,6 +92,11 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
                    if (dec(o.get("filled_qty")) or 0) > 0)
     if executed > 0:
         reasons.append("historical_exit_fills_require_position_reconciliation")
+    if any((dec(o.get("filled_qty")) is None or dec(o.get("filled_qty")) < 0 or
+            dec(o.get("qty")) is None or dec(o.get("qty")) <= 0 or
+            dec(o.get("filled_qty")) > dec(o.get("qty")))
+           for o in exits):
+        reasons.append("invalid_exit_fill_quantities")
     if qty is not None and executed > 0 and entries:
         entry_filled = dec(entries[0].get("filled_qty"))
         if entry_filled is None or entry_filled - executed != qty:
