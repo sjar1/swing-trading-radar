@@ -2,11 +2,20 @@ name: Swing PAPER Risk Reconciliation Batch (read only)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, integration/intraday-safe-port-20261201]
     paths:
       - '.github/workflows/swing-paper-risk-reconciliation-batch.yml'
+      - 'swing_paper_*.py'
+      - 'swing_options_paper_*.py'
+      - 'swing_options_stop_coverage.py'
+      - 'swing_options_risk_reconciliation.py'
+      - 'swing_options_remaining_stop_coverage.py'
+      - 'test_swing_*.py'
 permissions:
   contents: read
+concurrency:
+  group: paper-risk-audit-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   offline-risk-audit:
     runs-on: ubuntu-latest
