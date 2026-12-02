@@ -18,3 +18,9 @@ Status: **development only; options orders disabled**. The read-only audit phase
 5. Require explicit user review and approval of the final PAPER-only configuration. Live orders and production migrations are excluded.
 
 The existing stock PAPER execution workflows are unchanged. No new scheduled workflow or order-submitting code has been created.
+
+## Second development block — lifecycle reconciliation (2026-12-02)
+- Added `swing_options_paper_lifecycle.py`: offline, fail-closed diagnostics for option position/order quantities, partial fills, duplicate IDs, unresolved cancel/replace transitions, conflicting buys and sells, excessive exits, and ambiguous multiple active orders.
+- Added 23 unit tests and registered them in the existing combined CI workflow. Total expected offline suite: **330** tests; the newly added 50 tests have **not yet been independently verified in CI**.
+- Does not call broker endpoints, cancel orders, or submit orders. Does not certify actual bracket/OCO linkage or exit protection. These require broker-side reconciliation and a separate execution implementation.
+- No activation or authorization changes.
