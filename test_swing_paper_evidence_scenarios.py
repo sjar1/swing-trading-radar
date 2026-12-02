@@ -1,5 +1,5 @@
 import unittest
-from swing_paper_evidence_scenarios import run_matrix, scenarios
+from swing_paper_evidence_scenarios import run_matrix, scenarios, format_summary
 from swing_paper_consolidated_evidence import build_report
 from swing_paper_evidence_validator import validate
 
@@ -12,6 +12,14 @@ class ScenarioMatrixTests(unittest.TestCase):
         self.assertTrue(all(x["passed"] for x in result["scenarios"]))
         self.assertFalse(result["orders_enabled"])
         self.assertFalse(result["live_broker_verified"])
+    def test_summary_is_aggregate_only_and_disclaims_broker_verification(self):
+        summary=format_summary(run_matrix())
+        self.assertIn("Scenarios passed:** 10/10", summary)
+        self.assertIn("**Broker verification:** No", summary)
+        self.assertIn("**Orders enabled:** No", summary)
+        self.assertIn("short_option_position", summary)
+        self.assertNotIn("SYNTHOPT", summary)
+        self.assertNotIn("synthetic-1", summary)
     def test_scenario_names_unique(self):
         names=[name for name,_,_,_ in scenarios()]
         self.assertEqual(len(names),len(set(names)))
