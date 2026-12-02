@@ -149,5 +149,21 @@ class BrokerHistoryTests(unittest.TestCase):
         result = reconcile(self.position, [], self.meta, snapshot_at=STAMP, now=NOW)
         self.assertIn("broker_order_history_missing", result["reasons"])
 
+    def test_entry_position_mismatch_without_exits(self):
+        self.position["qty"] = "9"
+        result = self.check()
+        self.assertIn("entry_exit_position_ledger_mismatch", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_entry_fill_greater_than_position_without_exits(self):
+        self.orders[0]["filled_qty"] = "12"
+        self.assertIn("entry_exit_position_ledger_mismatch", self.check()["reasons"])
+
+    def test_entry_fill_missing_with_no_exits(self):
+        self.orders[0].pop("filled_qty")
+        result = self.check()
+        self.assertIn("entry_filled_quantity_unverified", result["reasons"])
+        self.assertIn("entry_exit_position_ledger_mismatch", result["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
