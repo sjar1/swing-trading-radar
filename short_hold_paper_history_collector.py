@@ -7,7 +7,7 @@ No raw broker records or credentials are printed or uploaded.
 import json
 import os
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit, parse_qs
 from urllib.request import Request, urlopen
 
 PAPER_HOST = "https://paper-api.alpaca.markets"
