@@ -47,6 +47,16 @@ def collect(*, key, secret, transport=None, now=None):
     positions = fetch_json("/v2/positions", key=key, secret=secret, transport=transport)
     if not isinstance(positions, list):
         raise ValueError("Invalid positions response")
+    seen_symbols = set()
+    for position in positions:
+        if not isinstance(position, dict):
+            raise ValueError("Malformed PAPER position record")
+        symbol = position.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("PAPER position symbol missing")
+        if symbol in seen_symbols:
+            raise ValueError("Duplicate PAPER position symbol")
+        seen_symbols.add(symbol)
     orders = []
     seen_ids = set()
     previous_cursor = None
