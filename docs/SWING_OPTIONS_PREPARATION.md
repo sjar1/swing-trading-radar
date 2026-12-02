@@ -52,3 +52,9 @@ Manual GitHub Actions run: https://github.com/sjar1/swing-trading-radar/actions/
 - `orders_enabled=false`; **no options order placed**.
 
 This verifies account permission metadata only. It does not verify option-chain market-data subscription/entitlements, tradable contract lookup, spreads/multi-leg order support, quote quality, assignment and expiration protections, or end-to-end order risk limits. Preserve options orders disabled and existing swing stock execution unchanged.
+
+## Manual read-only options market-data diagnostic
+
+Added `swing_options_market_data_probe.py` and `test_swing_options_market_data_probe.py` plus manual-only `.github/workflows/swing-options-market-data-check.yml` on both main and the environment-authorized `integration/intraday-safe-port-20261201` branch. Dispatch the workflow **from the integration branch**, not main, to respect environment protection. It uses the existing swing PAPER credentials to issue GET requests for active SPY option contracts expiring in 30–60 days and one sample option snapshot. Logs contain only counts, availability booleans and HTTP status; no account ID, secrets, contract symbol, quote price or order details. No options orders can be placed. A snapshot with quote fields is not proof of liquidity, freshness, or an options data subscription suitable for automated trading.
+
+This diagnostic has **not yet been executed or validated against Alpaca's live responses**. Do not interpret an empty contract list, 403, 404 or missing quote as approval for trading. Continue to require explicit separate order authorization after contract selection, pricing, exits and risk integration are tested.
