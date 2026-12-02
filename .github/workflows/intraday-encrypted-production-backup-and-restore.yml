@@ -1,11 +1,9 @@
-# Daily encrypted production backup, user-authorized; manual dispatch remains available.
-# Daily at 09:15 UTC (03:15 CST / 04:15 CDT); GitHub scheduled starts can be delayed.
+# Legacy backup workflow kept for manual emergency fallback only.
+# Scheduled backup moved to private repo sjar1/swing-trading-backups-private after successful independent restore acceptance (2026-12-02).
 # No migrations, production writes or Alpaca orders.
-name: Intraday Encrypted Production Backup and Independent Restore
+name: Legacy Intraday Encrypted Backup (Manual Fallback Only)
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '15 9 * * *'
 permissions:
   contents: read
 concurrency:
