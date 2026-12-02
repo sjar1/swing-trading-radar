@@ -1,10 +1,16 @@
-# Manual-only first production backup rehearsal; user explicitly approved encrypted production artifact retention for 7 days.
-# No schedule, migrations, production writes or Alpaca orders.
-name: Intraday Encrypted Production Backup and Independent Restore (Manual Only)
+# Daily encrypted production backup, user-authorized; manual dispatch remains available.
+# Daily at 09:15 UTC (03:15 CST / 04:15 CDT); GitHub scheduled starts can be delayed.
+# No migrations, production writes or Alpaca orders.
+name: Intraday Encrypted Production Backup and Independent Restore
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '15 9 * * *'
 permissions:
   contents: read
+concurrency:
+  group: intraday-production-encrypted-backup
+  cancel-in-progress: false
 jobs:
   reader-disposable-restore:
     runs-on: ubuntu-latest
@@ -209,7 +215,7 @@ jobs:
           # Leave only encrypted bytes for the artifact-upload step.
           rm -f "$tmp/reader.dump" "$tmp/verified.dump"
           echo 'CAUTION: snapshot is ephemeral; full platform recovery and durable backup remain unverified.'
-          echo 'APPROVED SCOPE: one manual production encrypted backup rehearsal; no recurring schedule.'
+          echo 'APPROVED SCOPE: daily encrypted backup with seven-day retention and independent disposable restore.'
       - name: Upload approved encrypted artifact only (7-day retention)
         uses: actions/upload-artifact@v4
         with:
@@ -315,5 +321,5 @@ jobs:
           echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
           echo 'NOTE: manifest is derived from first disposable restore of archive; live-source snapshot parity and full Supabase recovery remain unverified.'
 
-# Initial one-time manual rehearsal approved by user; do not add schedule without new approval.
+# Daily backup and seven-day retention explicitly authorized by user; manual dispatch remains available.
 # This scoped dump does not establish full Supabase disaster recovery or independent key custody.
