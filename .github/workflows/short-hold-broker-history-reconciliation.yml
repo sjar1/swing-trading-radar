@@ -1,0 +1,33 @@
+name: Short Hold Broker History Reconciliation (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'short_hold_broker_history_reconciliation.py'
+      - 'test_short_hold_broker_history_reconciliation.py'
+      - '.github/workflows/short-hold-broker-history-reconciliation.yml'
+permissions:
+  contents: read
+jobs:
+  offline-reconciliation-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify execution disabled
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Compile and test offline broker history reconciliation
+        run: |
+          python -m py_compile short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py
+          python -m unittest -v test_short_hold_broker_history_reconciliation.py
