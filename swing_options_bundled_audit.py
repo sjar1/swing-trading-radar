@@ -72,7 +72,7 @@ def summarize_inventory(positions, orders):
     stop_orders = [x for x in orders if x.get("type") in ("stop", "stop_limit", "trailing_stop")]
     unmatched_stops = 0
     invalid_stop_prices = 0
-    stop_price_direction_conflicts = 0
+    stop_prices_on_profit_side_of_entry = 0
     for order in stop_orders:
         # Trailing stops have trail_price/trail_percent instead of stop_price.
         # Their dynamic trigger cannot be priced as a fixed protective stop.
@@ -103,7 +103,7 @@ def summarize_inventory(positions, orders):
                     entry = Decimal(str(position.get("avg_entry_price")))
                     if stop.is_finite() and stop > 0 and entry.is_finite() and entry > 0:
                         if (qty > 0 and stop >= entry) or (qty < 0 and stop <= entry):
-                            stop_price_direction_conflicts += 1
+                            stop_prices_on_profit_side_of_entry += 1
                 except (InvalidOperation, TypeError, ValueError):
                     pass
         except (InvalidOperation, TypeError, ValueError):
@@ -116,7 +116,7 @@ def summarize_inventory(positions, orders):
             "unmatched_or_oversized_stop_order_count": unmatched_stops,
             "stop_price_risk_verified": False,
             "invalid_fixed_stop_price_count": invalid_stop_prices,
-            "stop_price_vs_entry_direction_conflicts": stop_price_direction_conflicts,
+            "stop_prices_on_profit_side_of_entry": stop_prices_on_profit_side_of_entry,
             "dynamic_trailing_stops_unpriced_count": sum(x.get("type") == "trailing_stop" for x in stop_orders),
             "inventory_retrieved": True, "open_orders_page_limit": 500,
             "open_orders_completeness_verified": False,
