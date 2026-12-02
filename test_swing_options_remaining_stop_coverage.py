@@ -41,6 +41,14 @@ class TestRemainingStopCoverage(unittest.TestCase):
         self.assertEqual(audit(self.p(),self.o("15","2"))["equity_positions_oversubscribed_stop_count"],1)
     def test_missing_stop(self):
         self.assertEqual(audit(self.p(),[])["equity_positions_without_stop_count"],1)
+    def test_canceled_stop_not_counted_as_protection(self):
+        self.assertEqual(audit(self.p(),self.o(status="canceled"))["positions_stop_coverage_ambiguous_count"],1)
+    def test_pending_cancel_stop_not_certified(self):
+        self.assertEqual(audit(self.p(),self.o(status="pending_cancel"))["positions_stop_coverage_ambiguous_count"],1)
+    def test_trailing_stop_not_fixed_protection(self):
+        self.assertEqual(audit(self.p(),self.o(type="trailing_stop"))["positions_stop_coverage_ambiguous_count"],1)
+    def test_boolean_stop_quantity_rejected(self):
+        self.assertEqual(audit(self.p(),self.o(qty=True))["positions_stop_coverage_ambiguous_count"],1)
     def test_no_certification(self):
         r=audit(self.p(),self.o())
         self.assertFalse(r["stop_order_linkage_verified"])
