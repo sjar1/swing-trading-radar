@@ -134,5 +134,20 @@ class BrokerHistoryTests(unittest.TestCase):
         self.orders[2]["qty"] = "8"
         self.assertIn("active_partial_fill_requires_review", self.check()["reasons"])
 
+    def test_missing_broker_history_fails_closed(self):
+        result = reconcile(self.position, None, self.meta, snapshot_at=STAMP, now=NOW)
+        self.assertFalse(result["reconciled"])
+        self.assertIn("broker_order_history_missing", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_invalid_entry_metadata_fails_closed(self):
+        result = reconcile(self.position, self.orders, None, snapshot_at=STAMP, now=NOW)
+        self.assertIn("entry_metadata_invalid", result["reasons"])
+        self.assertFalse(result["reconciled"])
+
+    def test_empty_order_history_fails_closed(self):
+        result = reconcile(self.position, [], self.meta, snapshot_at=STAMP, now=NOW)
+        self.assertIn("broker_order_history_missing", result["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
