@@ -31,6 +31,16 @@ class TestBundledAudit(unittest.TestCase):
         self.assertEqual(r["open_option_positions_count"], 1)
         self.assertEqual(r["open_option_orders_count"], 1)
         self.assertFalse(r["portfolio_risk_verified"])
+    def test_full_page_oi_selection_not_truncated_at_twenty(self):
+        def fetch(token):
+            return {"option_contracts": [{"symbol": f"S{i}", "status": "active", "open_interest": "200"} for i in range(75)]}
+        selected, pages, more = collect_candidates(fetch)
+        self.assertEqual((len(selected), pages, more), (60, 1, False))
+    def test_order_type_counts_and_unverified_completeness(self):
+        r = summarize_inventory([], [{"type": "stop", "asset_class": "us_equity"}, {"type": "limit"}])
+        self.assertEqual(r["open_order_type_counts"], {"stop": 1, "limit": 1})
+        self.assertEqual(r["orders_missing_asset_class_count"], 1)
+        self.assertFalse(r["open_orders_completeness_verified"])
     def test_inventory_malformed_fails(self):
         with self.assertRaises(ValueError):
             summarize_inventory({}, [])
