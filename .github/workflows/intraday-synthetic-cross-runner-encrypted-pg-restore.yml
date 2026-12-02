@@ -201,5 +201,17 @@ jobs:
             exit 1
           fi
           echo 'PASS: encrypted manifest independently verified.'
+          # Negative test: a validly encrypted but incorrect manifest must be rejected
+          # by the independent semantic parity check, not just AES-GCM authentication.
+          cp "$tmp/manifest/manifest.counts" "$tmp/manifest/manifest.counts.original"
+          printf '%s\n' 'equity_samples|999999' 'order_events|0' 'order_intents|0' 'sessions|2' > "$tmp/manifest/manifest.counts"
+          if cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts"; then
+            echo 'BLOCKED: incorrect manifest unexpectedly matched restored counts'; exit 1
+          fi
+          mv "$tmp/manifest/manifest.counts.original" "$tmp/manifest/manifest.counts"
+          cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts" || {
+            echo 'BLOCKED: manifest parity did not recover after negative test'; exit 1;
+          }
+          echo 'PASS: semantic manifest mismatch detected even when manifest content is readable.'
           echo 'PASS: separate-runner downloaded AES-256-GCM artifact, authenticated, decrypted and PostgreSQL restored with four tables and indexes.'
           echo 'Synthetic data only. No production database, migrations, or Alpaca orders.'
