@@ -126,13 +126,46 @@ def collect(*, key, secret, transport=None, now=None):
             "orders_submitted": 0}
 
 
+
+def advisory_stop_visibility(positions, orders):
+    """Counts only. Visible stops are NOT verified protective coverage."""
+    from short_hold_broker_history_reconciliation import ACTIVE, dec, flatten
+    flat, conflicts = flatten(orders)
+    if conflicts:
+        return {"status": "UNVERIFIED_CONFLICTING_ORDER_RECORDS",
+                "positions_with_visible_stop": 0,
+                "positions_without_visible_stop": len(positions),
+                "positions_with_ambiguous_stops": 0}
+    visible = missing = ambiguous = 0
+    for position in positions:
+        symbol = position["symbol"]
+        qty = dec(position["qty"])
+        candidates = [o for o in flat
+                      if o.get("symbol") == symbol and o.get("side") == "sell"
+                      and o.get("type") in ("stop", "stop_limit")
+                      and o.get("status") in ACTIVE]
+        if not candidates:
+            missing += 1
+        elif len(candidates) != 1 or dec(candidates[0].get("qty")) is None or (
+                dec(candidates[0].get("qty")) -
+                (dec(candidates[0].get("filled_qty") or 0) or 0)) != qty:
+            ambiguous += 1
+        else:
+            visible += 1
+    return {"status": "ADVISORY_VISIBILITY_ONLY",
+            "positions_with_visible_stop": visible,
+            "positions_without_visible_stop": missing,
+            "positions_with_ambiguous_stops": ambiguous}
+
 def main():
     # Do not persist account data to GitHub Actions logs or artifacts.
     snapshot = collect(key=os.getenv("ALPACA_PAPER_API_KEY"),
                        secret=os.getenv("ALPACA_PAPER_SECRET_KEY"))
+    visibility = advisory_stop_visibility(snapshot["positions"], snapshot["orders"])
     print(json.dumps({"mode": "PAPER_READ_ONLY",
                       "positions_count": len(snapshot["positions"]),
                       "orders_count": len(snapshot["orders"]),
+                      "stop_visibility": visibility,
                       "history_complete": False,
                       "protective_stop_verified": False,
                       "automatic_time_based_selling_enabled": False,
