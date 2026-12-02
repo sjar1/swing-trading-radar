@@ -66,6 +66,17 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     entry_id = meta.get("entry_order_id") or meta.get("id")
     if meta.get("status") != "filled" or not meta.get("entry_filled_at") or not entry_id:
         reasons.append("entry_fill_history_unverified")
+    if meta.get("entry_filled_at"):
+        try:
+            entry_stamp = datetime.fromisoformat(str(meta["entry_filled_at"]).replace("Z", "+00:00"))
+            if entry_stamp.tzinfo is None or entry_stamp > now:
+                reasons.append("entry_fill_timestamp_invalid")
+            elif snapshot_at:
+                snapshot_stamp = datetime.fromisoformat(str(snapshot_at).replace("Z", "+00:00"))
+                if snapshot_stamp.tzinfo is None or entry_stamp > snapshot_stamp:
+                    reasons.append("entry_fill_timestamp_invalid")
+        except (ValueError, TypeError, OverflowError):
+            reasons.append("entry_fill_timestamp_invalid")
     if orders is None or not isinstance(orders, list) or not orders:
         reasons.append("broker_order_history_missing")
     if not isinstance(entry_metadata, dict):
