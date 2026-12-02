@@ -49,7 +49,8 @@ def run_matrix():
             raise AssertionError("execution_invariant_failed:" + name)
         results.append({"scenario": name, "status": report["status"],
                         "blocker_count": report["blocker_count"], "passed": True})
-    return {"suite": "synthetic_offline_paper_risk", "scenarios": results,
+    return {"suite": "synthetic_offline_paper_risk", "scenario_count": len(results),
+            "passed_count": sum(item["passed"] is True for item in results), "scenarios": results,
             "orders_enabled": False, "live_broker_verified": False}
 
 def main():
