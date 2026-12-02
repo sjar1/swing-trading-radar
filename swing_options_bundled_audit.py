@@ -1,0 +1,112 @@
+"""Bounded, GET-only options discovery and portfolio inventory diagnostic.
+
+No order endpoints. Reports only aggregate counts; never approves execution.
+"""
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+
+from swing_options_coverage_audit import select_candidates, BATCH_SIZE
+from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
+from swing_options_planning_audit import summarize_planning
+
+MAX_PAGES = 3
+PAGE_SIZE = 100
+MAX_SNAPSHOTS = 60
+
+
+def collect_candidates(fetch_page):
+    """Fetch at most three pages; no unbounded pagination or duplicated tokens."""
+    selected, seen_tokens, seen_symbols = [], set(), set()
+    token = None
+    pages = 0
+    more = False
+    for _ in range(MAX_PAGES):
+        response = fetch_page(token)
+        if not isinstance(response, dict):
+            raise ValueError("Invalid contract response")
+        _, candidates = select_candidates(response.get("option_contracts"))
+        pages += 1
+        for contract in candidates:
+            symbol = contract["symbol"]
+            if symbol not in seen_symbols and len(selected) < MAX_SNAPSHOTS:
+                seen_symbols.add(symbol)
+                selected.append(contract)
+        token = response.get("next_page_token")
+        more = bool(token)
+        if not more or len(selected) >= MAX_SNAPSHOTS:
+            break
+        if not isinstance(token, str) or token in seen_tokens:
+            raise ValueError("Invalid or repeated page token")
+        seen_tokens.add(token)
+    return selected, pages, more
+
+
+def summarize_inventory(positions, orders):
+    if not isinstance(positions, list) or not isinstance(orders, list):
+        raise ValueError("Invalid inventory response")
+    option_positions = sum(isinstance(x, dict) and x.get("asset_class") == "us_option" for x in positions)
+    option_orders = sum(isinstance(x, dict) and x.get("asset_class") == "us_option" for x in orders)
+    return {"open_positions_count": len(positions), "open_option_positions_count": option_positions,
+            "open_orders_count": len(orders), "open_option_orders_count": option_orders,
+            "inventory_retrieved": True,
+            "portfolio_risk_verified": False, "pending_order_reservations_verified": False,
+            "existing_options_allocation_verified": False}
+
+
+def main():
+    if os.getenv("ALPACA_PAPER_ORDERS") != "0" or os.getenv("INTRADAY_PAPER_ORDERS") != "0":
+        raise SystemExit("Read-only gate failed")
+    key, secret = os.getenv("ALPACA_API_KEY"), os.getenv("ALPACA_API_SECRET")
+    if not key or not secret:
+        raise SystemExit("Missing PAPER credentials")
+    now = datetime.now(timezone.utc)
+    base = {"underlying_symbols": UNDERLYING, "status": "active",
+            "expiration_date_gte": (now.date() + timedelta(days=30)).isoformat(),
+            "expiration_date_lte": (now.date() + timedelta(days=60)).isoformat(),
+            "limit": PAGE_SIZE}
+    def fetch_page(token):
+        params = dict(base)
+        if token:
+            params["page_token"] = token
+        return get_json(PAPER + "/v2/options/contracts?" + urlencode(params), key, secret)
+    try:
+        account = get_json(PAPER + "/v2/account", key, secret)
+        equity = Decimal(str(account.get("equity")))
+        if not equity.is_finite() or equity <= 0:
+            raise ValueError("Invalid account equity")
+        positions = get_json(PAPER + "/v2/positions", key, secret)
+        orders = get_json(PAPER + "/v2/orders?" + urlencode({"status": "open", "limit": 500}), key, secret)
+        inventory = summarize_inventory(positions, orders)
+        contracts, pages, more = collect_candidates(fetch_page)
+        snapshots = {}
+        for start in range(0, len(contracts), BATCH_SIZE):
+            symbols = [c["symbol"] for c in contracts[start:start+BATCH_SIZE]]
+            response = get_json(DATA + "/v1beta1/options/snapshots?" +
+                                urlencode({"symbols": ",".join(symbols), "limit": BATCH_SIZE}), key, secret)
+            batch = response.get("snapshots")
+            if not isinstance(batch, dict):
+                raise ValueError("Invalid option snapshots")
+            snapshots.update(batch)
+        result = summarize_planning(contracts, snapshots, equity, now)
+        result.update(inventory)
+        result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
+                       "pages_scanned": pages, "additional_pages_unscanned": more,
+                       "candidate_selection": "up_to_60_first_oi_qualified_from_3_pages",
+                       "market_session_verified": False, "exit_controls_verified": False,
+                       "strategy_signal_verified": False, "execution_ready": False,
+                       "orders_enabled": False})
+        print(json.dumps(result, sort_keys=True))
+    except HTTPError as exc:
+        print(json.dumps({"mode": "READ_ONLY", "orders_enabled": False,
+                          "result": "http_unavailable", "http_status": exc.code}))
+        raise SystemExit(1)
+    except (URLError, TimeoutError, ValueError, TypeError, KeyError):
+        raise SystemExit("Bundled GET-only options audit unavailable; no orders attempted")
+
+
+if __name__ == "__main__":
+    main()
