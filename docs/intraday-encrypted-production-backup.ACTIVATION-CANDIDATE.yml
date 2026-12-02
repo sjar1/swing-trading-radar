@@ -1,0 +1,204 @@
+# INERT REVIEW CANDIDATE. Stored under docs/, NOT an active Actions workflow.
+# DO NOT move to .github/workflows until separately authorized to retain encrypted production data.
+name: CANDIDATE Intraday Encrypted Production Backup (Approval Required)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reader-disposable-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: intraday-backup
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_BACKUP_ENCRYPTION_KEY_B64: ${{ secrets.INTRADAY_BACKUP_ENCRYPTION_KEY_B64 }}
+      INTRADAY_PAPER_ORDERS: '0'
+      READER_DATABASE_URL: ${{ secrets.INTRADAY_AUDIT_READER_DATABASE_URL }}
+      SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned crypto library
+        run: python -m pip install 'cryptography==44.0.2'
+      - name: Restricted reader export, isolated restore, and encrypted local verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          test -n "${INTRADAY_BACKUP_ENCRYPTION_KEY_B64:-}" || { echo 'BLOCKED: encryption key secret missing'; exit 1; }
+          if [ -z "${READER_DATABASE_URL:-}" ] || [ -z "${SUPABASE_CA_PEM:-}" ]; then
+            echo 'BLOCKED: reader URL or CA secret missing'; exit 1
+          fi
+          python3 - <<'PY'
+          import os, sys
+          from urllib.parse import urlsplit, parse_qs
+          try:
+              u = urlsplit(os.environ['READER_DATABASE_URL'])
+              ok = (u.scheme in ('postgresql','postgres')
+                    and u.username == 'intraday_audit_reader.zcmednujkztbhefzcdyy'
+                    and u.hostname == 'aws-1-us-west-2.pooler.supabase.com'
+                    and u.port == 5432 and u.path == '/postgres'
+                    and parse_qs(u.query).get('sslmode') == ['verify-full']
+                    and set(parse_qs(u.query)) == {'sslmode'})
+          except Exception:
+              ok = False
+          if not ok:
+              print('BLOCKED: unexpected reader endpoint or TLS parameters'); sys.exit(1)
+          PY
+          tmp="$(mktemp -d)"
+          chmod 700 "$tmp"
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$tmp/ca.pem"
+          chmod 600 "$tmp/ca.pem"
+          uid="$(id -u)"; gid="$(id -g)"
+          export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=120000'
+          export PGCONNECT_TIMEOUT=10
+          # Source access: PostgreSQL 18 client, verified CA, read-only, no data output.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT current_user;
+              SELECT count(*) FROM intraday_paper.sessions;
+              SELECT count(*) FROM intraday_paper.equity_samples;
+              SELECT count(*) FROM intraday_paper.order_intents;
+              SELECT count(*) FROM intraday_paper.order_events;"' >"$tmp/source-counts" 2>"$tmp/source-error"; then
+            echo 'BLOCKED: source identity/count query failed; diagnostics withheld'; exit 1
+          fi
+          mapfile -t source < "$tmp/source-counts"
+          if [ "${#source[@]}" -ne 5 ] || [ "${source[0]}" != 'intraday_audit_reader' ]; then
+            echo 'BLOCKED: wrong source role or unexpected result shape'; exit 1
+          fi
+          for i in 1 2 3 4; do
+            if [[ ! "${source[$i]}" =~ ^[0-9]+$ ]]; then
+              echo 'BLOCKED: invalid aggregate count'; exit 1
+            fi
+          done
+          if [ "${source[1]}" -eq 0 ] || [ "${source[2]}" -eq 0 ]; then
+            echo 'BLOCKED: known populated tables invisible'; exit 1
+          fi
+          # pg_dump defaults row_security=off and fails for non-bypass readers.
+          # Explicit --enable-row-security exports rows visible under the reviewed policies.
+          # Sequence SELECT-only grants now permit reading their state without USAGE/UPDATE.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
+            if grep -qiE 'permission denied.*sequence|sequence.*permission denied' "$tmp/dump-error"; then
+              echo 'BLOCKED: read access to another sequence is missing.'
+            elif grep -qiE 'permission denied|must be owner' "$tmp/dump-error"; then
+              echo 'BLOCKED: pg_dump lacks permission on a source object.'
+            elif grep -qiE 'row.security|row-level security' "$tmp/dump-error"; then
+              echo 'BLOCKED: RLS restriction during export.'
+            elif grep -qiE 'ssl|certificate|connection|authentication' "$tmp/dump-error"; then
+              echo 'BLOCKED: connection, SSL, or authentication failure during export.'
+            else
+              echo 'BLOCKED: restricted reader pg_dump failed; diagnostics withheld.'
+            fi
+            exit 1
+          fi
+          test -s "$tmp/reader.dump" || { echo 'BLOCKED: empty dump'; exit 1; }
+          if ! docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/reader.dump >"$tmp/archive-list" 2>"$tmp/list-error"; then
+            echo 'BLOCKED: unreadable archive'; exit 1
+          fi
+          for table in sessions equity_samples order_intents order_events; do
+            grep -Eq "TABLE intraday_paper $table " "$tmp/archive-list" || {
+              echo 'BLOCKED: expected table absent from archive'; exit 1;
+            }
+          done
+          # Capture source sequence states privately, without printing their values.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT last_value, is_called FROM intraday_paper.equity_samples_id_seq;
+              SELECT last_value, is_called FROM intraday_paper.order_events_id_seq;"' >"$tmp/source-sequences" 2>"$tmp/sequence-error"; then
+            echo 'BLOCKED: reader cannot inspect sequence state'; exit 1
+          fi
+          # Restore is local to a disposable service. Role is NOLOGIN and cannot connect.
+          docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -v ON_ERROR_STOP=1 -c 'CREATE ROLE intraday_audit_reader NOLOGIN;' >/dev/null
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -v "$tmp:/backup:ro" postgres:18 pg_restore --exit-on-error --no-owner --no-acl \
+            --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            /backup/reader.dump > /dev/null 2>"$tmp/restore-error"; then
+            echo 'BLOCKED: disposable restore failed; diagnostics withheld'; exit 1
+          fi
+          docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT count(*) FROM intraday_paper.sessions;
+              SELECT count(*) FROM intraday_paper.equity_samples;
+              SELECT count(*) FROM intraday_paper.order_intents;
+              SELECT count(*) FROM intraday_paper.order_events;" > "$tmp/restored-counts" 2>"$tmp/verify-error" || {
+            echo 'BLOCKED: disposable count verification failed'; exit 1;
+          }
+          tail -n +2 "$tmp/source-counts" > "$tmp/source-rows"
+          if ! cmp -s "$tmp/source-rows" "$tmp/restored-counts"; then
+            echo 'BLOCKED: source reader and disposable restore row counts differ'; exit 1
+          fi
+          if ! docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT last_value, is_called FROM intraday_paper.equity_samples_id_seq;
+              SELECT last_value, is_called FROM intraday_paper.order_events_id_seq;" >"$tmp/restored-sequences" 2>"$tmp/sequence-restore-error"; then
+            echo 'BLOCKED: restored sequence state cannot be inspected'; exit 1
+          fi
+          if ! cmp -s "$tmp/source-sequences" "$tmp/restored-sequences"; then
+            echo 'BLOCKED: sequence states differ between source and disposable restore'; exit 1
+          fi
+          echo 'PASS: restricted-reader scoped dump, disposable restore, four-table row-count parity, and two sequence states.'
+          mkdir -p encrypted-artifact
+          chmod 700 encrypted-artifact
+          python scripts/intraday_backup_envelope.py encrypt "$tmp/reader.dump" encrypted-artifact/backup.enc || { echo 'BLOCKED: encryption failed'; exit 1; }
+          python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc "$tmp/verified.dump" || { echo 'BLOCKED: local authenticated decryption failed'; exit 1; }
+          cmp -s "$tmp/reader.dump" "$tmp/verified.dump" || { echo 'BLOCKED: encrypted roundtrip mismatch'; exit 1; }
+          docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/verified.dump > /dev/null 2>"$tmp/verify-list-error" || { echo 'BLOCKED: decrypted archive unreadable'; exit 1; }
+          echo 'PASS: AES-256-GCM encrypted archive authenticated and verified locally.'
+          echo 'CAUTION: snapshot is ephemeral; full platform recovery and durable backup remain unverified.'
+          echo 'CAUTION: This is an ephemeral rehearsal; no retained production backup or full Supabase recovery.'
+      - name: Upload encrypted artifact only (REQUIRES EXPLICIT PRODUCTION DATA RETENTION APPROVAL)
+        uses: actions/upload-artifact@v4
+        with:
+          name: intraday-encrypted-production-${{ github.run_id }}-${{ github.run_attempt }}
+          path: encrypted-artifact/backup.enc
+          if-no-files-found: error
+          retention-days: 7
+      - name: Scope and safety summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo '## Restricted-reader disposable restore'
+            echo "Outcome: **${{ job.status }}**"
+            echo 'PROPOSED ONLY: encrypted production artifact upload; candidate is inert in docs/.'
+            echo 'Temporary plaintext removed; restore used disposable PostgreSQL only.'
+            echo 'Sequence states included and compared privately; this remains a scoped disposable rehearsal.'
+            echo 'No migrations, production writes, or Alpaca orders.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+# ACTIVATION GATES: Do not move to .github/workflows without explicit approval.
+# Must add a SEPARATE disposable-runner restore from DOWNLOADED encrypted artifact;
+# pin actions by reviewed SHA; independently test password-manager key recovery;
+# validate artifact access/retention and agreed RPO/RTO; review fail-closed cleanup.
+# Existing rehearsal's source-count query and dump are separate snapshots;
+# concurrent writes can make count parity fail even if dump is valid.
