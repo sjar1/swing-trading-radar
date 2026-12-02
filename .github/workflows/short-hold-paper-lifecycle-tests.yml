@@ -1,0 +1,35 @@
+name: Short Hold PAPER Lifecycle Tests (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'position_lifecycle.py'
+      - 'test_position_lifecycle.py'
+      - '.github/workflows/short-hold-paper-lifecycle-tests.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm order execution disabled
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Compile lifecycle code
+        run: python -m py_compile position_lifecycle.py test_position_lifecycle.py
+      - name: Run lifecycle tests
+        run: python -m unittest -v test_position_lifecycle.py
+      - name: Generate read-only holding review
+        run: python position_lifecycle.py
