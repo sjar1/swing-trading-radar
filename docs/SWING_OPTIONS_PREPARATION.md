@@ -32,3 +32,11 @@ Run `python -m unittest test_swing_options_planner.py`. This tests the disabled 
 Added `swing_options_screen.py` with fail-closed checks for quote age (120 seconds), positive executable bid/ask, maximum 12% relative bid-ask spread, minimum 100 open-interest contracts, and minimum 10 contracts of reported volume. These are initial screening thresholds, not proof of fill quality or a recommendation to trade. It screens only single-leg purchased calls and puts; debit spreads require separate atomic multi-leg price and broker-order validation.
 
 `test_swing_options_screen.py` exercises acceptable, stale, wide-spread, illiquid, mismatched and underpriced proposals. The isolated GitHub workflow now runs both offline suites. **CI completion and live broker options permissions have not been verified.** Neither module imports an Alpaca client or submits orders. Screening inputs are hypothetical until a verified read-only quote provider is integrated.
+
+## Read-only broker permissions probe (2026-12-02)
+
+Added `swing_options_capability_probe.py` and `test_swing_options_capability_probe.py`. The probe sends **GET /v2/account** to the hard-coded Alpaca PAPER endpoint and reports only sanitized options approval/trading levels and whether options buying-power metadata is present. It never prints the account ID, account number, credentials, balances, or position details. It does not submit, cancel, or modify orders.
+
+A separate manual workflow `.github/workflows/swing-options-permission-check.yml` uses existing swing PAPER secrets in the `alpaca-paper-identity-probe` environment. It is **not scheduled** and has **not been dispatched**. It requires verification that the existing secrets correspond to the intended swing PAPER account; its output does not independently verify account identity. Offline regression tests cover sanitization and fail-closed unknown levels.
+
+Next steps: run and verify offline CI; manually dispatch the GET-only permission workflow once ready; independently verify the returned account belongs to the intended swing PAPER account; evaluate options quote entitlements, data quality, and exit safety. **No automatic options orders are enabled.**
