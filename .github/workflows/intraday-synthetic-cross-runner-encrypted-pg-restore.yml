@@ -101,6 +101,20 @@ jobs:
           test -s downloaded-artifact/backup.enc
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp" downloaded-artifact' EXIT
+          # Negative test: authenticated decryption MUST reject tampering.
+          python - <<'PY'
+          from pathlib import Path
+          src = Path('downloaded-artifact/backup.enc').read_bytes()
+          assert src.startswith(b'ITBK1') and len(src) > 37
+          changed = bytearray(src)
+          changed[-1] ^= 1
+          Path('downloaded-artifact/tampered.enc').write_bytes(changed)
+          PY
+          if python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/tampered.enc "$tmp/tampered.dump"; then
+            echo 'BLOCKED: tampered encrypted artifact unexpectedly decrypted'; exit 1
+          fi
+          test ! -e "$tmp/tampered.dump" || { echo 'BLOCKED: plaintext output created after failed authentication'; exit 1; }
+          echo 'PASS: tampered artifact rejected without plaintext output.'
           python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc "$tmp/recovered.dump"
           docker run --rm --user "$(id -u):$(id -g)" -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/recovered.dump > "$tmp/toc"
           for table in sessions equity_samples order_intents order_events; do
@@ -109,5 +123,9 @@ jobs:
           docker run --rm --network host --user "$(id -u):$(id -g)" -v "$tmp:/backup:ro" postgres:18 pg_restore --exit-on-error --no-owner --no-acl --dbname='postgresql://restore_test:synthetic_only@localhost:5432/restore_test' /backup/recovered.dump >/dev/null
           result="$(docker run --rm --network host postgres:18 psql 'postgresql://restore_test:synthetic_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "SELECT (SELECT count(*) FROM intraday_paper.sessions), (SELECT count(*) FROM intraday_paper.equity_samples), (SELECT count(*) FROM intraday_paper.order_intents), (SELECT count(*) FROM intraday_paper.order_events), (SELECT count(*) FROM pg_indexes WHERE schemaname='intraday_paper');")"
           test "$result" = '2|3|0|0|4' || { echo 'BLOCKED: synthetic table counts or indexes mismatch'; exit 1; }
+          # Verify both identity sequences were included and restored, without logging state.
+          sequence_state="$(docker run --rm --network host postgres:18 psql 'postgresql://restore_test:synthetic_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "SELECT (SELECT last_value FROM intraday_paper.sessions_id_seq), (SELECT is_called FROM intraday_paper.sessions_id_seq), (SELECT last_value FROM intraday_paper.equity_samples_id_seq), (SELECT is_called FROM intraday_paper.equity_samples_id_seq);")"
+          test "$sequence_state" = '2|t|3|t' || { echo 'BLOCKED: synthetic sequence state mismatch'; exit 1; }
+          echo 'PASS: both synthetic identity sequence states restored.'
           echo 'PASS: separate-runner downloaded AES-256-GCM artifact, authenticated, decrypted and PostgreSQL restored with four tables and indexes.'
           echo 'Synthetic data only. No production database, migrations, or Alpaca orders.'
