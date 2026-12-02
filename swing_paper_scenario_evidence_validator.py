@@ -3,6 +3,10 @@ import argparse
 import json
 from pathlib import Path
 
+ALLOWED_TOP_LEVEL = {
+    "suite", "scenario_count", "passed_count", "scenarios",
+    "orders_enabled", "live_broker_verified",
+}
 ALLOWED_STATUSES = {"BLOCKED", "EVIDENCE_COMPLETE_NOT_AUTHORIZED"}
 EXPECTED_SCENARIOS = {
     "no_snapshot", "invalid_snapshot", "complete_empty_offline",
@@ -15,6 +19,8 @@ EXPECTED_SCENARIOS = {
 def validate_scenario_evidence(report):
     if not isinstance(report, dict) or report.get("suite") != "synthetic_offline_paper_risk":
         raise ValueError("invalid_scenario_suite")
+    if set(report) != ALLOWED_TOP_LEVEL:
+        raise ValueError("unexpected_scenario_artifact_fields")
     if report.get("orders_enabled") is not False or report.get("live_broker_verified") is not False:
         raise ValueError("scenario_execution_or_broker_verification_enabled")
     rows = report.get("scenarios")
@@ -42,6 +48,8 @@ def validate_scenario_evidence(report):
             raise ValueError("complete_scenario_must_be_offline_only")
         if name != "complete_empty_offline" and row["status"] != "BLOCKED":
             raise ValueError("risk_scenario_must_block")
+    if rows[0]["scenario"] != "no_snapshot":
+        raise ValueError("missing_snapshot_must_be_first")
     if names != EXPECTED_SCENARIOS:
         raise ValueError("missing_expected_scenarios")
     return True
