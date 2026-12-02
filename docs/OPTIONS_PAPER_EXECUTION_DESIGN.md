@@ -48,3 +48,9 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Updated account diagnostics to report `account_active_and_unblocked` independently from level/buying-power validation. The broker-reported effective level is separately verified against the broker-reported approved level; missing optional `max_options_trading_level` remains explicitly **unverified**, not silently inferred. Any actual account restriction, missing `suspend_trade` response, inconsistent reported levels, or missing critical account data still fails closed.
 - Added 5 targeted offline regression tests; expected combined suite now **373**, with the final 5 **not yet CI-verified**.
 - No options orders are enabled. No stock trading logic changed. The broker snapshot still does **not** certify complete order inventory, risk reservations, protection, assignment controls, fresh quotes, or execution readiness.
+
+## Additional broker-evidence regression tests — 2026-12-02
+- Added 14 fail-closed unit tests to `test_swing_options_paper_broker_evidence.py` on main and integration branches, without changing any order-execution code.
+- Coverage: missing status and block flags; zero equity; infinite or negative buying power; unknown options level; 500-order page boundary; malformed position/order records; mixed equity/option inventory; missing account/configuration responses; interrupted broker GET request.
+- Expected combined suite: **387** tests (368 previously passed + 5 validator-correction tests + 14 new tests). The last 19 tests have not yet been verified in CI.
+- Keep PAPER options orders disabled. This test expansion does not resolve complete order pagination, linked stock stops, portfolio risk reservations, or protective options exit automation.
