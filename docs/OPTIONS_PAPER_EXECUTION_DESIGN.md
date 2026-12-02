@@ -61,3 +61,10 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added 18 offline tests and wired the diagnostic into the existing GET-only broker evidence report. It reports explicit blockers when full inventory, linked orders, unit consistency, or protective exits cannot be verified. Pending market buys remain unpriced and blocking; stop orders are not assumed to be protective without verification.
 - Added tests to the consolidated CI workflow on both branches. **Expected 405 tests; new 18 tests and live diagnostic output not yet independently validated.**
 - This diagnostic does not compute or certify total portfolio maximum loss, infer options exit protection, reconcile linked stock stops, or establish order inventory completeness. No execution wiring, orders, cancellations, or migrations. Options execution remains disabled.
+
+## Sixth block — linked protective-stop evidence (2026-12-02)
+- Verified prior GitHub run 46932715488: 405 tests passed. PAPER account active and options level 3. No options orders enabled.
+- Added `swing_options_paper_linked_protection.py` with 18 offline regression tests, mirrored on main and integration branches.
+- Diagnoses stock position quantity versus active simple stop remaining quantity; mismatched side/asset class, orphan stops, partial fills, missing trigger price, trailing stops, multiple stops, bracket/OCO/OTO linkage, and malformed nested legs. Even exact matching simple stop quantities **never certify** protective coverage or fills.
+- Wired the report into the existing GET-only PAPER account evidence and consolidated workflow. Expected suite **423 tests**, not yet independently verified in CI.
+- Future work: authoritative linked-order and nested-leg inventory retrieval, consistent snapshot/freshness checks, protective exit coverage, total maximum loss estimates, and reconciliation of pending reservations. All execution gates remain off; no broker mutations.
