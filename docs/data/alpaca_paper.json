@@ -1,58 +1,46 @@
 {
-  "generated_at": "2026-12-02T17:00:54.587652+00:00",
+  "generated_at": "2026-12-02T17:15:50.487186+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7428.55,
-  "cash": 6163.77,
-  "buying_power": 13592.32,
+  "equity": 7422.6,
+  "cash": 6326.31,
+  "buying_power": 13748.91,
   "positions": [
-    {
-      "ticker": "F",
-      "shares": "14",
-      "entry": 11.32,
-      "market_value": 164.3628,
-      "unrealized_pl": 5.8828
-    },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 392.675,
-      "unrealized_pl": -52.125
+      "market_value": 391.702,
+      "unrealized_pl": -53.098
     },
     {
       "ticker": "LUNR",
       "shares": "31",
       "entry": 11.387096,
-      "market_value": 347.355,
-      "unrealized_pl": -5.644976
+      "market_value": 346.301,
+      "unrealized_pl": -6.698976
     },
     {
       "ticker": "WULF",
       "shares": "27",
       "entry": 12.91,
-      "market_value": 360.315,
-      "unrealized_pl": 11.745
+      "market_value": 358.29,
+      "unrealized_pl": 9.72
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 28,
-    "qualified_momentum_signals": 5,
+    "signals_seen": 27,
+    "qualified_momentum_signals": 4,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 4,
+    "occupied_position_slots": 3,
     "open_risk_ledger": {
-      "total": 226.78000000000003,
+      "total": 224.91000000000003,
       "positions": [
-        {
-          "ticker": "F",
-          "reserved_risk": 1.75,
-          "source": "broker_visible_full_quantity_stop"
-        },
         {
           "ticker": "GRAB",
           "reserved_risk": 76.45,
@@ -60,19 +48,19 @@
         },
         {
           "ticker": "LUNR",
-          "reserved_risk": 74.29,
+          "reserved_risk": 74.23,
           "source": "full_budget_reserved_unverified_stop"
         },
         {
           "ticker": "WULF",
-          "reserved_risk": 74.29,
+          "reserved_risk": 74.23,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 445.72
+      "budget": 445.36
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 218.94,
+    "available_risk_budget": 220.45,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -84,13 +72,6 @@
     "execution_reason": "unverified_existing_position_risk"
   },
   "position_lifecycle_audit": [
-    {
-      "ticker": "F",
-      "protective_sell_order_visible": true,
-      "open_sell_orders": 1,
-      "review_reason": "none",
-      "action": "review_only"
-    },
     {
       "ticker": "GRAB",
       "protective_sell_order_visible": true,
@@ -115,17 +96,6 @@
   ],
   "protective_coverage": [
     {
-      "ticker": "F",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": true,
-      "sell_order_conflict": true,
-      "suggested_stop": 11.62,
-      "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.29,
-      "status": "protected_visible"
-    },
-    {
       "ticker": "GRAB",
       "mode": "READ_ONLY",
       "order_submitted": false,
@@ -133,7 +103,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.29,
+      "risk_budget_dollars": 74.23,
       "status": "protected_visible"
     },
     {
@@ -144,7 +114,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.08,
       "entry_risk_dollars": 71.52,
-      "risk_budget_dollars": 74.29,
+      "risk_budget_dollars": 74.23,
       "status": "sell_order_requires_review"
     },
     {
@@ -155,7 +125,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.08,
       "entry_risk_dollars": 76.41,
-      "risk_budget_dollars": 74.29,
+      "risk_budget_dollars": 74.23,
       "status": "sell_order_requires_review"
     }
   ],
@@ -170,50 +140,28 @@
   },
   "legacy_stop_plans": [
     {
-      "ticker": "F",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
-      "status": "original_stop_reference_required"
-    },
-    {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.23,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LUNR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.23,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "WULF",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.29,
+      "maximum_risk_dollars": 74.23,
       "status": "original_stop_reference_required"
     }
   ],
   "atr_stop_recommendations": [
-    {
-      "ticker": "F",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 12.32,
-      "atr14": 0.348,
-      "suggested_stop": 11.62,
-      "quantity": 14.0,
-      "entry_risk_dollars": 0.0,
-      "current_price_to_stop_dollars": 9.8,
-      "maximum_entry_risk_dollars": 74.29,
-      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
-    },
     {
       "ticker": "GRAB",
       "action": "review_only",
@@ -226,7 +174,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 37.53,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.23,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -241,7 +189,7 @@
       "quantity": 31.0,
       "entry_risk_dollars": 71.52,
       "current_price_to_stop_dollars": 72.54,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.23,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -256,19 +204,11 @@
       "quantity": 27.0,
       "entry_risk_dollars": 76.41,
       "current_price_to_stop_dollars": 72.09,
-      "maximum_entry_risk_dollars": 74.29,
+      "maximum_entry_risk_dollars": 74.23,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
-    {
-      "ticker": "F",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
-    },
     {
       "ticker": "GRAB",
       "mode": "DRY_RUN_ONLY",
@@ -299,7 +239,7 @@
     "mode": "PAPER_PREPARATION_ONLY",
     "order_submitted": false,
     "execution_enabled": false,
-    "status": "no_approved_candidate"
+    "status": "position_missing_or_ambiguous"
   },
   "ford_broker_reconciliation": {
     "ticker": "F",
