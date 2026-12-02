@@ -312,12 +312,12 @@ jobs:
           cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts" || { echo 'BLOCKED: downloaded restore row counts differ from archive-derived manifest'; exit 1; }
           cmp -s "$tmp/manifest/manifest.sequences" "$tmp/actual.sequences" || { echo 'BLOCKED: downloaded restore sequence states differ'; exit 1; }
           cmp -s "$tmp/manifest/manifest.schema" "$tmp/actual.schema" || { echo 'BLOCKED: downloaded restore schema inventory differs'; exit 1; }
-                    echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
+          echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
           echo 'NOTE: manifest is derived from first disposable restore of archive; live-source snapshot parity and full Supabase recovery remain unverified.'
 
 # ACTIVATION GATES: Do not move to .github/workflows without explicit approval.
 # Separate-runner downloaded-artifact restore is now included in this INERT candidate.
-# Must verify source-snapshot parity with a private encrypted manifest;
+# Archive-derived encrypted manifest is present; live-source snapshot equivalence is NOT proven;
 # pin actions by reviewed SHA; independently test password-manager key recovery;
 # validate artifact access/retention and agreed RPO/RTO; review fail-closed cleanup.
 # Existing rehearsal's source-count query and dump are separate snapshots;
