@@ -100,3 +100,9 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added `swing_options_paper_coverage_matrix.py` and 16 offline tests, integrated into GET-only PAPER evidence and consolidated workflow on main and integration. Expected **499 tests**, pending CI validation.
 - Aggregate, privacy-safe counts: positions with stop/limit candidates, absent stop candidates, insufficient candidate stop quantity, overlapping exit quantity, linked exit uncertainty, malformed quantities, and orphan sell orders. These are diagnostics only; not protective coverage certification.
 - No broker writes, options order enabling, stock workflow changes, or production migrations.
+
+## Twelfth block — protective-exit integrity (2026-12-02)
+- Last CI run 46941652050: 499 tests passed; 3 positions, 1 stop candidate, 2 profit exit candidates, 2 positions without visible stops, and 3 unresolved linked exit relationships.
+- Added `swing_options_paper_exit_integrity.py` and 17 offline tests; integrated into the read-only PAPER broker evidence and consolidated audit on main and integration. Expected **516 tests**, pending CI validation.
+- Reports aggregate stop-candidate absence, invalid/missing triggers, insufficient/excess remaining stop quantities, multiple stops, overlapping exits, linked exit uncertainty, stop-limit nonfill risk, and trailing stop dynamic trigger uncertainty. No symbol, order ID or account identifier output.
+- No protective coverage or maximum-loss certification, options orders remain disabled, and no stock trading workflow, broker order or production database modification.
