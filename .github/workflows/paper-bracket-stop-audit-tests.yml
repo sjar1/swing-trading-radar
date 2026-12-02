@@ -1,0 +1,39 @@
+name: PAPER Bracket Stop Audit Tests (offline only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'alpaca_paper.py'
+      - 'paper_stop_reconciliation_report.py'
+      - 'test_alpaca_bracket_stop_audit.py'
+      - 'test_paper_stop_reconciliation_report.py'
+      - '.github/workflows/paper-bracket-stop-audit-tests.yml'
+permissions:
+  contents: read
+jobs:
+  offline-bracket-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm execution disabled
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Compile audit modules
+        run: python -m py_compile alpaca_paper.py paper_stop_reconciliation_report.py
+      - name: Run offline bracket regression tests
+        run: python -m unittest -v test_alpaca_bracket_stop_audit.py test_paper_stop_reconciliation_report.py
+      - name: Review published broker snapshot (no API calls)
+        run: python paper_stop_reconciliation_report.py
