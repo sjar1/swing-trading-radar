@@ -179,9 +179,9 @@ class CollectorTests(unittest.TestCase):
                      {"symbol": "C", "qty": "2"}]
         orders = [
             {"id": "stop-a", "symbol": "A", "side": "sell", "type": "stop",
-             "status": "accepted", "qty": "10", "filled_qty": "0"},
+             "status": "accepted", "qty": "10", "filled_qty": "0", "stop_price": "9.50"},
             {"id": "stop-c", "symbol": "C", "side": "sell", "type": "stop",
-             "status": "accepted", "qty": "1", "filled_qty": "0"},
+             "status": "accepted", "qty": "1", "filled_qty": "0", "stop_price": "9.50"},
         ]
         result = advisory_stop_visibility(positions, orders)
         self.assertEqual(result["positions_with_visible_stop"], 1)
@@ -199,6 +199,19 @@ class CollectorTests(unittest.TestCase):
         result = advisory_stop_visibility(positions, orders)
         self.assertEqual(result["status"], "UNVERIFIED_CONFLICTING_ORDER_RECORDS")
         self.assertEqual(result["positions_with_visible_stop"], 0)
+
+
+    def test_missing_stop_price_or_fill_quantity_is_ambiguous(self):
+        positions = [{"symbol": "A", "qty": "10"}]
+        for extra in ({"filled_qty": "0"}, {"stop_price": "9.5"},
+                      {"filled_qty": "0", "stop_price": "0"},
+                      {"filled_qty": "-1", "stop_price": "9.5"}):
+            order = {"id": "stop", "symbol": "A", "side": "sell",
+                     "type": "stop", "status": "accepted", "qty": "10", **extra}
+            result = advisory_stop_visibility(positions, [order])
+            with self.subTest(extra=extra):
+                self.assertEqual(result["positions_with_visible_stop"], 0)
+                self.assertEqual(result["positions_with_ambiguous_stops"], 1)
 
 if __name__ == "__main__":
     unittest.main()
