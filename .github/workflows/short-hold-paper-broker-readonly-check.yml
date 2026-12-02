@@ -10,8 +10,9 @@ jobs:
     env:
       ALPACA_PAPER_ORDERS: '0'
       INTRADAY_PAPER_ORDERS: '0'
-      ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_PAPER_API_KEY }}
-      ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_PAPER_SECRET_KEY }}
+      # Map existing repository secrets to collector PAPER-only variables.
+      ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
     steps:
       - uses: actions/checkout@v4
         with:
