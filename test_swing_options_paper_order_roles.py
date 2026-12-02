@@ -32,7 +32,12 @@ class OrderRoleTests(unittest.TestCase):
     def test_invalid_inventory(self):
         self.assertFalse(classify(None,[])["order_roles_verified"])
     def test_no_sensitive_identifiers(self):
-        self.assertNotIn("F",str(self.check()))
+        self.p[0]["symbol"] = "SECRET_STOCK_SYMBOL_927"
+        self.o[0]["symbol"] = "SECRET_STOCK_SYMBOL_927"
+        self.o[0]["id"] = "SECRET_ORDER_ID_927"
+        result = self.check()
+        self.assertNotIn("SECRET_STOCK_SYMBOL_927", str(result))
+        self.assertNotIn("SECRET_ORDER_ID_927", str(result))
     def test_market_exit(self):
         self.o[0]["type"]="market";self.assertEqual(self.check()["stock_orders_other_exit_candidate_count"],1)
     def test_empty(self):
