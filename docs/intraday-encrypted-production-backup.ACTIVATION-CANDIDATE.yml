@@ -196,8 +196,68 @@ jobs:
             echo 'No migrations, production writes, or Alpaca orders.'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  independent-downloaded-restore:
+    needs: reader-disposable-restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: intraday-backup
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: restore_test
+          POSTGRES_PASSWORD: disposable_only
+          POSTGRES_DB: restore_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U restore_test -d restore_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      INTRADAY_BACKUP_ENCRYPTION_KEY_B64: ${{ secrets.INTRADAY_BACKUP_ENCRYPTION_KEY_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'cryptography==44.0.2'
+      - uses: actions/download-artifact@v4
+        with:
+          name: intraday-encrypted-production-${{ github.run_id }}-${{ github.run_attempt }}
+          path: downloaded-artifact
+      - name: Independently authenticate, restore and inspect downloaded production artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$INTRADAY_PAPER_ORDERS" = '0'
+          test -n "${INTRADAY_BACKUP_ENCRYPTION_KEY_B64:-}"
+          test -s downloaded-artifact/backup.enc
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp" downloaded-artifact' EXIT
+          python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc "$tmp/recovered.dump" || { echo 'BLOCKED: artifact authentication failed'; exit 1; }
+          uid="$(id -u)"; gid="$(id -g)"
+          docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/recovered.dump >"$tmp/toc" || { echo 'BLOCKED: downloaded archive invalid'; exit 1; }
+          for table in sessions equity_samples order_intents order_events; do
+            grep -Eq "TABLE intraday_paper $table " "$tmp/toc" || { echo 'BLOCKED: expected table missing'; exit 1; }
+          done
+          for sequence in equity_samples_id_seq order_events_id_seq; do
+            grep -Eq "SEQUENCE intraday_paper $sequence " "$tmp/toc" || { echo 'BLOCKED: expected sequence missing'; exit 1; }
+          done
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -v ON_ERROR_STOP=1 -c 'CREATE ROLE intraday_audit_reader NOLOGIN;' >/dev/null
+          docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --exit-on-error --no-owner --no-acl --dbname='postgresql://restore_test:disposable_only@localhost:5432/restore_test' /backup/recovered.dump >/dev/null 2>"$tmp/restore-error" || { echo 'BLOCKED: independent disposable restore failed'; exit 1; }
+          result="$(docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "SELECT (SELECT count(*) FROM pg_tables WHERE schemaname='intraday_paper'), (SELECT count(*) FROM pg_sequences WHERE schemaname='intraday_paper'), (SELECT count(*) FROM pg_indexes WHERE schemaname='intraday_paper');")"
+          IFS='|' read -r table_count seq_count index_count <<< "$result"
+          test "$table_count" = 4 && test "$seq_count" = 2 && [[ "$index_count" =~ ^[0-9]+$ ]] && [ "$index_count" -ge 4 ] || { echo 'BLOCKED: independent schema inventory mismatch'; exit 1; }
+          echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
+          echo 'NOTE: counts and sequence-state equality to the source snapshot require a private encrypted manifest; this is NOT yet a complete recovery certification.'
+
 # ACTIVATION GATES: Do not move to .github/workflows without explicit approval.
-# Must add a SEPARATE disposable-runner restore from DOWNLOADED encrypted artifact;
+# Separate-runner downloaded-artifact restore is now included in this INERT candidate.
+# Must verify source-snapshot parity with a private encrypted manifest;
 # pin actions by reviewed SHA; independently test password-manager key recovery;
 # validate artifact access/retention and agreed RPO/RTO; review fail-closed cleanup.
 # Existing rehearsal's source-count query and dump are separate snapshots;
