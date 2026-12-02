@@ -115,6 +115,11 @@ jobs:
             exit 1
           fi
           test -s "$tmp/reader.dump" || { echo 'BLOCKED: empty dump'; exit 1; }
+          # Encryption envelope rejects plaintext larger than 64 MiB; fail before further processing.
+          archive_bytes="$(stat -c %s "$tmp/reader.dump")"
+          if [ "$archive_bytes" -gt 67108864 ]; then
+            echo 'BLOCKED: archive exceeds 64 MiB encryption envelope capacity'; exit 1
+          fi
           if ! docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
             -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/reader.dump >"$tmp/archive-list" 2>"$tmp/list-error"; then
             echo 'BLOCKED: unreadable archive'; exit 1
@@ -176,11 +181,15 @@ jobs:
           echo 'PASS: scoped archive restored; independent source-snapshot manifest parity remains a required activation gate.'
           mkdir -p encrypted-artifact
           chmod 700 encrypted-artifact
+          # Ensure any encrypted staging file is removed on step failure.
+          trap 'rm -rf "$tmp" encrypted-artifact' EXIT
           python scripts/intraday_backup_envelope.py encrypt "$tmp/reader.dump" encrypted-artifact/backup.enc || { echo 'BLOCKED: encryption failed'; exit 1; }
           python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc "$tmp/verified.dump" || { echo 'BLOCKED: local authenticated decryption failed'; exit 1; }
           cmp -s "$tmp/reader.dump" "$tmp/verified.dump" || { echo 'BLOCKED: encrypted roundtrip mismatch'; exit 1; }
           docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/verified.dump > /dev/null 2>"$tmp/verify-list-error" || { echo 'BLOCKED: decrypted archive unreadable'; exit 1; }
           echo 'PASS: AES-256-GCM encrypted archive authenticated and verified locally.'
+          # Leave only encrypted bytes for the artifact-upload step.
+          rm -f "$tmp/reader.dump" "$tmp/verified.dump"
           echo 'CAUTION: snapshot is ephemeral; full platform recovery and durable backup remain unverified.'
           echo 'CAUTION: candidate only; no production backup upload is authorized.'
       - name: Upload encrypted artifact only (REQUIRES EXPLICIT PRODUCTION DATA RETENTION APPROVAL)
