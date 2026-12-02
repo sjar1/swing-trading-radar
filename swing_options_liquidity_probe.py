@@ -45,7 +45,7 @@ def inspect_sample(contract, snapshot, now):
         else:
             age = (now.astimezone(timezone.utc) - ts.astimezone(timezone.utc)).total_seconds()
             if not 0 <= age <= MAX_QUOTE_AGE_SECONDS:
-            reasons.append("stale_quote")
+                reasons.append("stale_quote")
     except (KeyError, AttributeError, ValueError, TypeError):
         reasons.append("missing_quote_timestamp")
     oi = parse_open_interest(contract.get("open_interest"))
