@@ -174,3 +174,7 @@ Added `swing_options_inventory_completeness.py` and seven offline tests to the e
 ## Inventory asset-class classification — awaiting combined CI
 
 Added `swing_options_asset_class.py` and seven offline tests to the consolidated GET-only audit on main and integration. Reports missing/unrecognized asset classes for positions and open orders and separately counts crypto entries. Recognized classes (`us_equity`, `us_option`, `crypto`) do not certify options risk or trading eligibility; `asset_class_options_risk_verified=false`, `execution_ready=false`, `orders_enabled=false`. Expected combined suite **110 tests**, pending GitHub Actions verification. No stock PAPER workflow changes.
+
+## Exact-underlying signal alignment — awaiting CI
+
+Added `swing_options_signal_alignment.py` and eight offline tests to consolidated GET-only audit on main and integration. Checks whether stock signals in `docs/data/signals.json` exactly match the options discovery underlying (currently SPY), were generated within the past 24 hours, and have `qualified=true` with a supported stock strategy. Watch-only, stale, future-dated, and unrelated-ticker signals do not count. Even qualified exact-underlying stock signals cannot certify options contract selection or call/put direction: `option_direction_from_stock_signal_verified=false`, `option_contract_signal_mapping_verified=false`, `strategy_signal_verified=false`, `execution_ready=false`, `orders_enabled=false`. Expected **118 tests**, pending GitHub Actions verification. No stock PAPER workflow changes.
