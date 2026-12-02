@@ -74,7 +74,8 @@ def audit_positions(snapshot, *, now=None, max_age_seconds=300):
         if snapshot.get("history_complete") is not True:
             reasons.append("order_history_not_certified_complete")
         # Historical uncertainty is distinct from the current observable GTC stop.
-        covered = valid_stop is not None and valid_source and fresh and not conflicts
+        covered = (valid_stop is not None and valid_source and fresh and
+                   not conflicts and qty is not None and qty > 0)
         results.append({
             "ticker": symbol if isinstance(symbol, str) else None,
             "status": "VISIBLE_GTC_STOP_ADVISORY" if covered else "STOP_REVIEW_REQUIRED",
