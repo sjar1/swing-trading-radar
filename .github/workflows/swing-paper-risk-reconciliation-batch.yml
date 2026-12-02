@@ -46,7 +46,8 @@ jobs:
             test_swing_options_paper_individual_orders.py \
             test_swing_options_paper_coverage_matrix.py \
             test_swing_paper_stop_coverage_monitor.py \
-            test_swing_paper_evidence_validator.py
+            test_swing_paper_evidence_validator.py \
+            test_swing_paper_evidence_scenarios.py
       - name: Produce offline-only risk evidence and Actions summary
         run: python swing_paper_consolidated_evidence.py --output risk-evidence.json
       - name: Assert missing live snapshot is visibly blocked
@@ -66,6 +67,8 @@ jobs:
           PY
       - name: Independently validate evidence artifact invariants
         run: python swing_paper_evidence_validator.py risk-evidence.json --require-no-snapshot
+      - name: Run synthetic offline scenario matrix
+        run: python swing_paper_evidence_scenarios.py
       - name: Upload consolidated evidence
         uses: actions/upload-artifact@v4
         with:
