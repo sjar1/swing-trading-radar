@@ -28,5 +28,5 @@ jobs:
           test "$ALPACA_PAPER_ORDERS" = 0
           test "$INTRADAY_PAPER_ORDERS" = 0
           python -m unittest -v test_swing_options_oi_parser.py test_swing_options_liquidity_probe.py test_swing_options_coverage_audit.py
-      - name: Inspect up to five option contracts (GET only)
+      - name: Inspect up to 20 OI-qualified contracts (GET only)
         run: python swing_options_coverage_audit.py
