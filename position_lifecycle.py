@@ -5,7 +5,7 @@ infer holding age or original 3R targets from incomplete broker snapshots.
 """
 import json
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 SOURCE = Path("docs/data/alpaca_paper.json")
@@ -20,7 +20,23 @@ def number(value):
         return None
 
 
-def evaluate(snapshot):
+def trading_sessions_elapsed(entry_date, as_of_date):
+    """Weekday-only estimate; holidays are not excluded, so never auto-exit from it."""
+    if entry_date > as_of_date:
+        return None
+    day = entry_date + timedelta(days=1)
+    count = 0
+    while day <= as_of_date:
+        if day.weekday() < 5:
+            count += 1
+        day += timedelta(days=1)
+    return count
+
+
+def evaluate(snapshot, now=None):
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
     equity = number(snapshot.get("equity"))
     budget = equity * 0.01 if equity is not None and equity > 0 else None
     coverage = {x.get("ticker"): x for x in snapshot.get("protective_coverage", [])}
@@ -57,9 +73,14 @@ def evaluate(snapshot):
         original_target = number(original.get("original_3r_target")) if filled_at else None
         try:
             entered = datetime.fromisoformat(filled_at.replace("Z", "+00:00"))
-            age_days = max(0, (datetime.now(timezone.utc) - entered).total_seconds() / 86400) if entered.tzinfo else None
+            age_days = max(0, (now - entered).total_seconds() / 86400) if entered.tzinfo else None
         except (AttributeError, ValueError, TypeError):
             age_days = None
+        sessions = trading_sessions_elapsed(entered.date(), now.date()) if age_days is not None else None
+        if sessions is not None and 2 <= sessions <= 5:
+            findings.append("short_hold_target_window_review_only")
+        elif sessions is not None and sessions >= 7:
+            findings.append("short_hold_seven_session_review_only")
         if original_target is not None and current is not None and current >= original_target:
             findings.append("original_3r_target_reached_review_only")
         categories = []
@@ -69,6 +90,8 @@ def evaluate(snapshot):
             categories.append("reference_stop_review")
         if "original_3r_target_reached_review_only" in findings:
             categories.append("profit_target_review")
+        if sessions is not None and sessions >= 2:
+            categories.append("short_hold_duration_review")
         if slots_full:
             categories.append("capacity_occupancy_review")
         results.append({
@@ -83,16 +106,18 @@ def evaluate(snapshot):
             "review_required": bool(findings),
             "original_stop": original_stop, "original_3r_target": original_target,
             "entry_filled_at": filled_at, "holding_age_days": round(age_days, 2) if age_days is not None else None,
-            "data_limitations": "Original entry metadata shown only after broker-confirmed fill; legacy positions may remain unknown. No automatic exit recommendation."
+            "holding_sessions_estimate": sessions,
+            "short_hold_target_sessions": "2-5", "short_hold_review_after_sessions": 7,
+            "data_limitations": "Weekday count excludes weekends but not exchange holidays; no automatic exit. Original broker-confirmed fill metadata required."
         })
-    return {"generated_at": datetime.now(timezone.utc).isoformat(),
+    return {"generated_at": now.isoformat(),
             "source_snapshot_at": snapshot.get("generated_at"),
             "mode": "PAPER_READ_ONLY", "positions": results,
             "review_count": sum(x["review_required"] for x in results),
             "capacity_full": bool(slots_full),
             "category_counts": {category: sum(category in item["review_categories"] for item in results)
                                 for category in ("risk_protection_review", "reference_stop_review",
-                                                 "profit_target_review", "capacity_occupancy_review")}}
+                                                 "profit_target_review", "short_hold_duration_review", "capacity_occupancy_review")}}
 
 
 def main():
