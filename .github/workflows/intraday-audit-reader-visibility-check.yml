@@ -11,30 +11,52 @@ jobs:
     env:
       INTRADAY_PAPER_ORDERS: '0'
       READER_DATABASE_URL: ${{ secrets.INTRADAY_AUDIT_READER_DATABASE_URL }}
+      SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
     steps:
-      - name: Confirm dedicated reader credential configured
+      - name: Check configuration without exposing credentials
         shell: bash
         run: |
           set -euo pipefail
           test "$INTRADAY_PAPER_ORDERS" = '0'
-          if [ -z "${READER_DATABASE_URL:-}" ]; then
-            echo 'BLOCKED: environment secret INTRADAY_AUDIT_READER_DATABASE_URL is not configured.'
+          if [ -z "${READER_DATABASE_URL:-}" ] || [ -z "${SUPABASE_CA_PEM:-}" ]; then
+            echo 'BLOCKED: audit reader URL or Supabase CA certificate secret missing.'
             exit 1
           fi
-      - name: Read-only reader identity and visibility test (no data printed)
+          python3 - <<'PY'
+          import os, sys
+          from urllib.parse import urlsplit, parse_qs
+          try:
+              u = urlsplit(os.environ['READER_DATABASE_URL'])
+              q = parse_qs(u.query)
+              ok = (u.scheme in ('postgresql', 'postgres')
+                    and u.username == 'intraday_audit_reader.zcmednujkztbhefzcdyy'
+                    and u.hostname == 'aws-1-us-west-2.pooler.supabase.com'
+                    and u.port == 5432 and u.path == '/postgres'
+                    and q.get('sslmode') == ['verify-full']
+                    and not any(k in q for k in ('sslrootcert','sslcert','sslkey','options','service')))
+          except Exception:
+              ok = False
+          if not ok:
+              print('BLOCKED: connection parameters do not match the approved audit-reader endpoint and verify-full TLS.')
+              sys.exit(1)
+          PY
+      - name: Read-only identity and table visibility (no data printed)
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp"' EXIT
-          # Prevent psql/driver diagnostics from revealing the connection URL.
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$tmp/ca.pem"
+          chmod 600 "$tmp/ca.pem"
           export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=15000'
           export PGCONNECT_TIMEOUT=10
           if ! docker run --rm --network host \
             -e PGOPTIONS -e PGCONNECT_TIMEOUT \
-            -e PGDATABASE_URL="$READER_DATABASE_URL" postgres:18 \
-            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/run/secrets/ca.pem \
+            -v "$tmp/ca.pem:/run/secrets/ca.pem:ro" \
+            postgres:18 sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
               BEGIN READ ONLY;
               SELECT CASE WHEN current_user = '\''intraday_audit_reader'\'' THEN '\''IDENTITY_OK'\'' ELSE '\''IDENTITY_BAD'\'' END;
               SELECT CASE WHEN count(*) > 0 THEN '\''NONEMPTY'\'' ELSE '\''EMPTY'\'' END FROM intraday_paper.sessions;
@@ -42,19 +64,24 @@ jobs:
               SELECT CASE WHEN count(*) = 0 THEN '\''EMPTY'\'' ELSE '\''NONEMPTY'\'' END FROM intraday_paper.order_intents;
               SELECT CASE WHEN count(*) = 0 THEN '\''EMPTY'\'' ELSE '\''NONEMPTY'\'' END FROM intraday_paper.order_events;
               ROLLBACK;"' >"$tmp/result" 2>"$tmp/err"; then
-            echo 'BLOCKED: reader authentication, TLS, or read-only SQL failed; raw diagnostics withheld.'
+            echo 'BLOCKED: authentication, verified TLS, RLS, or read-only SQL failed; diagnostics withheld.'
             exit 1
           fi
-          if ! grep -qx 'IDENTITY_OK' "$tmp/result"; then
-            echo 'BLOCKED: supplied credential is not the expected audit reader.'
+          mapfile -t lines < "$tmp/result"
+          if [ "${#lines[@]}" -ne 5 ] || [ "${lines[0]}" != 'IDENTITY_OK' ]; then
+            echo 'BLOCKED: unexpected reader identity or query output.'
             exit 1
           fi
-          if [ "$(grep -xc 'NONEMPTY' "$tmp/result")" -lt 2 ]; then
-            echo 'BLOCKED: restricted reader could not see both known nonempty tables. RLS may be filtering all rows.'
+          if [ "${lines[1]}" != 'NONEMPTY' ] || [ "${lines[2]}" != 'NONEMPTY' ]; then
+            echo 'BLOCKED: sessions/equity_samples are not visible to restricted reader; RLS may filter rows.'
             exit 1
           fi
-          echo 'PASS: restricted audit-reader identity and nonempty visibility in sessions/equity_samples.'
-          echo 'CAUTION: This test does NOT establish complete row parity or a production-backup-ready account.'
+          if [[ ! "${lines[3]}" =~ ^(EMPTY|NONEMPTY)$ ]] || [[ ! "${lines[4]}" =~ ^(EMPTY|NONEMPTY)$ ]]; then
+            echo 'BLOCKED: unexpected order-table query output.'
+            exit 1
+          fi
+          echo 'PASS: expected audit-reader identity, verified TLS, and nonempty sessions/equity_samples visibility.'
+          echo 'CAUTION: This does not establish full row parity or production backup readiness.'
       - name: Record scope
         if: always()
         shell: bash
@@ -62,4 +89,4 @@ jobs:
           echo '## Reader-only visibility check' >> "$GITHUB_STEP_SUMMARY"
           echo "Outcome: **${{ job.status }}**" >> "$GITHUB_STEP_SUMMARY"
           echo 'No rows, passwords, dumps, or artifacts published; no database writes or Alpaca orders.' >> "$GITHUB_STEP_SUMMARY"
-          echo 'A successful visibility check does not prove full backup completeness or TLS verify-full.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Even a passing visibility check does not establish complete production backup readiness.' >> "$GITHUB_STEP_SUMMARY"
