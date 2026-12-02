@@ -73,7 +73,7 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     rows, conflicts = flatten(orders if isinstance(orders, list) else [])
     if conflicts:
         reasons.append("conflicting_order_history")
-    if any(not isinstance(o, dict) or not o.get("id") for o in orders if isinstance(orders, list)):
+    if any(not isinstance(o, dict) or not o.get("id") for o in (orders if isinstance(orders, list) else [])):
         reasons.append("order_identity_missing")
     entries = [o for o in rows if o.get("id") == entry_id] if entry_id else []
     if len(entries) != 1 or entries[0].get("side") != "buy" or entries[0].get("status") != "filled" or entries[0].get("symbol") != symbol:
