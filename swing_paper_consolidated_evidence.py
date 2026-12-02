@@ -7,7 +7,7 @@ from swing_options_stop_coverage import stop_coverage_diagnostic
 
 def build_report(snapshot):
     if not isinstance(snapshot, dict):
-        return {"status": "BLOCKED", "blockers": ["invalid_snapshot"], "orders_enabled": False, "execution_ready": False}
+        return {"status": "BLOCKED", "blocker_count": 1, "blockers": ["invalid_snapshot"], "orders_enabled": False, "execution_ready": False}
     account = snapshot.get("account")
     positions = snapshot.get("positions")
     orders = snapshot.get("orders")
@@ -22,6 +22,9 @@ def build_report(snapshot):
         exit_protection_verified=evidence.get("exit_protection_verified") is True,
     )
     summary = summarize_reconciliation(result)
+    summary["evidence_source"] = "offline_snapshot" if snapshot else "no_snapshot"
+    summary["live_broker_verified"] = False
+    summary["risk_certified"] = False
     if isinstance(positions, list) and isinstance(orders, list):
         try:
             coverage = stop_coverage_diagnostic(positions, orders)
@@ -40,6 +43,9 @@ def build_report(snapshot):
     summary["blocker_count"] = len(summary["blockers"])
     if summary["blockers"]:
         summary["status"] = "BLOCKED"
+    # Offline evidence never proves current broker state or grants execution.
+    summary["live_broker_verified"] = False
+    summary["risk_certified"] = False
     summary["orders_enabled"] = False
     summary["execution_ready"] = False
     return summary
