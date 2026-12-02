@@ -162,3 +162,7 @@ Added `swing_options_stop_coverage.py` and eight tests to the existing combined 
 ## Open-order structure diagnostics — awaiting combined CI
 
 Added `swing_options_order_structure.py` and eight tests to the existing consolidated GET-only options audit on main and integration. Reports aggregate counts of bracket/OCO/OTO orders, orders with nested legs, unknown structure, and repeated open-order IDs. These counts **do not** reconcile child order status, OCO exclusivity, or fully paginated open-order inventory; `nested_order_legs_fully_reconciled=false`, `order_linkage_verified=false`, `open_orders_completeness_verified=false`, `portfolio_risk_verified=false`, `execution_ready=false`, `orders_enabled=false`. Expected combined suite **89 tests**, pending GitHub Actions verification. No stock PAPER workflow modifications.
+
+## Live PAPER market-clock diagnostic — awaiting combined CI
+
+Added `swing_options_market_clock.py` and seven offline tests to the existing consolidated GET-only options audit on main and integration. Calls Alpaca PAPER `/v2/clock` via GET, validates a timezone-aware timestamp no older than 120 seconds and a boolean open/closed status, and reports sanitized flags. A valid clock is not an options-session or contract-eligibility certification; `options_market_session_verified=false`, `execution_ready=false`, `orders_enabled=false`. Clock lookup failures degrade to unverified flags without placing orders. Expected combined suite **96 tests**, pending CI. Stock PAPER workflows unchanged.
