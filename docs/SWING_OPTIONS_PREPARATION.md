@@ -40,3 +40,15 @@ Added `swing_options_capability_probe.py` and `test_swing_options_capability_pro
 A separate manual workflow `.github/workflows/swing-options-permission-check.yml` uses existing swing PAPER secrets in the `alpaca-paper-identity-probe` environment. It is **not scheduled** and has **not been dispatched**. It requires verification that the existing secrets correspond to the intended swing PAPER account; its output does not independently verify account identity. Offline regression tests cover sanitization and fail-closed unknown levels.
 
 Next steps: run and verify offline CI; manually dispatch the GET-only permission workflow once ready; independently verify the returned account belongs to the intended swing PAPER account; evaluate options quote entitlements, data quality, and exit safety. **No automatic options orders are enabled.**
+
+## Verified read-only PAPER options permissions — December 2, 2026
+
+Manual GitHub Actions run: https://github.com/sjar1/swing-trading-radar/actions/runs/46912886003
+
+- Branch: `integration/intraday-safe-port-20261201`, using the authorized protected environment.
+- Workflow: **success**, all jobs/steps completed.
+- Offline permission probe tests: **3 passed**.
+- Sanitized GET-only PAPER account response: `account_status=ACTIVE`, `options_approved_level=3`, `options_trading_level=3`, `options_buying_power_available=true`.
+- `orders_enabled=false`; **no options order placed**.
+
+This verifies account permission metadata only. It does not verify option-chain market-data subscription/entitlements, tradable contract lookup, spreads/multi-leg order support, quote quality, assignment and expiration protections, or end-to-end order risk limits. Preserve options orders disabled and existing swing stock execution unchanged.
