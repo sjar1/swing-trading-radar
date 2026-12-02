@@ -3,7 +3,7 @@ from swing_options_order_integrity import open_order_integrity as audit, stock_o
 
 class TestOrderIntegrity(unittest.TestCase):
     def o(self,**kwargs):
-        return dict({"id":"a","symbol":"F","asset_class":"us_equity","status":"new","side":"buy","time_in_force":"gtc","type":"limit","limit_price":"10","order_class":"simple"},**kwargs)
+        return {**{"id":"a","symbol":"F","asset_class":"us_equity","status":"new","side":"buy","time_in_force":"gtc","type":"limit","limit_price":"10","order_class":"simple"},**kwargs}
     def test_simple_order_no_flags(self):
         r=audit([self.o()])
         self.assertEqual(r["open_orders_unexpected_status_count"],0)
