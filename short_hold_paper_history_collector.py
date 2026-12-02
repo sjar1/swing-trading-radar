@@ -15,7 +15,19 @@ MAX_PAGES = 50
 
 
 def fetch_json(path, *, key, secret, transport=None):
-    if not path.startswith("/v2/") or "://" in path or "\n" in path:
+    parsed = urlsplit(path)
+    allowed = parsed.path == "/v2/positions" and not parsed.query
+    if parsed.path == "/v2/orders":
+        params = parse_qs(parsed.query, keep_blank_values=True)
+        allowed = (set(params) == {"status", "limit", "nested", "direction"} or
+                   set(params) == {"status", "limit", "nested", "direction", "until"})
+        allowed = allowed and all(len(v) == 1 for v in params.values())
+        allowed = allowed and all(params.get(k) == [v] for k, v in
+                                  {"status": "all", "limit": "500",
+                                   "nested": "true", "direction": "desc"}.items())
+        allowed = allowed and ("until" not in params or bool(params["until"][0]))
+    if (not allowed or parsed.scheme or parsed.netloc or parsed.fragment or
+            chr(10) in path or chr(13) in path):
         raise ValueError("Invalid PAPER read path")
     request = Request(
         PAPER_HOST + path,
