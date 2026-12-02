@@ -72,12 +72,14 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     if any(not o.get("id") for o in orders or []):
         reasons.append("order_identity_missing")
     entries = [o for o in rows if o.get("id") == entry_id] if entry_id else []
-    if len(entries) != 1 or entries[0].get("side") != "buy" or entries[0].get("status") != "filled":
+    if len(entries) != 1 or entries[0].get("side") != "buy" or entries[0].get("status") != "filled" or entries[0].get("symbol") != symbol:
         reasons.append("entry_order_not_broker_verified")
     else:
         filled = dec(entries[0].get("filled_qty"))
         if filled is None or filled <= 0:
             reasons.append("entry_filled_quantity_unverified")
+    if any(o.get("id") == entry_id and o.get("symbol") != symbol for o in rows):
+        reasons.append("entry_symbol_mismatch")
     exits = [o for o in rows if o.get("symbol") == symbol and o.get("side") == "sell"]
     if any(o.get("symbol") == symbol and o.get("side") not in ("buy", "sell") for o in rows):
         reasons.append("unknown_order_side")
@@ -92,6 +94,8 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
                    if (dec(o.get("filled_qty")) or 0) > 0)
     if executed > 0:
         reasons.append("historical_exit_fills_require_position_reconciliation")
+    if any(o.get("status") in ACTIVE and (dec(o.get("filled_qty")) or 0) > 0 for o in exits):
+        reasons.append("active_partial_fill_requires_review")
     if any((dec(o.get("filled_qty")) is None or dec(o.get("filled_qty")) < 0 or
             dec(o.get("qty")) is None or dec(o.get("qty")) <= 0 or
             dec(o.get("filled_qty")) > dec(o.get("qty")))
