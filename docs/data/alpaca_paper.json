@@ -1,88 +1,78 @@
 {
-  "generated_at": "2026-12-02T15:01:00.401908+00:00",
+  "generated_at": "2026-12-02T15:15:53.966051+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7425.4,
-  "cash": 6865.34,
-  "buying_power": 13584.42,
+  "equity": 7425.95,
+  "cash": 6163.77,
+  "buying_power": 13589.72,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 169.47,
-      "unrealized_pl": 10.99
+      "market_value": 168.91,
+      "unrealized_pl": 10.43
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 390.59,
-      "unrealized_pl": -54.21
-    }
-  ],
-  "orders_submitted_this_run": [
-    {
-      "ticker": "WULF",
-      "id": "4c4d4bd7-fd4a-4c1b-86f4-2ae66fa60ad8",
-      "client_order_id": "radar-20261202-WULF",
-      "submitted_at": "2026-12-02T15:01:00.401908+00:00",
-      "qty": 27,
-      "limit": 12.99,
-      "stop": 10.3,
-      "target": 21.06
+      "market_value": 389.2,
+      "unrealized_pl": -55.6
     },
     {
       "ticker": "LUNR",
-      "id": "a2a0bf86-1a1c-45c2-8419-0d1a313cb3ce",
-      "client_order_id": "radar-20261202-LUNR",
-      "submitted_at": "2026-12-02T15:01:00.401908+00:00",
-      "qty": 31,
-      "limit": 11.47,
-      "stop": 9.13,
-      "target": 18.49
+      "shares": "31",
+      "entry": 11.387096,
+      "market_value": 349.37,
+      "unrealized_pl": -3.629976
+    },
+    {
+      "ticker": "WULF",
+      "shares": "27",
+      "entry": 12.91,
+      "market_value": 354.375,
+      "unrealized_pl": 5.805
     }
   ],
-  "entry_metadata_summary": {
-    "WULF": {
-      "status": "new",
-      "original_stop": 10.3,
-      "original_3r_target": 21.06,
-      "entry_filled_at": null
-    },
-    "LUNR": {
-      "status": "new",
-      "original_stop": 9.13,
-      "original_3r_target": 18.49,
-      "entry_filled_at": null
-    }
-  },
+  "orders_submitted_this_run": [],
+  "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 30,
-    "qualified_momentum_signals": 13,
+    "signals_seen": 28,
+    "qualified_momentum_signals": 9,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 2,
+    "occupied_position_slots": 4,
     "open_risk_ledger": {
-      "total": 83.38,
+      "total": 231.18,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 6.93,
+          "reserved_risk": 6.23,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "GRAB",
           "reserved_risk": 76.45,
           "source": "broker_visible_full_quantity_stop"
+        },
+        {
+          "ticker": "LUNR",
+          "reserved_risk": 74.25,
+          "source": "full_budget_reserved_unverified_stop"
+        },
+        {
+          "ticker": "WULF",
+          "reserved_risk": 74.25,
+          "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 297.01
+      "budget": 445.53
     },
-    "unverified_risk_coverage": false,
-    "available_risk_budget": 213.63,
+    "unverified_risk_coverage": true,
+    "available_risk_budget": 214.35,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -91,7 +81,7 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "evaluating_candidates"
+    "execution_reason": "unverified_existing_position_risk"
   },
   "position_lifecycle_audit": [
     {
@@ -106,6 +96,20 @@
       "protective_sell_order_visible": true,
       "open_sell_orders": 1,
       "review_reason": "none",
+      "action": "review_only"
+    },
+    {
+      "ticker": "LUNR",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "WULF",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     }
   ],
@@ -131,6 +135,28 @@
       "entry_risk_dollars": 86.18,
       "risk_budget_dollars": 74.25,
       "status": "protected_visible"
+    },
+    {
+      "ticker": "LUNR",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 9.08,
+      "entry_risk_dollars": 71.52,
+      "risk_budget_dollars": 74.25,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "WULF",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 10.08,
+      "entry_risk_dollars": 76.41,
+      "risk_budget_dollars": 74.25,
+      "status": "sell_order_requires_review"
     }
   ],
   "strategy_operations_audit": {
@@ -152,6 +178,20 @@
     },
     {
       "ticker": "GRAB",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 74.25,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "LUNR",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 74.25,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "WULF",
       "action": "review_only",
       "order_submitted": false,
       "maximum_risk_dollars": 74.25,
@@ -188,6 +228,36 @@
       "current_price_to_stop_dollars": 37.53,
       "maximum_entry_risk_dollars": 74.25,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "LUNR",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 11.42,
+      "atr14": 1.1698,
+      "suggested_stop": 9.08,
+      "quantity": 31.0,
+      "entry_risk_dollars": 71.52,
+      "current_price_to_stop_dollars": 72.54,
+      "maximum_entry_risk_dollars": 74.25,
+      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "WULF",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 12.75,
+      "atr14": 1.3327,
+      "suggested_stop": 10.08,
+      "quantity": 27.0,
+      "entry_risk_dollars": 76.41,
+      "current_price_to_stop_dollars": 72.09,
+      "maximum_entry_risk_dollars": 74.25,
+      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
@@ -201,6 +271,22 @@
     },
     {
       "ticker": "GRAB",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "LUNR",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "WULF",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
