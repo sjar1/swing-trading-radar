@@ -41,7 +41,8 @@ jobs:
             swing_options_paper_portfolio_reconciliation.py \
             swing_paper_consolidated_evidence.py \
             swing_paper_evidence_validator.py \
-            swing_paper_evidence_scenarios.py
+            swing_paper_evidence_scenarios.py \
+            swing_paper_scenario_evidence_validator.py
       - name: Run consolidated offline risk, lifecycle and broker evidence regression tests
         run: |
           python -m unittest -v \
@@ -63,7 +64,8 @@ jobs:
             test_swing_options_paper_coverage_matrix.py \
             test_swing_paper_stop_coverage_monitor.py \
             test_swing_paper_evidence_validator.py \
-            test_swing_paper_evidence_scenarios.py
+            test_swing_paper_evidence_scenarios.py \
+            test_swing_paper_scenario_evidence_validator.py
       - name: Produce offline-only risk evidence and Actions summary
         run: python swing_paper_consolidated_evidence.py --output risk-evidence.json
       - name: Assert missing live snapshot is visibly blocked
@@ -85,6 +87,8 @@ jobs:
         run: python swing_paper_evidence_validator.py risk-evidence.json --require-no-snapshot
       - name: Run synthetic offline scenario matrix
         run: python swing_paper_evidence_scenarios.py --output paper-scenario-evidence.json
+      - name: Independently validate synthetic scenario artifact
+        run: python swing_paper_scenario_evidence_validator.py paper-scenario-evidence.json
       - name: Upload consolidated evidence
         uses: actions/upload-artifact@v4
         with:
