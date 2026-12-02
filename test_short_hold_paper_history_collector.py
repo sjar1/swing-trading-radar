@@ -169,7 +169,7 @@ class CollectorTests(unittest.TestCase):
     def test_invalid_credentials_rejected_before_network(self):
         for key, secret in ((None, "secret"), (123, "secret"), ("key", None),
                             (" ", "secret"), ("key", " "),
-                            ("key\\nunsafe", "secret"), ("key", "secret\\runsafe")):
+                            ("key" + chr(10) + "unsafe", "secret"), ("key", "secret" + chr(13) + "unsafe")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 collect(key=key, secret=secret, transport=self.transport)
 
