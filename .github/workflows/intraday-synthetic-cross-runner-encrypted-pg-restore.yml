@@ -48,6 +48,12 @@ jobs:
             CREATE TABLE intraday_paper.order_events(id integer PRIMARY KEY);"
           docker run --rm --network host --user "$(id -u):$(id -g)" -v "$tmp:/backup" postgres:18 pg_dump --dbname='postgresql://fixture:synthetic_only@localhost:5432/fixture' --schema=intraday_paper --format=custom --no-owner --no-acl --file=/backup/synthetic.dump
           mkdir -p encrypted-artifact
+          sha256sum "$tmp/synthetic.dump" | awk '{print $1}' > "$tmp/archive.sha256"
+          printf '%s\n' 'equity_samples|3' 'order_events|0' 'order_intents|0' 'sessions|2' > "$tmp/manifest.counts"
+          printf '%s\n' '2|t|3|t' > "$tmp/manifest.sequences"
+          printf '%s\n' 'constraints|4' 'indexes|4' 'sequences|2' 'tables|4' > "$tmp/manifest.schema"
+          tar -C "$tmp" -cf "$tmp/manifest.tar" archive.sha256 manifest.counts manifest.sequences manifest.schema
+          python scripts/intraday_backup_envelope.py encrypt "$tmp/manifest.tar" encrypted-artifact/manifest.enc
           python scripts/intraday_backup_envelope.py encrypt "$tmp/synthetic.dump" encrypted-artifact/backup.enc
           python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc "$tmp/check.dump"
           cmp "$tmp/synthetic.dump" "$tmp/check.dump"
@@ -55,7 +61,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: intraday-synthetic-cross-runner-${{ github.run_id }}-${{ github.run_attempt }}
-          path: encrypted-artifact/backup.enc
+          path: encrypted-artifact/*.enc
           retention-days: 1
           if-no-files-found: error
       - name: Delete local synthetic encrypted file
@@ -99,6 +105,7 @@ jobs:
           test "$INTRADAY_PAPER_ORDERS" = 0
           test -n "${INTRADAY_BACKUP_ENCRYPTION_KEY_B64:-}"
           test -s downloaded-artifact/backup.enc
+          test -s downloaded-artifact/manifest.enc
           tmp="$(mktemp -d)"
           trap 'rm -rf "$tmp" downloaded-artifact' EXIT
           # Negative test: authenticated decryption MUST reject tampering.
@@ -116,6 +123,10 @@ jobs:
           test ! -e "$tmp/tampered.dump" || { echo 'BLOCKED: plaintext output created after failed authentication'; exit 1; }
           echo 'PASS: tampered artifact rejected without plaintext output.'
           python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc "$tmp/recovered.dump"
+          python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/manifest.enc "$tmp/manifest.tar"
+          mkdir -p "$tmp/manifest"
+          tar -C "$tmp/manifest" -xf "$tmp/manifest.tar" --no-same-owner --no-same-permissions
+          test "$(sha256sum "$tmp/recovered.dump" | awk '{print $1}')" = "$(cat "$tmp/manifest/archive.sha256")" || { echo 'BLOCKED: manifest digest mismatch'; exit 1; }
           docker run --rm --user "$(id -u):$(id -g)" -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/recovered.dump > "$tmp/toc"
           for table in sessions equity_samples order_intents order_events; do
             grep -Eq "TABLE intraday_paper $table " "$tmp/toc" || { echo 'BLOCKED: expected synthetic table missing'; exit 1; }
@@ -127,5 +138,20 @@ jobs:
           sequence_state="$(docker run --rm --network host postgres:18 psql 'postgresql://restore_test:synthetic_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "SELECT (SELECT last_value FROM intraday_paper.sessions_id_seq), (SELECT is_called FROM intraday_paper.sessions_id_seq), (SELECT last_value FROM intraday_paper.equity_samples_id_seq), (SELECT is_called FROM intraday_paper.equity_samples_id_seq);")"
           test "$sequence_state" = '2|t|3|t' || { echo 'BLOCKED: synthetic sequence state mismatch'; exit 1; }
           echo 'PASS: both synthetic identity sequence states restored.'
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:synthetic_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'sessions',count(*) FROM intraday_paper.sessions UNION ALL
+            SELECT 'equity_samples',count(*) FROM intraday_paper.equity_samples UNION ALL
+            SELECT 'order_intents',count(*) FROM intraday_paper.order_intents UNION ALL
+            SELECT 'order_events',count(*) FROM intraday_paper.order_events ORDER BY 1;" > "$tmp/actual.counts"
+          printf '%s\n' "$sequence_state" > "$tmp/actual.sequences"
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:synthetic_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'tables',count(*) FROM pg_tables WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'sequences',count(*) FROM pg_sequences WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'indexes',count(*) FROM pg_indexes WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'constraints',count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='intraday_paper' ORDER BY 1;" > "$tmp/actual.schema"
+          cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts" || { echo 'BLOCKED: manifest row counts mismatch'; exit 1; }
+          cmp -s "$tmp/manifest/manifest.sequences" "$tmp/actual.sequences" || { echo 'BLOCKED: manifest sequences mismatch'; exit 1; }
+          cmp -s "$tmp/manifest/manifest.schema" "$tmp/actual.schema" || { echo 'BLOCKED: manifest schema inventory mismatch'; exit 1; }
+          echo 'PASS: encrypted manifest independently verified.'
           echo 'PASS: separate-runner downloaded AES-256-GCM artifact, authenticated, decrypted and PostgreSQL restored with four tables and indexes.'
           echo 'Synthetic data only. No production database, migrations, or Alpaca orders.'
