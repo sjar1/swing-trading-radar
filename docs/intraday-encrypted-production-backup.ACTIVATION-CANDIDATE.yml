@@ -162,7 +162,7 @@ jobs:
           # Concurrent inserts can make them differ from the consistent pg_dump snapshot.
           # Do not use cross-snapshot count equality as an activation gate.
           # Instead validate row counts against a manifest generated from the archive itself.
-          # MANIFEST PARITY NOT YET IMPLEMENTED: fail closed for activation review.
+          # The encrypted archive-derived manifest is generated below and checked by the independent runner.
           if ! cmp -s "$tmp/source-rows" "$tmp/restored-counts"; then
             echo 'REVIEW: source and restored counts differ; possible concurrent writes.'
           fi
@@ -178,11 +178,11 @@ jobs:
           if ! cmp -s "$tmp/source-sequences" "$tmp/restored-sequences"; then
             echo 'REVIEW: live sequence advanced during backup; independent archive parity still required.'
           fi
-          echo 'PASS: scoped archive restored; independent source-snapshot manifest parity remains a required activation gate.'
+          echo 'PASS: scoped archive restored; source count checks are advisory across different snapshots.'
           mkdir -p encrypted-artifact
           chmod 700 encrypted-artifact
-          # Ensure any encrypted staging file is removed on step failure.
-          # Preserve encrypted files until the subsequent artifact upload step.
+          # Preserve encrypted files until the subsequent artifact upload step;
+          # the following always() cleanup removes staging even if upload fails.
           trap 'rm -rf "$tmp"' EXIT
           # Build a private manifest from the exact archive bytes and their disposable restore.
           # This verifies the same exported archive across runners, not a live source snapshot.
