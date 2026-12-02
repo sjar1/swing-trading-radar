@@ -16,6 +16,7 @@ from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
 from swing_options_planning_audit import summarize_planning
 from swing_options_risk_diagnostic import exposure_diagnostic
 from swing_options_pending_diagnostic import pending_order_diagnostic
+from swing_options_signal_diagnostic import signal_diagnostic
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -165,6 +166,14 @@ def main():
         result.update(inventory)
         result.update(exposure_diagnostic(positions, orders, equity))
         result.update(pending_order_diagnostic(orders, equity))
+        try:
+            with open('docs/data/signals.json', encoding='utf-8') as handle:
+                signals_payload = json.load(handle)
+            result.update(signal_diagnostic(signals_payload, now))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            result.update({'signals_file_retrieved': False, 'signals_timestamp_recent_24h': False,
+                           'qualified_directional_stock_signals_count': 0,
+                           'options_signal_mapping_verified': False, 'strategy_signal_verified': False})
         result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
                        "pages_scanned": pages, "additional_pages_unscanned": more,
                        "candidate_selection": "up_to_60_oi_qualified_from_3_pages",
