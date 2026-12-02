@@ -1,6 +1,10 @@
 name: Short Hold PAPER Broker Read-Only Check
 on:
   workflow_dispatch:
+  push:
+    branches: [safety/stop-reconciliation-20261202]
+    paths:
+      - '.github/workflows/short-hold-paper-broker-readonly-check.yml'
 permissions:
   contents: read
 jobs:
