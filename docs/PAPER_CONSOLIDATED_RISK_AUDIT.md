@@ -41,3 +41,21 @@ PAPER account identity, complete paginated inventory, confirmed nested-order
 relationships, reliable stop linkage and current pricing/units. These steps
 have **not** been certified by this offline CI workflow. Automated order
 creation and migrations remain outside the scope of this batch.
+
+## Evidence artifact contract
+
+The independent validator `swing_paper_evidence_validator.py` checks the
+artifact after generation, not just the unit-test code. It requires disabled
+execution and certification flags, a recognized evidence source, consistent
+blocker counts, and source-specific blockers for missing or invalid snapshots.
+A successful offline audit is never represented as live broker verification.
+
+```bash
+python swing_paper_evidence_validator.py risk-evidence.json --require-no-snapshot
+```
+
+`EVIDENCE_COMPLETE_NOT_AUTHORIZED` only means the caller supplied an offline
+snapshot with its declared evidence flags; it is not a statement that broker
+orders or protective stops were verified live. The test workflow deliberately
+uses **no snapshot** and requires `BLOCKED`, while still succeeding if all
+tests and reporting checks pass.
