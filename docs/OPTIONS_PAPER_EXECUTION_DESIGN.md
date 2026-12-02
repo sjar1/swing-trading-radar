@@ -81,3 +81,10 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added `swing_options_paper_individual_orders.py` and 12 offline tests. For at most ten linked candidates with valid UUID order IDs, issues GET `/v2/orders/{id}?nested=true`, validates returned ID/symbol/side, and inspects nested children. Exceptions are fail-closed diagnostic blockers. No account identifiers, symbols or order IDs are printed.
 - Added bounded individual-order summary to PAPER broker evidence and tests to consolidated workflow on main and integration. Expected **451 tests**, pending CI validation.
 - This is evidence gathering, not a claim that protective linkage, maximum portfolio loss, or inventory completeness has been verified. No POST/PATCH/DELETE, stock workflow modifications, or options order enabling.
+
+## Ninth block — conservative position-level stop-trigger loss (2026-12-02)
+- Prior GitHub run 46933537862 verified 451 tests passing; 2/2 individual linked-order GET requests succeeded but returned no nested child orders.
+- Added `swing_options_paper_position_risk.py` and 16 tests, integrated into GET-only PAPER evidence and the consolidated audit on main and integration branches. Expected suite **467 tests**, pending CI validation.
+- For unambiguous active simple fixed-price stop orders only, compares remaining stop quantity and side with stock position, and calculates indicative loss at the trigger from average entry price. Linked, trailing, multiple, malformed, partial/mismatched or absent stops remain unestimated.
+- Even when a trigger-based estimate exists, `stock_maximum_loss_certified` stays false: gaps, slippage, unfilled exits, other pending orders, inventory consistency and options exposure are not captured. Never use the estimate to authorize trades.
+- No broker writes, options execution, production migrations, or stock trading workflow modifications.
