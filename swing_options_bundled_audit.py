@@ -14,6 +14,7 @@ from swing_options_oi_parser import parse_open_interest
 from swing_options_screen import MIN_OPEN_INTEREST
 from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
 from swing_options_planning_audit import summarize_planning
+from swing_options_risk_diagnostic import exposure_diagnostic
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -161,6 +162,7 @@ def main():
             snapshots.update(batch)
         result = summarize_planning(contracts, snapshots, equity, now)
         result.update(inventory)
+        result.update(exposure_diagnostic(positions, orders, equity))
         result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
                        "pages_scanned": pages, "additional_pages_unscanned": more,
                        "candidate_selection": "up_to_60_oi_qualified_from_3_pages",
