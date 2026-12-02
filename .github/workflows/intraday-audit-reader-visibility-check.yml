@@ -73,7 +73,7 @@ jobs:
             exit 1
           fi
           if [ "${lines[1]}" != 'NONEMPTY' ] || [ "${lines[2]}" != 'NONEMPTY' ]; then
-            echo 'BLOCKED: sessions/equity_samples are not visible to restricted reader; RLS may filter rows.'
+            echo 'EXPECTED SECURITY BLOCK: reader authenticated but RLS hides known nonempty tables; no access privileges changed.'
             exit 1
           fi
           if [[ ! "${lines[3]}" =~ ^(EMPTY|NONEMPTY)$ ]] || [[ ! "${lines[4]}" =~ ^(EMPTY|NONEMPTY)$ ]]; then
