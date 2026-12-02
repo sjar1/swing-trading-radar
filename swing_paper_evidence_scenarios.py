@@ -1,5 +1,7 @@
 """Synthetic, credential-free end-to-end PAPER risk evidence scenario matrix."""
+import argparse
 import json
+from pathlib import Path
 from swing_paper_consolidated_evidence import build_report
 from swing_paper_evidence_validator import validate
 
@@ -33,5 +35,14 @@ def run_matrix():
     return {"suite": "synthetic_offline_paper_risk", "scenarios": results,
             "orders_enabled": False, "live_broker_verified": False}
 
+def main():
+    parser = argparse.ArgumentParser(description="Offline-only PAPER scenario diagnostics")
+    parser.add_argument("--output", help="Write redacted scenario outcomes to JSON")
+    args = parser.parse_args()
+    result = run_matrix()
+    if args.output:
+        Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    print(json.dumps(result, sort_keys=True))
+
 if __name__ == "__main__":
-    print(json.dumps(run_matrix(), sort_keys=True))
+    main()
