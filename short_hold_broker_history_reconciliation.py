@@ -30,7 +30,7 @@ def flatten(orders):
         oid = item.get("id")
         if oid:
             if oid in seen:
-                fields = ("symbol", "side", "type", "status", "qty", "filled_qty", "parent_order_id")
+                fields = ("symbol", "side", "type", "status", "qty", "filled_qty", "parent_order_id", "filled_avg_price", "stop_price", "limit_price")
                 if any(str(seen[oid].get(k)) != str(item.get(k)) for k in fields
                        if seen[oid].get(k) is not None and item.get(k) is not None):
                     conflicts.add(oid)
