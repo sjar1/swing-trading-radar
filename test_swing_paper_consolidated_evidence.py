@@ -2,6 +2,12 @@ import unittest
 from swing_paper_consolidated_evidence import build_report
 
 class ConsolidatedEvidenceTests(unittest.TestCase):
+    def test_invalid_snapshot_has_explicit_provenance(self):
+        report = build_report(None)
+        self.assertEqual(report["evidence_source"], "invalid_snapshot")
+        self.assertFalse(report["risk_certified"])
+        self.assertFalse(report["live_broker_verified"])
+        self.assertFalse(report["orders_enabled"])
     def test_invalid_snapshot_has_count(self):
         report=build_report(None)
         self.assertEqual(report["blocker_count"],1)
