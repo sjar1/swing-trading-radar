@@ -33,4 +33,7 @@ jobs:
             exit 1
           fi
       - name: Run read-only broker inventory (counts only; no artifacts)
-        run: python short_hold_paper_history_collector.py
+        shell: bash
+        run: |
+          python short_hold_paper_history_collector.py
+          echo "PAPER_READ_ONLY_CHECK_FINISHED: history remains unverified; no trading enabled"
