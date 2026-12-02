@@ -88,3 +88,9 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - For unambiguous active simple fixed-price stop orders only, compares remaining stop quantity and side with stock position, and calculates indicative loss at the trigger from average entry price. Linked, trailing, multiple, malformed, partial/mismatched or absent stops remain unestimated.
 - Even when a trigger-based estimate exists, `stock_maximum_loss_certified` stays false: gaps, slippage, unfilled exits, other pending orders, inventory consistency and options exposure are not captured. Never use the estimate to authorize trades.
 - No broker writes, options execution, production migrations, or stock trading workflow modifications.
+
+## Tenth block — stock order role classification (2026-12-02)
+- Previous CI run 46933809450: 467 tests passed. Three stock positions had unestimated exposure; two linked orders lacked child legs even after individual GETs.
+- Added `swing_options_paper_order_roles.py` with 16 offline tests, wired to the GET-only PAPER account evidence and consolidated workflow on main and integration. Expected **483 tests**, pending CI.
+- Separates entry candidates, stop candidates, limit exit candidates, other exits, ambiguous stock orders and non-stock orders using position direction, order side, status and quantity. Linked order roles and stop coverage remain unverified. No symbols/IDs printed.
+- This classification does not certify profits, stops, inventory completeness, maximum loss, or options execution readiness. No stock trading workflow modifications or broker writes.
