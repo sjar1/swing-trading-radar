@@ -166,3 +166,7 @@ Added `swing_options_order_structure.py` and eight tests to the existing consoli
 ## Live PAPER market-clock diagnostic — awaiting combined CI
 
 Added `swing_options_market_clock.py` and seven offline tests to the existing consolidated GET-only options audit on main and integration. Calls Alpaca PAPER `/v2/clock` via GET, validates a timezone-aware timestamp no older than 120 seconds and a boolean open/closed status, and reports sanitized flags. A valid clock is not an options-session or contract-eligibility certification; `options_market_session_verified=false`, `execution_ready=false`, `orders_enabled=false`. Clock lookup failures degrade to unverified flags without placing orders. Expected combined suite **96 tests**, pending CI. Stock PAPER workflows unchanged.
+
+## Open-order inventory completeness diagnostics — awaiting CI
+
+Added `swing_options_inventory_completeness.py` and seven offline tests to the existing GET-only combined audit on main and integration. Counts missing/duplicate order IDs and missing order symbols; flags the 500-order page boundary. A short page does not certify completeness or snapshot consistency; `open_orders_completeness_verified=false`, `portfolio_inventory_snapshot_consistent=false`, `execution_ready=false`, `orders_enabled=false`. Expected combined **103 tests**, pending GitHub Actions verification. No stock PAPER workflow changes.
