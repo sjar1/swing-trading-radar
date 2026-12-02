@@ -25,6 +25,7 @@ from swing_options_inventory_completeness import inventory_completeness_diagnost
 from swing_options_asset_class import asset_class_diagnostic
 from swing_options_signal_alignment import signal_underlying_alignment
 from swing_options_signal_feed_quality import signal_feed_quality
+from swing_options_discovery_coverage import discovery_coverage_diagnostic, audit_time_quality_diagnostic
 from swing_options_order_integrity import open_order_integrity, stock_order_overlap_diagnostic
 from swing_options_batch_quality import (snapshot_quality_diagnostic,
     equity_inventory_quality_diagnostic)
@@ -187,6 +188,8 @@ def main():
             snapshots.update(batch)
         result = summarize_planning(contracts, snapshots, equity, now)
         result.update(inventory)
+        result.update(discovery_coverage_diagnostic(contracts, pages, more, snapshots))
+        result.update(audit_time_quality_diagnostic(now, account))
         result.update(exposure_diagnostic(positions, orders, equity))
         result.update(pending_order_diagnostic(orders, equity))
         result.update(options_exposure_diagnostic(positions, orders))
