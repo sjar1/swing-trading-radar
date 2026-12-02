@@ -77,4 +77,33 @@ class BrokerEvidenceTests(unittest.TestCase):
     def test_naive_time_rejected(self):
         with self.assertRaises(ValueError):
             fetch_evidence(lambda _:None,datetime(2026,12,2))
+
+    def test_missing_optional_max_does_not_fake_block(self):
+        self.config.pop("max_options_trading_level")
+        result=self.summary()
+        self.assertTrue(result["account_active_and_unblocked"])
+        self.assertTrue(result["effective_options_level_verified"])
+        self.assertFalse(result["configuration_max_options_level_verified"])
+        self.assertIsNone(result["max_options_trading_level"])
+        self.assertTrue(result["paper_account_evidence_valid"])
+    def test_missing_max_with_actual_account_block(self):
+        self.config.pop("max_options_trading_level")
+        self.account["account_blocked"]=True
+        result=self.summary()
+        self.assertFalse(result["account_active_and_unblocked"])
+        self.assertFalse(result["paper_account_evidence_valid"])
+    def test_missing_suspend_trade_flag_fails_closed(self):
+        self.config.pop("suspend_trade")
+        self.assertFalse(self.summary()["account_active_and_unblocked"])
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_invalid_max_present_blocks_inconsistent_effective_level(self):
+        self.config["max_options_trading_level"]=1
+        result=self.summary()
+        self.assertFalse(result["effective_options_level_verified"])
+        self.assertFalse(result["paper_account_evidence_valid"])
+    def test_approved_level_missing_keeps_account_block_separate(self):
+        self.account.pop("options_approved_level")
+        result=self.summary()
+        self.assertTrue(result["account_active_and_unblocked"])
+        self.assertFalse(result["paper_account_evidence_valid"])
 if __name__=="__main__":unittest.main()
