@@ -81,11 +81,22 @@ def collect(*, key, secret, transport=None, now=None):
                                 not isinstance(o.get("submitted_at"), str) or
                                 o["submitted_at"] >= previous_cursor for o in batch):
                 raise ValueError("Overlapping or non-advancing broker order page")
+        previous_timestamp = None
         for order in batch:
             if not isinstance(order, dict) or not order.get("id"):
                 raise ValueError("Malformed broker order")
             if not isinstance(order.get("submitted_at"), str) or not order["submitted_at"]:
                 raise ValueError("Broker order timestamp missing")
+            timestamp = order["submitted_at"]
+            try:
+                parsed_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("Invalid broker order timestamp") from None
+            if parsed_time.tzinfo is None:
+                raise ValueError("Broker order timestamp lacks timezone")
+            if previous_timestamp is not None and parsed_time > previous_timestamp:
+                raise ValueError("Broker order page is not descending")
+            previous_timestamp = parsed_time
             if order["id"] in seen_ids:
                 raise ValueError("Duplicate broker order ID across pages")
             if order["id"] not in seen_ids:
