@@ -41,7 +41,7 @@ def main():
     args = parser.parse_args()
     result = run_matrix()
     if args.output:
-        Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == "__main__":
