@@ -6,6 +6,8 @@ on:
     paths:
       - 'short_hold_broker_history_reconciliation.py'
       - 'test_short_hold_broker_history_reconciliation.py'
+      - 'short_hold_paper_history_collector.py'
+      - 'test_short_hold_paper_history_collector.py'
       - 'short_hold_broker_readiness.py'
       - 'test_short_hold_broker_readiness.py'
       - '.github/workflows/short-hold-broker-history-reconciliation.yml'
@@ -31,7 +33,7 @@ jobs:
           test "$INTRADAY_PAPER_ORDERS" = 0
       - name: Compile and test offline broker history reconciliation
         run: |
-          python -m py_compile short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py
-          python -m unittest -v test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py
+          python -m py_compile short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py short_hold_paper_history_collector.py test_short_hold_paper_history_collector.py
+          python -m unittest -v test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py test_short_hold_paper_history_collector.py
       - name: Audit existing PAPER dashboard snapshot (read only)
         run: python short_hold_broker_readiness.py
