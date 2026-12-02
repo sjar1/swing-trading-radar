@@ -24,6 +24,12 @@ def level(value):
     return value
 
 def summarize_account(account, configuration):
+    """Separate reported brokerage eligibility from optional configuration evidence.
+
+    Missing configuration maximum is *not* interpreted as level zero or an
+    account restriction: Alpaca reports the effective level on the account.
+    Missing blocking/status flags still fail closed.
+    """
     if not isinstance(account, dict) or not isinstance(configuration, dict):
         raise ValueError("Invalid account/configuration response")
     approved = level(account.get("options_approved_level"))
@@ -32,21 +38,39 @@ def summarize_account(account, configuration):
     equity = decimal(account.get("equity"))
     options_bp = decimal(account.get("options_buying_power"))
     buying_power = decimal(account.get("buying_power"))
-    valid = (approved is not None and effective is not None and maximum is not None
-             and effective <= approved and effective <= maximum and equity is not None
-             and equity > 0 and options_bp is not None and buying_power is not None
-             and account.get("status") == "ACTIVE" and account.get("trading_blocked") is False
-             and account.get("account_blocked") is False
-             and configuration.get("suspend_trade") is False)
-    return {"paper_account_evidence_valid": valid,
-            "options_approved_level": approved, "options_trading_level": effective,
-            "max_options_trading_level": maximum,
-            "level_2_buy_calls_puts_supported": valid and effective >= 2,
-            "level_3_spreads_supported": valid and effective >= 3,
-            "equity_available": equity is not None and equity > 0,
-            "options_buying_power_available": options_bp is not None,
-            "general_buying_power_available": buying_power is not None,
-            "account_active_and_unblocked": valid}
+    active_unblocked = (
+        account.get("status") == "ACTIVE"
+        and account.get("trading_blocked") is False
+        and account.get("account_blocked") is False
+        and configuration.get("suspend_trade") is False
+    )
+    effective_level_verified = (
+        approved is not None and effective is not None and effective <= approved
+    )
+    config_max_verified = maximum is not None
+    config_consistent = maximum is None or (
+        approved is not None and effective is not None
+        and effective <= maximum
+    )
+    valid = (
+        effective_level_verified and config_consistent and active_unblocked
+        and equity is not None and equity > 0
+        and options_bp is not None and buying_power is not None
+    )
+    return {
+        "paper_account_evidence_valid": valid,
+        "options_approved_level": approved,
+        "options_trading_level": effective,
+        "max_options_trading_level": maximum,
+        "configuration_max_options_level_verified": config_max_verified,
+        "effective_options_level_verified": effective_level_verified and config_consistent,
+        "level_2_buy_calls_puts_supported": valid and effective >= 2,
+        "level_3_spreads_supported": valid and effective >= 3,
+        "equity_available": equity is not None and equity > 0,
+        "options_buying_power_available": options_bp is not None,
+        "general_buying_power_available": buying_power is not None,
+        "account_active_and_unblocked": active_unblocked,
+    }
 
 def summarize_inventory(positions, orders):
     if not isinstance(positions, list) or not isinstance(orders, list):
