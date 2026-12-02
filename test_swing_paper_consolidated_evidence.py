@@ -2,6 +2,17 @@ import unittest
 from swing_paper_consolidated_evidence import build_report
 
 class ConsolidatedEvidenceTests(unittest.TestCase):
+    def test_invalid_snapshot_has_count(self):
+        report=build_report(None)
+        self.assertEqual(report["blocker_count"],1)
+    def test_offline_evidence_never_certifies_live_broker(self):
+        data={"account":{"equity":"10000"},"positions":[],"orders":[],
+              "evidence":{"inventory_complete":True,"nested_orders_verified":True,
+                          "price_units_verified":True,"exit_protection_verified":True}}
+        report=build_report(data)
+        self.assertFalse(report["live_broker_verified"])
+        self.assertFalse(report["risk_certified"])
+        self.assertEqual(report["evidence_source"],"offline_snapshot")
     def test_missing_snapshot_blocks(self):
         self.assertEqual(build_report({})["status"], "BLOCKED")
     def test_invalid_snapshot_blocks(self):
