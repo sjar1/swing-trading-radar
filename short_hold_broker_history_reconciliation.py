@@ -105,7 +105,7 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
             dec(o.get("filled_qty")) > dec(o.get("qty")))
            for o in exits):
         reasons.append("invalid_exit_fill_quantities")
-    if qty is not None and executed > 0 and entries:
+    if qty is not None and entries:
         entry_filled = dec(entries[0].get("filled_qty"))
         if entry_filled is None or entry_filled - executed != qty:
             reasons.append("entry_exit_position_ledger_mismatch")
