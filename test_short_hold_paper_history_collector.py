@@ -166,5 +166,12 @@ class CollectorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous timestamp boundary"):
             collect(key="key", secret="secret", transport=transport)
 
+    def test_invalid_credentials_rejected_before_network(self):
+        for key, secret in ((None, "secret"), (123, "secret"), ("key", None),
+                            (" ", "secret"), ("key", " "),
+                            ("key\\nunsafe", "secret"), ("key", "secret\\runsafe")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                collect(key=key, secret=secret, transport=self.transport)
+
 if __name__ == "__main__":
     unittest.main()
