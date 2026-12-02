@@ -19,7 +19,7 @@ MAX_SAMPLES = 20
 FEE_RESERVE_PER_CONTRACT = Decimal("2.00")
 
 
-def assess_premium_budget(contract, snapshot, equity):
+def assess_premium_budget(contract, snapshot, equity, now=None):
     """Hypothetical one-long-contract premium affordability, NOT approval."""
     if not isinstance(contract, dict) or not isinstance(snapshot, dict):
         return "invalid_market_data"
@@ -39,7 +39,11 @@ def assess_premium_budget(contract, snapshot, equity):
         expiry = datetime.strptime(contract["expiration_date"], "%Y-%m-%d").date()
     except (KeyError, TypeError, ValueError):
         return "invalid_expiry"
-    dte = (expiry - datetime.now(timezone.utc).date()).days
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        return "invalid_audit_time"
+    dte = (expiry - now.astimezone(timezone.utc).date()).days
     if not 30 <= dte <= 60:
         return "expiry_outside_30_to_60_dte"
     debit = ask * 100 + FEE_RESERVE_PER_CONTRACT
@@ -66,7 +70,7 @@ def summarize_planning(contracts, snapshots, equity, now):
         if not liquidity["eligible_for_further_review"]:
             continue
         counts["liquidity_passed"] += 1
-        status = assess_premium_budget(contract, snapshot, equity)
+        status = assess_premium_budget(contract, snapshot, equity, now)
         if status == "hypothetical_premium_within_standalone_caps":
             counts["standalone_premium_budget_passed"] += 1
         else:
