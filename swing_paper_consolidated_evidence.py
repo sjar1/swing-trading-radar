@@ -8,7 +8,7 @@ from swing_options_stop_coverage import stop_coverage_diagnostic
 
 def build_report(snapshot):
     if not isinstance(snapshot, dict):
-        return {"status": "BLOCKED", "blocker_count": 1, "blockers": ["invalid_snapshot"], "orders_enabled": False, "execution_ready": False}
+        return {"status": "BLOCKED", "blocker_count": 1, "blockers": ["invalid_snapshot"], "evidence_source": "invalid_snapshot", "live_broker_verified": False, "risk_certified": False, "orders_enabled": False, "execution_ready": False}
     account = snapshot.get("account")
     positions = snapshot.get("positions")
     orders = snapshot.get("orders")
