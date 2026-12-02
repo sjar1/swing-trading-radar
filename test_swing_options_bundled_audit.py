@@ -65,7 +65,7 @@ class TestBundledAudit(unittest.TestCase):
     def test_fixed_stop_direction_conflict(self):
         r = summarize_inventory([{"symbol": "TEST", "qty": "10", "avg_entry_price": "10"}],
                                 [{"symbol": "TEST", "qty": "10", "side": "sell", "type": "stop", "stop_price": "11"}])
-        self.assertEqual(r["stop_price_vs_entry_direction_conflicts"], 1)
+        self.assertEqual(r["stop_prices_on_profit_side_of_entry"], 1)
         self.assertFalse(r["portfolio_risk_verified"])
     def test_trailing_stop_not_assumed_fixed(self):
         r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
