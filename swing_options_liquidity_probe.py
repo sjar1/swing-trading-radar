@@ -25,6 +25,8 @@ def positive_decimal(v):
 
 def inspect_sample(contract, snapshot, now):
     reasons = []
+    if not isinstance(now, datetime) or now.tzinfo is None:
+        return {"eligible_for_further_review": False, "reasons": ["invalid_audit_time"]}
     if not isinstance(contract, dict) or not isinstance(snapshot, dict):
         return {"eligible_for_further_review": False, "reasons": ["invalid_payload"]}
     q = snapshot.get("latestQuote")
@@ -38,8 +40,11 @@ def inspect_sample(contract, snapshot, now):
         reasons.append("wide_bid_ask")
     try:
         ts = datetime.fromisoformat(q["t"].replace("Z", "+00:00"))
-        age = (now - ts).total_seconds()
-        if ts.tzinfo is None or not 0 <= age <= MAX_QUOTE_AGE_SECONDS:
+        if ts.tzinfo is None:
+            reasons.append("stale_quote")
+        else:
+            age = (now.astimezone(timezone.utc) - ts.astimezone(timezone.utc)).total_seconds()
+            if not 0 <= age <= MAX_QUOTE_AGE_SECONDS:
             reasons.append("stale_quote")
     except (KeyError, AttributeError, ValueError, TypeError):
         reasons.append("missing_quote_timestamp")
