@@ -202,3 +202,7 @@ Following user-reported success of 200 expected tests, added `swing_options_orde
 ## Stock signal feed integrity batch — pending one consolidated CI run
 
 Following user-reported success of 223 expected tests, added `swing_options_signal_feed_quality.py` and **20 regression tests**. The GET-only options audit now counts malformed/duplicate ticker records, missing/nonpositive prices, malformed/future signal dates, qualified signals with unsupported strategies, and exact-underlying stock signal rows. This diagnostic uses the existing `docs/data/signals.json` schema (`generated_at`, `signals`, `ticker`, `date`, `price`, `qualified`, `strategy`) and never infers options direction or approves orders. **243 expected tests** in the single manual workflow; pending CI confirmation. Existing stock PAPER workflows untouched; options orders disabled.
+
+## Bounded discovery coverage — pending consolidated CI
+
+After user-reported success of the 243-test suite, added read-only discovery completeness checks. Counts missing/duplicate contract symbols, requested contracts lacking snapshots, unexpected snapshot keys, and whether more contract pages were indicated; explicitly refuses to certify the options universe as complete. Added account timestamp quality reporting that does not mistake account creation time for fresh account data. Added **17 offline tests**, bringing the **expected combined suite to 260 tests**. The bounded GET-only audit and options execution-disabled safeguards remain unchanged. One manual CI run pending.
