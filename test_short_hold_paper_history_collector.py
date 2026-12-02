@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 from urllib.parse import urlparse
-from short_hold_paper_history_collector import collect, fetch_json, PAPER_HOST
+from short_hold_paper_history_collector import collect, fetch_json, advisory_stop_visibility, PAPER_HOST
 
 
 class FakeResponse(io.BytesIO):
@@ -172,6 +172,33 @@ class CollectorTests(unittest.TestCase):
                             ("key" + chr(10) + "unsafe", "secret"), ("key", "secret" + chr(13) + "unsafe")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 collect(key=key, secret=secret, transport=self.transport)
+
+
+    def test_advisory_stop_visibility_counts_only(self):
+        positions = [{"symbol": "A", "qty": "10"}, {"symbol": "B", "qty": "3"},
+                     {"symbol": "C", "qty": "2"}]
+        orders = [
+            {"id": "stop-a", "symbol": "A", "side": "sell", "type": "stop",
+             "status": "accepted", "qty": "10", "filled_qty": "0"},
+            {"id": "stop-c", "symbol": "C", "side": "sell", "type": "stop",
+             "status": "accepted", "qty": "1", "filled_qty": "0"},
+        ]
+        result = advisory_stop_visibility(positions, orders)
+        self.assertEqual(result["positions_with_visible_stop"], 1)
+        self.assertEqual(result["positions_without_visible_stop"], 1)
+        self.assertEqual(result["positions_with_ambiguous_stops"], 1)
+        self.assertEqual(result["status"], "ADVISORY_VISIBILITY_ONLY")
+        self.assertNotIn("symbol", result)
+
+    def test_conflicting_nested_stop_records_fail_closed(self):
+        positions = [{"symbol": "A", "qty": "10"}]
+        orders = [{"id": "same", "symbol": "A", "side": "sell",
+                   "type": "stop", "status": "accepted", "qty": "10"},
+                  {"id": "same", "symbol": "A", "side": "sell",
+                   "type": "stop", "status": "canceled", "qty": "10"}]
+        result = advisory_stop_visibility(positions, orders)
+        self.assertEqual(result["status"], "UNVERIFIED_CONFLICTING_ORDER_RECORDS")
+        self.assertEqual(result["positions_with_visible_stop"], 0)
 
 if __name__ == "__main__":
     unittest.main()
