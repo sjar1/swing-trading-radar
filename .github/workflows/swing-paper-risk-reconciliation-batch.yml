@@ -2,13 +2,8 @@ name: Swing PAPER Risk Reconciliation Batch (read only)
 on:
   workflow_dispatch:
   push:
-    branches:
-      - integration/intraday-safe-port-20261201
+    branches: [main]
     paths:
-      - 'swing_options_paper_*.py'
-      - 'swing_options_stop_coverage.py'
-      - 'test_swing_options_paper_*.py'
-      - 'test_swing_options_stop_coverage.py'
       - '.github/workflows/swing-paper-risk-reconciliation-batch.yml'
 permissions:
   contents: read
@@ -22,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: integration/intraday-safe-port-20261201
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -30,7 +26,7 @@ jobs:
         run: |
           test "$ALPACA_PAPER_ORDERS" = 0
           test "$INTRADAY_PAPER_ORDERS" = 0
-      - name: Batch linked-order, coverage, portfolio and exit risk tests
+      - name: Run consolidated offline risk, lifecycle and broker evidence regression tests
         run: |
           python -m unittest -v \
             test_swing_options_paper_portfolio_reconciliation.py \
@@ -47,8 +43,23 @@ jobs:
             test_swing_options_order_integrity.py \
             test_swing_options_paper_lifecycle.py \
             test_swing_options_paper_broker_evidence.py
-      - name: Produce fail-closed offline evidence artifact
+      - name: Produce offline-only risk evidence and Actions summary
         run: python swing_paper_consolidated_evidence.py --output risk-evidence.json
+      - name: Assert missing live snapshot is visibly blocked
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("risk-evidence.json").read_text())
+          assert report["status"] == "BLOCKED", report
+          assert report["evidence_source"] == "no_snapshot", report
+          assert "no_broker_snapshot_provided" in report["blockers"], report
+          assert report["live_broker_verified"] is False, report
+          assert report["risk_certified"] is False, report
+          assert report["orders_enabled"] is False, report
+          assert report["execution_ready"] is False, report
+          print("Expected offline-only BLOCKED risk evidence confirmed")
+          PY
       - name: Upload consolidated evidence
         uses: actions/upload-artifact@v4
         with:
