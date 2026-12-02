@@ -39,7 +39,7 @@ def flatten(orders):
                     seen[oid] = item
             else:
                 seen[oid] = item
-        for leg in o.get("legs") or []:
+        for leg in (o.get("legs") if isinstance(o.get("legs"), list) else []):
             visit(leg, oid)
     for order in orders or []:
         visit(order)
@@ -70,6 +70,16 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         reasons.append("broker_order_history_missing")
     if not isinstance(entry_metadata, dict):
         reasons.append("entry_metadata_invalid")
+    def malformed_tree(items):
+        for item in items:
+            if not isinstance(item, dict) or not item.get("id"):
+                return True
+            legs = item.get("legs")
+            if legs is not None and (not isinstance(legs, list) or malformed_tree(legs)):
+                return True
+        return False
+    if isinstance(orders, list) and malformed_tree(orders):
+        reasons.append("malformed_nested_order_history")
     rows, conflicts = flatten(orders if isinstance(orders, list) else [])
     if conflicts:
         reasons.append("conflicting_order_history")
