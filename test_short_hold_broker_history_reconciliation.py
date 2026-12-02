@@ -217,5 +217,20 @@ class BrokerHistoryTests(unittest.TestCase):
         self.meta["TEST"]["entry_filled_at"] = "2026-12-01T19:00:00+00:00"
         self.assertTrue(self.check()["reconciled"])
 
+    def test_non_object_position_fails_closed(self):
+        result = reconcile("not a position", self.orders, self.meta, snapshot_at=STAMP, now=NOW)
+        self.assertIn("invalid_position_record", result["reasons"])
+        self.assertFalse(result["reconciled"])
+
+    def test_non_object_entry_metadata_fails_closed(self):
+        self.meta["TEST"] = "bad metadata"
+        result = self.check()
+        self.assertIn("entry_metadata_invalid", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_list_entry_metadata_fails_closed(self):
+        self.meta["TEST"] = ["filled"]
+        self.assertIn("entry_metadata_invalid", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
