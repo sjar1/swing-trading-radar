@@ -120,6 +120,8 @@ def collect(*, key, secret, transport=None, now=None):
             "positions": positions, "orders": orders,
             "entry_metadata": {},
             "collection_status": "UNVERIFIED_HISTORY_PAGINATION",
+            "position_count": len(positions),
+            "order_count": len(orders),
             "automatic_time_based_selling_enabled": False,
             "orders_submitted": 0}
 
