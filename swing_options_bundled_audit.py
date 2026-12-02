@@ -67,12 +67,37 @@ def summarize_inventory(positions, orders):
         kind = kind if kind in ("market", "limit", "stop", "stop_limit", "trailing_stop") else "other_or_missing"
         order_types[kind] = order_types.get(kind, 0) + 1
     incomplete_order_classifications = sum(not isinstance(x.get("asset_class"), str) for x in orders)
+    # A stop order is not proof of coverage: quantity, side, symbol and linkage
+    # to an actual open position must all be checked before reserving risk.
+    stop_orders = [x for x in orders if x.get("type") in ("stop", "stop_limit", "trailing_stop")]
+    unmatched_stops = 0
+    for order in stop_orders:
+        matches = [p for p in positions if p.get("symbol") == order.get("symbol") and p.get("symbol")]
+        if len(matches) != 1 or order.get("side") not in ("sell", "buy"):
+            unmatched_stops += 1
+            continue
+        position = matches[0]
+        try:
+            qty = Decimal(str(position.get("qty")))
+            order_qty = Decimal(str(order.get("qty")))
+            if not qty.is_finite() or not order_qty.is_finite() or qty == 0 or order_qty <= 0:
+                unmatched_stops += 1
+            elif (qty > 0 and order["side"] != "sell") or (qty < 0 and order["side"] != "buy"):
+                unmatched_stops += 1
+            elif order_qty > abs(qty):
+                unmatched_stops += 1
+        except (InvalidOperation, TypeError, ValueError):
+            unmatched_stops += 1
     return {"open_positions_count": len(positions), "open_option_positions_count": option_positions,
             "open_orders_count": len(orders), "open_option_orders_count": option_orders,
             "open_order_type_counts": order_types,
             "orders_missing_asset_class_count": incomplete_order_classifications,
+            "protective_stop_order_count": len(stop_orders),
+            "unmatched_or_oversized_stop_order_count": unmatched_stops,
+            "stop_price_risk_verified": False,
             "inventory_retrieved": True, "open_orders_page_limit": 500,
             "open_orders_completeness_verified": False,
+            "open_orders_at_page_limit": len(orders) >= 500,
             "portfolio_risk_verified": False, "pending_order_reservations_verified": False,
             "existing_options_allocation_verified": False}
 
