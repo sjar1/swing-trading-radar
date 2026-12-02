@@ -43,8 +43,10 @@ def fetch_json(path, *, key, secret, transport=None):
 
 
 def collect(*, key, secret, transport=None, now=None):
-    if not key or not secret:
+    if not isinstance(key, str) or not isinstance(secret, str) or not key.strip() or not secret.strip():
         raise ValueError("Dedicated PAPER credentials required")
+    if any(ch in key + secret for ch in "\\r\\n"):
+        raise ValueError("Invalid PAPER credential header characters")
     positions = fetch_json("/v2/positions", key=key, secret=secret, transport=transport)
     if not isinstance(positions, list):
         raise ValueError("Invalid positions response")
