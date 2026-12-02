@@ -13,7 +13,7 @@ verified against the broker.
 - Portfolio exposure and evidence completeness
 - Guardrails that keep all execution flags disabled
 
-The workflow uploads `paper-risk-evidence` (JSON) and prints a short summary
+The workflow uploads `paper-risk-evidence` (two JSON files: `risk-evidence.json` and `paper-scenario-evidence.json`) and prints a short summary
 in the Actions run. The report's `BLOCKED` status is **expected** when no broker
 snapshot is supplied; this does not make the workflow a failed code test. It
 reports `no_broker_snapshot_provided`, with `live_broker_verified=false`,
@@ -59,3 +59,13 @@ snapshot with its declared evidence flags; it is not a statement that broker
 orders or protective stops were verified live. The test workflow deliberately
 uses **no snapshot** and requires `BLOCKED`, while still succeeding if all
 tests and reporting checks pass.
+
+## Scenario evidence artifact
+
+The companion `paper-scenario-evidence.json` records the outcome of six
+synthetic, credential-free audit scenarios, including an uncovered stock
+position, invalid equity, missing inventory flags, and the expected missing
+snapshot blocker. It contains scenario names, statuses, blocker counts, and
+pass flags only. It is not a copy of account data and is never a permission to
+place orders. The consolidated workflow generates both artifacts automatically
+on integration-branch changes.
