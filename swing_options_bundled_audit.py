@@ -18,6 +18,7 @@ from swing_options_risk_diagnostic import exposure_diagnostic
 from swing_options_pending_diagnostic import pending_order_diagnostic
 from swing_options_signal_diagnostic import signal_diagnostic
 from swing_options_exposure_diagnostic import options_exposure_diagnostic
+from swing_options_stop_coverage import stop_coverage_diagnostic
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -168,6 +169,7 @@ def main():
         result.update(exposure_diagnostic(positions, orders, equity))
         result.update(pending_order_diagnostic(orders, equity))
         result.update(options_exposure_diagnostic(positions, orders))
+        result.update(stop_coverage_diagnostic(positions, orders))
         try:
             with open('docs/data/signals.json', encoding='utf-8') as handle:
                 signals_payload = json.load(handle)
