@@ -123,6 +123,56 @@ def conservative_open_risk(positions, open_orders, equity):
             "positions": detail, "budget": round(equity * MAX_TOTAL_OPEN_RISK, 2)}
 
 
+def bracket_stop_relationship_audit(positions, open_orders):
+    """Read-only: verify held stop is a linked exit leg, never a standalone promise."""
+    findings = []
+    for position in positions:
+        symbol = position.get("symbol")
+        try:
+            held_qty = float(position["qty"])
+        except (KeyError, TypeError, ValueError):
+            held_qty = 0
+        verified = []
+        ambiguous = []
+        for parent in open_orders:
+            legs = parent.get("legs") or []
+            for leg in legs:
+                if leg.get("symbol") != symbol or leg.get("side") != "sell":
+                    continue
+                if leg.get("type") not in ("stop", "stop_limit") or leg.get("stop_price") is None:
+                    continue
+                if leg.get("status") not in ("held", "new", "accepted"):
+                    continue
+                try:
+                    qty = float(leg["qty"])
+                    price = float(leg["stop_price"])
+                except (KeyError, TypeError, ValueError):
+                    ambiguous.append("invalid_stop_fields")
+                    continue
+                sibling = [x for x in legs if x is not leg and
+                           x.get("symbol") == symbol and x.get("side") == "sell" and
+                           x.get("type") == "limit" and x.get("status") in ("new", "accepted")]
+                linked = (parent.get("order_class") == "bracket" and
+                          parent.get("side") == "buy" and
+                          parent.get("status") == "filled" and
+                          len(sibling) == 1 and
+                          leg.get("parent_order_id") == parent.get("id") and
+                          sibling[0].get("parent_order_id") == parent.get("id"))
+                if (linked and held_qty > 0 and qty == held_qty and
+                        math.isfinite(price) and price > 0):
+                    verified.append(price)
+                else:
+                    ambiguous.append("relationship_or_quantity_unverified")
+        findings.append({
+            "ticker": symbol,
+            "held_bracket_stop_verified": len(verified) == 1 and not ambiguous,
+            "status": ("LINKED_BRACKET_STOP_VERIFIED" if len(verified) == 1 and not ambiguous
+                       else "BROKER_RELATIONSHIP_REVIEW_REQUIRED"),
+            "action": "READ_ONLY",
+        })
+    return findings
+
+
 def position_lifecycle_audit(positions, open_orders):
     """Read-only stop visibility audit; no orders are placed or canceled."""
     findings = []
@@ -619,6 +669,7 @@ def main():
     pending = {o["symbol"] for o in open_orders if o.get("side") == "buy"}
     used = held | pending
     lifecycle_audit = position_lifecycle_audit(positions, open_orders)
+    bracket_relationship_audit = bracket_stop_relationship_audit(positions, open_orders)
     legacy_stop_plans = [legacy_stop_plan(p, equity) for p in positions]
     atr_stop_recommendations = build_atr_stop_recommendations(positions, equity)
     protective_stop_dry_run = protective_order_dry_run(positions, open_orders, atr_stop_recommendations)
@@ -755,6 +806,7 @@ def main():
         "entry_metadata_summary": {ticker: {"status": item.get("status"), "original_stop": item.get("original_stop"), "original_3r_target": item.get("original_3r_target"), "entry_filled_at": item.get("entry_filled_at")} for ticker, item in entry_metadata.items()},
         "execution_diagnostics": diagnostics,
         "position_lifecycle_audit": lifecycle_audit,
+        "bracket_relationship_audit": bracket_relationship_audit,
         "protective_coverage": coverage,
         "strategy_operations_audit": {"swing_mode": "ALPACA_PAPER_ONLY", "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW", "account_separation_verified": slot_audit["account_separation_verified"], "reservation_reason": slot_audit["reason"], "intraday_reserved_slots": intraday_reserved_slots, "intraday_execution_verified": False, "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."},
         "legacy_stop_plans": legacy_stop_plans,
