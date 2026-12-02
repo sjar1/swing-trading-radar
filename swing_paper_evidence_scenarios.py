@@ -1,6 +1,7 @@
 """Synthetic, credential-free end-to-end PAPER risk evidence scenario matrix."""
 import argparse
 import json
+import os
 from pathlib import Path
 from swing_paper_consolidated_evidence import build_report
 from swing_paper_evidence_validator import validate
@@ -49,6 +50,29 @@ def run_matrix():
             "passed_count": sum(item["passed"] is True for item in results), "scenarios": results,
             "orders_enabled": False, "live_broker_verified": False}
 
+def format_summary(result):
+    """Human-readable, aggregate-only GitHub Actions audit summary."""
+    lines = [
+        "## Synthetic PAPER risk scenarios (offline only)",
+        "",
+        f"**Scenarios passed:** {result['passed_count']}/{result['scenario_count']}",
+        "",
+        "| Scenario | Audit status | Blockers |",
+        "| --- | --- | ---: |",
+    ]
+    for item in result["scenarios"]:
+        lines.append(
+            f"| `{item['scenario']}` | {item['status']} | {item['blocker_count']} |"
+        )
+    lines.extend([
+        "",
+        "**Broker verification:** No. **Orders enabled:** No.",
+        "These are synthetic checks, not certification of live PAPER positions.",
+        "",
+    ])
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Offline-only PAPER scenario diagnostics")
     parser.add_argument("--output", help="Write redacted scenario outcomes to JSON")
@@ -56,6 +80,10 @@ def main():
     result = run_matrix()
     if args.output:
         Path(args.output).write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with Path(summary_path).open("a", encoding="utf-8") as summary_file:
+            summary_file.write(format_summary(result))
     print(json.dumps(result, sort_keys=True))
 
 if __name__ == "__main__":
