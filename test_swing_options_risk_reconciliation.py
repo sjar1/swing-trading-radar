@@ -3,9 +3,9 @@ from swing_options_risk_diagnostic import exposure_diagnostic as audit
 
 class TestRiskEstimateReconciliation(unittest.TestCase):
     def p(self,**kw):
-        return {"asset_class":"us_equity","symbol":"F","qty":"10","avg_entry_price":"12",**kw}
+        return dict({"asset_class":"us_equity","symbol":"F","qty":"10","avg_entry_price":"12"},**kw)
     def o(self,**kw):
-        return {"asset_class":"us_equity","symbol":"F","type":"stop","side":"sell","qty":"10","stop_price":"11",**kw}
+        return dict({"asset_class":"us_equity","symbol":"F","type":"stop","side":"sell","qty":"10","stop_price":"11"},**kw)
     def run_audit(self,p=None,o=None):
         return audit([p if p is not None else self.p()],[o if o is not None else self.o()],"5000")
     def test_valid_simple_estimate_not_certified(self):
