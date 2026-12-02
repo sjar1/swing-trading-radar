@@ -7,6 +7,30 @@ class EvidenceValidatorTests(unittest.TestCase):
                 "blocker_count":1,"evidence_source":"no_snapshot",
                 "orders_enabled":False,"execution_ready":False,
                 "risk_certified":False,"live_broker_verified":False}
+    def test_no_snapshot_must_have_blocker_even_without_strict_mode(self):
+        r=self.good();r["blockers"]=["other"];r["blocker_count"]=1
+        with self.assertRaises(ValueError): validate(r)
+    def test_invalid_snapshot_requires_matching_blocker(self):
+        r=self.good();r["evidence_source"]="invalid_snapshot"
+        with self.assertRaises(ValueError): validate(r)
+    def test_unknown_evidence_source_rejected(self):
+        r=self.good();r["evidence_source"]="live_broker"
+        with self.assertRaises(ValueError): validate(r)
+    def test_negative_aggregate_count_rejected(self):
+        r=self.good();r["options_position_count"]=-1
+        with self.assertRaises(ValueError): validate(r)
+    def test_boolean_aggregate_count_rejected(self):
+        r=self.good();r["active_options_order_count"]=True
+        with self.assertRaises(ValueError): validate(r)
+    def test_invalid_stop_coverage_rejected(self):
+        r=self.good();r["stop_coverage"]=[]
+        with self.assertRaises(ValueError): validate(r)
+    def test_empty_blockers_with_no_snapshot_rejected(self):
+        r=self.good();r.update(status="EVIDENCE_COMPLETE_NOT_AUTHORIZED",blockers=[],blocker_count=0)
+        with self.assertRaises(ValueError): validate(r)
+    def test_valid_invalid_snapshot_blocked(self):
+        r=self.good();r.update(evidence_source="invalid_snapshot",blockers=["invalid_snapshot"])
+        self.assertTrue(validate(r))
     def test_valid_blocked_report(self):
         self.assertTrue(validate(self.good(), True))
     def test_nonobject_rejected(self):
