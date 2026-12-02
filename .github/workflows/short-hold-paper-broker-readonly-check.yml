@@ -22,8 +22,8 @@ jobs:
           python-version: '3.11'
       - name: Offline safety regression tests before broker access
         run: |
-          python -m py_compile short_hold_paper_history_collector.py test_short_hold_paper_history_collector.py short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py
-          python -m unittest -v test_short_hold_paper_history_collector.py test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py
+          python -m py_compile short_hold_paper_history_collector.py test_short_hold_paper_history_collector.py short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py short_hold_paper_stop_diagnostics.py test_short_hold_paper_stop_diagnostics.py
+          python -m unittest -v test_short_hold_paper_history_collector.py test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py test_short_hold_paper_stop_diagnostics.py
       - name: Assert PAPER-only and read-only execution
         shell: bash
         run: |
