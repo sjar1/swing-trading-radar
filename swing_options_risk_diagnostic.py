@@ -1,58 +1,65 @@
-"""Conservative GET-only risk exposure diagnostics; never certifies portfolio capacity."""
-from decimal import Decimal, InvalidOperation
+"""Conservative GET-only stock stop-to-entry risk diagnostic.
 
+Computable is an illustrative estimate only; no order linkage or risk certification.
+"""
+from decimal import Decimal,InvalidOperation
 
 def positive(value):
     try:
-        x = Decimal(str(value))
-        return x if x.is_finite() and x > 0 else None
-    except (ValueError, TypeError, InvalidOperation):
+        x=Decimal(str(value))
+        return x if x.is_finite() and x>0 else None
+    except (ValueError,TypeError,InvalidOperation):
         return None
 
+def nonnegative(value):
+    try:
+        x=Decimal(str(value))
+        return x if x.is_finite() and x>=0 else None
+    except (ValueError,TypeError,InvalidOperation):
+        return None
 
-def exposure_diagnostic(positions, orders, equity):
-    """Count computable stock stop-to-entry risk; keep all approval gates closed.
-
-    A stop order is only a potential exit, not guaranteed execution at its trigger.
-    Entry-to-stop estimates exclude gaps, slippage, commissions, order reservations,
-    duplicate bracket legs and uncovered quantities.
-    """
-    if not isinstance(positions, list) or not isinstance(orders, list):
+def exposure_diagnostic(positions,orders,equity):
+    if not isinstance(positions,list) or not isinstance(orders,list) or any(not isinstance(x,dict) for x in positions+orders):
         raise ValueError("Malformed portfolio inventory")
-    if any(not isinstance(x, dict) for x in positions + orders):
-        raise ValueError("Malformed portfolio entries")
-    eq = positive(equity)
+    eq=positive(equity)
     if eq is None:
         raise ValueError("Unverified equity")
-    estimated = Decimal("0")
-    computable = 0
-    unpriced = 0
+    estimated=Decimal("0")
+    computable=unpriced=0
     for p in positions:
-        if p.get("asset_class") != "us_equity":
-            unpriced += 1
+        symbol=p.get("symbol")
+        qty=positive(p.get("qty"))
+        entry=positive(p.get("avg_entry_price"))
+        if (p.get("asset_class")!="us_equity" or qty is None or entry is None
+                or not isinstance(symbol,str) or not symbol
+                or sum(x.get("symbol")==symbol for x in positions)!=1):
+            unpriced+=1
             continue
-        qty = positive(p.get("qty"))
-        entry = positive(p.get("avg_entry_price"))
-        symbol = p.get("symbol")
-        if qty is None or entry is None or not isinstance(symbol, str) or not symbol:
-            unpriced += 1
+        stops=[o for o in orders if o.get("symbol")==symbol and o.get("type") in ("stop","stop_limit","trailing_stop")]
+        if len(stops)!=1:
+            unpriced+=1
             continue
-        stops = [o for o in orders if o.get("symbol") == symbol
-                 and o.get("side") == "sell" and o.get("type") == "stop"]
-        if len(stops) != 1 or positive(stops[0].get("qty")) != qty:
-            unpriced += 1
+        o=stops[0]
+        if (o.get("type")!="stop" or o.get("side")!="sell"
+                or o.get("asset_class","us_equity")!="us_equity"
+                or o.get("order_class","simple")!="simple" or o.get("legs")
+                or o.get("parent_order_id")):
+            unpriced+=1
             continue
-        stop = positive(stops[0].get("stop_price"))
-        if stop is None:
-            unpriced += 1
+        oq=positive(o.get("qty"))
+        filled=nonnegative(o.get("filled_qty","0"))
+        stop=positive(o.get("stop_price"))
+        if (oq is None or filled is None or filled>oq or oq-filled!=qty
+                or stop is None or stop>=entry):
+            unpriced+=1
             continue
-        estimated += max(entry - stop, Decimal("0")) * qty
-        computable += 1
-    return {"stock_positions_with_simple_stop_estimate": computable,
-            "positions_without_simple_stop_estimate": unpriced,
-            "simple_entry_to_stop_estimate_exceeds_6pct_equity": estimated > eq * Decimal("0.06"),
-            "simple_entry_to_stop_estimate_computed": computable > 0,
-            "estimated_risk_is_complete": False,
-            "portfolio_risk_verified": False,
-            "pending_order_reservations_verified": False,
-            "execution_ready": False}
+        estimated+=(entry-stop)*qty
+        computable+=1
+    return {"stock_positions_with_simple_stop_estimate":computable,
+            "positions_without_simple_stop_estimate":unpriced,
+            "simple_entry_to_stop_estimate_exceeds_6pct_equity":estimated>eq*Decimal("0.06"),
+            "simple_entry_to_stop_estimate_computed":computable>0,
+            "estimated_risk_is_complete":False,
+            "portfolio_risk_verified":False,
+            "pending_order_reservations_verified":False,
+            "execution_ready":False}
