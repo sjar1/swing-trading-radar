@@ -41,6 +41,8 @@ def audit_positions(snapshot, *, now=None, max_age_seconds=300):
             reasons.append("position_quantity_invalid")
         if conflicts:
             reasons.append("conflicting_broker_orders")
+        if not valid_lists:
+            reasons.append("broker_snapshot_lists_invalid")
         related = [o for o in flat if o.get("symbol") == symbol and o.get("side") == "sell"]
         active_stops = [o for o in related if o.get("status") in ACTIVE and
                         o.get("type") in ("stop", "stop_limit")]
@@ -75,7 +77,7 @@ def audit_positions(snapshot, *, now=None, max_age_seconds=300):
             reasons.append("order_history_not_certified_complete")
         # Historical uncertainty is distinct from the current observable GTC stop.
         covered = (valid_stop is not None and valid_source and fresh and
-                   not conflicts and qty is not None and qty > 0)
+                   not conflicts and valid_lists and qty is not None and qty > 0)
         results.append({
             "ticker": symbol if isinstance(symbol, str) else None,
             "status": "VISIBLE_GTC_STOP_ADVISORY" if covered else "STOP_REVIEW_REQUIRED",
