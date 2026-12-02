@@ -8,6 +8,8 @@ on:
       - 'test_position_lifecycle.py'
       - 'short_hold_exit_planner.py'
       - 'test_short_hold_exit_planner.py'
+      - 'short_hold_broker_exit_preflight.py'
+      - 'test_short_hold_broker_exit_preflight.py'
       - '.github/workflows/short-hold-paper-lifecycle-tests.yml'
 permissions:
   contents: read
@@ -30,9 +32,9 @@ jobs:
           test "$ALPACA_PAPER_ORDERS" = 0
           test "$INTRADAY_PAPER_ORDERS" = 0
       - name: Compile lifecycle code
-        run: python -m py_compile position_lifecycle.py test_position_lifecycle.py short_hold_exit_planner.py test_short_hold_exit_planner.py
+        run: python -m py_compile position_lifecycle.py test_position_lifecycle.py short_hold_exit_planner.py test_short_hold_exit_planner.py short_hold_broker_exit_preflight.py test_short_hold_broker_exit_preflight.py
       - name: Run lifecycle tests
-        run: python -m unittest -v test_position_lifecycle.py test_short_hold_exit_planner.py
+        run: python -m unittest -v test_position_lifecycle.py test_short_hold_exit_planner.py test_short_hold_broker_exit_preflight.py
       - name: Generate read-only holding review
         run: |
           python position_lifecycle.py
