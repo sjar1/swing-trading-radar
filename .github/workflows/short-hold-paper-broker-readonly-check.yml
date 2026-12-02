@@ -1,0 +1,31 @@
+name: Short Hold PAPER Broker Read-Only Check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  broker-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: paper-readonly
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_PAPER_API_KEY }}
+      ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_PAPER_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Assert PAPER-only and read-only execution
+        shell: bash
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          test -n "$ALPACA_PAPER_API_KEY"
+          test -n "$ALPACA_PAPER_SECRET_KEY"
+      - name: Run read-only broker inventory (counts only; no artifacts)
+        run: python short_hold_paper_history_collector.py
