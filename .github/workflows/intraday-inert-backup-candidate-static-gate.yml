@@ -81,6 +81,6 @@ jobs:
           for bad in ('encrypted-artifact/', '.', '**/*', 'reader.dump', 'encrypted-artifact/backup.enc'):
               assert not upload_path_is_safe(bad), 'unsafe upload path unexpectedly allowed'
           print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
-                    print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
+          print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
           print('CAUTION: static validation does not authorize or execute production backup upload.')
           PY
