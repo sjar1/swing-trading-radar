@@ -67,6 +67,7 @@ def collect(*, key, secret, transport=None, now=None):
     orders = []
     seen_ids = set()
     previous_cursor = None
+    previous_cursor_time = None
     for page in range(MAX_PAGES):
         params = {"status": "all", "limit": "500", "nested": "true", "direction": "desc"}
         if orders:
@@ -76,11 +77,8 @@ def collect(*, key, secret, transport=None, now=None):
         batch = fetch_json("/v2/orders?" + urlencode(params), key=key, secret=secret, transport=transport)
         if not isinstance(batch, list):
             raise ValueError("Invalid orders response")
-        if previous_cursor is not None:
-            if not batch or any(not isinstance(o, dict) or
-                                not isinstance(o.get("submitted_at"), str) or
-                                o["submitted_at"] >= previous_cursor for o in batch):
-                raise ValueError("Overlapping or non-advancing broker order page")
+        if previous_cursor is not None and not batch:
+            raise ValueError("Empty broker order page after full page; completeness unverified")
         previous_timestamp = None
         for order in batch:
             if not isinstance(order, dict) or not order.get("id"):
@@ -94,6 +92,8 @@ def collect(*, key, secret, transport=None, now=None):
                 raise ValueError("Invalid broker order timestamp") from None
             if parsed_time.tzinfo is None:
                 raise ValueError("Broker order timestamp lacks timezone")
+            if previous_cursor_time is not None and parsed_time >= previous_cursor_time:
+                raise ValueError("Overlapping or non-advancing broker order page")
             if previous_timestamp is not None and parsed_time > previous_timestamp:
                 raise ValueError("Broker order page is not descending")
             previous_timestamp = parsed_time
@@ -109,7 +109,9 @@ def collect(*, key, secret, transport=None, now=None):
         if not batch or not isinstance(batch[-1].get("submitted_at"), str):
             raise ValueError("Ambiguous broker order pagination")
         previous_cursor = batch[-1]["submitted_at"]
-        if any(o["submitted_at"] == previous_cursor for o in batch[:-1]):
+        previous_cursor_time = previous_timestamp
+        if any(datetime.fromisoformat(o["submitted_at"].replace("Z", "+00:00")) ==
+               previous_cursor_time for o in batch[:-1]):
             raise ValueError("Ambiguous timestamp boundary; full history unverified")
     return {"environment": "paper", "history_complete": False,
             "generated_at": (now or datetime.now(timezone.utc)).isoformat(),
