@@ -62,10 +62,12 @@ tests and reporting checks pass.
 
 ## Scenario evidence artifact
 
-The companion `paper-scenario-evidence.json` records the outcome of six
+The companion `paper-scenario-evidence.json` records the outcome of ten
 synthetic, credential-free audit scenarios, including an uncovered stock
 position, invalid equity, missing inventory flags, and the expected missing
 snapshot blocker. It contains scenario names, statuses, blocker counts, and
-pass flags only. It is not a copy of account data and is never a permission to
+pass flags and aggregate pass counts only. Additional cases cover short options,
+options allocation above the configured ten-percent cap, pending replacements,
+and unpriced buy orders. It is not a copy of account data and is never a permission to
 place orders. The consolidated workflow generates both artifacts automatically
 on integration-branch changes.
