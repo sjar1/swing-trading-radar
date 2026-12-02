@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from swing_options_market_data_probe import PAPER, get_json
+from swing_options_paper_portfolio_reconciliation import reconcile_portfolio
 
 def decimal(value):
     try:
@@ -94,6 +95,13 @@ def fetch_evidence(fetch, now):
     orders = fetch(PAPER + "/v2/orders?" + urlencode({"status":"open","limit":500}))
     summary = summarize_account(account, config)
     summary.update(summarize_inventory(positions, orders))
+    risk = reconcile_portfolio(account, positions, orders)
+    summary.update({"portfolio_risk_reconciled": risk["risk_reconciled"],
+                    "portfolio_risk_blockers": risk["blockers"],
+                    "pending_option_buy_limit_reservation": risk["pending_option_buy_limit_reservation"],
+                    "pending_stock_buy_limit_reservation": risk["pending_stock_buy_limit_reservation"],
+                    "long_option_entry_premium_estimate": risk["long_option_entry_premium_estimate"],
+                    "portfolio_estimates_not_certified": risk["estimates_are_not_certified_portfolio_risk"]})
     summary.update({"mode":"PAPER_OPTIONS_ACCOUNT_EVIDENCE_GET_ONLY",
                     "snapshot_time_utc":now.astimezone(timezone.utc).isoformat(),
                     "orders_enabled":False, "execution_ready":False,
