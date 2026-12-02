@@ -7,7 +7,8 @@ on:
       - 'alpaca_paper.py'
       - 'paper_stop_reconciliation_report.py'
       - 'test_alpaca_bracket_stop_audit.py'
-      - 'test_alpaca_current_bracket_coverage.py test_paper_faster_entries.py'
+      - 'test_alpaca_current_bracket_coverage.py'
+      - 'test_paper_faster_entries.py'
       - 'test_paper_stop_reconciliation_report.py'
       - '.github/workflows/paper-bracket-stop-audit-tests.yml'
 permissions:
@@ -35,6 +36,6 @@ jobs:
       - name: Compile audit modules
         run: python -m py_compile alpaca_paper.py paper_stop_reconciliation_report.py
       - name: Run offline bracket regression tests
-        run: python -m unittest -v test_alpaca_bracket_stop_audit.py test_paper_stop_reconciliation_report.py test_alpaca_current_bracket_coverage.py
+        run: python -m unittest -v test_alpaca_bracket_stop_audit.py test_paper_stop_reconciliation_report.py test_alpaca_current_bracket_coverage.py test_paper_faster_entries.py
       - name: Review published broker snapshot (no API calls)
         run: python paper_stop_reconciliation_report.py
