@@ -121,5 +121,18 @@ class BrokerHistoryTests(unittest.TestCase):
                             "type": "market", "status": "new", "qty": "1", "filled_qty": "0"})
         self.assertIn("unknown_order_side", self.check()["reasons"])
 
+    def test_entry_symbol_mismatch_fails_closed(self):
+        self.orders[0]["symbol"] = "OTHER"
+        result = self.check()
+        self.assertIn("entry_symbol_mismatch", result["reasons"])
+        self.assertIn("entry_order_not_broker_verified", result["reasons"])
+
+    def test_active_partial_exit_requires_review(self):
+        self.orders[1]["status"] = "partially_filled"
+        self.orders[1]["filled_qty"] = "2"
+        self.position["qty"] = "8"
+        self.orders[2]["qty"] = "8"
+        self.assertIn("active_partial_fill_requires_review", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
