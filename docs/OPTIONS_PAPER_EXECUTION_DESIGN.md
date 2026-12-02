@@ -1,0 +1,20 @@
+# PAPER options execution — design phase, no order submission
+
+Status: **development only; options orders disabled**. The read-only audit phase was accepted based on the successful 280-test run (GitHub Actions 46929381120).
+
+## Implemented in first execution-preparation block
+- Pure, offline policy evaluator `swing_options_paper_preflight.py` (no Alpaca imports, HTTP requests, or order endpoints).
+- Fail-closed PAPER-only, buy-to-open, limit-order, standard 100-share multiplier, whole-contract, 30–60 DTE validation.
+- Requires positive account equity, explicitly verified contract and quote, verified exit plan, complete inventory and verified portfolio risk. Rejects unknown exposure.
+- Illustrative caps: 1% equity single-trade premium, 10% equity combined options premium allocation including pending orders, 6% equity combined risk including proposed premium.
+- Even a hypothetically eligible intent returns `orders_enabled=false` and `execution_ready=false`. This policy is not broker authorization and must not be used alone to enable trading.
+- 27 offline unit tests added to the existing combined CI suite (307 expected total); not yet run or independently verified.
+
+## Critical blockers before ANY PAPER order
+1. Implement broker-side eligibility and options approval checks; reconcile available buying power and existing option inventory, fills, open orders and pending reservations.
+2. Define exit handling including partially filled contracts, cancel/replace races, restart recovery, expiration and assignment risks.
+3. Provide independent kill switch, maximum order count and frequency, idempotent client order IDs, dry-run logs, and an explicit authorization boundary.
+4. Confirm actual option contract multiplier and supported order types using broker response; current policy intentionally rejects nonstandard multipliers.
+5. Require explicit user review and approval of the final PAPER-only configuration. Live orders and production migrations are excluded.
+
+The existing stock PAPER execution workflows are unchanged. No new scheduled workflow or order-submitting code has been created.
