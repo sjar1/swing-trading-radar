@@ -62,7 +62,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     pullback_checks={
         "trend": bool(price>x.ema20>x.ema50 and x.ema20>prior.ema20),
         "recent_ema20_test": bool((recent.Low<=recent.ema20*1.015).any()),
-        "recovery": bool(price>float(prior.Close) and price>float(x.Open)),
+        "recovery": bool(price>float(prior.High) and price>float(x.Open)),
         "relative_volume": bool(x.rvol>=0.9),
         "rsi": bool(45<=x.rsi<=72),
         "macd": bool(x.macdh>0),
