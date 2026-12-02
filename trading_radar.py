@@ -49,8 +49,8 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
     if not (2<=price<=25 and dollar_vol>=5_000_000): return None
     trend=price>x.ema20 and price>x.ema50
-    # Cautious expansion: 10-day breakout with strong volume, or 20-day breakout.
-    momentum=trend and (price>x.high20 or (price>x.high10 and x.rvol>=2.0)) and x.rvol>=1.5 and 55<=x.rsi<=75 and x.macdh>0
+    # Faster PAPER entry: moderate-volume 10-day breakout or 20-day breakout.
+    momentum=trend and (price>x.high20 or (price>x.high10 and x.rvol>=1.5)) and x.rvol>=1.2 and 52<=x.rsi<=76 and x.macdh>0
     squeeze=(price>x.ema20 and price>x.high10 and x.rvol>=3 and 60<=x.rsi<=80
              and short_interest is not None and short_interest>=.15
              and days_to_cover is not None and days_to_cover>=3)
@@ -62,15 +62,15 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     pullback_checks={
         "trend": bool(price>x.ema20>x.ema50 and x.ema20>prior.ema20),
         "recent_ema20_test": bool((recent.Low<=recent.ema20*1.015).any()),
-        "recovery": bool(price>float(prior.High) and price>float(x.Open)),
-        "relative_volume": bool(x.rvol>=1.1),
-        "rsi": bool(48<=x.rsi<=68),
+        "recovery": bool(price>float(prior.Close) and price>float(x.Open)),
+        "relative_volume": bool(x.rvol>=0.9),
+        "rsi": bool(45<=x.rsi<=72),
         "macd": bool(x.macdh>0),
         "atr": bool(math.isfinite(float(x.atr)) and x.atr>0 and x.atr/price<=0.08),
     }
     pullback=all(pullback_checks.values())
     modes=[("squeeze",squeeze,2.5),("reversal",reversal,1.75),
-           ("momentum",momentum,2),("momentum_pullback",pullback,1.5)]
+           ("momentum",momentum,1.6),("momentum_pullback",pullback,1.3)]
     selected=next(((name,mult) for name,ok,mult in modes if ok),None)
     # Transparent ranking heuristic; not a probability.
     volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<1.75 else 14 if x.rvol<3 else 20
@@ -82,10 +82,10 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
         score=round(100*(sum(raw.values())-raw["short"])/80)
     else: score=sum(raw.values())
     if selected and selected[0]=="momentum_pullback":
-        score=round(min(100,65+min(15,max(0,(float(x.rvol)-1.1)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
+        score=round(min(100,65+min(15,max(0,(float(x.rvol)-0.9)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
     score=min(100,score)
-    momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=2.0)),
-                     "relative_volume":bool(x.rvol>=1.5), "rsi":bool(55<=x.rsi<=75),
+    momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=1.5)),
+                     "relative_volume":bool(x.rvol>=1.2), "rsi":bool(52<=x.rsi<=76),
                      "macd_positive":bool(x.macdh>0)}
     result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
             "rvol":round(float(x.rvol),2),"rsi":round(float(x.rsi),1),
@@ -94,7 +94,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
             "pullback_rejection_reasons":[name for name,passed in pullback_checks.items() if not passed],
             "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
             "score":score,"strategy":selected[0] if selected else "watch",
-            "qualified":bool(selected and score >= (65 if selected[0] == "momentum" else 70)),
+            "qualified":bool(selected and score >= (62 if selected[0] == "momentum" else 68)),
             "short_data_verified":short_interest is not None and days_to_cover is not None,
             "catalyst_verified":bool(catalyst)}
     if selected:
