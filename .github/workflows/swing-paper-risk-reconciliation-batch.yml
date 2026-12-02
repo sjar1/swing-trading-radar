@@ -26,6 +26,13 @@ jobs:
         run: |
           test "$ALPACA_PAPER_ORDERS" = 0
           test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Compile offline audit modules before test execution
+        run: |
+          python -m py_compile \
+            swing_options_paper_portfolio_reconciliation.py \
+            swing_paper_consolidated_evidence.py \
+            swing_paper_evidence_validator.py \
+            swing_paper_evidence_scenarios.py
       - name: Run consolidated offline risk, lifecycle and broker evidence regression tests
         run: |
           python -m unittest -v \
