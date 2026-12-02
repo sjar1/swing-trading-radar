@@ -20,6 +20,23 @@ def scenarios():
     yield "uncovered_stock", {**base, "positions": [
         {"asset_class": "us_equity", "symbol": "TEST", "qty": "10"}]}, "BLOCKED", {"stop_coverage_gap"}
     yield "invalid_equity", {**base, "account": {"equity": "NaN"}}, "BLOCKED", {"equity_unverified"}
+    yield "short_option_position", {**base, "positions": [
+        {"asset_class": "us_option", "symbol": "SYNTHOPT", "qty": "-1"}]},
+        "BLOCKED", {"short_option_position_requires_defined_risk"}
+    yield "option_allocation_over_limit", {**base, "positions": [
+        {"asset_class": "us_option", "symbol": "SYNTHOPT", "qty": "2",
+         "avg_entry_price": "6.00", "multiplier": "100"}]},
+        "BLOCKED", {"options_allocation_above_ten_percent"}
+    yield "pending_replace_order", {**base, "orders": [
+        {"id": "synthetic-1", "asset_class": "us_equity", "symbol": "TEST",
+         "status": "pending_replace", "side": "sell", "qty": "10",
+         "filled_qty": "0", "type": "stop"}]},
+        "BLOCKED", {"unsettled_cancel_replace"}
+    yield "unpriced_buy_order", {**base, "orders": [
+        {"id": "synthetic-2", "asset_class": "us_equity", "symbol": "TEST",
+         "status": "new", "side": "buy", "qty": "10", "filled_qty": "0",
+         "type": "market"}]},
+        "BLOCKED", {"pending_buy_order_cost_unverified"}
 
 def run_matrix():
     results = []
