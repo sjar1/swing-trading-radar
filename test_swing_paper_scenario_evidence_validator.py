@@ -1,4 +1,3 @@
-import copy
 import unittest
 
 from swing_paper_evidence_scenarios import run_matrix
@@ -11,6 +10,23 @@ class ScenarioArtifactValidatorTests(unittest.TestCase):
 
     def test_generated_artifact_passes(self):
         self.assertTrue(validate_scenario_evidence(self.report))
+
+    def test_rejects_unexpected_top_level_account_data(self):
+        self.report["account"] = {"id": "synthetic-secret"}
+        with self.assertRaises(ValueError):
+            validate_scenario_evidence(self.report)
+
+    def test_rejects_unexpected_top_level_snapshot(self):
+        self.report["snapshot"] = {"positions": []}
+        with self.assertRaises(ValueError):
+            validate_scenario_evidence(self.report)
+
+    def test_rejects_reordered_missing_snapshot_scenario(self):
+        self.report["scenarios"][0], self.report["scenarios"][1] = (
+            self.report["scenarios"][1], self.report["scenarios"][0]
+        )
+        with self.assertRaises(ValueError):
+            validate_scenario_evidence(self.report)
 
     def test_rejects_missing_scenario(self):
         self.report["scenarios"].pop()
