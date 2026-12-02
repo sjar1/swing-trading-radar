@@ -18,8 +18,29 @@ def main():
             "relationship_status": row["status"],
             "full_quantity_stop_source": sources.get(symbol, "missing"),
         })
+    # Diagnostic metadata only: no IDs, prices, or quantities published.
+    shapes = []
+    for order in orders:
+        if order.get("symbol") not in {p.get("symbol") for p in positions}:
+            continue
+        legs = order.get("legs") or []
+        shapes.append({
+            "ticker": order.get("symbol"),
+            "parent_side": order.get("side"),
+            "parent_type": order.get("type"),
+            "parent_status": order.get("status"),
+            "parent_order_class": order.get("order_class"),
+            "nested_leg_count": len(legs),
+            "nested_legs": [
+                {"side": leg.get("side"), "type": leg.get("type"),
+                 "status": leg.get("status"),
+                 "has_parent_reference": bool(leg.get("parent_order_id")),
+                 "has_stop_price": leg.get("stop_price") is not None}
+                for leg in legs
+            ],
+        })
     result = {"mode": "PAPER_READ_ONLY", "orders_submitted": 0,
-              "orders_modified": 0, "positions": rows}
+              "orders_modified": 0, "positions": rows, "order_shapes": shapes}
     print(json.dumps(result, indent=2))
     with open("paper-bracket-probe.json", "w", encoding="utf-8") as out:
         json.dump(result, out, indent=2)
