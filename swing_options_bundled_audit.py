@@ -24,6 +24,8 @@ from swing_options_market_clock import market_clock_diagnostic
 from swing_options_inventory_completeness import inventory_completeness_diagnostic
 from swing_options_asset_class import asset_class_diagnostic
 from swing_options_signal_alignment import signal_underlying_alignment
+from swing_options_batch_safeguards import (order_remaining_diagnostic,
+    option_contract_diagnostic, risk_gate_summary)
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -188,6 +190,8 @@ def main():
         result.update(order_structure_diagnostic(orders))
         result.update(inventory_completeness_diagnostic(positions, orders))
         result.update(asset_class_diagnostic(positions, orders))
+        result.update(order_remaining_diagnostic(orders))
+        result.update(option_contract_diagnostic(contracts, UNDERLYING, now))
         result.update(clock_status)
         try:
             with open('docs/data/signals.json', encoding='utf-8') as handle:
@@ -209,6 +213,7 @@ def main():
                        "options_market_session_verified": False, "exit_controls_verified": False,
                        "strategy_signal_verified": False, "execution_ready": False,
                        "orders_enabled": False})
+        result.update(risk_gate_summary(result))
         print(json.dumps(result, sort_keys=True))
     except HTTPError as exc:
         print(json.dumps({"mode": "READ_ONLY", "orders_enabled": False,
