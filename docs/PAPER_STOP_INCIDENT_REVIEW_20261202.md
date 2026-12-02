@@ -28,3 +28,18 @@
 
 ## Confidentiality
 Do not commit raw broker snapshots, credentials, account IDs, order IDs, or account balances. Only commit synthetic tests and generic diagnostic logic.
+
+
+## Fresh read-only broker audit: 2026-12-02 21:58 UTC
+
+Source: [GitHub Actions run 46980009019](https://github.com/sjar1/swing-trading-radar/actions/runs/46980009019), completed successfully on the isolated safety branch. This is a point-in-time PAPER broker observation, not a persistent guarantee of stop coverage.
+
+- 5 positions, 19 order records; snapshot was fresh when collected.
+- **GRAB:** one visible active GTC stop matching the current position quantity under the advisory classifier; historical terminal stop and expired target also observed. `protective_stop_verified=false`.
+- **LUNR, NU, SNAP, WULF:** no active stop visible in retrieved orders. Each has historical terminal stop and expired target findings. `protective_stop_verified=false`.
+- `visible_gtc_stop_count=1`, `stop_review_count=4`; `history_complete=false` for all.
+- Workflow asserts PAPER-only, runs synthetic tests, and uses GET-only collector. Reported `orders_submitted=0`, `orders_cancelled=0`, `automatic_selling_enabled=false`.
+
+**Risk decision:** Treat all five as *not broker-certified protected*. Four have no visible active stop and merit urgent manual review in Alpaca PAPER. Do not automatically place, cancel, replace, or enable protective orders based on this report. Do not infer the reason or actor behind historical cancellations from status alone.
+
+**Follow-up evidence needed:** independent verification of live open orders, stop remaining quantities and order linkage, broker history completeness, and the exact order-event sequence for cancellations/expirations. No live order mutations authorized.
