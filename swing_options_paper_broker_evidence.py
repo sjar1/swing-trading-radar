@@ -13,6 +13,7 @@ from swing_options_market_data_probe import PAPER, get_json
 from swing_options_paper_portfolio_reconciliation import reconcile_portfolio
 from swing_options_paper_linked_protection import inspect_linked_protection
 from swing_options_paper_nested_orders import inspect_nested_orders
+from swing_options_paper_individual_orders import inspect_individual_linked_orders
 
 def decimal(value):
     try:
@@ -100,6 +101,8 @@ def fetch_evidence(fetch, now):
     risk = reconcile_portfolio(account, positions, orders)
     protection = inspect_linked_protection(positions, orders)
     nested = inspect_nested_orders(orders)
+    individual = inspect_individual_linked_orders(fetch, PAPER, orders)
+    summary.update(individual)
     summary.update({"nested_order_structure_valid":nested["nested_structure_valid"],
                     "nested_order_blockers":nested["blockers"],
                     "nested_child_order_count":nested["nested_child_order_count"],
