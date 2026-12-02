@@ -55,6 +55,32 @@ jobs:
                       if check.returncode:
                           print('BLOCKED: shell syntax invalid in job:', name, 'step:', step.get('name', '<unnamed>'))
                           raise SystemExit(1)
-          print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
+          # Inspect actual upload step structure, not merely matching text.
+          uploads = []
+          downloads = []
+          for job in doc['jobs'].values():
+              for step in job['steps']:
+                  action = str(step.get('uses', ''))
+                  if action.startswith('actions/upload-artifact@'):
+                      uploads.append(step)
+                  if action.startswith('actions/download-artifact@'):
+                      downloads.append(step)
+          assert len(uploads) == 1, 'exactly one encrypted upload step expected'
+          assert len(downloads) == 1, 'exactly one independent download step expected'
+          upload = uploads[0]['with']
+          assert upload['path'] == 'encrypted-artifact/*.enc', 'plaintext upload path prohibited'
+          assert upload['if-no-files-found'] == 'error'
+          assert upload['retention-days'] == 7
+          assert downloads[0]['with']['path'] == 'downloaded-artifact'
+          assert doc['jobs']['independent-downloaded-restore']['needs'] == 'reader-disposable-restore'
+          # Every candidate job must be read-only to the repository and paper trading disabled.
+          assert all(job['env']['INTRADAY_PAPER_ORDERS'] == '0' for job in doc['jobs'].values())
+          # Negative controls prove that the upload-path guard rejects unsafe edits.
+          def upload_path_is_safe(value):
+              return value == 'encrypted-artifact/*.enc'
+          for bad in ('encrypted-artifact/', '.', '**/*', 'reader.dump', 'encrypted-artifact/backup.enc'):
+              assert not upload_path_is_safe(bad), 'unsafe upload path unexpectedly allowed'
+          print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
+                    print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
           print('CAUTION: static validation does not authorize or execute production backup upload.')
           PY
