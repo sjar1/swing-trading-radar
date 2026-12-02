@@ -141,5 +141,30 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(orders=orders), self.assertRaises(ValueError):
                 collect(key="key", secret="secret", transport=transport)
 
+    def test_same_instant_different_timezone_boundary_fails_closed(self):
+        def transport(req, timeout):
+            if "/positions" in req.full_url:
+                payload = []
+            elif "until=" in req.full_url:
+                payload = [{"id": "overlap", "submitted_at": "2026-12-01T15:00:00-05:00"}]
+            else:
+                payload = [{"id": str(i), "submitted_at":
+                            "2026-12-01T20:00:00Z" if i == 499 else
+                            "2026-12-02T20:00:00Z"} for i in range(500)]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            collect(key="key", secret="secret", transport=transport)
+
+    def test_same_instant_mixed_timezone_full_page_fails_closed(self):
+        def transport(req, timeout):
+            payload = [] if "/positions" in req.full_url else [
+                {"id": str(i), "submitted_at":
+                 "2026-12-01T15:00:00-05:00" if i == 498 else
+                 "2026-12-01T20:00:00Z" if i == 499 else
+                 "2026-12-02T20:00:00Z"} for i in range(500)]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "Ambiguous timestamp boundary"):
+            collect(key="key", secret="secret", transport=transport)
+
 if __name__ == "__main__":
     unittest.main()
