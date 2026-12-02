@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from swing_options_coverage_audit import summarize_coverage
+from swing_options_coverage_audit import summarize_coverage, select_candidates, MAX_SAMPLES
 
 class TestCoverageAudit(unittest.TestCase):
     def setUp(self):
@@ -30,6 +30,27 @@ class TestCoverageAudit(unittest.TestCase):
         r = summarize_coverage([self.contract], {}, self.now)
         self.assertEqual(r["snapshot_returned"], 0)
         self.assertEqual(r["eligible_for_further_review"], 0)
+
+    def test_selection_prefers_oi_qualified_numeric_strings(self):
+        items = [
+            {"symbol": "A", "status": "active", "open_interest": "20"},
+            {"symbol": "B", "status": "active", "open_interest": "100"},
+            {"symbol": "C", "status": "active", "open_interest": None},
+            {"symbol": "D", "status": "active", "open_interest": 250},
+        ]
+        active, selected = select_candidates(items)
+        self.assertEqual(len(active), 4)
+        self.assertEqual([x["symbol"] for x in selected], ["B", "D"])
+
+    def test_selection_caps_at_twenty(self):
+        items = [{"symbol": "S" + str(i), "status": "active", "open_interest": "200"}
+                 for i in range(30)]
+        _, selected = select_candidates(items)
+        self.assertEqual(len(selected), MAX_SAMPLES)
+
+    def test_selection_rejects_bad_payload(self):
+        with self.assertRaises(ValueError):
+            select_candidates({})
 
     def test_malformed_payload(self):
         with self.assertRaises(ValueError):
