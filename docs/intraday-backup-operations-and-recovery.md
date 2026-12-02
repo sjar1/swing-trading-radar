@@ -5,7 +5,7 @@
 - Workflow: `.github/workflows/intraday-encrypted-production-backup-and-restore.yml`.
 - Trigger: scheduled 09:15 UTC daily, plus manual dispatch. GitHub scheduled starts can be delayed.
 - Source: read-only export of the `intraday_paper` schema using the restricted audit-reader credential. This is **not** a complete Supabase project backup.
-- Output: private GitHub Actions encrypted artifacts (`*.enc`) with seven-day retention, authenticated AES-256-GCM encryption.
+- Output: GitHub Actions encrypted artifacts (`*.enc`) with seven-day retention, authenticated AES-256-GCM encryption.
 - Verification: a second GitHub Actions job downloads the encrypted artifact, decrypts and restores it to disposable PostgreSQL, and checks the encrypted manifest's archive hash, schema inventory, row counts and sequence states.
 - Safety: backup workflow does not run migrations or place Alpaca orders. `INTRADAY_PAPER_ORDERS=0`.
 
@@ -35,4 +35,5 @@
 - Review GitHub environment protection rules, repository access and artifact download permissions; do not change secrets or protection rules without review.
 - Test a password-manager-sourced key against a retained artifact in an isolated recovery environment. The key is known to be stored, but independent recovery from password-manager custody has **not** been verified.
 - Define recovery point objective (RPO), recovery time objective (RTO) and whether full Supabase project recovery is required. A daily backup normally leaves up to about 24 hours between scheduled recovery points, plus queue delays and any failed runs.
+- **Repository visibility: public (verified).** Do not assume GitHub Actions artifacts are private simply because the payload is encrypted. Treat encrypted artifacts as potentially accessible to others who can access artifacts for this repository. Keep the decryption key exclusively in approved secrets/password-manager custody and never commit it. Review repository and artifact permissions before relying on this for sensitive data.
 - GitHub artifact expiration is seven days; this is short-term operational retention, not a long-term archival or disaster recovery policy.
