@@ -181,5 +181,23 @@ class BrokerHistoryTests(unittest.TestCase):
         result = self.check()
         self.assertIn("malformed_nested_order_history", result["reasons"])
 
+    def test_conflicting_duplicate_stop_price_fails_closed(self):
+        self.orders.append(dict(self.orders[1], stop_price="8"))
+        result = self.check()
+        self.assertIn("conflicting_order_history", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_conflicting_duplicate_target_price_fails_closed(self):
+        self.orders.append(dict(self.orders[2], limit_price="13"))
+        self.assertIn("conflicting_order_history", self.check()["reasons"])
+
+    def test_conflicting_duplicate_entry_fill_price_fails_closed(self):
+        self.orders.append(dict(self.orders[0], filled_avg_price="11"))
+        self.assertIn("conflicting_order_history", self.check()["reasons"])
+
+    def test_identical_duplicate_order_remains_valid(self):
+        self.orders.append(dict(self.orders[1]))
+        self.assertTrue(self.check()["reconciled"])
+
 if __name__ == "__main__":
     unittest.main()
