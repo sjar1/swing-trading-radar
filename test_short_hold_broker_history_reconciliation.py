@@ -103,5 +103,23 @@ class BrokerHistoryTests(unittest.TestCase):
         self.assertEqual(result["orders_cancelled"], 0)
         self.assertFalse(result["automatic_time_based_selling_enabled"])
 
+    def test_overfilled_exit_fails_closed(self):
+        self.orders[1]["filled_qty"] = "11"
+        self.assertIn("invalid_exit_fill_quantities", self.check()["reasons"])
+
+    def test_negative_exit_fill_fails_closed(self):
+        self.orders[1]["filled_qty"] = "-1"
+        self.assertIn("invalid_exit_fill_quantities", self.check()["reasons"])
+
+    def test_unattributed_sell_fails_closed(self):
+        self.orders.append({"id": "mystery", "side": "sell", "type": "stop",
+                            "status": "new", "qty": "10", "filled_qty": "0"})
+        self.assertIn("unattributed_exit_order", self.check()["reasons"])
+
+    def test_unknown_order_side_fails_closed(self):
+        self.orders.append({"id": "unknown", "symbol": "TEST", "side": "other",
+                            "type": "market", "status": "new", "qty": "1", "filled_qty": "0"})
+        self.assertIn("unknown_order_side", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
