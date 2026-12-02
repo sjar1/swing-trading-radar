@@ -206,3 +206,7 @@ Following user-reported success of 223 expected tests, added `swing_options_sign
 ## Bounded discovery coverage — pending consolidated CI
 
 After user-reported success of the 243-test suite, added read-only discovery completeness checks. Counts missing/duplicate contract symbols, requested contracts lacking snapshots, unexpected snapshot keys, and whether more contract pages were indicated; explicitly refuses to certify the options universe as complete. Added account timestamp quality reporting that does not mistake account creation time for fresh account data. Added **17 offline tests**, bringing the **expected combined suite to 260 tests**. The bounded GET-only audit and options execution-disabled safeguards remain unchanged. One manual CI run pending.
+
+## Timezone-safe quote validation — pending one CI run
+
+Following user-reported success of the 260-test suite, corrected the read-only liquidity probe to fail closed on missing/naive audit timestamps and naive quote timestamps, and to normalize timezone-aware quote and audit timestamps to UTC before comparing quote age. Added **20 offline regression tests** for UTC/Z, offset-aware timestamps, stale/future/naive/malformed quote timestamps, missing bid/ask, crossed markets, zero quotes, and malformed volume. **280 expected tests** in the single manual workflow, pending verification. Options orders disabled and existing stock PAPER workflows unchanged.
