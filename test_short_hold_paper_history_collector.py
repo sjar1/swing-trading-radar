@@ -113,5 +113,15 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result[0]["id"], "entry")
         self.assertEqual(self.calls[-1][1], "GET")
 
+    def test_malformed_and_duplicate_positions_fail_closed(self):
+        bad_positions = ([None], [{"qty": "2"}],
+                         [{"symbol": ""}], [{"symbol": "TEST"}, {"symbol": "TEST"}])
+        for positions in bad_positions:
+            def transport(req, timeout):
+                payload = positions if "/positions" in req.full_url else []
+                return FakeResponse(json.dumps(payload).encode())
+            with self.subTest(positions=positions), self.assertRaises(ValueError):
+                collect(key="key", secret="secret", transport=transport)
+
 if __name__ == "__main__":
     unittest.main()
