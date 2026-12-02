@@ -170,3 +170,7 @@ Added `swing_options_market_clock.py` and seven offline tests to the existing co
 ## Open-order inventory completeness diagnostics — awaiting CI
 
 Added `swing_options_inventory_completeness.py` and seven offline tests to the existing GET-only combined audit on main and integration. Counts missing/duplicate order IDs and missing order symbols; flags the 500-order page boundary. A short page does not certify completeness or snapshot consistency; `open_orders_completeness_verified=false`, `portfolio_inventory_snapshot_consistent=false`, `execution_ready=false`, `orders_enabled=false`. Expected combined **103 tests**, pending GitHub Actions verification. No stock PAPER workflow changes.
+
+## Inventory asset-class classification — awaiting combined CI
+
+Added `swing_options_asset_class.py` and seven offline tests to the consolidated GET-only audit on main and integration. Reports missing/unrecognized asset classes for positions and open orders and separately counts crypto entries. Recognized classes (`us_equity`, `us_option`, `crypto`) do not certify options risk or trading eligibility; `asset_class_options_risk_verified=false`, `execution_ready=false`, `orders_enabled=false`. Expected combined suite **110 tests**, pending GitHub Actions verification. No stock PAPER workflow changes.
