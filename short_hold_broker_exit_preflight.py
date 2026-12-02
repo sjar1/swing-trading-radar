@@ -44,6 +44,11 @@ def preflight(position, open_orders, entry_metadata, now=None):
     targets = [o for o in sells if o.get("type") == "limit"]
     if len(stops) != 1 or len(targets) != 1:
         reasons.append("bracket_exit_pair_not_uniquely_visible")
+    if len(stops) == 1 and len(targets) == 1:
+        parent_stop = stops[0].get("parent_order_id")
+        parent_target = targets[0].get("parent_order_id")
+        if not parent_stop or parent_stop != parent_target:
+            reasons.append("bracket_relationship_not_broker_verified")
     if len({o.get("id") for o in sells}) != len(sells) or any(not o.get("id") for o in sells):
         reasons.append("exit_order_identity_ambiguous")
     # A complete broker snapshot and verified bracket relationship are required.
