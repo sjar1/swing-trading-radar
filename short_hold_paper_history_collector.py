@@ -146,9 +146,14 @@ def advisory_stop_visibility(positions, orders):
                       and o.get("status") in ACTIVE]
         if not candidates:
             missing += 1
-        elif len(candidates) != 1 or dec(candidates[0].get("qty")) is None or (
-                dec(candidates[0].get("qty")) -
-                (dec(candidates[0].get("filled_qty") or 0) or 0)) != qty:
+        elif (len(candidates) != 1
+              or dec(candidates[0].get("qty")) is None
+              or dec(candidates[0].get("filled_qty")) is None
+              or dec(candidates[0].get("filled_qty")) < 0
+              or dec(candidates[0].get("stop_price")) is None
+              or dec(candidates[0].get("stop_price")) <= 0
+              or (dec(candidates[0].get("qty")) -
+                  dec(candidates[0].get("filled_qty"))) != qty):
             ambiguous += 1
         else:
             visible += 1
