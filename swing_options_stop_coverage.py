@@ -2,6 +2,8 @@
 from decimal import Decimal,InvalidOperation
 
 def decimal_value(value):
+    if isinstance(value, bool):
+        return None
     try:
         n=Decimal(str(value))
         return n if n.is_finite() else None
@@ -30,6 +32,12 @@ def stop_coverage_diagnostic(positions,orders):
         total=Decimal("0")
         invalid=False
         for o in relevant:
+            if o.get("status") not in (None, "new", "accepted", "pending_new", "partially_filled", "accepted_for_bidding", "held"):
+                invalid=True
+                continue
+            if o.get("type")=="trailing_stop":
+                invalid=True
+                continue
             if o.get("order_class","simple")!="simple" or o.get("legs") or o.get("parent_order_id"):
                 grouped_stops+=1
                 invalid=True
