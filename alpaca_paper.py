@@ -21,6 +21,7 @@ MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = 0.01
 MAX_TOTAL_OPEN_RISK = 0.06
 MIN_EQUITY = 100.0
+NEW_ENTRY_REWARD_RISK = 2.0  # Applies only to newly submitted PAPER brackets.
 
 
 def request(method, path, payload=None):
@@ -69,7 +70,7 @@ def trade_plan(signal, equity, buying_power):
     ))
     if qty < 1:
         return None
-    target = round(limit + 3 * per_share_risk, 2)
+    target = round(limit + NEW_ENTRY_REWARD_RISK * per_share_risk, 2)
     if target <= limit:
         return None
     return {"qty": qty, "limit": limit, "stop": round(stop, 2), "target": target,
