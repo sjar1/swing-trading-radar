@@ -57,6 +57,21 @@ class TestBundledAudit(unittest.TestCase):
         r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
                                 [{"symbol": "TEST", "qty": "10", "side": "buy", "type": "stop"}])
         self.assertEqual(r["unmatched_or_oversized_stop_order_count"], 1)
+    def test_invalid_fixed_stop_price_is_counted(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
+                                [{"symbol": "TEST", "qty": "10", "side": "sell", "type": "stop", "stop_price": "NaN"}])
+        self.assertEqual(r["invalid_fixed_stop_price_count"], 1)
+        self.assertFalse(r["stop_price_risk_verified"])
+    def test_fixed_stop_direction_conflict(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10", "avg_entry_price": "10"}],
+                                [{"symbol": "TEST", "qty": "10", "side": "sell", "type": "stop", "stop_price": "11"}])
+        self.assertEqual(r["stop_price_vs_entry_direction_conflicts"], 1)
+        self.assertFalse(r["portfolio_risk_verified"])
+    def test_trailing_stop_not_assumed_fixed(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
+                                [{"symbol": "TEST", "qty": "10", "side": "sell", "type": "trailing_stop", "trail_percent": "2"}])
+        self.assertEqual(r["dynamic_trailing_stops_unpriced_count"], 1)
+        self.assertFalse(r["stop_price_risk_verified"])
     def test_inventory_malformed_fails(self):
         with self.assertRaises(ValueError):
             summarize_inventory({}, [])
