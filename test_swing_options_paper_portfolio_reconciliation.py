@@ -8,6 +8,16 @@ class ReconciliationTests(unittest.TestCase):
         self.orders=[]
     def check(self,**kwargs):
         return audit(self.account,self.positions,self.orders,**kwargs)
+    def test_summary_does_not_mutate_input_blockers(self):
+        source={"risk_reconciled":True,"blockers":[],"orders_enabled":True,"execution_ready":False}
+        first=summarize_reconciliation(source)
+        second=summarize_reconciliation(source)
+        self.assertEqual(source["blockers"],[])
+        self.assertEqual(first,second)
+        self.assertIn("execution_safety_invariant_failed",first["blockers"])
+    def test_summary_rejects_blank_blocker_code(self):
+        source={"risk_reconciled":False,"blockers":[""],"orders_enabled":False,"execution_ready":False}
+        self.assertIn("invalid_blocker_evidence",summarize_reconciliation(source)["blockers"])
     def test_summary_default_blocked(self):
         report=summarize_reconciliation(self.check())
         self.assertEqual(report["status"],"BLOCKED")
