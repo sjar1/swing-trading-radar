@@ -41,6 +41,22 @@ class TestBundledAudit(unittest.TestCase):
         self.assertEqual(r["open_order_type_counts"], {"stop": 1, "limit": 1})
         self.assertEqual(r["orders_missing_asset_class_count"], 1)
         self.assertFalse(r["open_orders_completeness_verified"])
+    def test_matching_protective_stop_is_not_risk_certification(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10", "asset_class": "us_equity"}],
+                                [{"symbol": "TEST", "qty": "10", "side": "sell", "type": "stop", "asset_class": "us_equity"}])
+        self.assertEqual(r["protective_stop_order_count"], 1)
+        self.assertEqual(r["unmatched_or_oversized_stop_order_count"], 0)
+        self.assertFalse(r["stop_price_risk_verified"])
+        self.assertFalse(r["portfolio_risk_verified"])
+    def test_unmatched_and_oversized_stops(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
+                                [{"symbol": "TEST", "qty": "11", "side": "sell", "type": "stop"},
+                                 {"symbol": "OTHER", "qty": "1", "side": "sell", "type": "stop"}])
+        self.assertEqual(r["unmatched_or_oversized_stop_order_count"], 2)
+    def test_wrong_stop_side_rejected(self):
+        r = summarize_inventory([{"symbol": "TEST", "qty": "10"}],
+                                [{"symbol": "TEST", "qty": "10", "side": "buy", "type": "stop"}])
+        self.assertEqual(r["unmatched_or_oversized_stop_order_count"], 1)
     def test_inventory_malformed_fails(self):
         with self.assertRaises(ValueError):
             summarize_inventory({}, [])
