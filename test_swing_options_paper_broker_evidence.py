@@ -72,6 +72,8 @@ class BrokerEvidenceTests(unittest.TestCase):
         self.assertEqual(len(paths),4)
         self.assertTrue(all(p.startswith(PAPER+"/v2/") for p in paths))
         self.assertTrue(all("/orders?" not in p or "status=open" in p for p in paths))
+        self.assertTrue(all("/orders?" not in p or "nested=true" in p for p in paths))
+        self.assertFalse(s["nested_protective_coverage_verified"])
         self.assertNotIn("account",s)
         self.assertEqual(raw["account"],self.account)
     def test_naive_time_rejected(self):
