@@ -85,12 +85,26 @@ jobs:
             echo 'BLOCKED: known populated tables invisible'; exit 1
           fi
           # pg_dump defaults row_security=off and fails for non-bypass readers.
-          # Explicit --enable-row-security exports only rows visible under the reviewed policies.
+          # Explicit --enable-row-security exports rows visible under the reviewed policies.
+          # This rehearsal intentionally excludes two sequence VALUES because this reader
+          # has no SELECT on these sequences. This is a TABLE-ROW parity rehearsal only,
+          # NOT a complete restorable production backup; sequence state remains a gap.
           if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
             -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
             -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
-            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
-            echo 'BLOCKED: restricted reader pg_dump failed; diagnostics withheld'; exit 1
+            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --exclude-table-data=intraday_paper.equity_samples_id_seq --exclude-table-data=intraday_paper.order_events_id_seq --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
+            if grep -qiE 'permission denied.*sequence|sequence.*permission denied' "$tmp/dump-error"; then
+              echo 'BLOCKED: read access to another sequence is missing.'
+            elif grep -qiE 'permission denied|must be owner' "$tmp/dump-error"; then
+              echo 'BLOCKED: pg_dump lacks permission on a source object.'
+            elif grep -qiE 'row.security|row-level security' "$tmp/dump-error"; then
+              echo 'BLOCKED: RLS restriction during export.'
+            elif grep -qiE 'ssl|certificate|connection|authentication' "$tmp/dump-error"; then
+              echo 'BLOCKED: connection, SSL, or authentication failure during export.'
+            else
+              echo 'BLOCKED: restricted reader pg_dump failed; diagnostics withheld.'
+            fi
+            exit 1
           fi
           test -s "$tmp/reader.dump" || { echo 'BLOCKED: empty dump'; exit 1; }
           if ! docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
@@ -125,7 +139,8 @@ jobs:
           if ! cmp -s "$tmp/source-rows" "$tmp/restored-counts"; then
             echo 'BLOCKED: source reader and disposable restore row counts differ'; exit 1
           fi
-          echo 'PASS: restricted-reader scoped dump, disposable restore, and exact four-table row-count parity.'
+          echo 'PASS: restricted-reader scoped dump, disposable restore, and exact four-table ROW-count parity.'
+          echo 'GAP: sequence state intentionally omitted because reader lacks sequence SELECT; NOT a complete backup.'
           echo 'CAUTION: This is an ephemeral rehearsal; no retained production backup or full Supabase recovery.'
       - name: Scope and safety summary
         if: always()
@@ -136,5 +151,6 @@ jobs:
             echo "Outcome: **${{ job.status }}**"
             echo 'Production read-only source; no production backup artifact uploaded.'
             echo 'Temporary archive removed; restore used disposable PostgreSQL only.'
+            echo 'Sequence values excluded; this is a table-row parity rehearsal, NOT full backup completeness.'
             echo 'No migrations, production writes, or Alpaca orders.'
           } >> "$GITHUB_STEP_SUMMARY"
