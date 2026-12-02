@@ -167,10 +167,13 @@ def main():
     snapshot = collect(key=os.getenv("ALPACA_PAPER_API_KEY"),
                        secret=os.getenv("ALPACA_PAPER_SECRET_KEY"))
     visibility = advisory_stop_visibility(snapshot["positions"], snapshot["orders"])
+    from short_hold_paper_stop_diagnostics import audit_positions
+    detailed = audit_positions(snapshot)
     print(json.dumps({"mode": "PAPER_READ_ONLY",
                       "positions_count": len(snapshot["positions"]),
                       "orders_count": len(snapshot["orders"]),
                       "stop_visibility": visibility,
+                      "stop_diagnostics": detailed,
                       "history_complete": False,
                       "protective_stop_verified": False,
                       "automatic_time_based_selling_enabled": False,
