@@ -22,9 +22,22 @@ def validate(report, require_no_snapshot=False):
         raise ValueError("blockers_not_reflected_in_status")
     if not blockers and report["status"] != "EVIDENCE_COMPLETE_NOT_AUTHORIZED":
         raise ValueError("empty_blockers_status_mismatch")
-    if require_no_snapshot and (report.get("evidence_source") != "no_snapshot"
-                               or "no_broker_snapshot_provided" not in blockers):
+    source = report.get("evidence_source")
+    if source not in ("no_snapshot", "offline_snapshot", "invalid_snapshot"):
+        raise ValueError("unknown_evidence_source")
+    if source == "no_snapshot" and "no_broker_snapshot_provided" not in blockers:
         raise ValueError("missing_offline_snapshot_blocker")
+    if source == "invalid_snapshot" and "invalid_snapshot" not in blockers:
+        raise ValueError("missing_invalid_snapshot_blocker")
+    if require_no_snapshot and source != "no_snapshot":
+        raise ValueError("expected_no_snapshot")
+    for key in ("options_position_count", "active_options_order_count"):
+        if key in report and (type(report[key]) is not int or report[key] < 0):
+            raise ValueError("invalid_aggregate_count")
+    if "stop_coverage" in report and not isinstance(report["stop_coverage"], dict):
+        raise ValueError("invalid_stop_coverage")
+    if report.get("status") == "EVIDENCE_COMPLETE_NOT_AUTHORIZED" and source != "offline_snapshot":
+        raise ValueError("complete_evidence_requires_offline_snapshot")
     return True
 
 def main():
