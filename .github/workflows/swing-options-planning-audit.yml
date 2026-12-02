@@ -1,0 +1,32 @@
+name: Swing PAPER Options Planning Audit (GET only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: alpaca-paper-identity-probe
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify safeguards and run combined offline tests
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m unittest -v test_swing_options_planner.py test_swing_options_screen.py test_swing_options_oi_parser.py test_swing_options_liquidity_probe.py test_swing_options_coverage_audit.py test_swing_options_planning_audit.py
+      - name: Run combined GET-only liquidity and hypothetical premium audit
+        run: python swing_options_planning_audit.py
