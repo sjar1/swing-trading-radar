@@ -75,6 +75,44 @@ class StopDiagnosticsTests(unittest.TestCase):
         self.data["orders"] = []
         self.assertIn("no_active_stop_visible", self.check()["positions"][0]["reasons"])
 
+    def test_nonpaper_snapshot_never_reports_visible_protection(self):
+        self.data["environment"] = "live"
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("paper_environment_unverified", row["reasons"])
+
+    def test_buy_stop_does_not_protect_long_position(self):
+        self.data["orders"][0]["side"] = "buy"
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("no_active_stop_visible", row["reasons"])
+
+    def test_stop_for_other_ticker_does_not_count(self):
+        self.data["orders"][0]["symbol"] = "OTHER"
+        self.assertFalse(self.check()["positions"][0]["visible_active_gtc_stop"])
+
+    def test_future_snapshot_is_invalid(self):
+        self.data["generated_at"] = "2026-12-03T00:00:00Z"
+        self.assertFalse(self.check()["snapshot_fresh"])
+
+    def test_malformed_orders_list_fails_closed(self):
+        self.data["orders"] = None
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("broker_snapshot_lists_invalid", row["reasons"])
+
+    def test_negative_position_quantity_fails_closed(self):
+        self.data["positions"][0]["qty"] = "-10"
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("position_quantity_invalid", row["reasons"])
+
+    def test_multiple_stops_never_claim_single_stop_coverage(self):
+        self.data["orders"].append(dict(self.data["orders"][0], id="s2"))
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("multiple_active_stops_ambiguous", row["reasons"])
+
     def test_no_broker_account_data_emitted(self):
         self.data["account_id"] = "private"
         self.assertNotIn("private", str(self.check()))
