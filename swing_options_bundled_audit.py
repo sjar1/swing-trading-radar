@@ -23,6 +23,7 @@ from swing_options_order_structure import order_structure_diagnostic
 from swing_options_market_clock import market_clock_diagnostic
 from swing_options_inventory_completeness import inventory_completeness_diagnostic
 from swing_options_asset_class import asset_class_diagnostic
+from swing_options_signal_alignment import signal_underlying_alignment
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -192,10 +193,16 @@ def main():
             with open('docs/data/signals.json', encoding='utf-8') as handle:
                 signals_payload = json.load(handle)
             result.update(signal_diagnostic(signals_payload, now))
+            result.update(signal_underlying_alignment(signals_payload, UNDERLYING, now))
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             result.update({'signals_file_retrieved': False, 'signals_timestamp_recent_24h': False,
                            'qualified_directional_stock_signals_count': 0,
-                           'options_signal_mapping_verified': False, 'strategy_signal_verified': False})
+                           'options_signal_mapping_verified': False, 'strategy_signal_verified': False,
+                           'matching_underlying_stock_signals_count': 0,
+                           'qualified_matching_underlying_stock_signals_count': 0,
+                           'signal_underlying_data_recent_24h': False,
+                           'option_direction_from_stock_signal_verified': False,
+                           'option_contract_signal_mapping_verified': False})
         result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
                        "pages_scanned": pages, "additional_pages_unscanned": more,
                        "candidate_selection": "up_to_60_oi_qualified_from_3_pages",
