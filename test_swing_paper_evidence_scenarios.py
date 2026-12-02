@@ -7,6 +7,8 @@ class ScenarioMatrixTests(unittest.TestCase):
     def test_all_scenarios_pass(self):
         result=run_matrix()
         self.assertEqual(len(result["scenarios"]),10)
+        self.assertEqual(result["scenario_count"],10)
+        self.assertEqual(result["passed_count"],10)
         self.assertTrue(all(x["passed"] for x in result["scenarios"]))
         self.assertFalse(result["orders_enabled"])
         self.assertFalse(result["live_broker_verified"])
