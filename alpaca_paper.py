@@ -669,6 +669,25 @@ def main():
             "evaluating_candidates"
         ),
     }
+    # Publish per-candidate decision reasons without exposing broker identifiers.
+    diagnostics["candidate_decisions"] = []
+    for signal in candidates:
+        ticker = signal.get("ticker", "")
+        if ticker in used:
+            reason = "existing_position_or_pending_entry"
+        elif len(used) >= effective_max_positions:
+            reason = "position_capacity_reached"
+        elif unverified_protection:
+            reason = "unverified_existing_position_risk"
+        elif equity * MAX_TOTAL_OPEN_RISK - existing_risk <= 0:
+            reason = "aggregate_risk_budget_exhausted"
+        else:
+            reason = "eligible_for_order_planning"
+        diagnostics["candidate_decisions"].append({
+            "ticker": ticker, "signal_qualified": True,
+            "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
+            "reason": reason,
+        })
     print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
     for signal in candidates:
         ticker = signal.get("ticker", "")
