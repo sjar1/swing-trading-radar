@@ -120,9 +120,11 @@ def summarize_reconciliation(result):
         return {"status": "BLOCKED", "blocker_count": 1,
                 "blockers": ["invalid_reconciliation_result"],
                 "orders_enabled": False, "execution_ready": False}
-    blockers = result.get("blockers")
-    if not isinstance(blockers, list) or any(not isinstance(x, str) for x in blockers):
+    raw_blockers = result.get("blockers")
+    if not isinstance(raw_blockers, list) or any(not isinstance(x, str) or not x for x in raw_blockers):
         blockers = ["invalid_blocker_evidence"]
+    else:
+        blockers = list(raw_blockers)
     if result.get("risk_reconciled") is not True and not blockers:
         blockers = ["risk_not_reconciled"]
     if result.get("execution_ready") is not False or result.get("orders_enabled") is not False:
