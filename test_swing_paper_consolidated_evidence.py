@@ -13,6 +13,13 @@ class ConsolidatedEvidenceTests(unittest.TestCase):
         self.assertFalse(report["live_broker_verified"])
         self.assertFalse(report["risk_certified"])
         self.assertEqual(report["evidence_source"],"offline_snapshot")
+    def test_no_snapshot_explicitly_blocks_live_certification(self):
+        report = build_report({})
+        self.assertEqual(report["evidence_source"], "no_snapshot")
+        self.assertIn("no_broker_snapshot_provided", report["blockers"])
+        self.assertFalse(report["live_broker_verified"])
+        self.assertFalse(report["risk_certified"])
+        self.assertFalse(report["orders_enabled"])
     def test_missing_snapshot_blocks(self):
         self.assertEqual(build_report({})["status"], "BLOCKED")
     def test_invalid_snapshot_blocks(self):
