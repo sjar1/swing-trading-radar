@@ -11,9 +11,24 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 
 from swing_options_liquidity_probe import inspect_sample
+from swing_options_oi_parser import parse_open_interest
+from swing_options_screen import MIN_OPEN_INTEREST
 from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
 
-MAX_SAMPLES = 5
+MAX_SAMPLES = 20
+BATCH_SIZE = 10
+MAX_CONTRACT_PAGE = 100
+
+
+def select_candidates(items):
+    if not isinstance(items, list):
+        raise ValueError("Malformed contracts list")
+    active = [x for x in items if isinstance(x, dict) and x.get("status") == "active"
+              and isinstance(x.get("symbol"), str) and x["symbol"]]
+    eligible_oi = [x for x in active if (parse_open_interest(x.get("open_interest")) is not None
+                   and parse_open_interest(x.get("open_interest")) >= MIN_OPEN_INTEREST)]
+    return active, eligible_oi[:MAX_SAMPLES]
+
 
 
 def summarize_coverage(contracts, snapshots, now):
@@ -49,25 +64,28 @@ def main():
     now = datetime.now(timezone.utc)
     params = urlencode({"underlying_symbols": UNDERLYING, "status": "active",
                         "expiration_date_gte": (now.date()+timedelta(days=30)).isoformat(),
-                        "expiration_date_lte": (now.date()+timedelta(days=60)).isoformat(), "limit": 100})
+                        "expiration_date_lte": (now.date()+timedelta(days=60)).isoformat(), "limit": MAX_CONTRACT_PAGE})
     try:
         raw = get_json(PAPER + "/v2/options/contracts?" + params, key, secret)
         items = raw.get("option_contracts")
         if not isinstance(items, list):
             raise ValueError("Missing contract list")
-        selected = [x for x in items if isinstance(x, dict) and x.get("status") == "active"
-                    and isinstance(x.get("symbol"), str) and x["symbol"]][:MAX_SAMPLES]
-        symbols = [x["symbol"] for x in selected]
+        active, selected = select_candidates(items)
         snapshots = {}
-        if symbols:
+        for start in range(0, len(selected), BATCH_SIZE):
+            symbols = [x["symbol"] for x in selected[start:start+BATCH_SIZE]]
             data = get_json(DATA + "/v1beta1/options/snapshots?" +
-                            urlencode({"symbols": ",".join(symbols), "limit": MAX_SAMPLES}), key, secret)
-            snapshots = data.get("snapshots")
-            if not isinstance(snapshots, dict):
+                            urlencode({"symbols": ",".join(symbols), "limit": BATCH_SIZE}), key, secret)
+            batch = data.get("snapshots")
+            if not isinstance(batch, dict):
                 raise ValueError("Missing snapshots mapping")
+            snapshots.update(batch)
         result = summarize_coverage(selected, snapshots, now)
         result.update({"mode": "SWING_PAPER_OPTIONS_COVERAGE_GET_ONLY", "orders_enabled": False,
                        "underlying": UNDERLYING, "contract_page_has_more": bool(raw.get("next_page_token")),
+                       "active_in_first_page": len(active),
+                       "open_interest_qualified_in_first_page": sum(1 for x in active if (parse_open_interest(x.get("open_interest")) is not None and parse_open_interest(x.get("open_interest")) >= MIN_OPEN_INTEREST)),
+                       "sample_selection": "first_20_oi_qualified_from_first_100",
                        "market_session_not_verified": True,
                        "not_a_trade_recommendation": True})
         print(json.dumps(result, sort_keys=True))
