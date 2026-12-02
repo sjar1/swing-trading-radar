@@ -1,0 +1,60 @@
+name: Intraday Inert Backup Candidate Static Security Gate (Manual Only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-inert-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install YAML parser
+        run: python -m pip install 'PyYAML==6.0.2'
+      - name: Parse candidate and check shell syntax and security invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import subprocess
+          import yaml
+
+          path = Path('docs/intraday-encrypted-production-backup.ACTIVATION-CANDIDATE.yml')
+          raw = path.read_text()
+          assert 'INERT REVIEW CANDIDATE' in raw
+          assert not Path('.github/workflows/intraday-encrypted-production-backup.ACTIVATION-CANDIDATE.yml').exists()
+          doc = yaml.safe_load(raw)
+          assert doc['permissions'] == {'contents': 'read'}
+          assert len(doc['jobs']) == 2
+          assert all(job.get('environment') == 'intraday-backup' for job in doc['jobs'].values())
+          assert all(job.get('env', {}).get('INTRADAY_PAPER_ORDERS') == '0' for job in doc['jobs'].values())
+          assert 'schedule:' not in raw
+          assert 'workflow_dispatch:' in raw
+          assert 'retention-days: 7' in raw
+          assert 'encrypted-artifact/*.enc' in raw
+          assert 'downloaded-artifact/manifest.enc' in raw
+          assert 'cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts"' in raw
+          assert 'cmp -s "$tmp/manifest/manifest.sequences" "$tmp/actual.sequences"' in raw
+          assert 'cmp -s "$tmp/manifest/manifest.schema" "$tmp/actual.schema"' in raw
+          assert 'sslmode' in raw and 'verify-full' in raw
+          assert '--enable-row-security' in raw
+          assert '67108864' in raw
+          assert 'scripts/intraday_backup_envelope.py encrypt' in raw
+          assert 'scripts/intraday_backup_envelope.py decrypt' in raw
+          for name, job in doc['jobs'].items():
+              for step in job['steps']:
+                  if 'run' in step and step.get('shell', 'bash') == 'bash':
+                      script = step['run']
+                      check = subprocess.run(['bash', '-n'], input=script, text=True, capture_output=True)
+                      if check.returncode:
+                          print('BLOCKED: shell syntax invalid in job:', name, 'step:', step.get('name', '<unnamed>'))
+                          raise SystemExit(1)
+          print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
+          print('CAUTION: static validation does not authorize or execute production backup upload.')
+          PY
