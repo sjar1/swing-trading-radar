@@ -1,0 +1,28 @@
+# Swing Trading Radar — options module (PREPARATION ONLY)
+
+Status: **disabled**. `swing_options_planner.py` is a standalone, standard-library-only, read-only proposal assessor. It is **not imported by** `alpaca_paper.py`, has no broker client, does not retrieve options chains or quotes, and cannot submit or modify orders. Existing stock positions, stock brackets, workflows and the separate intraday/day-trading system are unchanged.
+
+## Agreed constraints
+
+- Maximum options allocation: **10% of swing PAPER account equity**, including committed option premium/debit and outstanding options reservations.
+- Single new trade theoretical maximum loss: **1% of account equity**.
+- Aggregate stock + options risk reservation: **6% of account equity**, including open orders; no double counting.
+- Defined-risk strategies for planning: long calls, long puts, bull call debit spreads. No uncovered short options.
+- Preferred expirations: 30–60 calendar days.
+- PAPER only; **no orders authorized**.
+- The existing 3:1 reward-to-risk objective is not automatically applicable to every option structure; calculate it from option prices and planned exits before any future execution.
+
+## Offline validation
+
+Run `python -m unittest test_swing_options_planner.py`. This tests the disabled switch, allocation, single-trade risk, combined risk, DTE and unsupported strategies. These tests are not broker integration tests.
+
+## Required before any future PAPER options execution
+
+1. Confirm Alpaca PAPER account options approval, options market-data access, contract availability and broker order-class support (especially multi-leg spreads).
+2. Obtain reliable option bid/ask, open interest and volume data; reject wide spreads, stale quotes, illiquid contracts and unsupported expirations.
+3. Account for contract multiplier, commissions/fees, slippage, stock and option exposure, outstanding orders, option assignment/exercise and expiration risks.
+4. Implement a **separate**, explicit approval-gated PAPER-only order adapter and protective exit/reconciliation logic. Preserve existing stock order paths and reject LIVE credentials.
+5. Validate restart/idempotency, partial fills, rejected orders, stale data, corporate actions and end-of-day position handling.
+6. Test on disposable PAPER scenarios, verify account separation, and obtain fresh explicit authorization before enabling any option order submission.
+
+**Caution:** An options premium can be lost in full. A 10% allocation limit is not a 10% profit target, and planned maximum losses can be exceeded in unusual execution/assignment scenarios. This document does not indicate that options trading is active.
