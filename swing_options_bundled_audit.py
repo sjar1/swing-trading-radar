@@ -22,6 +22,7 @@ from swing_options_stop_coverage import stop_coverage_diagnostic
 from swing_options_order_structure import order_structure_diagnostic
 from swing_options_market_clock import market_clock_diagnostic
 from swing_options_inventory_completeness import inventory_completeness_diagnostic
+from swing_options_asset_class import asset_class_diagnostic
 
 MAX_PAGES = 3
 PAGE_SIZE = 100
@@ -185,6 +186,7 @@ def main():
         result.update(stop_coverage_diagnostic(positions, orders))
         result.update(order_structure_diagnostic(orders))
         result.update(inventory_completeness_diagnostic(positions, orders))
+        result.update(asset_class_diagnostic(positions, orders))
         result.update(clock_status)
         try:
             with open('docs/data/signals.json', encoding='utf-8') as handle:
