@@ -1,54 +1,87 @@
 {
-  "generated_at": "2026-12-01T11:03:12.409347+00:00",
+  "generated_at": "2026-12-02T11:33:26.420324+00:00",
   "momentum_rejection_counts": {
-    "breakout": 30,
-    "rsi": 26,
-    "relative_volume": 29,
-    "trend": 24,
-    "macd_positive": 12
+    "breakout": 29,
+    "macd_positive": 8,
+    "relative_volume": 26,
+    "rsi": 23,
+    "trend": 22
   },
   "pullback_rejection_counts": {
-    "trend": 29,
-    "recovery": 12,
+    "trend": 28,
+    "macd": 8,
     "relative_volume": 19,
-    "atr": 18,
-    "macd": 12,
-    "rsi": 17
+    "atr": 21,
+    "recovery": 9,
+    "rsi": 14
   },
   "qualified_strategy_counts": {},
   "data_policy": "Unverified squeeze/catalyst metrics are never inferred. Scores are research heuristics, not win probabilities.",
   "signals": [
     {
       "ticker": "PINS",
-      "date": "2026-11-30",
-      "price": 20.07,
-      "rvol": 1.53,
-      "rsi": 54.9,
+      "date": "2026-12-01",
+      "price": 21.29,
+      "rvol": 1.59,
+      "rsi": 61.0,
       "momentum_checks": {
         "trend": true,
         "breakout": false,
         "relative_volume": true,
-        "rsi": false,
+        "rsi": true,
         "macd_positive": true
       },
       "pullback_checks": {
         "trend": false,
         "recent_ema20_test": true,
-        "recovery": false,
+        "recovery": true,
         "relative_volume": true,
         "rsi": true,
         "macd": true,
         "atr": true
       },
       "pullback_rejection_reasons": [
-        "trend",
-        "recovery"
+        "trend"
+      ],
+      "momentum_rejection_reasons": [
+        "breakout"
+      ],
+      "score": 48,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "NCLH",
+      "date": "2026-12-01",
+      "price": 19.05,
+      "rvol": 1.67,
+      "rsi": 63.3,
+      "momentum_checks": {
+        "trend": true,
+        "breakout": false,
+        "relative_volume": true,
+        "rsi": true,
+        "macd_positive": false
+      },
+      "pullback_checks": {
+        "trend": true,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": true,
+        "macd": false,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "macd"
       ],
       "momentum_rejection_reasons": [
         "breakout",
-        "rsi"
+        "macd_positive"
       ],
-      "score": 38,
+      "score": 48,
       "strategy": "watch",
       "qualified": false,
       "short_data_verified": false,
@@ -56,13 +89,13 @@
     },
     {
       "ticker": "RIOT",
-      "date": "2026-11-30",
-      "price": 18.83,
-      "rvol": 0.66,
-      "rsi": 59.6,
+      "date": "2026-12-01",
+      "price": 19.89,
+      "rvol": 0.79,
+      "rsi": 63.3,
       "momentum_checks": {
         "trend": true,
-        "breakout": false,
+        "breakout": true,
         "relative_volume": false,
         "rsi": true,
         "macd_positive": true
@@ -82,10 +115,44 @@
         "atr"
       ],
       "momentum_rejection_reasons": [
+        "relative_volume"
+      ],
+      "score": 45,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "SNAP",
+      "date": "2026-12-01",
+      "price": 5.94,
+      "rvol": 1.17,
+      "rsi": 59.2,
+      "momentum_checks": {
+        "trend": true,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": true,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": true,
+        "macd": true,
+        "atr": true
+      },
+      "pullback_rejection_reasons": [
+        "trend"
+      ],
+      "momentum_rejection_reasons": [
         "breakout",
         "relative_volume"
       ],
-      "score": 30,
+      "score": 40,
       "strategy": "watch",
       "qualified": false,
       "short_data_verified": false,
@@ -93,10 +160,10 @@
     },
     {
       "ticker": "JBLU",
-      "date": "2026-11-30",
-      "price": 3.85,
-      "rvol": 0.88,
-      "rsi": 57.7,
+      "date": "2026-12-01",
+      "price": 3.8,
+      "rvol": 1.02,
+      "rsi": 55.9,
       "momentum_checks": {
         "trend": true,
         "breakout": false,
@@ -130,10 +197,10 @@
     },
     {
       "ticker": "LYFT",
-      "date": "2026-11-30",
-      "price": 17.42,
-      "rvol": 0.78,
-      "rsi": 54.5,
+      "date": "2026-12-01",
+      "price": 17.34,
+      "rvol": 1.08,
+      "rsi": 53.8,
       "momentum_checks": {
         "trend": true,
         "breakout": false,
@@ -167,10 +234,10 @@
     },
     {
       "ticker": "TIGR",
-      "date": "2026-11-30",
-      "price": 4.41,
-      "rvol": 1.48,
-      "rsi": 60.0,
+      "date": "2026-12-01",
+      "price": 4.39,
+      "rvol": 0.63,
+      "rsi": 59.3,
       "momentum_checks": {
         "trend": true,
         "breakout": false,
@@ -182,14 +249,15 @@
         "trend": false,
         "recent_ema20_test": true,
         "recovery": false,
-        "relative_volume": true,
+        "relative_volume": false,
         "rsi": true,
         "macd": true,
         "atr": true
       },
       "pullback_rejection_reasons": [
         "trend",
-        "recovery"
+        "recovery",
+        "relative_volume"
       ],
       "momentum_rejection_reasons": [
         "breakout",
@@ -203,10 +271,10 @@
     },
     {
       "ticker": "LI",
-      "date": "2026-11-30",
-      "price": 12.41,
-      "rvol": 1.25,
-      "rsi": 60.5,
+      "date": "2026-12-01",
+      "price": 12.12,
+      "rvol": 1.27,
+      "rsi": 56.4,
       "momentum_checks": {
         "trend": true,
         "breakout": false,
@@ -238,11 +306,50 @@
       "catalyst_verified": false
     },
     {
-      "ticker": "LUNR",
-      "date": "2026-11-30",
-      "price": 10.96,
-      "rvol": 1.13,
-      "rsi": 50.5,
+      "ticker": "RGTI",
+      "date": "2026-12-01",
+      "price": 9.92,
+      "rvol": 1.09,
+      "rsi": 49.4,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "relative_volume",
+        "rsi"
+      ],
+      "score": 18,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "BBAI",
+      "date": "2026-12-01",
+      "price": 2.05,
+      "rvol": 1.46,
+      "rsi": 51.1,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -269,7 +376,84 @@
         "relative_volume",
         "rsi"
       ],
-      "score": 8,
+      "score": 18,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "WOLF",
+      "date": "2026-12-01",
+      "price": 22.29,
+      "rvol": 1.65,
+      "rsi": 49.2,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": true,
+        "rsi": false,
+        "macd_positive": false
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": true,
+        "macd": false,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "macd",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "rsi",
+        "macd_positive"
+      ],
+      "score": 16,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "NNE",
+      "date": "2026-12-01",
+      "price": 10.55,
+      "rvol": 1.58,
+      "rsi": 46.6,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": true,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "rsi",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "rsi"
+      ],
+      "score": 16,
       "strategy": "watch",
       "qualified": false,
       "short_data_verified": false,
@@ -277,10 +461,10 @@
     },
     {
       "ticker": "WULF",
-      "date": "2026-11-30",
-      "price": 11.91,
-      "rvol": 0.94,
-      "rsi": 50.4,
+      "date": "2026-12-01",
+      "price": 12.75,
+      "rvol": 0.93,
+      "rsi": 54.4,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -300,6 +484,124 @@
       "pullback_rejection_reasons": [
         "trend",
         "relative_volume",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "relative_volume",
+        "rsi"
+      ],
+      "score": 8,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "LUNR",
+      "date": "2026-12-01",
+      "price": 11.42,
+      "rvol": 0.84,
+      "rsi": 52.9,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": true,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "relative_volume",
+        "rsi"
+      ],
+      "score": 8,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "CIFR",
+      "date": "2026-12-01",
+      "price": 6.87,
+      "rvol": 1.2,
+      "rsi": 46.3,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": true,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "rsi",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "relative_volume",
+        "rsi"
+      ],
+      "score": 8,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
+      "ticker": "OKLO",
+      "date": "2026-12-01",
+      "price": 23.06,
+      "rvol": 0.78,
+      "rsi": 47.3,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
         "atr"
       ],
       "momentum_rejection_reasons": [
@@ -316,10 +618,10 @@
     },
     {
       "ticker": "NU",
-      "date": "2026-11-30",
-      "price": 12.97,
-      "rvol": 0.9,
-      "rsi": 53.6,
+      "date": "2026-12-01",
+      "price": 12.9,
+      "rvol": 0.79,
+      "rsi": 52.9,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -354,11 +656,11 @@
       "catalyst_verified": false
     },
     {
-      "ticker": "SNAP",
-      "date": "2026-11-30",
-      "price": 5.35,
-      "rvol": 0.77,
-      "rsi": 50.3,
+      "ticker": "MARA",
+      "date": "2026-12-01",
+      "price": 6.17,
+      "rvol": 0.96,
+      "rsi": 44.2,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -371,50 +673,15 @@
         "recent_ema20_test": true,
         "recovery": true,
         "relative_volume": false,
-        "rsi": true,
-        "macd": true,
-        "atr": true
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "relative_volume"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi"
-      ],
-      "score": 8,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "RIVN",
-      "date": "2026-11-30",
-      "price": 12.24,
-      "rvol": 1.27,
-      "rsi": 48.6,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
         "rsi": false,
-        "macd_positive": true
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
-        "relative_volume": true,
-        "rsi": true,
         "macd": true,
-        "atr": true
+        "atr": false
       },
       "pullback_rejection_reasons": [
-        "trend"
+        "trend",
+        "relative_volume",
+        "rsi",
+        "atr"
       ],
       "momentum_rejection_reasons": [
         "trend",
@@ -422,7 +689,7 @@
         "relative_volume",
         "rsi"
       ],
-      "score": 8,
+      "score": 0,
       "strategy": "watch",
       "qualified": false,
       "short_data_verified": false,
@@ -430,10 +697,10 @@
     },
     {
       "ticker": "AMC",
-      "date": "2026-11-30",
-      "price": 3.06,
-      "rvol": 0.81,
-      "rsi": 49.9,
+      "date": "2026-12-01",
+      "price": 3.02,
+      "rvol": 0.62,
+      "rsi": 48.7,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -470,11 +737,51 @@
       "catalyst_verified": false
     },
     {
+      "ticker": "LCID",
+      "date": "2026-12-01",
+      "price": 2.83,
+      "rvol": 0.84,
+      "rsi": 44.4,
+      "momentum_checks": {
+        "trend": false,
+        "breakout": false,
+        "relative_volume": false,
+        "rsi": false,
+        "macd_positive": true
+      },
+      "pullback_checks": {
+        "trend": false,
+        "recent_ema20_test": true,
+        "recovery": true,
+        "relative_volume": false,
+        "rsi": false,
+        "macd": true,
+        "atr": false
+      },
+      "pullback_rejection_reasons": [
+        "trend",
+        "relative_volume",
+        "rsi",
+        "atr"
+      ],
+      "momentum_rejection_reasons": [
+        "trend",
+        "breakout",
+        "relative_volume",
+        "rsi"
+      ],
+      "score": 0,
+      "strategy": "watch",
+      "qualified": false,
+      "short_data_verified": false,
+      "catalyst_verified": false
+    },
+    {
       "ticker": "ACHR",
-      "date": "2026-11-30",
-      "price": 3.33,
-      "rvol": 0.87,
-      "rsi": 41.0,
+      "date": "2026-12-01",
+      "price": 3.51,
+      "rvol": 1.04,
+      "rsi": 44.9,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -512,11 +819,11 @@
       "catalyst_verified": false
     },
     {
-      "ticker": "CIFR",
-      "date": "2026-11-30",
-      "price": 6.32,
-      "rvol": 0.87,
-      "rsi": 41.8,
+      "ticker": "CLSK",
+      "date": "2026-12-01",
+      "price": 5.39,
+      "rvol": 1.37,
+      "rsi": 36.8,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -528,46 +835,6 @@
         "trend": false,
         "recent_ema20_test": true,
         "recovery": true,
-        "relative_volume": false,
-        "rsi": false,
-        "macd": true,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "relative_volume",
-        "rsi",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "CLSK",
-      "date": "2026-11-30",
-      "price": 5.1,
-      "rvol": 1.4,
-      "rsi": 33.1,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": true
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": false,
         "relative_volume": true,
         "rsi": false,
         "macd": true,
@@ -575,7 +842,6 @@
       },
       "pullback_rejection_reasons": [
         "trend",
-        "recovery",
         "rsi",
         "atr"
       ],
@@ -593,10 +859,10 @@
     },
     {
       "ticker": "HIMS",
-      "date": "2026-11-30",
-      "price": 15.42,
-      "rvol": 0.69,
-      "rsi": 30.2,
+      "date": "2026-12-01",
+      "price": 15.51,
+      "rvol": 0.63,
+      "rsi": 30.7,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -607,7 +873,7 @@
       "pullback_checks": {
         "trend": false,
         "recent_ema20_test": true,
-        "recovery": true,
+        "recovery": false,
         "relative_volume": false,
         "rsi": false,
         "macd": false,
@@ -615,6 +881,7 @@
       },
       "pullback_rejection_reasons": [
         "trend",
+        "recovery",
         "relative_volume",
         "rsi",
         "macd",
@@ -635,10 +902,10 @@
     },
     {
       "ticker": "IREN",
-      "date": "2026-11-30",
-      "price": 14.89,
-      "rvol": 1.28,
-      "rsi": 37.5,
+      "date": "2026-12-01",
+      "price": 15.78,
+      "rvol": 1.08,
+      "rsi": 40.2,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -650,13 +917,14 @@
         "trend": false,
         "recent_ema20_test": true,
         "recovery": true,
-        "relative_volume": true,
+        "relative_volume": false,
         "rsi": false,
         "macd": true,
         "atr": false
       },
       "pullback_rejection_reasons": [
         "trend",
+        "relative_volume",
         "rsi",
         "atr"
       ],
@@ -674,10 +942,10 @@
     },
     {
       "ticker": "JOBY",
-      "date": "2026-11-30",
-      "price": 4.02,
-      "rvol": 1.06,
-      "rsi": 39.3,
+      "date": "2026-12-01",
+      "price": 4.09,
+      "rvol": 0.93,
+      "rsi": 40.7,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -716,91 +984,11 @@
       "catalyst_verified": false
     },
     {
-      "ticker": "MARA",
-      "date": "2026-11-30",
-      "price": 5.77,
-      "rvol": 0.91,
-      "rsi": 39.4,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": true
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
-        "relative_volume": false,
-        "rsi": false,
-        "macd": true,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "relative_volume",
-        "rsi",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "OKLO",
-      "date": "2026-11-30",
-      "price": 21.64,
-      "rvol": 0.75,
-      "rsi": 42.3,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": true
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
-        "relative_volume": false,
-        "rsi": false,
-        "macd": true,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "relative_volume",
-        "rsi",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
       "ticker": "QBTS",
-      "date": "2026-11-30",
-      "price": 8.12,
-      "rvol": 1.29,
-      "rsi": 40.6,
+      "date": "2026-12-01",
+      "price": 8.8,
+      "rvol": 1.1,
+      "rsi": 45.6,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -819,46 +1007,6 @@
       },
       "pullback_rejection_reasons": [
         "trend",
-        "rsi",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "RGTI",
-      "date": "2026-11-30",
-      "price": 8.91,
-      "rvol": 1.04,
-      "rsi": 42.9,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": true
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
-        "relative_volume": false,
-        "rsi": false,
-        "macd": true,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "relative_volume",
         "rsi",
         "atr"
       ],
@@ -876,16 +1024,16 @@
     },
     {
       "ticker": "SMR",
-      "date": "2026-11-30",
-      "price": 3.72,
-      "rvol": 0.91,
-      "rsi": 35.5,
+      "date": "2026-12-01",
+      "price": 3.85,
+      "rvol": 1.06,
+      "rsi": 38.0,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
         "relative_volume": false,
         "rsi": false,
-        "macd_positive": false
+        "macd_positive": true
       },
       "pullback_checks": {
         "trend": false,
@@ -893,63 +1041,20 @@
         "recovery": true,
         "relative_volume": false,
         "rsi": false,
-        "macd": false,
+        "macd": true,
         "atr": false
       },
       "pullback_rejection_reasons": [
         "trend",
         "relative_volume",
         "rsi",
-        "macd",
         "atr"
       ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
         "relative_volume",
-        "rsi",
-        "macd_positive"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "WOLF",
-      "date": "2026-11-30",
-      "price": 19.68,
-      "rvol": 1.24,
-      "rsi": 41.8,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": false
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
-        "relative_volume": true,
-        "rsi": false,
-        "macd": false,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "rsi",
-        "macd",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi",
-        "macd_positive"
+        "rsi"
       ],
       "score": 0,
       "strategy": "watch",
@@ -959,10 +1064,10 @@
     },
     {
       "ticker": "QS",
-      "date": "2026-11-30",
-      "price": 3.06,
-      "rvol": 1.38,
-      "rsi": 36.4,
+      "date": "2026-12-01",
+      "price": 3.17,
+      "rvol": 0.82,
+      "rsi": 39.7,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -974,89 +1079,6 @@
         "trend": false,
         "recent_ema20_test": true,
         "recovery": false,
-        "relative_volume": true,
-        "rsi": false,
-        "macd": false,
-        "atr": false
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "recovery",
-        "rsi",
-        "macd",
-        "atr"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi",
-        "macd_positive"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "GRAB",
-      "date": "2026-11-30",
-      "price": 2.86,
-      "rvol": 1.43,
-      "rsi": 41.7,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": false
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": false,
-        "relative_volume": true,
-        "rsi": false,
-        "macd": false,
-        "atr": true
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "recovery",
-        "rsi",
-        "macd"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi",
-        "macd_positive"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "LCID",
-      "date": "2026-11-30",
-      "price": 2.75,
-      "rvol": 0.86,
-      "rsi": 42.2,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": false
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": true,
         "relative_volume": false,
         "rsi": false,
         "macd": false,
@@ -1064,6 +1086,7 @@
       },
       "pullback_rejection_reasons": [
         "trend",
+        "recovery",
         "relative_volume",
         "rsi",
         "macd",
@@ -1084,16 +1107,16 @@
     },
     {
       "ticker": "SOUN",
-      "date": "2026-11-30",
-      "price": 2.83,
-      "rvol": 0.89,
-      "rsi": 29.6,
+      "date": "2026-12-01",
+      "price": 3.06,
+      "rvol": 0.99,
+      "rsi": 37.2,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
         "relative_volume": false,
         "rsi": false,
-        "macd_positive": false
+        "macd_positive": true
       },
       "pullback_checks": {
         "trend": false,
@@ -1101,22 +1124,20 @@
         "recovery": true,
         "relative_volume": false,
         "rsi": false,
-        "macd": false,
+        "macd": true,
         "atr": false
       },
       "pullback_rejection_reasons": [
         "trend",
         "relative_volume",
         "rsi",
-        "macd",
         "atr"
       ],
       "momentum_rejection_reasons": [
         "trend",
         "breakout",
         "relative_volume",
-        "rsi",
-        "macd_positive"
+        "rsi"
       ],
       "score": 0,
       "strategy": "watch",
@@ -1125,11 +1146,11 @@
       "catalyst_verified": false
     },
     {
-      "ticker": "AAL",
-      "date": "2026-11-30",
-      "price": 12.85,
-      "rvol": 0.91,
-      "rsi": 49.4,
+      "ticker": "CHPT",
+      "date": "2026-12-01",
+      "price": 9.57,
+      "rvol": 1.27,
+      "rsi": 49.5,
       "momentum_checks": {
         "trend": false,
         "breakout": false,
@@ -1141,57 +1162,15 @@
         "trend": false,
         "recent_ema20_test": true,
         "recovery": true,
-        "relative_volume": false,
+        "relative_volume": true,
         "rsi": true,
         "macd": false,
-        "atr": true
+        "atr": false
       },
       "pullback_rejection_reasons": [
         "trend",
-        "relative_volume",
-        "macd"
-      ],
-      "momentum_rejection_reasons": [
-        "trend",
-        "breakout",
-        "relative_volume",
-        "rsi",
-        "macd_positive"
-      ],
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "short_data_verified": false,
-      "catalyst_verified": false
-    },
-    {
-      "ticker": "UPST",
-      "date": "2026-11-30",
-      "price": 17.44,
-      "rvol": 0.62,
-      "rsi": 36.8,
-      "momentum_checks": {
-        "trend": false,
-        "breakout": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd_positive": false
-      },
-      "pullback_checks": {
-        "trend": false,
-        "recent_ema20_test": true,
-        "recovery": false,
-        "relative_volume": false,
-        "rsi": false,
-        "macd": false,
-        "atr": true
-      },
-      "pullback_rejection_reasons": [
-        "trend",
-        "recovery",
-        "relative_volume",
-        "rsi",
-        "macd"
+        "macd",
+        "atr"
       ],
       "momentum_rejection_reasons": [
         "trend",

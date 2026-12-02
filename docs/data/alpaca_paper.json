@@ -1,56 +1,69 @@
 {
-  "generated_at": "2026-12-01T20:30:53.998341+00:00",
+  "generated_at": "2026-12-02T11:33:27.446543+00:00",
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "intraday",
-  "equity": 7423.99,
-  "cash": 6089.27,
-  "buying_power": 13094.84,
+  "scan_type": "daily",
+  "equity": 7394.59,
+  "cash": 6089.26,
+  "buying_power": 13078.33,
   "positions": [
     {
       "ticker": "F",
       "shares": "14",
       "entry": 11.32,
-      "market_value": 170.66,
-      "unrealized_pl": 12.18
+      "market_value": 172.76,
+      "unrealized_pl": 14.28
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 398.235,
-      "unrealized_pl": -46.565
+      "market_value": 396.15,
+      "unrealized_pl": -48.65
     },
     {
       "ticker": "LUNR",
       "shares": "30",
       "entry": 11.42,
-      "market_value": 347.4,
-      "unrealized_pl": 4.8
+      "market_value": 330.9,
+      "unrealized_pl": -11.7
     },
     {
       "ticker": "RIOT",
       "shares": "21",
       "entry": 19.889524,
-      "market_value": 418.425,
-      "unrealized_pl": 0.744996
+      "market_value": 405.5184,
+      "unrealized_pl": -12.161604
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
-    "market_open": true,
-    "signals_seen": 29,
-    "qualified_momentum_signals": 7,
-    "momentum_rejection_counts": {},
-    "pullback_rejection_counts": {},
+    "market_open": false,
+    "signals_seen": 30,
+    "qualified_momentum_signals": 0,
+    "momentum_rejection_counts": {
+      "breakout": 29,
+      "macd_positive": 8,
+      "relative_volume": 26,
+      "rsi": 23,
+      "trend": 22
+    },
+    "pullback_rejection_counts": {
+      "trend": 28,
+      "macd": 8,
+      "relative_volume": 19,
+      "atr": 21,
+      "recovery": 9,
+      "rsi": 14
+    },
     "qualified_strategy_counts": {},
     "occupied_position_slots": 4,
     "open_risk_ledger": {
-      "total": 232.91000000000003,
+      "total": 234.43,
       "positions": [
         {
           "ticker": "F",
-          "reserved_risk": 7.98,
+          "reserved_risk": 10.08,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -60,19 +73,19 @@
         },
         {
           "ticker": "LUNR",
-          "reserved_risk": 74.24,
+          "reserved_risk": 73.95,
           "source": "full_budget_reserved_unverified_stop"
         },
         {
           "ticker": "RIOT",
-          "reserved_risk": 74.24,
+          "reserved_risk": 73.95,
           "source": "full_budget_reserved_unverified_stop"
         }
       ],
-      "budget": 296.95
+      "budget": 295.78
     },
     "unverified_risk_coverage": true,
-    "available_risk_budget": 64.04,
+    "available_risk_budget": 61.35,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -81,7 +94,7 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "unverified_existing_position_risk"
+    "execution_reason": "market_closed"
   },
   "position_lifecycle_audit": [
     {
@@ -101,14 +114,14 @@
     {
       "ticker": "LUNR",
       "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
+      "open_sell_orders": 0,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
     {
       "ticker": "RIOT",
       "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
+      "open_sell_orders": 0,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     }
@@ -120,9 +133,9 @@
       "order_submitted": false,
       "protective_order_visible": true,
       "sell_order_conflict": true,
-      "suggested_stop": 11.61,
+      "suggested_stop": 11.62,
       "entry_risk_dollars": 0.0,
-      "risk_budget_dollars": 74.24,
+      "risk_budget_dollars": 73.95,
       "status": "protected_visible"
     },
     {
@@ -133,7 +146,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 74.24,
+      "risk_budget_dollars": 73.95,
       "status": "protected_visible"
     },
     {
@@ -141,22 +154,22 @@
       "mode": "READ_ONLY",
       "order_submitted": false,
       "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 8.55,
-      "entry_risk_dollars": 86.1,
-      "risk_budget_dollars": 74.24,
-      "status": "sell_order_requires_review"
+      "sell_order_conflict": false,
+      "suggested_stop": 9.08,
+      "entry_risk_dollars": 70.2,
+      "risk_budget_dollars": 73.95,
+      "status": "eligible_for_broker_reconciliation_and_explicit_approval"
     },
     {
       "ticker": "RIOT",
       "mode": "READ_ONLY",
       "order_submitted": false,
       "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 15.59,
-      "entry_risk_dollars": 90.29,
-      "risk_budget_dollars": 74.24,
-      "status": "sell_order_requires_review"
+      "sell_order_conflict": false,
+      "suggested_stop": 16.68,
+      "entry_risk_dollars": 67.4,
+      "risk_budget_dollars": 73.95,
+      "status": "eligible_for_broker_reconciliation_and_explicit_approval"
     }
   ],
   "strategy_operations_audit": {
@@ -173,28 +186,28 @@
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.24,
+      "maximum_risk_dollars": 73.95,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.24,
+      "maximum_risk_dollars": 73.95,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LUNR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.24,
+      "maximum_risk_dollars": 73.95,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.24,
+      "maximum_risk_dollars": 73.95,
       "status": "original_stop_reference_required"
     }
   ],
@@ -205,13 +218,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "within_entry_risk_budget",
-      "reference_price": 12.31,
-      "atr14": 0.3494,
-      "suggested_stop": 11.61,
+      "reference_price": 12.32,
+      "atr14": 0.348,
+      "suggested_stop": 11.62,
       "quantity": 14.0,
       "entry_risk_dollars": 0.0,
       "current_price_to_stop_dollars": 9.8,
-      "maximum_entry_risk_dollars": 74.24,
+      "maximum_entry_risk_dollars": 73.95,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -220,13 +233,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "exceeds_entry_risk_budget",
-      "reference_price": 2.86,
-      "atr14": 0.1399,
+      "reference_price": 2.85,
+      "atr14": 0.1349,
       "suggested_stop": 2.58,
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
-      "current_price_to_stop_dollars": 38.92,
-      "maximum_entry_risk_dollars": 74.24,
+      "current_price_to_stop_dollars": 37.53,
+      "maximum_entry_risk_dollars": 73.95,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -234,14 +247,14 @@
       "action": "review_only",
       "order_submitted": false,
       "method": "2x_ATR14",
-      "status": "exceeds_entry_risk_budget",
-      "reference_price": 10.96,
-      "atr14": 1.2046,
-      "suggested_stop": 8.55,
+      "status": "within_entry_risk_budget",
+      "reference_price": 11.42,
+      "atr14": 1.1698,
+      "suggested_stop": 9.08,
       "quantity": 30.0,
-      "entry_risk_dollars": 86.1,
-      "current_price_to_stop_dollars": 72.3,
-      "maximum_entry_risk_dollars": 74.24,
+      "entry_risk_dollars": 70.2,
+      "current_price_to_stop_dollars": 70.2,
+      "maximum_entry_risk_dollars": 73.95,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -249,14 +262,14 @@
       "action": "review_only",
       "order_submitted": false,
       "method": "2x_ATR14",
-      "status": "exceeds_entry_risk_budget",
-      "reference_price": 18.83,
-      "atr14": 1.6207,
-      "suggested_stop": 15.59,
+      "status": "within_entry_risk_budget",
+      "reference_price": 19.89,
+      "atr14": 1.6059,
+      "suggested_stop": 16.68,
       "quantity": 21.0,
-      "entry_risk_dollars": 90.29,
-      "current_price_to_stop_dollars": 68.04,
-      "maximum_entry_risk_dollars": 74.24,
+      "entry_risk_dollars": 67.4,
+      "current_price_to_stop_dollars": 67.41,
+      "maximum_entry_risk_dollars": 73.95,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -282,16 +295,32 @@
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
+      "status": "candidate_requires_manual_approval",
+      "proposed_order": {
+        "symbol": "LUNR",
+        "side": "sell",
+        "type": "stop",
+        "time_in_force": "gtc",
+        "qty": "30",
+        "stop_price": "9.08"
+      },
+      "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"
     },
     {
       "ticker": "RIOT",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
+      "status": "candidate_requires_manual_approval",
+      "proposed_order": {
+        "symbol": "RIOT",
+        "side": "sell",
+        "type": "stop",
+        "time_in_force": "gtc",
+        "qty": "21",
+        "stop_price": "16.68"
+      },
+      "note": "Unsubmitted proposal; broker order history and live quotes not fully reconciled"
     }
   ],
   "ford_protective_execution_readiness": {
@@ -299,7 +328,7 @@
     "mode": "PAPER_PREPARATION_ONLY",
     "order_submitted": false,
     "execution_enabled": false,
-    "status": "no_approved_candidate"
+    "status": "account_or_market_not_ready"
   },
   "ford_broker_reconciliation": {
     "ticker": "F",
@@ -309,11 +338,23 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "status": "intraday_execution_excluded",
-    "order_submitted": false
+    "execution_enabled": false,
+    "order_submitted": false,
+    "status": "authorization_not_enabled"
   },
   "ford_protective_order_status": {
     "ticker": "F",
-    "status": "not_checked_intraday"
+    "source": "alpaca_paper",
+    "status": "new",
+    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
+    "client_order_id": "radar-protect-f-20261130",
+    "quantity": "14",
+    "filled_quantity": "0",
+    "stop_price": "11.62",
+    "submitted_at": "2026-11-30T15:22:28.203151Z",
+    "filled_at": null,
+    "canceled_at": null,
+    "rejected_at": null,
+    "checked_at": "2026-12-02T11:33:29.755399+00:00"
   }
 }
