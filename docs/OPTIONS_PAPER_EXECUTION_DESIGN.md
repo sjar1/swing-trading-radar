@@ -94,3 +94,9 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added `swing_options_paper_order_roles.py` with 16 offline tests, wired to the GET-only PAPER account evidence and consolidated workflow on main and integration. Expected **483 tests**, pending CI.
 - Separates entry candidates, stop candidates, limit exit candidates, other exits, ambiguous stock orders and non-stock orders using position direction, order side, status and quantity. Linked order roles and stop coverage remain unverified. No symbols/IDs printed.
 - This classification does not certify profits, stops, inventory completeness, maximum loss, or options execution readiness. No stock trading workflow modifications or broker writes.
+
+## Eleventh block — aggregate position-to-order coverage matrix (2026-12-02)
+- Prior CI run 46934236140: 483 tests passed; three stock positions, three open orders, one stop candidate, two limit exit candidates; linked order coverage remains unresolved.
+- Added `swing_options_paper_coverage_matrix.py` and 16 offline tests, integrated into GET-only PAPER evidence and consolidated workflow on main and integration. Expected **499 tests**, pending CI validation.
+- Aggregate, privacy-safe counts: positions with stop/limit candidates, absent stop candidates, insufficient candidate stop quantity, overlapping exit quantity, linked exit uncertainty, malformed quantities, and orphan sell orders. These are diagnostics only; not protective coverage certification.
+- No broker writes, options order enabling, stock workflow changes, or production migrations.
