@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
 from swing_options_screen import MAX_SPREAD_PCT, MIN_OPEN_INTEREST, MIN_VOLUME, MAX_QUOTE_AGE_SECONDS
+from swing_options_oi_parser import parse_open_interest
 
 
 def positive_decimal(v):
@@ -42,15 +43,15 @@ def inspect_sample(contract, snapshot, now):
             reasons.append("stale_quote")
     except (KeyError, AttributeError, ValueError, TypeError):
         reasons.append("missing_quote_timestamp")
-    oi = contract.get("open_interest")
-    if type(oi) is not int or oi < MIN_OPEN_INTEREST:
+    oi = parse_open_interest(contract.get("open_interest"))
+    if oi is None or oi < MIN_OPEN_INTEREST:
         reasons.append("open_interest_unverified_or_low")
     volume = bar.get("v") if isinstance(bar, dict) else None
     if type(volume) is not int or volume < MIN_VOLUME:
         reasons.append("volume_unverified_or_low")
     return {"eligible_for_further_review": not reasons, "reasons": reasons,
             "quote_fresh": not any(x in reasons for x in ("stale_quote", "missing_quote_timestamp")),
-            "open_interest_verified": type(oi) is int,
+            "open_interest_verified": oi is not None,
             "volume_verified": type(volume) is int}
 
 
