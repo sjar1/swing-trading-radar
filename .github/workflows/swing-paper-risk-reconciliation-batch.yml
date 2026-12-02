@@ -42,7 +42,10 @@ jobs:
             test_swing_options_paper_preflight.py \
             test_swing_options_order_integrity.py \
             test_swing_options_paper_lifecycle.py \
-            test_swing_options_paper_broker_evidence.py
+            test_swing_options_paper_broker_evidence.py \
+            test_swing_options_paper_individual_orders.py \
+            test_swing_options_paper_coverage_matrix.py \
+            test_swing_paper_stop_coverage_monitor.py
       - name: Produce offline-only risk evidence and Actions summary
         run: python swing_paper_consolidated_evidence.py --output risk-evidence.json
       - name: Assert missing live snapshot is visibly blocked
