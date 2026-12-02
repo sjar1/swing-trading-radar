@@ -62,5 +62,46 @@ class BrokerHistoryTests(unittest.TestCase):
         self.orders[1].pop("stop_price")
         self.assertIn("protective_stop_price_unverified", self.check()["reasons"])
 
+    def test_nested_bracket_legs(self):
+        entry = dict(self.orders[0])
+        entry["legs"] = [dict(self.orders[1]), dict(self.orders[2])]
+        for leg in entry["legs"]:
+            leg.pop("parent_order_id")
+        self.orders = [entry]
+        self.assertTrue(self.check()["reconciled"])
+
+    def test_duplicate_active_stop_fails_closed(self):
+        self.orders.append(dict(self.orders[1], id="another-stop"))
+        self.assertIn("active_bracket_pair_not_unique", self.check()["reasons"])
+
+    def test_future_snapshot_fails_closed(self):
+        future = "2026-12-02T20:01:00+00:00"
+        result = reconcile(self.position, self.orders, self.meta, snapshot_at=future, now=NOW)
+        self.assertIn("snapshot_stale_or_invalid", result["reasons"])
+
+    def test_unknown_exit_status_fails_closed(self):
+        self.orders[1]["status"] = "unexpected"
+        self.assertIn("unknown_exit_status", self.check()["reasons"])
+
+    def test_zero_position_quantity_fails_closed(self):
+        self.position["qty"] = "0"
+        self.assertIn("invalid_position", self.check()["reasons"])
+
+    def test_broken_stop_quantity_fails_closed(self):
+        self.orders[1]["qty"] = "9"
+        self.assertIn("remaining_exit_quantity_mismatch", self.check()["reasons"])
+
+    def test_negative_risk_fails_closed(self):
+        self.orders[1]["stop_price"] = "11"
+        self.assertIn("two_to_one_target_unverified", self.check()["reasons"])
+
+    def test_read_only_even_when_rejected(self):
+        self.orders.pop(1)
+        result = self.check()
+        self.assertEqual(result["action"], "REVIEW_ONLY")
+        self.assertEqual(result["orders_submitted"], 0)
+        self.assertEqual(result["orders_cancelled"], 0)
+        self.assertFalse(result["automatic_time_based_selling_enabled"])
+
 if __name__ == "__main__":
     unittest.main()
