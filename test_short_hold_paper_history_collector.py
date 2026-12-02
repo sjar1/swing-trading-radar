@@ -60,5 +60,44 @@ class CollectorTests(unittest.TestCase):
             collect(key="key", secret="secret", transport=transport)
 
 
+    def test_repeated_order_ids_fail_closed(self):
+        def transport(req, timeout):
+            payload = [] if "/positions" in req.full_url else [
+                {"id": "same", "submitted_at": "2026-12-01T20:00:00Z"},
+                {"id": "same", "submitted_at": "2026-12-01T19:00:00Z"}]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "Duplicate broker order"):
+            collect(key="key", secret="secret", transport=transport)
+
+    def test_missing_order_timestamp_fails_closed(self):
+        def transport(req, timeout):
+            payload = [] if "/positions" in req.full_url else [{"id": "entry"}]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "timestamp missing"):
+            collect(key="key", secret="secret", transport=transport)
+
+    def test_ambiguous_full_page_boundary_fails_closed(self):
+        def transport(req, timeout):
+            payload = [] if "/positions" in req.full_url else [
+                {"id": str(i), "submitted_at": "2026-12-01T20:00:00Z"}
+                for i in range(500)]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "Ambiguous timestamp boundary"):
+            collect(key="key", secret="secret", transport=transport)
+
+    def test_overlapping_next_page_fails_closed(self):
+        def transport(req, timeout):
+            if "/positions" in req.full_url:
+                payload = []
+            elif "until=" in req.full_url:
+                payload = [{"id": "older", "submitted_at": "2026-12-01T20:00:00Z"}]
+            else:
+                payload = [{"id": str(i), "submitted_at":
+                           "2026-12-01T20:00:00Z" if i == 499 else
+                           "2026-12-02T20:00:00Z"} for i in range(500)]
+            return FakeResponse(json.dumps(payload).encode())
+        with self.assertRaisesRegex(ValueError, "Overlapping"):
+            collect(key="key", secret="secret", transport=transport)
+
 if __name__ == "__main__":
     unittest.main()
