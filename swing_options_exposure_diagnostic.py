@@ -1,6 +1,5 @@
-"""Fail-closed options exposure classification; GET-only inventory, aggregate output."""
 from decimal import Decimal, InvalidOperation
-
+"""Fail-closed options exposure classification; GET-only inventory, aggregate output."""
 def positive(v):
     try:
         x=Decimal(str(v))
@@ -15,14 +14,10 @@ def options_exposure_diagnostic(positions, orders):
     option_orders=[o for o in orders if o.get("asset_class")=="us_option"]
     long_positions=0
     short_or_unknown=0
-    estimated_long_premium=Decimal("0")
     for p in option_positions:
-        qty=positive(p.get("qty"))
-        cost=positive(p.get("avg_entry_price"))
-        multiplier=positive(p.get("multiplier"))
         # Alpaca option position avg_entry_price may be quoted per contract or
         # per share depending on API representation. Do not infer units.
-        if qty is not None and p.get("side")=="long":
+        if positive(p.get("qty")) is not None and p.get("side")=="long":
             long_positions+=1
         else:
             short_or_unknown+=1
