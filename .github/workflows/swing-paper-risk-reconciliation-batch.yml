@@ -1,0 +1,44 @@
+name: Swing PAPER Risk Reconciliation Batch (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - integration/intraday-safe-port-20261201
+    paths:
+      - 'swing_options_paper_*.py'
+      - 'swing_options_stop_coverage.py'
+      - 'test_swing_options_paper_*.py'
+      - 'test_swing_options_stop_coverage.py'
+      - '.github/workflows/swing-paper-risk-reconciliation-batch.yml'
+permissions:
+  contents: read
+jobs:
+  offline-risk-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Enforce non-execution
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Batch linked-order, coverage, portfolio and exit risk tests
+        run: |
+          python -m unittest -v \
+            test_swing_options_paper_portfolio_reconciliation.py \
+            test_swing_options_paper_linked_protection.py \
+            test_swing_options_paper_nested_orders.py \
+            test_swing_options_paper_order_roles.py \
+            test_swing_options_paper_position_risk.py \
+            test_swing_options_paper_exit_integrity.py \
+            test_swing_options_remaining_stop_coverage.py \
+            test_swing_options_risk_reconciliation.py \
+            test_swing_options_stop_coverage.py
