@@ -26,3 +26,9 @@ Run `python -m unittest test_swing_options_planner.py`. This tests the disabled 
 6. Test on disposable PAPER scenarios, verify account separation, and obtain fresh explicit authorization before enabling any option order submission.
 
 **Caution:** An options premium can be lost in full. A 10% allocation limit is not a 10% profit target, and planned maximum losses can be exceeded in unusual execution/assignment scenarios. This document does not indicate that options trading is active.
+
+## Contract screening preparation (2026-12-02)
+
+Added `swing_options_screen.py` with fail-closed checks for quote age (120 seconds), positive executable bid/ask, maximum 12% relative bid-ask spread, minimum 100 open-interest contracts, and minimum 10 contracts of reported volume. These are initial screening thresholds, not proof of fill quality or a recommendation to trade. It screens only single-leg purchased calls and puts; debit spreads require separate atomic multi-leg price and broker-order validation.
+
+`test_swing_options_screen.py` exercises acceptable, stale, wide-spread, illiquid, mismatched and underpriced proposals. The isolated GitHub workflow now runs both offline suites. **CI completion and live broker options permissions have not been verified.** Neither module imports an Alpaca client or submits orders. Screening inputs are hypothetical until a verified read-only quote provider is integrated.
