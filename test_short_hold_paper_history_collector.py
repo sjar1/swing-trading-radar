@@ -115,7 +115,11 @@ class CollectorTests(unittest.TestCase):
 
     def test_malformed_and_duplicate_positions_fail_closed(self):
         bad_positions = ([None], [{"qty": "2"}],
-                         [{"symbol": ""}], [{"symbol": "TEST"}, {"symbol": "TEST"}])
+                         [{"symbol": ""}], [{"symbol": "TEST"}, {"symbol": "TEST"}],
+                         [{"symbol": "TEST", "qty": "NaN"}],
+                         [{"symbol": "TEST", "qty": "-2"}],
+                         [{"symbol": "TEST", "qty": "0"}],
+                         [{"symbol": "TEST", "qty": "bad"}])
         for positions in bad_positions:
             def transport(req, timeout):
                 payload = positions if "/positions" in req.full_url else []
