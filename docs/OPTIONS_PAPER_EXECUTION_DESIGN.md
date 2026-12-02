@@ -75,3 +75,9 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added 16 new offline tests and extended existing broker evidence test to assert `nested=true` and fail-closed exit coverage. Expected combined suite **439 tests**, pending independent CI validation.
 - Report child-order counts and observed stop candidates without symbols, account IDs, or credentials. Nested stop observations do **not** prove position linkage, stop activation, stop fills, or full inventory coverage; options orders remain disabled.
 - Next: broker-verified linked order-to-position reconciliation and account snapshot consistency, then portfolio maximum-loss estimates with uncertainty explicit.
+
+## Eighth block — individual linked-order GET follow-up (2026-12-02)
+- Last verified CI run 46933344257: 439 tests passed. Two linked root orders returned without nested child legs even with `nested=true` in list endpoint.
+- Added `swing_options_paper_individual_orders.py` and 12 offline tests. For at most ten linked candidates with valid UUID order IDs, issues GET `/v2/orders/{id}?nested=true`, validates returned ID/symbol/side, and inspects nested children. Exceptions are fail-closed diagnostic blockers. No account identifiers, symbols or order IDs are printed.
+- Added bounded individual-order summary to PAPER broker evidence and tests to consolidated workflow on main and integration. Expected **451 tests**, pending CI validation.
+- This is evidence gathering, not a claim that protective linkage, maximum portfolio loss, or inventory completeness has been verified. No POST/PATCH/DELETE, stock workflow modifications, or options order enabling.
