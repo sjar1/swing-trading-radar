@@ -1,7 +1,17 @@
 import unittest
 from swing_paper_consolidated_evidence import build_report
+from swing_paper_evidence_validator import validate
 
 class ConsolidatedEvidenceTests(unittest.TestCase):
+    def test_report_and_validator_contract_for_no_snapshot(self):
+        self.assertTrue(validate(build_report({}), require_no_snapshot=True))
+    def test_report_and_validator_contract_for_verified_offline_snapshot(self):
+        snapshot={"account":{"equity":"10000"},"positions":[],"orders":[],
+                  "evidence":{"inventory_complete":True,"nested_orders_verified":True,
+                              "price_units_verified":True,"exit_protection_verified":True}}
+        self.assertTrue(validate(build_report(snapshot)))
+    def test_report_and_validator_contract_for_invalid_snapshot(self):
+        self.assertTrue(validate(build_report(None)))
     def test_invalid_snapshot_has_explicit_provenance(self):
         report = build_report(None)
         self.assertEqual(report["evidence_source"], "invalid_snapshot")
