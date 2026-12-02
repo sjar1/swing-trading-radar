@@ -165,5 +165,21 @@ class BrokerHistoryTests(unittest.TestCase):
         self.assertIn("entry_filled_quantity_unverified", result["reasons"])
         self.assertIn("entry_exit_position_ledger_mismatch", result["reasons"])
 
+    def test_nested_leg_missing_id_fails_closed(self):
+        self.orders = [dict(self.orders[0], legs=[dict(self.orders[1], id=None), dict(self.orders[2])])]
+        result = self.check()
+        self.assertIn("malformed_nested_order_history", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_nested_legs_wrong_type_fails_closed(self):
+        self.orders[0]["legs"] = {"id": "stop"}
+        result = self.check()
+        self.assertIn("malformed_nested_order_history", result["reasons"])
+
+    def test_nested_non_object_leg_fails_closed(self):
+        self.orders[0]["legs"] = ["not-an-order"]
+        result = self.check()
+        self.assertIn("malformed_nested_order_history", result["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
