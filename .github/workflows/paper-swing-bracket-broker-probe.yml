@@ -1,0 +1,40 @@
+name: PAPER Swing Bracket Broker Probe (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'paper_bracket_broker_probe.py'
+      - '.github/workflows/paper-swing-bracket-broker-probe.yml'
+permissions:
+  contents: read
+jobs:
+  broker-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Require PAPER credentials and disabled execution
+        run: |
+          test -n "$ALPACA_API_KEY"
+          test -n "$ALPACA_API_SECRET"
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Fetch swing PAPER bracket evidence (GET only)
+        run: python paper_bracket_broker_probe.py
+      - name: Upload sanitized broker audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-swing-bracket-probe
+          path: paper-bracket-probe.json
+          retention-days: 3
