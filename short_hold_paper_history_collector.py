@@ -1,0 +1,84 @@
+"""Explicit, read-only Alpaca PAPER snapshot collection. Never places orders.
+
+Run locally only with ALPACA_PAPER_API_KEY and ALPACA_PAPER_SECRET_KEY.
+The CI suite uses injected fake transport and never accesses a broker.
+No raw broker records or credentials are printed or uploaded.
+"""
+import json
+import os
+from datetime import datetime, timezone
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+PAPER_HOST = "https://paper-api.alpaca.markets"
+MAX_PAGES = 50
+
+
+def fetch_json(path, *, key, secret, transport=None):
+    if not path.startswith("/v2/") or "://" in path or "\n" in path:
+        raise ValueError("Invalid PAPER read path")
+    request = Request(
+        PAPER_HOST + path,
+        headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret,
+                 "Accept": "application/json"},
+        method="GET",
+    )
+    if transport is None:
+        transport = urlopen
+    with transport(request, timeout=15) as response:
+        return json.load(response)
+
+
+def collect(*, key, secret, transport=None, now=None):
+    if not key or not secret:
+        raise ValueError("Dedicated PAPER credentials required")
+    positions = fetch_json("/v2/positions", key=key, secret=secret, transport=transport)
+    if not isinstance(positions, list):
+        raise ValueError("Invalid positions response")
+    orders = []
+    seen_ids = set()
+    for page in range(MAX_PAGES):
+        params = {"status": "all", "limit": "500", "nested": "true", "direction": "desc"}
+        if orders:
+            params["until"] = orders[-1].get("submitted_at", "")
+            if not params["until"]:
+                raise ValueError("Order history pagination cursor missing")
+        batch = fetch_json("/v2/orders?" + urlencode(params), key=key, secret=secret, transport=transport)
+        if not isinstance(batch, list):
+            raise ValueError("Invalid orders response")
+        for order in batch:
+            if not isinstance(order, dict) or not order.get("id"):
+                raise ValueError("Malformed broker order")
+            if order["id"] not in seen_ids:
+                orders.append(order)
+                seen_ids.add(order["id"])
+        if len(batch) < 500:
+            break
+        if page == MAX_PAGES - 1:
+            raise ValueError("Broker order history exceeds page cap")
+        if not batch or batch[-1].get("submitted_at") == batch[0].get("submitted_at"):
+            raise ValueError("Ambiguous broker order pagination")
+    return {"environment": "paper", "history_complete": False,
+            "generated_at": (now or datetime.now(timezone.utc)).isoformat(),
+            "positions": positions, "orders": orders,
+            "entry_metadata": {},
+            "collection_status": "UNVERIFIED_HISTORY_PAGINATION",
+            "automatic_time_based_selling_enabled": False,
+            "orders_submitted": 0}
+
+
+def main():
+    # Do not persist account data to GitHub Actions logs or artifacts.
+    snapshot = collect(key=os.getenv("ALPACA_PAPER_API_KEY"),
+                       secret=os.getenv("ALPACA_PAPER_SECRET_KEY"))
+    print(json.dumps({"mode": "PAPER_READ_ONLY",
+                      "positions_count": len(snapshot["positions"]),
+                      "orders_count": len(snapshot["orders"]),
+                      "history_complete": False,
+                      "protective_stop_verified": False,
+                      "automatic_time_based_selling_enabled": False,
+                      "orders_submitted": 0}))
+
+
+if __name__ == "__main__":
+    main()
