@@ -68,3 +68,10 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Diagnoses stock position quantity versus active simple stop remaining quantity; mismatched side/asset class, orphan stops, partial fills, missing trigger price, trailing stops, multiple stops, bracket/OCO/OTO linkage, and malformed nested legs. Even exact matching simple stop quantities **never certify** protective coverage or fills.
 - Wired the report into the existing GET-only PAPER account evidence and consolidated workflow. Expected suite **423 tests**, not yet independently verified in CI.
 - Future work: authoritative linked-order and nested-leg inventory retrieval, consistent snapshot/freshness checks, protective exit coverage, total maximum loss estimates, and reconciliation of pending reservations. All execution gates remain off; no broker mutations.
+
+## Seventh block — nested GET-only linked-order inspection (2026-12-02)
+- Prior CI run 46933046138 independently verified 423 tests passing; flat broker response reported 2 linked orders and 3 stock positions without identifiable simple stops. This is **not** evidence that all positions are unprotected.
+- Updated GET-only broker order query to include `nested=true`, and added `swing_options_paper_nested_orders.py` with bounded child-leg traversal (depth <= 8, <= 100 children per node), duplicate-ID, malformed nested payload, active stop quantity and linkage diagnostics.
+- Added 16 new offline tests and extended existing broker evidence test to assert `nested=true` and fail-closed exit coverage. Expected combined suite **439 tests**, pending independent CI validation.
+- Report child-order counts and observed stop candidates without symbols, account IDs, or credentials. Nested stop observations do **not** prove position linkage, stop activation, stop fills, or full inventory coverage; options orders remain disabled.
+- Next: broker-verified linked order-to-position reconciliation and account snapshot consistency, then portfolio maximum-loss estimates with uncertainty explicit.
