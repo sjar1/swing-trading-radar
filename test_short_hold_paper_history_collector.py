@@ -127,5 +127,19 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(positions=positions), self.assertRaises(ValueError):
                 collect(key="key", secret="secret", transport=transport)
 
+    def test_bad_or_unsorted_order_timestamps_fail_closed(self):
+        cases = (
+            [{"id": "a", "submitted_at": "not-a-time"}],
+            [{"id": "a", "submitted_at": "2026-12-01T20:00:00"}],
+            [{"id": "a", "submitted_at": "2026-12-01T19:00:00Z"},
+             {"id": "b", "submitted_at": "2026-12-01T20:00:00Z"}],
+        )
+        for orders in cases:
+            def transport(req, timeout):
+                payload = [] if "/positions" in req.full_url else orders
+                return FakeResponse(json.dumps(payload).encode())
+            with self.subTest(orders=orders), self.assertRaises(ValueError):
+                collect(key="key", secret="secret", transport=transport)
+
 if __name__ == "__main__":
     unittest.main()
