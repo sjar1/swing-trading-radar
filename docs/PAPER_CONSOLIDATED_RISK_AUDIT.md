@@ -76,3 +76,16 @@ The GitHub Actions **Summary** tab also displays an aggregate-only table of
 synthetic scenarios, statuses, and blocker counts. It does not show symbols,
 order IDs, broker snapshots, or account data. The summary explicitly states
 that live broker verification and order execution remain disabled.
+
+## Independent scenario artifact gate
+
+The workflow runs `swing_paper_scenario_evidence_validator.py` against the
+**generated** `paper-scenario-evidence.json` before artifact upload. This
+checks all ten expected scenarios, unique names, accurate pass and blocker
+counts, blocked risk cases, disabled execution and broker verification, and
+an allowlisted aggregate-only row schema. A malformed or overclaiming artifact
+fails CI rather than being published as a successful audit.
+
+```bash
+python swing_paper_scenario_evidence_validator.py paper-scenario-evidence.json
+```
