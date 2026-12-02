@@ -81,13 +81,17 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     exits = [o for o in rows if o.get("symbol") == symbol and o.get("side") == "sell"]
     if any(o.get("status") not in ACTIVE | FINAL for o in exits):
         reasons.append("unknown_exit_status")
-    if any(o.get("status") == "partially_filled" or (dec(o.get("filled_qty")) or 0) > 0
-           and o.get("status") != "filled" for o in exits):
+    if any(o.get("status") == "partially_filled" or ((dec(o.get("filled_qty")) or 0) > 0
+           and o.get("status") != "filled") for o in exits):
         reasons.append("partial_exit_fill_requires_review")
     executed = sum((dec(o.get("filled_qty")) or Decimal(0)) for o in exits
-                   if o.get("status") in {"filled", "partially_filled"})
+                   if (dec(o.get("filled_qty")) or 0) > 0)
     if executed > 0:
         reasons.append("historical_exit_fills_require_position_reconciliation")
+    if qty is not None and executed > 0 and entries:
+        entry_filled = dec(entries[0].get("filled_qty"))
+        if entry_filled is None or entry_filled - executed != qty:
+            reasons.append("entry_exit_position_ledger_mismatch")
     active = [o for o in exits if o.get("status") in ACTIVE]
     stops = [o for o in active if o.get("type") in ("stop", "stop_limit")]
     targets = [o for o in active if o.get("type") == "limit"]
@@ -107,6 +111,14 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
             reasons.append("protective_stop_price_unverified")
         if limit_price is None or limit_price <= 0:
             reasons.append("profit_target_price_unverified")
+        entry_price = dec(entries[0].get("filled_avg_price")) if entries else None
+        if entry_price is None or entry_price <= 0:
+            reasons.append("entry_fill_price_unverified")
+        elif stop_price is not None and limit_price is not None:
+            risk = entry_price - stop_price
+            reward = limit_price - entry_price
+            if risk <= 0 or reward <= 0 or abs(reward - 2 * risk) > Decimal("0.02"):
+                reasons.append("two_to_one_target_unverified")
         if a.get("status") not in ACTIVE:
             reasons.append("protective_stop_inactive")
     return {
