@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
 from swing_options_planner import OptionsProposal, assess_proposal
+from swing_options_oi_parser import parse_open_interest
 
 MAX_SPREAD_PCT = Decimal("0.12")
 MIN_OPEN_INTEREST = 100
@@ -55,7 +56,8 @@ def assess_contract(leg: OptionLegQuote, as_of: datetime):
         spread_pct = (ask - bid) / ((ask + bid) / 2)
         if spread_pct > MAX_SPREAD_PCT:
             reasons.append("wide_bid_ask_spread")
-    if not isinstance(leg.open_interest, int) or leg.open_interest < MIN_OPEN_INTEREST:
+    oi = parse_open_interest(leg.open_interest)
+    if oi is None or oi < MIN_OPEN_INTEREST:
         reasons.append("low_open_interest")
     if not isinstance(leg.volume, int) or leg.volume < MIN_VOLUME:
         reasons.append("low_volume")
