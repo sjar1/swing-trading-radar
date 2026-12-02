@@ -9,7 +9,9 @@ from decimal import Decimal, InvalidOperation
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 
-from swing_options_coverage_audit import select_candidates, BATCH_SIZE
+from swing_options_coverage_audit import BATCH_SIZE
+from swing_options_oi_parser import parse_open_interest
+from swing_options_screen import MIN_OPEN_INTEREST
 from swing_options_market_data_probe import PAPER, DATA, UNDERLYING, get_json
 from swing_options_planning_audit import summarize_planning
 
@@ -28,7 +30,14 @@ def collect_candidates(fetch_page):
         response = fetch_page(token)
         if not isinstance(response, dict):
             raise ValueError("Invalid contract response")
-        _, candidates = select_candidates(response.get("option_contracts"))
+        items = response.get("option_contracts")
+        if not isinstance(items, list):
+            raise ValueError("Invalid contract list")
+        candidates = [item for item in items if isinstance(item, dict)
+                      and item.get("status") == "active"
+                      and isinstance(item.get("symbol"), str) and item["symbol"]
+                      and (oi := parse_open_interest(item.get("open_interest"))) is not None
+                      and oi >= MIN_OPEN_INTEREST]
         pages += 1
         for contract in candidates:
             symbol = contract["symbol"]
@@ -48,11 +57,22 @@ def collect_candidates(fetch_page):
 def summarize_inventory(positions, orders):
     if not isinstance(positions, list) or not isinstance(orders, list):
         raise ValueError("Invalid inventory response")
-    option_positions = sum(isinstance(x, dict) and x.get("asset_class") == "us_option" for x in positions)
-    option_orders = sum(isinstance(x, dict) and x.get("asset_class") == "us_option" for x in orders)
+    if any(not isinstance(x, dict) for x in positions + orders):
+        raise ValueError("Invalid inventory entries")
+    option_positions = sum(x.get("asset_class") == "us_option" for x in positions)
+    option_orders = sum(x.get("asset_class") == "us_option" for x in orders)
+    order_types = {}
+    for order in orders:
+        kind = order.get("type")
+        kind = kind if kind in ("market", "limit", "stop", "stop_limit", "trailing_stop") else "other_or_missing"
+        order_types[kind] = order_types.get(kind, 0) + 1
+    incomplete_order_classifications = sum(not isinstance(x.get("asset_class"), str) for x in orders)
     return {"open_positions_count": len(positions), "open_option_positions_count": option_positions,
             "open_orders_count": len(orders), "open_option_orders_count": option_orders,
-            "inventory_retrieved": True,
+            "open_order_type_counts": order_types,
+            "orders_missing_asset_class_count": incomplete_order_classifications,
+            "inventory_retrieved": True, "open_orders_page_limit": 500,
+            "open_orders_completeness_verified": False,
             "portfolio_risk_verified": False, "pending_order_reservations_verified": False,
             "existing_options_allocation_verified": False}
 
@@ -95,7 +115,7 @@ def main():
         result.update(inventory)
         result.update({"mode": "SWING_PAPER_OPTIONS_BUNDLED_READ_ONLY",
                        "pages_scanned": pages, "additional_pages_unscanned": more,
-                       "candidate_selection": "up_to_60_first_oi_qualified_from_3_pages",
+                       "candidate_selection": "up_to_60_oi_qualified_from_3_pages",
                        "market_session_verified": False, "exit_controls_verified": False,
                        "strategy_signal_verified": False, "execution_ready": False,
                        "orders_enabled": False})
