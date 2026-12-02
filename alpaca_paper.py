@@ -76,13 +76,14 @@ def trade_plan(signal, equity, buying_power):
             "risk": round(qty * per_share_risk, 2)}
 
 
-def conservative_open_risk(positions, open_orders, equity):
+def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None):
     """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
 
     Never treat ATR recommendations as broker protection. Pending buys reserve 1%.
     A stop must cover the entire holding, and all data must be valid.
     This remains a planning estimate: gap/slippage losses can exceed stop risk.
     """
+    verified_bracket_stops = verified_bracket_stops or {}
     budget = equity * MAX_TRADE_RISK
     expanded = [leg for order in open_orders for leg in [order, *(order.get("legs") or [])]]
     pending = {o.get("symbol") for o in expanded if o.get("side") == "buy" and o.get("symbol")}
@@ -106,11 +107,19 @@ def conservative_open_risk(positions, open_orders, equity):
                 stop, covered = float(order["stop_price"]), float(order["qty"])
                 if all(map(math.isfinite, (stop, covered))) and stop > 0 and covered >= qty:
                     stops.append(stop)
+            bracket_stop = verified_bracket_stops.get(symbol)
+            if len(stops) == 0 and bracket_stop is not None:
+                stops = [bracket_stop]
+                source = "broker_verified_linked_held_bracket_stop"
+            elif len(stops) == 1 and bracket_stop is None:
+                source = "broker_visible_full_quantity_stop"
+            else:
+                source = "full_budget_reserved_unverified_stop"
+                stops = []
             if len(stops) == 1:
                 # Use the larger of entry loss and current-price downside.
                 # This is deliberately conservative for winning positions.
                 risk = max(0.0, qty * (max(entry, market) - stops[0]))
-                source = "broker_visible_full_quantity_stop"
             else:
                 risk, source = budget, "full_budget_reserved_unverified_stop"
         except (KeyError, ValueError, TypeError, ZeroDivisionError, OverflowError):
@@ -121,6 +130,49 @@ def conservative_open_risk(positions, open_orders, equity):
                        "source": "pending_buy_full_budget_reservation"})
     return {"total": sum(item["reserved_risk"] for item in detail),
             "positions": detail, "budget": round(equity * MAX_TOTAL_OPEN_RISK, 2)}
+
+
+def verified_current_bracket_stops(positions, open_orders, history):
+    """Verify held bracket stops against current open take-profit IDs; fail closed."""
+    active = {str(o.get("id")) for o in open_orders
+              if o.get("id") and o.get("side") == "sell" and
+              o.get("type") == "limit" and o.get("status") in ("new", "accepted")}
+    result = {}
+    for position in positions:
+        symbol = position.get("symbol")
+        try:
+            qty = float(position["qty"])
+            if not math.isfinite(qty) or qty <= 0:
+                continue
+        except (KeyError, ValueError, TypeError):
+            continue
+        matches = []
+        for parent in history:
+            if (parent.get("symbol") != symbol or parent.get("side") != "buy" or
+                    parent.get("status") != "filled" or parent.get("order_class") != "bracket"):
+                continue
+            legs = parent.get("legs") or []
+            if len(legs) != 2:
+                continue
+            limits = [leg for leg in legs if leg.get("side") == "sell" and
+                      leg.get("type") == "limit" and leg.get("status") in ("new", "accepted")
+                      and leg.get("id") and str(leg["id"]) in active]
+            stops = [leg for leg in legs if leg.get("side") == "sell" and
+                     leg.get("type") in ("stop", "stop_limit") and leg.get("status") == "held"]
+            if len(limits) != 1 or len(stops) != 1:
+                continue
+            try:
+                stop = float(stops[0]["stop_price"])
+                valid = (float(stops[0]["qty"]) == qty and
+                         float(limits[0]["qty"]) == qty and
+                         math.isfinite(stop) and stop > 0)
+            except (KeyError, ValueError, TypeError, OverflowError):
+                valid = False
+            if valid:
+                matches.append(stop)
+        if len(matches) == 1:
+            result[symbol] = matches[0]
+    return result
 
 
 def bracket_stop_relationship_audit(positions, open_orders):
@@ -679,9 +731,13 @@ def main():
     slot_audit = intraday_slot_reservation(now=now)
     intraday_reserved_slots = slot_audit["reserved_slots"]
     effective_max_positions = max(0, MAX_OPEN_POSITIONS - intraday_reserved_slots)
-    risk_ledger = conservative_open_risk(positions, open_orders, equity)
+    # Read-only broker history is required for held bracket verification.
+    # Any API failure aborts before submitting new PAPER buys.
+    order_history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+    verified_bracket_stops = verified_current_bracket_stops(positions, open_orders, order_history)
+    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops)
     existing_risk = risk_ledger["total"]
-    unverified_protection = any(item["source"] != "broker_visible_full_quantity_stop"
+    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop")
                                 for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full 1% each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
