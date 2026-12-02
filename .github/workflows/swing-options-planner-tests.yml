@@ -7,6 +7,8 @@ on:
       - 'test_swing_options_planner.py'
       - 'swing_options_screen.py'
       - 'test_swing_options_screen.py'
+      - 'swing_options_capability_probe.py'
+      - 'test_swing_options_capability_probe.py'
       - '.github/workflows/swing-options-planner-tests.yml'
   workflow_dispatch:
 
@@ -26,4 +28,4 @@ jobs:
         with:
           python-version: '3.12'
       - name: Offline options planner tests — no broker credentials
-        run: python -m unittest -v test_swing_options_planner.py test_swing_options_screen.py
+        run: python -m unittest -v test_swing_options_planner.py test_swing_options_screen.py test_swing_options_capability_probe.py
