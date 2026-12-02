@@ -62,14 +62,18 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
                 reasons.append("snapshot_stale_or_invalid")
         except (ValueError, TypeError, OverflowError):
             reasons.append("snapshot_stale_or_invalid")
-    meta = (entry_metadata or {}).get(symbol) or {}
+    meta = (entry_metadata if isinstance(entry_metadata, dict) else {}).get(symbol) or {}
     entry_id = meta.get("entry_order_id") or meta.get("id")
     if meta.get("status") != "filled" or not meta.get("entry_filled_at") or not entry_id:
         reasons.append("entry_fill_history_unverified")
-    rows, conflicts = flatten(orders)
+    if orders is None or not isinstance(orders, list) or not orders:
+        reasons.append("broker_order_history_missing")
+    if not isinstance(entry_metadata, dict):
+        reasons.append("entry_metadata_invalid")
+    rows, conflicts = flatten(orders if isinstance(orders, list) else [])
     if conflicts:
         reasons.append("conflicting_order_history")
-    if any(not o.get("id") for o in orders or []):
+    if any(not isinstance(o, dict) or not o.get("id") for o in orders if isinstance(orders, list)):
         reasons.append("order_identity_missing")
     entries = [o for o in rows if o.get("id") == entry_id] if entry_id else []
     if len(entries) != 1 or entries[0].get("side") != "buy" or entries[0].get("status") != "filled" or entries[0].get("symbol") != symbol:
@@ -152,6 +156,8 @@ def main():
         data = json.load(handle)
     if data.get("environment") != "paper" or not data.get("history_complete"):
         raise SystemExit("PAPER environment and complete broker history required")
+    if not isinstance(data.get("positions"), list) or not data["positions"] or not isinstance(data.get("orders"), list) or not data["orders"] or not isinstance(data.get("entry_metadata"), dict):
+        raise SystemExit("Nonempty PAPER positions, broker orders and entry metadata required")
     result = [reconcile(p, data.get("orders"), data.get("entry_metadata"),
                         snapshot_at=data.get("generated_at")) for p in data.get("positions", [])]
     print(json.dumps({"mode": "PAPER_READ_ONLY", "results": result,
