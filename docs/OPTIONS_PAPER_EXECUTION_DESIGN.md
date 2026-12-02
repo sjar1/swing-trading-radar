@@ -54,3 +54,10 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Coverage: missing status and block flags; zero equity; infinite or negative buying power; unknown options level; 500-order page boundary; malformed position/order records; mixed equity/option inventory; missing account/configuration responses; interrupted broker GET request.
 - Expected combined suite: **387** tests (368 previously passed + 5 validator-correction tests + 14 new tests). The last 19 tests have not yet been verified in CI.
 - Keep PAPER options orders disabled. This test expansion does not resolve complete order pagination, linked stock stops, portfolio risk reservations, or protective options exit automation.
+
+## Fifth block — read-only portfolio exposure reconciliation (2026-12-02)
+- Last independently verified CI run: 46932434376, 387 tests passed; account level 3 and active/unblocked verified.
+- Added `swing_options_paper_portfolio_reconciliation.py`, an offline fail-closed exposure diagnostic. It calculates conservative entry-premium estimates for long standard-multiplier options, pending limit-buy reservations for options and stocks, checks duplicate orders/positions, invalid quantities, cancel/replace transitions, short options and 10% options allocation.
+- Added 18 offline tests and wired the diagnostic into the existing GET-only broker evidence report. It reports explicit blockers when full inventory, linked orders, unit consistency, or protective exits cannot be verified. Pending market buys remain unpriced and blocking; stop orders are not assumed to be protective without verification.
+- Added tests to the consolidated CI workflow on both branches. **Expected 405 tests; new 18 tests and live diagnostic output not yet independently validated.**
+- This diagnostic does not compute or certify total portfolio maximum loss, infer options exit protection, reconcile linked stock stops, or establish order inventory completeness. No execution wiring, orders, cancellations, or migrations. Options execution remains disabled.
