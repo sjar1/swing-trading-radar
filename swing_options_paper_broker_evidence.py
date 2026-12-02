@@ -17,6 +17,7 @@ from swing_options_paper_individual_orders import inspect_individual_linked_orde
 from swing_options_paper_position_risk import position_risk_evidence
 from swing_options_paper_order_roles import classify_stock_orders
 from swing_options_paper_coverage_matrix import coverage_matrix
+from swing_options_paper_exit_integrity import inspect_exit_integrity
 
 def decimal(value):
     try:
@@ -102,6 +103,8 @@ def fetch_evidence(fetch, now):
     summary = summarize_account(account, config)
     summary.update(summarize_inventory(positions, orders))
     risk = reconcile_portfolio(account, positions, orders)
+    exit_integrity = inspect_exit_integrity(positions, orders)
+    summary.update(exit_integrity)
     coverage = coverage_matrix(positions, orders)
     summary.update(coverage)
     roles = classify_stock_orders(positions, orders)
