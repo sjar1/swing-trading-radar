@@ -102,7 +102,7 @@ jobs:
           assert producer_script.index('encrypt "$tmp/reader.dump"') < producer_script.index('rm -f "$tmp/reader.dump"')
           assert all('schedule' not in str(job) for job in doc['jobs'].values())
           print('PASS: manual-only trigger and encrypted artifact lifecycle/cleanup order.')
-                    print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
+          print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
           print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
           print('CAUTION: static validation does not authorize or execute production backup upload.')
           PY
