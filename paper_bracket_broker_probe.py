@@ -18,6 +18,29 @@ def main():
             "relationship_status": row["status"],
             "full_quantity_stop_source": sources.get(symbol, "missing"),
         })
+    # Order history can include held bracket exits omitted by status=open.
+    # Report only shapes, not broker IDs, prices, or quantities.
+    history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+    symbols = {p.get("symbol") for p in positions}
+    historical_shapes = []
+    for order in history:
+        if order.get("symbol") not in symbols:
+            continue
+        historical_shapes.append({
+            "ticker": order.get("symbol"),
+            "side": order.get("side"),
+            "type": order.get("type"),
+            "status": order.get("status"),
+            "order_class": order.get("order_class"),
+            "has_parent_reference": bool(order.get("parent_order_id")),
+            "nested_leg_count": len(order.get("legs") or []),
+            "nested_legs": [
+                {"side": leg.get("side"), "type": leg.get("type"),
+                 "status": leg.get("status"),
+                 "has_parent_reference": bool(leg.get("parent_order_id"))}
+                for leg in (order.get("legs") or [])
+            ],
+        })
     # Diagnostic metadata only: no IDs, prices, or quantities published.
     shapes = []
     for order in orders:
@@ -40,7 +63,7 @@ def main():
             ],
         })
     result = {"mode": "PAPER_READ_ONLY", "orders_submitted": 0,
-              "orders_modified": 0, "positions": rows, "order_shapes": shapes}
+              "orders_modified": 0, "positions": rows, "order_shapes": shapes, "historical_order_shapes": historical_shapes[:50]}
     print(json.dumps(result, indent=2))
     with open("paper-bracket-probe.json", "w", encoding="utf-8") as out:
         json.dump(result, out, indent=2)
