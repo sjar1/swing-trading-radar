@@ -42,7 +42,11 @@ jobs:
             test_swing_options_remaining_stop_coverage.py \
             test_swing_options_risk_reconciliation.py \
             test_swing_options_stop_coverage.py \
-            test_swing_paper_consolidated_evidence.py
+            test_swing_paper_consolidated_evidence.py \
+            test_swing_options_paper_preflight.py \
+            test_swing_options_paper_order_integrity.py \
+            test_swing_options_paper_lifecycle.py \
+            test_swing_options_paper_broker_evidence.py
       - name: Produce fail-closed offline evidence artifact
         run: python swing_paper_consolidated_evidence.py --output risk-evidence.json
       - name: Upload consolidated evidence
