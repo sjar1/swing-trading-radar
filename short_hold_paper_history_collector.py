@@ -37,6 +37,7 @@ def collect(*, key, secret, transport=None, now=None):
         raise ValueError("Invalid positions response")
     orders = []
     seen_ids = set()
+    previous_cursor = None
     for page in range(MAX_PAGES):
         params = {"status": "all", "limit": "500", "nested": "true", "direction": "desc"}
         if orders:
@@ -46,9 +47,18 @@ def collect(*, key, secret, transport=None, now=None):
         batch = fetch_json("/v2/orders?" + urlencode(params), key=key, secret=secret, transport=transport)
         if not isinstance(batch, list):
             raise ValueError("Invalid orders response")
+        if previous_cursor is not None:
+            if not batch or any(not isinstance(o, dict) or
+                                not isinstance(o.get("submitted_at"), str) or
+                                o["submitted_at"] >= previous_cursor for o in batch):
+                raise ValueError("Overlapping or non-advancing broker order page")
         for order in batch:
             if not isinstance(order, dict) or not order.get("id"):
                 raise ValueError("Malformed broker order")
+            if not isinstance(order.get("submitted_at"), str) or not order["submitted_at"]:
+                raise ValueError("Broker order timestamp missing")
+            if order["id"] in seen_ids:
+                raise ValueError("Duplicate broker order ID across pages")
             if order["id"] not in seen_ids:
                 orders.append(order)
                 seen_ids.add(order["id"])
@@ -56,8 +66,11 @@ def collect(*, key, secret, transport=None, now=None):
             break
         if page == MAX_PAGES - 1:
             raise ValueError("Broker order history exceeds page cap")
-        if not batch or batch[-1].get("submitted_at") == batch[0].get("submitted_at"):
+        if not batch or not isinstance(batch[-1].get("submitted_at"), str):
             raise ValueError("Ambiguous broker order pagination")
+        previous_cursor = batch[-1]["submitted_at"]
+        if any(o["submitted_at"] == previous_cursor for o in batch[:-1]):
+            raise ValueError("Ambiguous timestamp boundary; full history unverified")
     return {"environment": "paper", "history_complete": False,
             "generated_at": (now or datetime.now(timezone.utc)).isoformat(),
             "positions": positions, "orders": orders,
