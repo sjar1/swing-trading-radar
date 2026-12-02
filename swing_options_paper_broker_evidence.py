@@ -11,6 +11,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from swing_options_market_data_probe import PAPER, get_json
 from swing_options_paper_portfolio_reconciliation import reconcile_portfolio
+from swing_options_paper_linked_protection import inspect_linked_protection
 
 def decimal(value):
     try:
@@ -96,6 +97,13 @@ def fetch_evidence(fetch, now):
     summary = summarize_account(account, config)
     summary.update(summarize_inventory(positions, orders))
     risk = reconcile_portfolio(account, positions, orders)
+    protection = inspect_linked_protection(positions, orders)
+    summary.update({"stock_protection_verified": protection["protection_verified"],
+                    "stock_protection_blockers": protection["blockers"],
+                    "stock_positions_with_matching_simple_stop_quantity": protection["stock_positions_with_matching_simple_stop_quantity"],
+                    "stock_positions_without_simple_stop": protection["stock_positions_without_simple_stop"],
+                    "stock_positions_ambiguous_simple_stop": protection["stock_positions_ambiguous_simple_stop"],
+                    "linked_order_count": protection["linked_order_count"]})
     summary.update({"portfolio_risk_reconciled": risk["risk_reconciled"],
                     "portfolio_risk_blockers": risk["blockers"],
                     "pending_option_buy_limit_reservation": risk["pending_option_buy_limit_reservation"],
