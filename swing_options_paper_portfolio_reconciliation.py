@@ -113,3 +113,27 @@ def reconcile_portfolio(account, positions, orders, *, inventory_complete=False,
         "orders_enabled":False,"execution_ready":False,
         "not_an_order_authorization":True
     }
+
+def summarize_reconciliation(result):
+    """Stable, redacted, offline evidence summary; never a trading permission."""
+    if not isinstance(result, dict):
+        return {"status": "BLOCKED", "blocker_count": 1,
+                "blockers": ["invalid_reconciliation_result"],
+                "orders_enabled": False, "execution_ready": False}
+    blockers = result.get("blockers")
+    if not isinstance(blockers, list) or any(not isinstance(x, str) for x in blockers):
+        blockers = ["invalid_blocker_evidence"]
+    if result.get("risk_reconciled") is not True and not blockers:
+        blockers = ["risk_not_reconciled"]
+    if result.get("execution_ready") is not False or result.get("orders_enabled") is not False:
+        blockers.append("execution_safety_invariant_failed")
+    blockers = sorted(set(blockers))
+    return {
+        "status": "EVIDENCE_COMPLETE_NOT_AUTHORIZED" if not blockers and result.get("risk_reconciled") is True else "BLOCKED",
+        "blocker_count": len(blockers),
+        "blockers": blockers,
+        "options_position_count": result.get("options_position_count", 0),
+        "active_options_order_count": result.get("active_options_order_count", 0),
+        "estimates_are_not_certified_portfolio_risk": True,
+        "orders_enabled": False, "execution_ready": False
+    }
