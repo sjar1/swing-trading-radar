@@ -106,4 +106,57 @@ class BrokerEvidenceTests(unittest.TestCase):
         result=self.summary()
         self.assertTrue(result["account_active_and_unblocked"])
         self.assertFalse(result["paper_account_evidence_valid"])
+
+    def test_missing_status_fails_closed(self):
+        self.account.pop("status")
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_missing_trading_block_flag_fails_closed(self):
+        self.account.pop("trading_blocked")
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_missing_account_block_flag_fails_closed(self):
+        self.account.pop("account_blocked")
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_zero_equity_fails_closed(self):
+        self.account["equity"]="0"
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_infinite_buying_power_fails_closed(self):
+        self.account["buying_power"]="Infinity"
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_negative_options_buying_power_fails_closed(self):
+        self.account["options_buying_power"]="-1"
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_unknown_options_level_fails_closed(self):
+        self.account["options_trading_level"]=4
+        self.assertFalse(self.summary()["paper_account_evidence_valid"])
+    def test_inventory_page_limit_cannot_certify_completeness(self):
+        orders=[{"asset_class":"us_option","id":str(i)} for i in range(500)]
+        result=summarize_inventory([],orders)
+        self.assertTrue(result["open_order_page_limit_reached"])
+        self.assertFalse(result["open_order_inventory_complete_verified"])
+        self.assertEqual(result["options_open_orders_count"],500)
+    def test_invalid_position_item_rejected(self):
+        with self.assertRaises(ValueError):
+            summarize_inventory([None],[])
+    def test_invalid_order_item_rejected(self):
+        with self.assertRaises(ValueError):
+            summarize_inventory([],[None])
+    def test_mixed_inventory_counts_not_risk_verified(self):
+        result=summarize_inventory(
+            [{"asset_class":"us_equity"},{"asset_class":"us_option"}],
+            [{"asset_class":"us_equity"},{"asset_class":"us_option"}])
+        self.assertEqual(result["options_positions_count"],1)
+        self.assertEqual(result["options_open_orders_count"],1)
+        self.assertFalse(result["positions_and_orders_risk_reconciled"])
+    def test_missing_configuration_rejected(self):
+        with self.assertRaises(ValueError):
+            summarize_account(self.account,None)
+    def test_missing_account_rejected(self):
+        with self.assertRaises(ValueError):
+            summarize_account(None,self.config)
+    def test_fetch_failure_propagates_without_partial_success(self):
+        def fetch(url):
+            if url.endswith("/account"): return self.account
+            raise ConnectionError("broker unavailable")
+        with self.assertRaises(ConnectionError):
+            fetch_evidence(fetch,datetime(2026,12,2,tzinfo=timezone.utc))
 if __name__=="__main__":unittest.main()
