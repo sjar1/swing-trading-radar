@@ -99,5 +99,19 @@ class CollectorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Overlapping"):
             collect(key="key", secret="secret", transport=transport)
 
+    def test_unapproved_paper_get_routes_rejected(self):
+        for path in ("/v2/account", "/v2/orders", "/v2/orders/123",
+                     "/v2/positions?symbol=TEST", "/v2/orders?status=open",
+                     "/v2/orders?status=all&limit=500&nested=true&direction=asc",
+                     "/v2/orders?status=all&limit=500&nested=true&direction=desc&foo=1"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                fetch_json(path, key="key", secret="secret", transport=self.transport)
+
+    def test_approved_history_get_route(self):
+        result = fetch_json("/v2/orders?status=all&limit=500&nested=true&direction=desc",
+                            key="key", secret="secret", transport=self.transport)
+        self.assertEqual(result[0]["id"], "entry")
+        self.assertEqual(self.calls[-1][1], "GET")
+
 if __name__ == "__main__":
     unittest.main()
