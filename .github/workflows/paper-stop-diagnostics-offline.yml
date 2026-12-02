@@ -1,0 +1,40 @@
+name: PAPER Stop Diagnostics Offline Safety
+on:
+  workflow_dispatch:
+  push:
+    branches: [safety/stop-reconciliation-20261202, main]
+    paths:
+      - 'short_hold_paper_stop_diagnostics.py'
+      - 'test_short_hold_paper_stop_diagnostics.py'
+      - 'short_hold_paper_history_collector.py'
+      - 'short_hold_broker_history_reconciliation.py'
+      - '.github/workflows/paper-stop-diagnostics-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-stop-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Enforce offline no-order mode
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Compile safety modules
+        run: python -m py_compile short_hold_paper_stop_diagnostics.py test_short_hold_paper_stop_diagnostics.py short_hold_broker_history_reconciliation.py short_hold_paper_history_collector.py
+      - name: Run synthetic stop coverage regression tests
+        run: python -m unittest -v test_short_hold_paper_stop_diagnostics.py test_short_hold_paper_history_collector.py test_short_hold_broker_history_reconciliation.py
+      - name: Publish offline-only status
+        if: success()
+        run: |
+          echo '### Offline PAPER stop diagnostics passed' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Synthetic tests only. No Alpaca credentials, live broker calls or orders.' >> "$GITHUB_STEP_SUMMARY"
