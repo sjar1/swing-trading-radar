@@ -19,7 +19,8 @@ jobs:
       PGCONNECT_TIMEOUT: '10'
       PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=120000'
       INTRADAY_BACKUP_ENCRYPTION_KEY_B64: ${{ secrets.INTRADAY_BACKUP_ENCRYPTION_KEY_B64 }}
-      PRODUCTION_DATABASE_URL: ${{ secrets.INTRADAY_BACKUP_READONLY_DATABASE_URL }}
+      PRODUCTION_DATABASE_URL: ${{ secrets.INTRADAY_AUDIT_READER_DATABASE_URL }}
+      SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -35,11 +36,15 @@ jobs:
           test "$INTRADAY_PAPER_ORDERS" = 0
           test -n "$PRODUCTION_DATABASE_URL"
           test -n "$INTRADAY_BACKUP_ENCRYPTION_KEY_B64"
+          test -n "$SUPABASE_CA_PEM"
           temp_dir="$(mktemp -d)"
           trap 'rm -rf "$temp_dir"' EXIT
-          # REVIEW REQUIRED: use a matching pg_dump client, validate TLS verify-full
-          # and hostname, and enforce read-only role privileges before activation.
-          pg_dump --dbname="$PRODUCTION_DATABASE_URL" --schema=intraday_paper \
+          # INERT DRAFT ONLY. Before activation, reuse the VERIFIED pg18 Docker + CA
+          # mounting + strict endpoint validation from the disposable restore workflow.
+          # Do not run this command on a runner without verified TLS/CA configuration.
+          # pg_dump for a non-bypass RLS reader REQUIRES --enable-row-security.
+          # Preserve both sequence states; do not exclude sequence data.
+          pg_dump --dbname="$PRODUCTION_DATABASE_URL" --enable-row-security --schema=intraday_paper \
             --format=custom --no-owner --no-acl --file="$temp_dir/source.dump"
           pg_restore --list "$temp_dir/source.dump" >/dev/null
           python scripts/intraday_backup_envelope.py encrypt \
@@ -57,6 +62,6 @@ jobs:
           path: encrypted-artifact/backup.enc
           if-no-files-found: error
           retention-days: 7
-# DRAFT GAPS: pin actions to audited SHAs, verify TLS, test actual restore from
+# DRAFT GAPS: wire verified CA + endpoint guard and PG18 container (current pg_dump step is NOT TLS-ready), pin actions to audited SHAs, test actual restore from
 # downloaded artifact, fail closed on oversized dumps, review fork/PR secret
 # exposure and GitHub environment protection, audit role access, alerts.
