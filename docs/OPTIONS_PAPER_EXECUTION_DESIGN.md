@@ -24,3 +24,11 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - Added 23 unit tests and registered them in the existing combined CI workflow. Total expected offline suite: **330** tests; the newly added 50 tests have **not yet been independently verified in CI**.
 - Does not call broker endpoints, cancel orders, or submit orders. Does not certify actual bracket/OCO linkage or exit protection. These require broker-side reconciliation and a separate execution implementation.
 - No activation or authorization changes.
+
+## Third development block — integrated offline dry-run (2026-12-02)
+- Added `swing_options_paper_dry_run.py`, a pure offline orchestration gate combining preflight, lifecycle reconciliation and explicit control checks. No network, brokerage mutations, order submission, cancellation or replacement.
+- Added 21 offline tests to the consolidated workflow (351 expected total; 71 newly added tests are still **unverified in CI**).
+- Requires caller-provided evidence for PAPER options approval, quote entitlement, buying power, market session, inventory freshness (<=60 seconds), exit automation, restart recovery, daily cap, idempotency and stock-workflow isolation.
+- **Important:** These caller-provided booleans are placeholders, not authenticated brokerage evidence. A hypothetical all-true dry-run does not establish real eligibility. No runtime wiring currently generates or verifies these claims.
+- Always returns `orders_enabled=false` and `execution_ready=false`; never grants authority to execute.
+- Next useful work is evidence-backed broker integration, realistic failure-injection testing and one consolidated CI validation, not more isolated test-count increments.
