@@ -80,7 +80,29 @@ jobs:
               return value == 'encrypted-artifact/*.enc'
           for bad in ('encrypted-artifact/', '.', '**/*', 'reader.dump', 'encrypted-artifact/backup.enc'):
               assert not upload_path_is_safe(bad), 'unsafe upload path unexpectedly allowed'
-          print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
+          # Validate artifact lifecycle and prohibit any automatic trigger.
+          assert set(doc.keys()) >= {'name', 'permissions', 'jobs'}
+          trigger = doc.get('on', doc.get(True))
+          assert isinstance(trigger, dict) and set(trigger) == {'workflow_dispatch'}, 'candidate must remain manual-only'
+          producer_steps = doc['jobs']['reader-disposable-restore']['steps']
+          upload_index = next(i for i, step in enumerate(producer_steps) if str(step.get('uses', '')).startswith('actions/upload-artifact@'))
+          cleanup_steps = [
+              (i, step) for i, step in enumerate(producer_steps)
+              if step.get('name') == 'Delete local encrypted staging after upload'
+          ]
+          assert len(cleanup_steps) == 1, 'encrypted staging cleanup missing or duplicated'
+          cleanup_index, cleanup = cleanup_steps[0]
+          assert cleanup_index > upload_index, 'encrypted staging must persist through upload'
+          assert cleanup.get('if') == 'always()', 'cleanup must run after failure'
+          assert 'rm -rf encrypted-artifact' in cleanup.get('run', '')
+          producer_script = next(step['run'] for step in producer_steps if 'Restricted reader export' in step.get('name', ''))
+          assert "trap 'rm -rf \"$tmp\"' EXIT" in producer_script
+          assert "trap 'rm -rf \"$tmp\" encrypted-artifact' EXIT" not in producer_script
+          assert producer_script.index('encrypt "$tmp/manifest.tar"') < producer_script.index('encrypt "$tmp/reader.dump"')
+          assert producer_script.index('encrypt "$tmp/reader.dump"') < producer_script.index('rm -f "$tmp/reader.dump"')
+          assert all('schedule' not in str(job) for job in doc['jobs'].values())
+          print('PASS: manual-only trigger and encrypted artifact lifecycle/cleanup order.')
+                    print('PASS: artifact upload scope, independent restore dependency, and unsafe-path negative controls.')
           print('PASS: inert candidate YAML parses; embedded shell syntax and essential safety gates validated.')
           print('CAUTION: static validation does not authorize or execute production backup upload.')
           PY
