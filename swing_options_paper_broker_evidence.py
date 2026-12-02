@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 from swing_options_market_data_probe import PAPER, get_json
 from swing_options_paper_portfolio_reconciliation import reconcile_portfolio
 from swing_options_paper_linked_protection import inspect_linked_protection
+from swing_options_paper_nested_orders import inspect_nested_orders
 
 def decimal(value):
     try:
@@ -93,11 +94,18 @@ def fetch_evidence(fetch, now):
     account = fetch(PAPER + "/v2/account")
     config = fetch(PAPER + "/v2/account/configurations")
     positions = fetch(PAPER + "/v2/positions")
-    orders = fetch(PAPER + "/v2/orders?" + urlencode({"status":"open","limit":500}))
+    orders = fetch(PAPER + "/v2/orders?" + urlencode({"status":"open","limit":500,"nested":"true"}))
     summary = summarize_account(account, config)
     summary.update(summarize_inventory(positions, orders))
     risk = reconcile_portfolio(account, positions, orders)
     protection = inspect_linked_protection(positions, orders)
+    nested = inspect_nested_orders(orders)
+    summary.update({"nested_order_structure_valid":nested["nested_structure_valid"],
+                    "nested_order_blockers":nested["blockers"],
+                    "nested_child_order_count":nested["nested_child_order_count"],
+                    "active_nested_stop_candidate_count":nested["active_nested_stop_candidate_count"],
+                    "linked_roots_missing_legs":nested["linked_roots_missing_legs"],
+                    "nested_protective_coverage_verified":False})
     summary.update({"stock_protection_verified": protection["protection_verified"],
                     "stock_protection_blockers": protection["blockers"],
                     "stock_positions_with_matching_simple_stop_quantity": protection["stock_positions_with_matching_simple_stop_quantity"],
