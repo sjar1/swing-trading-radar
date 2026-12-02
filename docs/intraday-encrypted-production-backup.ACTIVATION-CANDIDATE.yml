@@ -183,7 +183,24 @@ jobs:
           chmod 700 encrypted-artifact
           # Ensure any encrypted staging file is removed on step failure.
           trap 'rm -rf "$tmp" encrypted-artifact' EXIT
-          python scripts/intraday_backup_envelope.py encrypt "$tmp/reader.dump" encrypted-artifact/backup.enc || { echo 'BLOCKED: encryption failed'; exit 1; }
+          # Build a private manifest from the exact archive bytes and their disposable restore.
+          # This verifies the same exported archive across runners, not a live source snapshot.
+          sha256sum "$tmp/reader.dump" | awk '{print $1}' > "$tmp/archive.sha256"
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'sessions',count(*) FROM intraday_paper.sessions UNION ALL
+            SELECT 'equity_samples',count(*) FROM intraday_paper.equity_samples UNION ALL
+            SELECT 'order_intents',count(*) FROM intraday_paper.order_intents UNION ALL
+            SELECT 'order_events',count(*) FROM intraday_paper.order_events ORDER BY 1;" > "$tmp/manifest.counts"
+          cp "$tmp/restored-sequences" "$tmp/manifest.sequences"
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'tables',count(*) FROM pg_tables WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'sequences',count(*) FROM pg_sequences WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'indexes',count(*) FROM pg_indexes WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'constraints',count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='intraday_paper' ORDER BY 1;" > "$tmp/manifest.schema"
+          # Bundle manifest privately. Each file is encrypted before artifact upload.
+          tar -C "$tmp" -cf "$tmp/manifest.tar" archive.sha256 manifest.counts manifest.sequences manifest.schema
+          python scripts/intraday_backup_envelope.py encrypt "$tmp/manifest.tar" encrypted-artifact/manifest.enc
+                    python scripts/intraday_backup_envelope.py encrypt "$tmp/reader.dump" encrypted-artifact/backup.enc || { echo 'BLOCKED: encryption failed'; exit 1; }
           python scripts/intraday_backup_envelope.py decrypt encrypted-artifact/backup.enc "$tmp/verified.dump" || { echo 'BLOCKED: local authenticated decryption failed'; exit 1; }
           cmp -s "$tmp/reader.dump" "$tmp/verified.dump" || { echo 'BLOCKED: encrypted roundtrip mismatch'; exit 1; }
           docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/verified.dump > /dev/null 2>"$tmp/verify-list-error" || { echo 'BLOCKED: decrypted archive unreadable'; exit 1; }
@@ -196,7 +213,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: intraday-encrypted-production-${{ github.run_id }}-${{ github.run_attempt }}
-          path: encrypted-artifact/backup.enc
+          path: encrypted-artifact/*.enc
           if-no-files-found: error
           retention-days: 7
       - name: Scope and safety summary
@@ -256,7 +273,14 @@ jobs:
           trap 'rm -rf "$tmp" downloaded-artifact' EXIT
           python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/backup.enc "$tmp/recovered.dump" || { echo 'BLOCKED: artifact authentication failed'; exit 1; }
           uid="$(id -u)"; gid="$(id -g)"
-          docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/recovered.dump >"$tmp/toc" || { echo 'BLOCKED: downloaded archive invalid'; exit 1; }
+          test -s downloaded-artifact/manifest.enc || { echo 'BLOCKED: encrypted manifest missing'; exit 1; }
+          python scripts/intraday_backup_envelope.py decrypt downloaded-artifact/manifest.enc "$tmp/manifest.tar" || { echo 'BLOCKED: manifest authentication failed'; exit 1; }
+          mkdir -p "$tmp/manifest"
+          tar -C "$tmp/manifest" -xf "$tmp/manifest.tar" --no-same-owner --no-same-permissions
+          actual_sha="$(sha256sum "$tmp/recovered.dump" | awk '{print $1}')"
+          expected_sha="$(cat "$tmp/manifest/archive.sha256")"
+          test "$actual_sha" = "$expected_sha" || { echo 'BLOCKED: archive digest does not match authenticated manifest'; exit 1; }
+                    docker run --rm --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid -v "$tmp:/backup:ro" postgres:18 pg_restore --list /backup/recovered.dump >"$tmp/toc" || { echo 'BLOCKED: downloaded archive invalid'; exit 1; }
           for table in sessions equity_samples order_intents order_events; do
             grep -Eq "TABLE intraday_paper $table " "$tmp/toc" || { echo 'BLOCKED: expected table missing'; exit 1; }
           done
@@ -268,8 +292,24 @@ jobs:
           result="$(docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "SELECT (SELECT count(*) FROM pg_tables WHERE schemaname='intraday_paper'), (SELECT count(*) FROM pg_sequences WHERE schemaname='intraday_paper'), (SELECT count(*) FROM pg_indexes WHERE schemaname='intraday_paper');")"
           IFS='|' read -r table_count seq_count index_count <<< "$result"
           test "$table_count" = 4 && test "$seq_count" = 2 && [[ "$index_count" =~ ^[0-9]+$ ]] && [ "$index_count" -ge 4 ] || { echo 'BLOCKED: independent schema inventory mismatch'; exit 1; }
-          echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
-          echo 'NOTE: counts and sequence-state equality to the source snapshot require a private encrypted manifest; this is NOT yet a complete recovery certification.'
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'sessions',count(*) FROM intraday_paper.sessions UNION ALL
+            SELECT 'equity_samples',count(*) FROM intraday_paper.equity_samples UNION ALL
+            SELECT 'order_intents',count(*) FROM intraday_paper.order_intents UNION ALL
+            SELECT 'order_events',count(*) FROM intraday_paper.order_events ORDER BY 1;" > "$tmp/actual.counts"
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT last_value,is_called FROM intraday_paper.equity_samples_id_seq;
+            SELECT last_value,is_called FROM intraday_paper.order_events_id_seq;" > "$tmp/actual.sequences"
+          docker run --rm --network host postgres:18 psql 'postgresql://restore_test:disposable_only@localhost:5432/restore_test' -X -q -t -A -v ON_ERROR_STOP=1 -c "
+            SELECT 'tables',count(*) FROM pg_tables WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'sequences',count(*) FROM pg_sequences WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'indexes',count(*) FROM pg_indexes WHERE schemaname='intraday_paper' UNION ALL
+            SELECT 'constraints',count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='intraday_paper' ORDER BY 1;" > "$tmp/actual.schema"
+          cmp -s "$tmp/manifest/manifest.counts" "$tmp/actual.counts" || { echo 'BLOCKED: downloaded restore row counts differ from archive-derived manifest'; exit 1; }
+          cmp -s "$tmp/manifest/manifest.sequences" "$tmp/actual.sequences" || { echo 'BLOCKED: downloaded restore sequence states differ'; exit 1; }
+          cmp -s "$tmp/manifest/manifest.schema" "$tmp/actual.schema" || { echo 'BLOCKED: downloaded restore schema inventory differs'; exit 1; }
+                    echo 'PASS: downloaded encrypted production archive independently authenticated and restored to disposable PostgreSQL.'
+          echo 'NOTE: manifest is derived from first disposable restore of archive; live-source snapshot parity and full Supabase recovery remain unverified.'
 
 # ACTIVATION GATES: Do not move to .github/workflows without explicit approval.
 # Separate-runner downloaded-artifact restore is now included in this INERT candidate.
