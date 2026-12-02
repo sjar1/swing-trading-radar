@@ -86,13 +86,11 @@ jobs:
           fi
           # pg_dump defaults row_security=off and fails for non-bypass readers.
           # Explicit --enable-row-security exports rows visible under the reviewed policies.
-          # This rehearsal intentionally excludes two sequence VALUES because this reader
-          # has no SELECT on these sequences. This is a TABLE-ROW parity rehearsal only,
-          # NOT a complete restorable production backup; sequence state remains a gap.
+          # Sequence SELECT-only grants now permit reading their state without USAGE/UPDATE.
           if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
             -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
             -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
-            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --exclude-table-data=intraday_paper.equity_samples_id_seq --exclude-table-data=intraday_paper.order_events_id_seq --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
+            sh -c 'pg_dump --dbname="$PGDATABASE_URL" --enable-row-security --format=custom --schema=intraday_paper --no-owner --no-acl --file=/backup/reader.dump' 2>"$tmp/dump-error"; then
             if grep -qiE 'permission denied.*sequence|sequence.*permission denied' "$tmp/dump-error"; then
               echo 'BLOCKED: read access to another sequence is missing.'
             elif grep -qiE 'permission denied|must be owner' "$tmp/dump-error"; then
@@ -116,6 +114,15 @@ jobs:
               echo 'BLOCKED: expected table absent from archive'; exit 1;
             }
           done
+          # Capture source sequence states privately, without printing their values.
+          if ! docker run --rm --network host --user "$uid:$gid" --read-only --tmpfs /tmp:rw,nosuid \
+            -e PGOPTIONS -e PGCONNECT_TIMEOUT -e PGDATABASE_URL="$READER_DATABASE_URL" \
+            -e PGSSLROOTCERT=/backup/ca.pem -v "$tmp:/backup" postgres:18 \
+            sh -c 'psql "$PGDATABASE_URL" -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT last_value, is_called FROM intraday_paper.equity_samples_id_seq;
+              SELECT last_value, is_called FROM intraday_paper.order_events_id_seq;"' >"$tmp/source-sequences" 2>"$tmp/sequence-error"; then
+            echo 'BLOCKED: reader cannot inspect sequence state'; exit 1
+          fi
           # Restore is local to a disposable service. Role is NOLOGIN and cannot connect.
           docker run --rm --network host postgres:18 psql \
             'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
@@ -139,8 +146,18 @@ jobs:
           if ! cmp -s "$tmp/source-rows" "$tmp/restored-counts"; then
             echo 'BLOCKED: source reader and disposable restore row counts differ'; exit 1
           fi
-          echo 'PASS: restricted-reader scoped dump, disposable restore, and exact four-table ROW-count parity.'
-          echo 'GAP: sequence state intentionally omitted because reader lacks sequence SELECT; NOT a complete backup.'
+          if ! docker run --rm --network host postgres:18 psql \
+            'postgresql://restore_test:disposable_only@localhost:5432/restore_test' \
+            -X -q -t -A -v ON_ERROR_STOP=1 -c "
+              SELECT last_value, is_called FROM intraday_paper.equity_samples_id_seq;
+              SELECT last_value, is_called FROM intraday_paper.order_events_id_seq;" >"$tmp/restored-sequences" 2>"$tmp/sequence-restore-error"; then
+            echo 'BLOCKED: restored sequence state cannot be inspected'; exit 1
+          fi
+          if ! cmp -s "$tmp/source-sequences" "$tmp/restored-sequences"; then
+            echo 'BLOCKED: sequence states differ between source and disposable restore'; exit 1
+          fi
+          echo 'PASS: restricted-reader scoped dump, disposable restore, four-table row-count parity, and two sequence states.'
+          echo 'CAUTION: snapshot is ephemeral; full platform recovery and durable backup remain unverified.'
           echo 'CAUTION: This is an ephemeral rehearsal; no retained production backup or full Supabase recovery.'
       - name: Scope and safety summary
         if: always()
@@ -151,6 +168,6 @@ jobs:
             echo "Outcome: **${{ job.status }}**"
             echo 'Production read-only source; no production backup artifact uploaded.'
             echo 'Temporary archive removed; restore used disposable PostgreSQL only.'
-            echo 'Sequence values excluded; this is a table-row parity rehearsal, NOT full backup completeness.'
+            echo 'Sequence states included and compared privately; this remains a scoped disposable rehearsal.'
             echo 'No migrations, production writes, or Alpaca orders.'
           } >> "$GITHUB_STEP_SUMMARY"
