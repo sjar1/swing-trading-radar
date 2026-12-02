@@ -199,5 +199,23 @@ class BrokerHistoryTests(unittest.TestCase):
         self.orders.append(dict(self.orders[1]))
         self.assertTrue(self.check()["reconciled"])
 
+    def test_future_entry_fill_fails_closed(self):
+        self.meta["TEST"]["entry_filled_at"] = "2026-12-02T20:01:00+00:00"
+        result = self.check()
+        self.assertIn("entry_fill_timestamp_invalid", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_malformed_entry_fill_timestamp_fails_closed(self):
+        self.meta["TEST"]["entry_filled_at"] = "yesterday"
+        self.assertIn("entry_fill_timestamp_invalid", self.check()["reasons"])
+
+    def test_naive_entry_fill_timestamp_fails_closed(self):
+        self.meta["TEST"]["entry_filled_at"] = "2026-12-02T19:00:00"
+        self.assertIn("entry_fill_timestamp_invalid", self.check()["reasons"])
+
+    def test_valid_prior_entry_fill_timestamp(self):
+        self.meta["TEST"]["entry_filled_at"] = "2026-12-01T19:00:00+00:00"
+        self.assertTrue(self.check()["reconciled"])
+
 if __name__ == "__main__":
     unittest.main()
