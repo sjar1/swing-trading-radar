@@ -49,6 +49,9 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     """Return advisory-only findings; fail closed on incomplete or stale history."""
     now = now or datetime.now(timezone.utc)
     reasons = []
+    if not isinstance(position, dict):
+        position = {}
+        reasons.append("invalid_position_record")
     symbol = position.get("symbol") or position.get("ticker")
     qty = dec(position.get("qty", position.get("shares")))
     if not symbol or qty is None or qty <= 0:
@@ -63,6 +66,9 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         except (ValueError, TypeError, OverflowError):
             reasons.append("snapshot_stale_or_invalid")
     meta = (entry_metadata if isinstance(entry_metadata, dict) else {}).get(symbol) or {}
+    if not isinstance(meta, dict):
+        reasons.append("entry_metadata_invalid")
+        meta = {}
     entry_id = meta.get("entry_order_id") or meta.get("id")
     if meta.get("status") != "filled" or not meta.get("entry_filled_at") or not entry_id:
         reasons.append("entry_fill_history_unverified")
@@ -175,10 +181,14 @@ def main():
         raise SystemExit("Usage: python short_hold_broker_history_reconciliation.py snapshot.json")
     with open(sys.argv[1], encoding="utf-8") as handle:
         data = json.load(handle)
+    if not isinstance(data, dict):
+        raise SystemExit("PAPER snapshot must be a JSON object")
     if data.get("environment") != "paper" or not data.get("history_complete"):
         raise SystemExit("PAPER environment and complete broker history required")
     if not isinstance(data.get("positions"), list) or not data["positions"] or not isinstance(data.get("orders"), list) or not data["orders"] or not isinstance(data.get("entry_metadata"), dict):
         raise SystemExit("Nonempty PAPER positions, broker orders and entry metadata required")
+    if any(not isinstance(p, dict) for p in data["positions"]):
+        raise SystemExit("Malformed PAPER position record")
     result = [reconcile(p, data.get("orders"), data.get("entry_metadata"),
                         snapshot_at=data.get("generated_at")) for p in data.get("positions", [])]
     print(json.dumps({"mode": "PAPER_READ_ONLY", "results": result,
