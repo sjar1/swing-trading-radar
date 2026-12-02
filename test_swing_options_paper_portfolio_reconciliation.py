@@ -1,5 +1,5 @@
 import unittest
-from swing_options_paper_portfolio_reconciliation import reconcile_portfolio as audit
+from swing_options_paper_portfolio_reconciliation import reconcile_portfolio as audit, summarize_reconciliation
 
 class ReconciliationTests(unittest.TestCase):
     def setUp(self):
@@ -8,6 +8,22 @@ class ReconciliationTests(unittest.TestCase):
         self.orders=[]
     def check(self,**kwargs):
         return audit(self.account,self.positions,self.orders,**kwargs)
+    def test_summary_default_blocked(self):
+        report=summarize_reconciliation(self.check())
+        self.assertEqual(report["status"],"BLOCKED")
+        self.assertFalse(report["execution_ready"])
+    def test_summary_verified_still_no_execution(self):
+        result=self.check(inventory_complete=True,nested_orders_verified=True,price_units_verified=True,exit_protection_verified=True)
+        report=summarize_reconciliation(result)
+        self.assertEqual(report["status"],"EVIDENCE_COMPLETE_NOT_AUTHORIZED")
+        self.assertFalse(report["orders_enabled"])
+    def test_summary_invalid_input(self):
+        self.assertEqual(summarize_reconciliation(None)["status"],"BLOCKED")
+    def test_summary_missing_blockers_fail_closed(self):
+        self.assertIn("risk_not_reconciled",summarize_reconciliation({"risk_reconciled":False,"blockers":[],"orders_enabled":False,"execution_ready":False})["blockers"])
+    def test_summary_rejects_execution_enabled(self):
+        result={"risk_reconciled":True,"blockers":[],"orders_enabled":True,"execution_ready":False}
+        self.assertIn("execution_safety_invariant_failed",summarize_reconciliation(result)["blockers"])
     def test_defaults_fail_closed(self):
         self.assertFalse(self.check()["risk_reconciled"])
     def test_empty_verified_snapshot(self):
