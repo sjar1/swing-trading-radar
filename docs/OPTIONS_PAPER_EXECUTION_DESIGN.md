@@ -32,3 +32,11 @@ The existing stock PAPER execution workflows are unchanged. No new scheduled wor
 - **Important:** These caller-provided booleans are placeholders, not authenticated brokerage evidence. A hypothetical all-true dry-run does not establish real eligibility. No runtime wiring currently generates or verifies these claims.
 - Always returns `orders_enabled=false` and `execution_ready=false`; never grants authority to execute.
 - Next useful work is evidence-backed broker integration, realistic failure-injection testing and one consolidated CI validation, not more isolated test-count increments.
+
+## Fourth block — read-only Alpaca PAPER broker evidence (2026-12-02)
+- User confirmed PAPER options trading level 3 and that existing GitHub PAPER API secrets remain present. Runtime API evidence is still required to verify the account's actual approved and effective options levels.
+- Added `swing_options_paper_broker_evidence.py` and 17 offline tests. It uses the existing `get_json` GET-only transport and PAPER API hostname. Fetches `/v2/account`, `/v2/account/configurations`, `/v2/positions`, and `/v2/orders?status=open&limit=500`.
+- Validates account status, trading blocks, effective/approved/configured options level, equity and options buying power. Outputs only aggregate booleans/counts and options levels, not credentials, account IDs, symbols, positions or order details.
+- Integrated the evidence script as an additional GET-only step in the existing manual audit workflow on main and integration branch. Expected offline tests: **368**; the new tests and live evidence step have not yet been run/verified.
+- Explicitly does **not** certify inventory completeness, portfolio risk, market-data entitlements, protective exits, or execution readiness. The returned raw data is only in memory and is not wired into order submission or the earlier hypothetical dry-run flags.
+- No new API secrets, write scopes, scheduled workflow or order submission. Options execution remains off. A single consolidated workflow run is the next useful acceptance test, followed by inspection of sanitized evidence output.
