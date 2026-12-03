@@ -141,8 +141,8 @@ class BacktestTests(unittest.TestCase):
     def test_recent_momentum_is_labeled_descriptive_when_bars_are_missing(self):
         idx = pd.date_range("2026-11-03 14:30", periods=40, freq="min", tz="UTC").delete(30)
         result = mod.recent_momentum_context(candles(idx))
-        self.assertEqual(result["status"], "descriptive_only")
-        self.assertIn("missing minutes", result["note"])
+        self.assertEqual(result["status"], "noncontiguous_recent_window")
+        self.assertIn("Missing minutes", result["note"])
 
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
