@@ -113,6 +113,18 @@ class StopDiagnosticsTests(unittest.TestCase):
         self.assertFalse(row["visible_active_gtc_stop"])
         self.assertIn("multiple_active_stops_ambiguous", row["reasons"])
 
+    def test_malformed_nested_leg_fails_closed(self):
+        self.data["orders"][0]["legs"] = [{"type": "limit", "status": "new"}]
+        row = self.check()["positions"][0]
+        self.assertFalse(row["visible_active_gtc_stop"])
+        self.assertIn("malformed_broker_order_tree", row["reasons"])
+
+    def test_invalid_snapshot_type_returns_empty_fail_closed(self):
+        result = audit_positions(None, now=NOW)
+        self.assertEqual(result["positions_count"], 0)
+        self.assertFalse(result["snapshot_fresh"])
+        self.assertFalse(result["protective_stop_verified"])
+
     def test_no_broker_account_data_emitted(self):
         self.data["account_id"] = "private"
         self.assertNotIn("private", str(self.check()))
