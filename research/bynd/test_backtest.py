@@ -144,6 +144,26 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["status"], "noncontiguous_recent_window")
         self.assertIn("Missing minutes", result["note"])
 
+    def test_market_snapshot_handles_empty_bars(self):
+        empty = candles(pd.DatetimeIndex([], tz="UTC"))
+        snapshot = mod.personal_market_snapshot(empty)
+        self.assertEqual(snapshot["status"], "no_bars")
+        self.assertEqual(snapshot["momentum"]["status"], "no_bars")
+
+    def test_market_snapshot_reports_partial_for_short_session(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=15, freq="min", tz="UTC")
+        snapshot = mod.personal_market_snapshot(candles(idx))
+        self.assertEqual(snapshot["status"], "partial")
+        self.assertEqual(snapshot["momentum"]["status"], "insufficient_session_bars")
+        self.assertIn("do not estimate", snapshot["interpretation"])
+
+    def test_market_snapshot_complete_on_contiguous_data(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=40, freq="min", tz="UTC")
+        snapshot = mod.personal_market_snapshot(candles(idx))
+        self.assertEqual(snapshot["status"], "complete")
+        self.assertEqual(snapshot["momentum"]["status"], "descriptive_only")
+        self.assertEqual(snapshot["price"]["last_observed_close"], 5.0)
+
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
