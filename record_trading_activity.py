@@ -23,7 +23,7 @@ def parse_timestamp(value):
         return None
 
 
-def build_entry(signals, paper, now=None):
+def build_entry(signals, paper, now=None, history=None):
     now = now or datetime.now(timezone.utc)
     signal_stamp = parse_timestamp(signals.get("generated_at"))
     fresh_signal = bool(signal_stamp and 0 <= (now - signal_stamp).total_seconds() <= MAX_SIGNAL_AGE_SECONDS)
@@ -49,10 +49,19 @@ def build_entry(signals, paper, now=None):
     orders = paper.get("orders_submitted_this_run", []) if paper_fresh else []
     if not isinstance(orders, list):
         orders = []
+    # A prior scan may still be inside the freshness window. Never count the
+    # same broker snapshot as newly submitted orders in multiple history rows.
+    seen = any(isinstance(row, dict) and row.get("paper_generated_at") == paper.get("generated_at")
+               for row in (history or [])) if paper_fresh else False
+    if seen:
+        orders = []
+    # The dashboard is public: do not publish raw order/client IDs or broker payloads.
+    orders = [{"ticker": o.get("ticker"), "qty": o.get("qty")}
+              for o in orders if isinstance(o, dict) and isinstance(o.get("ticker"), str)]
     return {
         "timestamp": now.isoformat(),
         "signal_generated_at": signals.get("generated_at") if fresh_signal else None,
-        "paper_generated_at": paper.get("generated_at") if paper_fresh else None,
+        "paper_generated_at": paper.get("generated_at") if paper_fresh and not seen else None,
         "signal_fresh": fresh_signal,
         "paper_fresh": paper_fresh,
         "evaluated": len(rows),
@@ -78,7 +87,7 @@ def main():
     if not isinstance(history, list):
         history = []
     entry = build_entry(signals if isinstance(signals, dict) else {},
-                        paper if isinstance(paper, dict) else {})
+                        paper if isinstance(paper, dict) else {}, history=history)
     history.append(entry)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     (DATA_DIR / "trading_activity.json").write_text(json.dumps(history[-500:], indent=2) + "\n")
