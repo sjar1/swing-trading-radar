@@ -1,0 +1,26 @@
+name: BYND Fintel API Access Check (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fintel-access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Probe BYND Fintel read-only endpoints
+        env:
+          FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
+        run: python research/bynd/fintel_access_check.py
+      - name: Upload access-status report only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bynd-fintel-access-status
+          path: research/bynd/results/fintel_access_check.json
+          if-no-files-found: ignore
+          retention-days: 7
