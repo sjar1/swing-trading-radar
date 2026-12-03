@@ -198,13 +198,33 @@ class MigrationTests(unittest.TestCase):
    runtime.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
   with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
    runtime.execute("UPDATE bot2_paper.sessions SET trading_blocked = false")
+  with psycopg.connect(**CONN, autocommit=True) as admin:
+   admin.execute(Path("sql/bot2_paper_pilot_permissions_review.sql").read_text())
+
+  denied = (
+   "UPDATE bot2_paper.order_intents SET state = 'accepted', broker_order_id = 'premature', version = version + 1",
+   "UPDATE bot2_paper.order_intents SET reserved_risk = 20",
+   "UPDATE bot2_paper.order_intents SET account_id = 'test-paper-bot1'",
+   "UPDATE bot2_paper.sessions SET trading_blocked = false",
+   "UPDATE bot2_paper.account_binding SET account_id = 'test-paper-bot1'",
+   "DELETE FROM bot2_paper.order_intents WHERE false",
+   "UPDATE bot2_paper.order_events SET broker_status = 'accepted' WHERE false",
+   "INSERT INTO bot2_paper.order_events (account_id, client_order_id, broker_order_id, broker_status, event_at) "
+   "VALUES ('test-paper-bot2', 'intraday-test', 'premature', 'accepted', now())",
+  )
+  for statement in denied:
+   with self.subTest(statement=statement):
+    with connect_as_bot2() as runtime:
+     with self.assertRaises(psycopg.errors.InsufficientPrivilege), runtime.transaction():
+      runtime.execute(statement)
+
   from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
 
   account["id"] = "test-paper-bot2"
   client = "intraday-test"
   broker_order = {"id": "simulated-broker-order", "client_order_id": client,
                   "status": "accepted"}
-  writer = DurablePilotAdapter(lambda: psycopg.connect(**CONN), date(2026, 12, 3),
+  writer = DurablePilotAdapter(connect_as_bot2, date(2026, 12, 3),
                                fetch_paper_account=lambda: account,
                                allow_durable_writes=True,
                                fetch_paper_order=lambda order_id: broker_order)
