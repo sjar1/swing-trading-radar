@@ -152,7 +152,8 @@ class MigrationTests(unittest.TestCase):
  @unittest.skipUnless(os.getenv("BOT2_ADAPTER_INTEGRATION") == "YES", "requires pinned pilot checkout")
  def test_account_bound_adapter_with_restricted_login(self):
   from intraday_single_order_db_adapter import DurableAdapterBlocked, DurablePilotAdapter
-  from datetime import date
+  from datetime import date, datetime, timezone
+  from intraday_session_bootstrap import insert_bot2_session, validate
 
   from pathlib import Path
 
@@ -165,13 +166,22 @@ class MigrationTests(unittest.TestCase):
    """).fetchone(), (False, False, False))
    admin.execute("""
     INSERT INTO bot2_paper.account_binding (account_id) VALUES ('test-paper-bot2');
-    INSERT INTO bot2_paper.sessions
-     (account_id, session_date, prior_close_equity, peak_equity, last_equity)
-     VALUES ('test-paper-bot2', '2026-12-03', 5000, 5000, 5000);
+    ALTER ROLE bot2_paper_runtime LOGIN PASSWORD 'disposable-test-only';
+   """)
+   state = validate({"status": "ACTIVE", "equity": "5000", "last_equity": "5000"},
+                    [], [], [], datetime(2026, 12, 3, 16, tzinfo=timezone.utc))
+   with self.assertRaisesRegex(ValueError, "paper_account_binding_mismatch"):
+    insert_bot2_session(admin, state, "test-paper-bot1")
+   self.assertTrue(insert_bot2_session(admin, state, "test-paper-bot2"))
+   self.assertFalse(insert_bot2_session(admin, {**state, "equity": 6000}, "test-paper-bot2"))
+   self.assertEqual(admin.execute(
+    "SELECT last_equity, trading_blocked FROM bot2_paper.sessions"
+   ).fetchall(), [(5000, True)])
+   self.assertEqual(admin.execute("SELECT count(*) FROM bot2_paper.equity_samples").fetchone(), (1,))
+   admin.execute("""
     INSERT INTO bot2_paper.order_intents
      (account_id, session_date, client_order_id, symbol, strategy, reserved_risk)
-     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'TEST', 'vwap_reclaim', 10);
-    ALTER ROLE bot2_paper_runtime LOGIN PASSWORD 'disposable-test-only';
+     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'TEST', 'vwap_reclaim', 10)
    """)
    with self.assertRaises(psycopg.errors.ForeignKeyViolation):
     admin.execute("""
