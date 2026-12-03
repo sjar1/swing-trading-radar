@@ -833,6 +833,12 @@ def main():
         except RuntimeError as error:
             if "HTTP 404" not in str(error):
                 raise
+        # Safety hold: DAY bracket exits were observed canceled/expired on
+        # 2026-12-02. No new entries until persistent exits are independently
+        # validated and a separate, explicit enablement is reviewed.
+        diagnostics["execution_reason"] = "day_bracket_exit_persistence_not_verified"
+        print(f"BLOCKED PAPER entry for {ticker}: DAY bracket stop persistence unverified")
+        break
         submitted = request("POST", "/v2/orders", order)
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
                            "limit": plan["limit"], "stop": plan["stop"], "target": plan["target"]})
