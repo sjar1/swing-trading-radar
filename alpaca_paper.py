@@ -816,7 +816,7 @@ def main():
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
-            "type": "limit", "time_in_force": "day",
+            "type": "limit", "time_in_force": "gtc",
             "limit_price": str(plan["limit"]),
             "order_class": "bracket",
             "take_profit": {"limit_price": str(plan["target"])},
@@ -836,8 +836,8 @@ def main():
         # Safety hold: DAY bracket exits were observed canceled/expired on
         # 2026-12-02. No new entries until persistent exits are independently
         # validated and a separate, explicit enablement is reviewed.
-        diagnostics["execution_reason"] = "day_bracket_exit_persistence_not_verified"
-        print(f"BLOCKED PAPER entry for {ticker}: DAY bracket stop persistence unverified")
+        diagnostics["execution_reason"] = "gtc_bracket_exit_persistence_not_verified"
+        print(f"BLOCKED PAPER entry for {ticker}: GTC bracket stop persistence unverified")
         break
         submitted = request("POST", "/v2/orders", order)
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
