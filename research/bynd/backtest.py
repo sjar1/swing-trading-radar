@@ -73,7 +73,9 @@ def data_quality(df):
                (df["high"] < df["low"]) |
                (df["high"] < df[["open", "close"]].max(axis=1)) |
                (df["low"] > df[["open", "close"]].min(axis=1)))
+    expected_regular_minutes = 390 * len(daily)
     return {"sessions": int(len(daily)), "bars": int(len(df)),
+            "observed_bar_coverage_vs_full_sessions": round(len(df) / expected_regular_minutes, 4),
             "bars_per_session_min": int(daily.min()),
             "bars_per_session_median": float(daily.median()),
             "bars_per_session_max": int(daily.max()),
@@ -181,6 +183,14 @@ def main():
         raise RuntimeError("Data quality check failed: " + json.dumps(quality))
     df = build_features(bars)
     result = evaluate(df)
+    eligible = sum(v["eligible_bars"] for v in result["horizons"].values())
+    result["research_readiness"] = {
+        "status": "insufficient_contiguous_bars" if eligible == 0 else "exploratory_only",
+        "eligible_horizon_bars_total": eligible,
+        "note": ("Zero eligible observations means predictive performance is unmeasurable; "
+                 "do not interpret as zero breakout probability. IEX coverage can be sparse. "
+                 "Consider SIP if entitled, without changing any broker execution settings.")
+    }
     result.update({"symbol": args.symbol, "feed": args.feed,
                    "adjustment": "all", "calendar_days_requested": args.days,
                    "bars": len(df), "first_bar": str(df.index.min()),
