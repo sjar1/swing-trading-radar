@@ -82,6 +82,24 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_chronological_holdout_keeps_complete_sessions_separate(self):
+        days = pd.bdate_range("2026-11-02", periods=12)
+        idx = pd.DatetimeIndex([], tz="UTC")
+        for day in days:
+            start = pd.Timestamp(day.date(), tz="UTC") + pd.Timedelta(hours=14, minutes=30)
+            idx = idx.append(pd.date_range(start, periods=100, freq="min"))
+        df = mod.build_features(candles(idx))
+        result = mod.evaluate(df)
+        self.assertEqual(result["sessions"], 12)
+        self.assertEqual(result["train_sessions"], 8)
+        self.assertEqual(result["test_sessions"], 4)
+        self.assertEqual(str(days[8].date()), result["cutoff_day"])
+        self.assertEqual(
+            result["horizons"]["5m_train"]["eligible_bars"] +
+            result["horizons"]["5m_test"]["eligible_bars"],
+            len(df.dropna(subset=["jump_5m", "vol_ratio", "sma50", "macd_hist"]))
+        )
+
     def test_cost_scenarios_preserve_denominators_and_monotonic_hits(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
