@@ -8,13 +8,13 @@ on:
   workflow_dispatch:
     inputs:
       days:
-        description: Historical calendar days
+        description: Historical calendar days (90 is approximately 60 trading sessions)
         required: true
-        default: '60'
+        default: '90'
         type: choice
-        options: ['30', '60', '90']
+        options: ['60', '90', '120']
       feed:
-        description: Alpaca market-data feed
+        description: Alpaca historical market-data feed
         required: true
         default: iex
         type: choice
@@ -33,7 +33,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Offline regression tests
         run: python -m unittest discover -s research/bynd -p 'test_*.py'
-      - name: Research backtest only
+      - name: Research backtest only (manual invocation)
         env:
           APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
           APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
