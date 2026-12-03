@@ -1,0 +1,258 @@
+name: Swing PAPER Approved DAY Exit Repair Once
+on:
+  push:
+    branches: [safety/paper-gtc-stop-plan-20261203]
+    paths:
+      - '.github/workflows/swing-paper-approved-day-exit-repair-once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: swing-paper-approved-day-oco-20261203
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+      APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Convert and verify the exact approved PAPER exits
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import time
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+          
+          from paper_gtc_stop_readonly_preflight import fetch_quotes
+          
+          PAPER = "https://paper-api.alpaca.markets"
+          PLANS = {"BBAI": ("205", "1.72", "2.80"), "QBTS": ("38", "8.12", "13.85"),
+                   "RGTI": ("36", "8.87", "14.99")}
+          HISTORY = "/v2/orders?status=all&limit=500&nested=true"
+          WORKING = {"new", "accepted", "partially_filled"}
+          
+          class Blocked(Exception):
+              pass
+          
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  raise Blocked("Broker redirect refused")
+          
+          def require(condition, message):
+              if not condition:
+                  raise Blocked(message)
+          
+          def order_tree(items):
+              for item in items:
+                  require(isinstance(item, dict), "Malformed order record")
+                  yield item
+                  legs = item.get("legs")
+                  if legs is not None:
+                      require(isinstance(legs, list), "Malformed order legs")
+                      yield from order_tree(legs)
+          
+          class BrokerHTTP(Exception):
+              def __init__(self, status):
+                  self.status = status
+          
+          def main():
+              require(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Repeat run blocked")
+              require(datetime.now(timezone.utc).strftime("%Y-%m-%d") == "2026-12-03", "Approval date expired")
+              key = os.environ["APCA_API_KEY_ID"].strip()
+              secret = os.environ["APCA_API_SECRET_KEY"].strip()
+              excluded = os.environ["ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID"].strip()
+              require(key and secret and excluded, "PAPER account isolation check unavailable")
+              opener = build_opener(NoRedirect())
+              headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret,
+                         "Content-Type": "application/json", "Accept": "application/json"}
+          
+              def request(path, method="GET", payload=None):
+                  body = json.dumps(payload).encode() if payload is not None else None
+                  try:
+                      with opener.open(Request(PAPER + path, data=body, headers=headers, method=method), timeout=5) as response:
+                          data = response.read()
+                          return json.loads(data) if data else None
+                  except HTTPError as error:
+                      raise BrokerHTTP(error.code) from None
+          
+              account = request("/v2/account")
+              require(account.get("id") and excluded not in (account.get("id"), account.get("account_number")),
+                      "Swing PAPER identity check failed")
+              require(account.get("status") == "ACTIVE" and account.get("account_blocked") is False
+                      and account.get("trading_blocked") is False, "PAPER account blocked")
+          
+              def order_path(order_id):
+                  require(isinstance(order_id, str) and order_id, "Missing broker order ID")
+                  return "/v2/orders/" + quote(order_id, safe="")
+          
+              def lookup(client_id, *, nested=False):
+                  path = "/v2/orders:by_client_order_id?client_order_id=" + quote(client_id, safe="")
+                  try:
+                      found = request(path)
+                  except BrokerHTTP as error:
+                      if error.status == 404:
+                          return None
+                      raise
+                  return request(order_path(found["id"]) + "?nested=true") if nested else found
+          
+              def positions_and_orders(symbol):
+                  positions = request("/v2/positions")
+                  orders = request(OPEN)
+                  require(isinstance(positions, list), "Invalid positions result")
+                  require(isinstance(orders, list) and len(orders) < 500, "Incomplete open orders")
+                  scoped = {o["id"]: o for o in order_tree(orders) if o.get("symbol") == symbol}
+                  matches = [p for p in positions if p.get("symbol") == symbol]
+                  require(len(matches) == 1, f"{symbol} position changed")
+                  return matches[0], list(scoped.values())
+          
+              def active_stop(order, qty, stop, statuses=WORKING):
+                  return (order.get("side") == "sell" and order.get("type") == "stop"
+                          and order.get("time_in_force") == "gtc" and order.get("status") in statuses
+                          and Decimal(order["qty"]) - Decimal(order["filled_qty"]) == Decimal(qty)
+                          and Decimal(order["stop_price"]) == Decimal(stop))
+          
+              def exact_oco(client_id, symbol, qty, stop, target):
+                  parent = lookup(client_id, nested=True)
+                  if not parent or parent.get("symbol") != symbol or parent.get("order_class") != "oco":
+                      return False
+                  legs = parent.get("legs") or []
+                  return (parent.get("side") == "sell" and parent.get("type") == "limit"
+                          and parent.get("time_in_force") == "gtc" and parent.get("status") in WORKING
+                          and Decimal(parent["limit_price"]) == Decimal(target)
+                          and Decimal(parent["qty"]) - Decimal(parent["filled_qty"]) == Decimal(qty)
+                          and len(legs) == 1 and legs[0].get("symbol") == symbol
+                          and active_stop(legs[0], qty, stop, WORKING | {"held", "pending_new"}))
+          
+              def restore_if_unprotected(symbol, qty, stop, oco_id):
+                  existing = lookup(oco_id, nested=True)
+                  if existing and existing.get("status") not in {"rejected", "canceled", "expired"}:
+                      return False
+                  position, orders = positions_and_orders(symbol)
+                  if len(orders) == 1 and active_stop(orders[0], qty, stop):
+                      return True
+                  if orders or Decimal(position["qty"]) != Decimal(qty) or Decimal(position["qty_available"]) != Decimal(qty):
+                      return False
+                  recovery_id = oco_id + "-restore-r2"
+                  if lookup(recovery_id) is None:
+                      request("/v2/orders", "POST", {"symbol": symbol, "qty": qty, "side": "sell",
+                              "type": "stop", "time_in_force": "gtc", "stop_price": stop,
+                              "client_order_id": recovery_id})
+                  for _ in range(5):
+                      restored = lookup(recovery_id)
+                      if restored and active_stop(restored, qty, stop):
+                          return True
+                      time.sleep(0.5)
+                  return False
+          
+              converted = {}
+              for symbol, (qty, stop, target) in PLANS.items():
+                  oco_id = f"swing-day-to-gtc-{symbol.lower()}-20261203"
+                  require(request("/v2/clock").get("is_open") is True, "Regular session closed")
+                  position, orders = positions_and_orders(symbol)
+                  def approved_day_exit(o):
+                      if (o.get("side") != "sell" or o.get("time_in_force") != "day"
+                              or o.get("status") not in WORKING | {"held", "pending_new"}
+                              or Decimal(o["qty"]) != Decimal(qty) or Decimal(o["filled_qty"]) != 0):
+                          return False
+                      return ((o.get("type") == "limit" and Decimal(o["limit_price"]) == Decimal(target))
+                              or (o.get("type") == "stop" and Decimal(o["stop_price"]) == Decimal(stop)))
+          
+                  history = request(HISTORY)
+                  require(isinstance(history, list) and len(history) < 500, "Order history may be incomplete")
+                  brackets = [o for o in history if o.get("symbol") == symbol and o.get("side") == "buy"
+                              and o.get("order_class") == "bracket" and o.get("status") == "filled"
+                              and len(o.get("legs") or []) == 2
+                              and {leg.get("type") for leg in o["legs"]} == {"limit", "stop"}
+                              and all(approved_day_exit(leg) for leg in o["legs"])]
+                  if not (Decimal(position["qty"]) == Decimal(qty) and len(brackets) == 1 and lookup(oco_id) is None):
+                      print(f"{symbol} skipped: position or existing DAY bracket changed.", flush=True)
+                      continue
+                  pair = {o["type"]: o for o in brackets[0]["legs"]}
+                  old_ids = {o["id"] for o in pair.values()}
+                  if not orders or any(o["id"] not in old_ids or not approved_day_exit(o) for o in orders):
+                      print(f"{symbol} skipped: open exits differ from approved pair.", flush=True)
+                      continue
+                  market = fetch_quotes(key=key, secret=secret, transport=opener.open).get(symbol, {})
+                  bid = Decimal(str(market.get("bid") or 0))
+                  stamp = market.get("timestamp")
+                  age = (datetime.now(timezone.utc) - datetime.fromisoformat(stamp.replace("Z", "+00:00"))).total_seconds() if stamp else -1
+                  if not (0 <= age <= 30 and Decimal(stop) < bid < Decimal(target)):
+                      print(f"{symbol} skipped: fresh bid must be between approved stop and target.", flush=True)
+                      continue
+                  old_paths = {kind: order_path(o["id"]) for kind, o in pair.items()}
+                  print(f"{symbol} converting approved PAPER exits.", flush=True)
+                  post_started = False
+                  try:
+                      request(old_paths["limit"], "DELETE")
+                      for attempt in range(20):
+                          states = {kind: request(path).get("status") for kind, path in old_paths.items()}
+                          if any(state in {"filled", "expired", "rejected", "replaced"} for state in states.values()):
+                              raise Blocked(f"{symbol} original exit changed during conversion")
+                          if attempt == 5 and states["limit"] == "canceled" and states["stop"] in WORKING | {"held"}:
+                              request(old_paths["stop"], "DELETE")
+                          if all(state == "canceled" for state in states.values()):
+                              position_after, orders_after = positions_and_orders(symbol)
+                              require(Decimal(position_after["qty"]) == Decimal(qty)
+                                      and all(o["id"] in old_ids for o in orders_after),
+                                      f"{symbol} exposure changed during conversion")
+                              if not orders_after and Decimal(position_after["qty_available"]) == Decimal(qty):
+                                  break
+                          time.sleep(0.25)
+                      else:
+                          raise Blocked(f"{symbol} cancellation or share release unverified")
+                      post_started = True
+                      request("/v2/orders", "POST", {"symbol": symbol, "qty": qty, "side": "sell",
+                              "type": "limit", "time_in_force": "gtc", "order_class": "oco",
+                              "take_profit": {"limit_price": target}, "stop_loss": {"stop_price": stop},
+                              "client_order_id": oco_id})
+                      for _ in range(10):
+                          if exact_oco(oco_id, symbol, qty, stop, target):
+                              break
+                          time.sleep(0.5)
+                      else:
+                          raise Blocked(f"{symbol} OCO state unverified")
+                  except Exception as error:
+                      reason = f"HTTP {error.status}" if isinstance(error, BrokerHTTP) else str(error) if isinstance(error, Blocked) else type(error).__name__
+                      print(f"{symbol} conversion interrupted ({reason}); reconciling broker state.", flush=True)
+                      try:
+                          if exact_oco(oco_id, symbol, qty, stop, target):
+                              print(f"{symbol} verified PAPER OCO after reconciliation.", flush=True)
+                              converted[symbol] = oco_id
+                              continue
+                          rejected = isinstance(error, BrokerHTTP) and error.status in {400, 403, 422}
+                          old_canceled = all(request(path).get("status") == "canceled" for path in old_paths.values())
+                          if old_canceled and (not post_started or rejected) and restore_if_unprotected(symbol, qty, stop, oco_id):
+                              print(f"{symbol} original full-quantity stop coverage verified.", flush=True)
+                          else:
+                              print(f"{symbol} needs immediate broker review; no duplicate exits submitted.", flush=True)
+                      except Exception:
+                          print(f"{symbol} protection needs immediate broker review.", flush=True)
+                      raise Blocked("Remaining conversions stopped") from None
+                  converted[symbol] = oco_id
+                  print(f"{symbol} verified PAPER GTC OCO: stop {stop}, take-profit {target}.", flush=True)
+          
+              for symbol, oco_id in converted.items():
+                  require(exact_oco(oco_id, symbol, *PLANS[symbol]), f"{symbol} final OCO state changed")
+              print(f"Verified {len(converted)} of {len(PLANS)} approved OCO pairs.", flush=True)
+              require(len(converted) == len(PLANS), "Some conversions were skipped")
+          
+          try:
+              main()
+          except Blocked as error:
+              print(str(error), flush=True)
+              raise SystemExit(1) from None
+          except Exception as error:
+              print(f"Broker outcome needs reconciliation ({type(error).__name__}).", flush=True)
+              raise SystemExit(1) from None
+          PY
