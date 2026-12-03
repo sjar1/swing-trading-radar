@@ -1,0 +1,26 @@
+name: BYND Fintel Snapshot (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/bynd-breakout-model
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Collect timestamped Fintel snapshot
+        env:
+          FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
+        run: python research/bynd/fintel_snapshot.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bynd-fintel-snapshot
+          path: research/bynd/results/fintel_snapshot.json
+          if-no-files-found: error
+          retention-days: 7
