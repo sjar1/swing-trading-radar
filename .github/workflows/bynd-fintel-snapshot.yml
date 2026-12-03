@@ -1,6 +1,10 @@
 name: BYND Fintel Snapshot (read-only)
 on:
   workflow_dispatch:
+  schedule:
+    # Every 15 minutes on weekdays, covering US market hours in EST and EDT.
+    # GitHub schedules are best-effort and can be delayed.
+    - cron: '*/15 13-21 * * 1-5'
 permissions:
   contents: read
 jobs:
