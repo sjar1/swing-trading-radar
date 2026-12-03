@@ -82,6 +82,20 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_zero_cost_matches_close_confirmation_and_no_signals_are_safe(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        empty = mod._stats(df, 5, 5, 0)
+        self.assertEqual(empty["signals"], 0)
+        self.assertEqual(empty["cost_stressed_close_hits"], 0)
+        self.assertIsNone(empty["cost_stressed_close_hit_rate"])
+        df.loc[idx[70], "signal"] = True
+        df.loc[idx[70], "future_close_max_5m"] = 5.10
+        df.loc[idx[70], "jump_close_5m"] = 1.0
+        stats = mod._stats(df, 5, 5, 0)
+        self.assertEqual(stats["cost_stressed_close_hits"], stats["close_confirmed_hits"])
+
     def test_chronological_holdout_keeps_complete_sessions_separate(self):
         days = pd.bdate_range("2026-11-02", periods=12)
         idx = pd.DatetimeIndex([], tz="UTC")
