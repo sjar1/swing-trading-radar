@@ -149,6 +149,7 @@ class MigrationTests(unittest.TestCase):
       with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
        conn.execute(statement)
    conn.rollback()
+ @unittest.skipUnless(os.getenv("BOT2_ADAPTER_INTEGRATION") == "YES", "requires pinned pilot checkout")
  def test_account_bound_adapter_with_restricted_login(self):
   from intraday_single_order_db_adapter import DurableAdapterBlocked, DurablePilotAdapter
   from datetime import date
