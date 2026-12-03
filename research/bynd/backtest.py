@@ -378,6 +378,19 @@ def main():
         "signal", "jump_5m", "jump_15m", "jump_30m",
         "jump_close_5m", "jump_close_15m", "jump_close_30m"]].tail(200).to_csv(
             out / "recent_signals.csv")
+    # Timestamped historical signal observations for the interactive research report.
+    # Keep all signal candles, not merely the most recent 200 bars.
+    signal_cols = ["close", "vol_ratio", "jump_5m", "jump_15m", "jump_30m"]
+    signal_events = df.loc[df["signal"], signal_cols].reset_index()
+    signal_events["timestamp"] = signal_events["timestamp"].dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    signal_events = signal_events.where(pd.notnull(signal_events), None)
+    (out / "signal_events.json").write_text(
+        signal_events.to_json(orient="records", date_format="iso", indent=2))
+    # Generate an offline HTML artifact without network access or brokerage actions.
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, str(Path(__file__).with_name("interactive_report.py")),
+                    "--results", str(out)], check=True)
     print(json.dumps(result, indent=2))
 
 
