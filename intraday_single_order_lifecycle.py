@@ -24,14 +24,14 @@ def execute_one(*,payload,account_isolated,flatten_executor_verified,
         raise LifecycleBlocked("missing_durable_or_broker_adapter")
     if not isinstance(payload,dict) or not isinstance(payload.get("client_order_id"),str):
         raise LifecycleBlocked("invalid_client_id")
-    try:
-        validate_order(payload)
-    except TransportBlocked as exc:
-        raise LifecycleBlocked("invalid_pilot_order_no_submission") from exc
     client=payload["client_order_id"]
     state=read_intent(client)
     if not isinstance(state,(tuple,list)) or len(state)!=2 or state[0]!="reserved" or state[1] is not None:
         raise LifecycleBlocked("intent_not_fresh_or_submission_ambiguous")
+    try:
+        validate_order(payload)
+    except TransportBlocked as exc:
+        raise LifecycleBlocked("invalid_pilot_order_no_submission") from exc
     # The callback must be an atomic CAS reserved->unknown and commit before POST.
     try:
         committed=mark_unknown(client)
@@ -73,11 +73,14 @@ def execute_exit_step(*, approved_action, read_exit_plan, claim_once,
         raise LifecycleBlocked("paper_exit_approval_required")
 
     plan = read_exit_plan()
+    if not isinstance(plan, dict):
+        raise LifecycleBlocked("exit_plan_unavailable")
     kind = approved_action.get("kind")
     if kind == "cancel_protection":
         order_id = approved_action.get("order_id")
         if (not isinstance(order_id, str) or not order_id
-                or plan["reason"] != "protective_cancellation_required"
+                or plan.get("reason") != "protective_cancellation_required"
+                or not isinstance(plan.get("cancel_order_ids"), list)
                 or order_id not in plan["cancel_order_ids"]):
             raise LifecycleBlocked("approved_cancellation_does_not_match_fresh_plan")
         send, argument = cancel_order, order_id
@@ -87,7 +90,7 @@ def execute_exit_step(*, approved_action, read_exit_plan, claim_once,
             raise LifecycleBlocked("approved_exit_does_not_match_fresh_plan")
         client = order.get("client_order_id")
         expected = plan.get("close")
-        if (plan["reason"] != "verified_position_ready_for_exit_review" or not expected
+        if (plan.get("reason") != "verified_position_ready_for_exit_review" or not expected
                 or not isinstance(client, str) or not client.startswith("intraday-exit-")
                 or order != {**expected, "type": "market", "time_in_force": "day",
                              "client_order_id": client}):
