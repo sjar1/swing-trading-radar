@@ -2,7 +2,7 @@ import unittest
 from alpaca_paper import trade_plan, NEW_ENTRY_REWARD_RISK
 
 class FasterPaperEntryTests(unittest.TestCase):
-    def test_new_entry_uses_two_r_not_three(self):
+    def test_new_entry_uses_two_to_one_reward_to_risk(self):
         self.assertEqual(NEW_ENTRY_REWARD_RISK, 2.0)
         plan = trade_plan({"price": 10.0, "stop_reference": 9.0}, 5000, 5000)
         self.assertIsNotNone(plan)

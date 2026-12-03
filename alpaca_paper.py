@@ -77,6 +77,34 @@ def trade_plan(signal, equity, buying_power):
             "risk": round(qty * per_share_risk, 2)}
 
 
+def current_oco_stop(parent, symbol, qty):
+    """Use a nested GTC OCO only when both exits cover the remaining position."""
+    if (parent.get("symbol") != symbol or parent.get("side") != "sell"
+            or parent.get("type") != "limit" or parent.get("time_in_force") != "gtc"
+            or parent.get("status") not in ("new", "accepted", "partially_filled")):
+        return None
+    legs = parent.get("legs")
+    if not isinstance(legs, list) or len(legs) != 1 or not isinstance(legs[0], dict):
+        return None
+    leg = legs[0]
+    if (leg.get("symbol") != symbol or leg.get("side") != "sell"
+            or leg.get("type") not in ("stop", "stop_limit") or leg.get("time_in_force") != "gtc"
+            or leg.get("status") not in ("held", "new", "accepted", "partially_filled")):
+        return None
+    try:
+        price, target = float(leg["stop_price"]), float(parent["limit_price"])
+        quantities = [(float(order["qty"]), float(order["filled_qty"])) for order in (parent, leg)]
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return None
+    if not (math.isfinite(price) and math.isfinite(target) and 0 < price < target):
+        return None
+    if not all(math.isfinite(total) and math.isfinite(filled) and filled >= 0
+               and math.isclose(total - filled, qty, rel_tol=0, abs_tol=1e-8)
+               for total, filled in quantities):
+        return None
+    return price
+
+
 def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None):
     """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
 
@@ -88,6 +116,12 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
     budget = equity * MAX_TRADE_RISK
     expanded = [leg for order in open_orders for leg in [order, *(order.get("legs") or [])]]
     pending = {o.get("symbol") for o in expanded if o.get("side") == "buy" and o.get("symbol")}
+    oco_parents = [o for o in open_orders if o.get("order_class") == "oco" and o.get("legs")]
+    oco_leg_ids = {leg.get("id") for parent in oco_parents for leg in parent["legs"]
+                   if isinstance(leg, dict) and leg.get("id")}
+    direct_stops = [order for parent in open_orders if parent not in oco_parents
+                    for order in [parent, *(parent.get("legs") or [])]
+                    if order.get("id") not in oco_leg_ids and order.get("order_class") != "oco"]
     detail = []
     held = set()
     for position in positions:
@@ -100,7 +134,7 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
             if not all(map(math.isfinite, (qty, entry, market))) or min(qty, entry, market) <= 0:
                 raise ValueError("invalid position")
             stops = []
-            for order in expanded:
+            for order in direct_stops:
                 if order.get("symbol") != symbol or order.get("side") != "sell":
                     continue
                 if order.get("type") not in ("stop", "stop_limit") or order.get("stop_price") is None:
@@ -109,7 +143,16 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
                 if all(map(math.isfinite, (stop, covered))) and stop > 0 and covered >= qty:
                     stops.append(stop)
             bracket_stop = verified_bracket_stops.get(symbol)
-            if len(stops) == 0 and bracket_stop is not None:
+            ocos = [parent for parent in oco_parents if parent.get("symbol") == symbol]
+            if ocos:
+                oco_stop = current_oco_stop(ocos[0], symbol, qty) if len(ocos) == 1 else None
+                if oco_stop is not None and not stops and bracket_stop is None:
+                    stops = [oco_stop]
+                    source = "broker_verified_linked_oco_stop"
+                else:
+                    stops = []
+                    source = "full_budget_reserved_unverified_stop"
+            elif len(stops) == 0 and bracket_stop is not None:
                 stops = [bracket_stop]
                 source = "broker_verified_linked_held_bracket_stop"
             elif len(stops) == 1 and bracket_stop is None:
@@ -738,7 +781,7 @@ def main():
     verified_bracket_stops = verified_current_bracket_stops(positions, open_orders, order_history)
     risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops)
     existing_risk = risk_ledger["total"]
-    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop")
+    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop")
                                 for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full 1% each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
@@ -796,16 +839,8 @@ def main():
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
-    execution_candidates = []
-    if market_open:
-        diagnostics["execution_reason"] = "new_entries_paused_for_gtc_exit_validation"
-        for decision in diagnostics["candidate_decisions"]:
-            if decision["execution_status"] == "PENDING_PREFLIGHT":
-                decision["execution_status"] = "BLOCKED"
-                decision["reason"] = "new_entries_paused_for_gtc_exit_validation"
     print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
-    # Hold new buys while existing DAY exits are reconciled. Keep publishing the PAPER snapshot.
-    for signal in execution_candidates:
+    for signal in candidates:
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue
@@ -824,7 +859,7 @@ def main():
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
-            "type": "limit", "time_in_force": "day",
+            "type": "limit", "time_in_force": "gtc",
             "limit_price": str(plan["limit"]),
             "order_class": "bracket",
             "take_profit": {"limit_price": str(plan["target"])},
