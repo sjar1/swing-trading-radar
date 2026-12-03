@@ -47,6 +47,21 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result.iloc[50]["jump_5m"], 1.0)
         self.assertEqual(result.iloc[51]["jump_5m"], 0.0)
 
+    def test_intrabar_high_does_not_imply_close_confirmed_breakout(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
+        frame = candles(idx)
+        frame.iloc[51, frame.columns.get_loc("high")] = 5.10
+        result = mod.build_features(frame)
+        self.assertEqual(result.iloc[50]["jump_5m"], 1.0)
+        self.assertEqual(result.iloc[50]["jump_close_5m"], 0.0)
+
+    def test_close_confirmed_breakout(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
+        close = np.full(100, 5.0)
+        close[51] = 5.10
+        result = mod.build_features(candles(idx, close))
+        self.assertEqual(result.iloc[50]["jump_close_5m"], 1.0)
+
     def test_quality_missing_minutes_and_invalid_ohlcv(self):
         idx = pd.date_range("2026-11-03 14:30", periods=60, freq="min", tz="UTC")
         df = candles(idx.delete(20))
