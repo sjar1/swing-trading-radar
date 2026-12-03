@@ -71,6 +71,27 @@ class LegacyStopPlanTests(unittest.TestCase):
         row = propose(self.positions, [{"symbol": "SNAP", "side": "sell", "type": "stop"}])["proposals"][0]
         self.assertEqual(row["status"], "OPEN_SELL_ORDER_CONFLICT_REVIEW")
 
+    def test_historical_canceled_lunr_stop_not_active_conflict(self):
+        history = [{"symbol": "LUNR", "side": "sell", "type": "stop",
+                    "status": "canceled", "qty": "31", "stop_price": "9.13"}]
+        row = propose(self.positions, history)["proposals"][2]
+        self.assertEqual(row["status"], "REQUIRES_FRESH_BROKER_QUOTE_VALIDATION")
+        self.assertEqual(row["historical_terminal_sell_orders"], 1)
+        self.assertFalse(row["ready_to_submit"])
+
+    def test_nested_active_lunr_sell_blocks(self):
+        history = [{"symbol": "LUNR", "side": "buy", "status": "filled",
+                    "legs": [{"symbol": "LUNR", "side": "sell", "type": "stop",
+                              "status": "new", "qty": "31"}]}]
+        row = propose(self.positions, history)["proposals"][2]
+        self.assertEqual(row["status"], "OPEN_SELL_ORDER_CONFLICT_REVIEW")
+        self.assertIsNone(row["proposed_order"])
+
+    def test_unknown_sell_status_blocks(self):
+        row = propose(self.positions, [{"symbol": "LUNR", "side": "sell",
+                                        "status": "unrecognized"}])["proposals"][2]
+        self.assertEqual(row["status"], "OPEN_SELL_ORDER_CONFLICT_REVIEW")
+
     def test_missing_position_blocks(self):
         row = propose(self.positions[1:], [])["proposals"][0]
         self.assertIsNone(row["proposed_order"])
