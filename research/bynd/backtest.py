@@ -166,6 +166,7 @@ def _stats(part, horizon, cooldown):
     return {"eligible_bars": int(len(valid)), "raw_candidate_signals": int(len(candidates)),
             "signals": n, "hits": hits, "false_positives": n - hits,
             "close_confirmed_hits": close_hits,
+            "high_only_hits": hits - close_hits,
             "close_confirmed_hit_rate": round(close_hits / n, 4) if n else None,
             "hit_rate": round(hit_rate, 4) if hit_rate is not None else None,
             "baseline_rate": round(baseline, 4) if baseline is not None else None,
@@ -185,8 +186,9 @@ def evaluate(df):
     result = {"sessions": len(days), "train_sessions": sum(d < cut for d in days),
               "test_sessions": sum(d >= cut for d in days), "cutoff_day": str(cut),
               "note": ("Fixed exploratory rules; test holdout is not a calibrated probability. "
-                       "Future intrabar highs overstate executable fills; account for spread, "
-                       "slippage, halts and overlap before interpreting hit rates."),
+                       "High-only hits are intrabar touches without a close at target; "
+                       "close-confirmed hits are more conservative but still not executable "
+                       "fill estimates. Account for spread, slippage, halts and overlap."),
               "horizons": {}}
     for horizon, _ in TARGETS:
         for name, part in (("train", df[df["day"] < cut]), ("test", df[df["day"] >= cut])):
