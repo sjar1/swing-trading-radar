@@ -1,0 +1,36 @@
+name: PAPER GTC Stop Broker Read-Only Preflight
+on:
+  workflow_dispatch:
+  push:
+    branches: [safety/paper-gtc-stop-plan-20261203]
+    paths:
+      - '.github/workflows/paper-gtc-stop-readonly-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+      ALPACA_PAPER_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_PAPER_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify offline tests before any broker reads
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m py_compile paper_gtc_stop_readonly_preflight.py paper_legacy_gtc_stop_plan.py
+          python -m unittest -v test_paper_legacy_gtc_stop_plan.py test_paper_gtc_stop_readonly_preflight.py test_short_hold_paper_history_collector.py
+      - name: Read-only PAPER broker positions orders and IEX quotes
+        run: |
+          test -n "$ALPACA_PAPER_API_KEY"
+          test -n "$ALPACA_PAPER_SECRET_KEY"
+          python paper_gtc_stop_readonly_preflight.py
