@@ -21,7 +21,7 @@ MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = 0.01
 MAX_TOTAL_OPEN_RISK = 0.06
 MIN_EQUITY = 100.0
-NEW_ENTRY_REWARD_RISK = 2.0  # Applies only to newly submitted PAPER brackets.
+NEW_ENTRY_REWARD_RISK = 3.0  # Applies only to newly submitted PAPER brackets.
 
 
 def request(method, path, payload=None):
