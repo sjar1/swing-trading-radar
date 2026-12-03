@@ -18,9 +18,13 @@ jobs:
         env:
           FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
         run: python research/bynd/fintel_snapshot.py
+      - name: Build read-only HTML snapshot dashboard
+        run: python research/bynd/fintel_dashboard.py
       - uses: actions/upload-artifact@v4
         with:
           name: bynd-fintel-snapshot
-          path: research/bynd/results/fintel_snapshot.json
+          path: |
+            research/bynd/results/fintel_snapshot.json
+            research/bynd/results/fintel_dashboard.html
           if-no-files-found: error
           retention-days: 7
