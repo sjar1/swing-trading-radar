@@ -82,6 +82,19 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_cost_stress_monotonic_across_all_horizons(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=130, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[idx[70], "signal"] = True
+        for horizon, target in mod.TARGETS:
+            df.loc[idx[70], f"future_close_max_{horizon}m"] = 5 * (1 + target + .005)
+            rates = [mod._stats(df, horizon, horizon, bps)["cost_stressed_close_hits"]
+                     for bps in (0, 10, 25, 50, 100)]
+            self.assertEqual(rates, sorted(rates, reverse=True))
+            self.assertEqual(rates[0], 1)
+            self.assertEqual(rates[-1], 0)
+
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
