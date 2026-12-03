@@ -27,6 +27,7 @@ jobs:
           --health-retries 10
     env:
       INTRADAY_PAPER_ORDERS: '0'
+      BOT2_ADAPTER_INTEGRATION: 'YES'
       INTRADAY_MIGRATION_DISPOSABLE: 'YES'
     steps:
       - uses: actions/checkout@v4
