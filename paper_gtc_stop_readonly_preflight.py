@@ -8,7 +8,7 @@ from short_hold_paper_history_collector import advisory_stop_visibility, collect
 from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 DATA_HOST = "https://data.alpaca.markets"
-SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB")
+SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB", "BBAI", "QBTS", "RGTI", "F")
 
 
 def fetch_quotes(*, key, secret, transport=None):
@@ -36,12 +36,25 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
     plan = propose(snapshot["positions"], snapshot["orders"])
     quotes = fetch_quotes(key=key, secret=secret, transport=quote_transport)
     gate = validate_reference_quotes(plan, quotes, now=now or datetime.now(timezone.utc))
-    # Do not expose account numbers, order IDs, raw positions or credentials.
+    from short_hold_broker_history_reconciliation import ACTIVE, flatten
+    order_rows, conflicts = flatten(snapshot["orders"])
+    held = {p["symbol"] for p in snapshot["positions"]}
+    # Report exit terms without broker IDs or account identifiers.
+    open_exits = [
+        {field: order.get(field) for field in
+         ("symbol", "type", "qty", "filled_qty", "status", "time_in_force",
+          "stop_price", "limit_price", "expires_at")}
+        for order in order_rows
+        if order.get("symbol") in held and order.get("side") == "sell"
+        and order.get("status") in ACTIVE
+    ] if not conflicts else []
     return {
         "mode": "PAPER_READ_ONLY", "history_complete": False,
         "protective_stop_verified": False, "ready_to_submit": False,
         "orders_submitted": 0, "orders_cancelled": 0,
         "public_iex_bids": quotes,
+        "open_exits": open_exits,
+        "exit_records_conflict": bool(conflicts),
         "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
         "order_records_count": len(snapshot["orders"]),
         "stop_visibility": advisory_stop_visibility(snapshot["positions"], snapshot["orders"]),
