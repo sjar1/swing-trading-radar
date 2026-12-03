@@ -1,7 +1,8 @@
 import unittest
+from unittest.mock import MagicMock, Mock
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from intraday_flatten_controller import liquidation_plan, pilot_exit_plan, rehearse_pilot_exit
+from intraday_flatten_controller import liquidation_plan, pilot_exit_plan, read_pilot_exit_plan, rehearse_pilot_exit
 
 NOW=datetime(2026,11,18,15,40,tzinfo=ZoneInfo("America/New_York"))
 DAY={"date":"2026-11-18","open":"09:30","close":"16:00"}
@@ -138,6 +139,55 @@ class PilotExitPlanTests(unittest.TestCase):
     def test_after_close_fails_closed(self):
         self.assertEqual(self.plan(now=NOW.replace(hour=16), broker_clock={"is_open": False})["reason"],
                          "outside_flatten_window")
+
+
+class ReadPilotExitPlanTests(unittest.TestCase):
+    def setUp(self):
+        self.connection = MagicMock()
+        self.cursor = self.connection.__enter__.return_value.cursor.return_value.__enter__.return_value
+        self.cursor.fetchone.return_value = ("filled", "entry", "SPY")
+        legs = [{"id": key, "symbol": "SPY", "side": "sell", "status": "new",
+                 "filled_qty": "0"} for key in ("stop", "target")]
+        self.responses = {
+            "/v2/account": {"id": "bot2-paper"},
+            "/v2/clock": {"is_open": True, "timestamp": NOW.isoformat()},
+            "/v2/calendar?start=2026-11-18&end=2026-11-18": [DAY],
+            "/v2/orders/entry?nested=true": {
+                "id": "entry", "client_order_id": "intraday-pilot", "symbol": "SPY",
+                "side": "buy", "order_class": "bracket", "status": "filled",
+                "filled_qty": "1", "legs": legs,
+            },
+            "/v2/positions": [{"symbol": "SPY", "qty": "1"}],
+            "/v2/orders?status=open&limit=500&nested=false": legs,
+        }
+        self.get = Mock(side_effect=self.responses.__getitem__)
+
+    def read(self):
+        return read_pilot_exit_plan(connection_factory=lambda: self.connection,
+                                    paper_get=self.get, client_order_id="intraday-pilot",
+                                    now=NOW)
+
+    def test_scoped_read_and_fresh_broker_snapshot_propose_only_protective_legs(self):
+        result = self.read()
+        self.assertEqual(result["cancel_order_ids"], ["stop", "target"])
+        self.assertFalse(result["execution_enabled"])
+        self.assertEqual(self.cursor.execute.call_args_list[0].args, ("SET TRANSACTION READ ONLY",))
+        self.assertEqual(self.cursor.execute.call_args.args[1],
+                         ("bot2-paper", NOW.date(), "intraday-pilot"))
+        self.get.assert_any_call("/v2/orders/entry?nested=true")
+
+    def test_missing_bound_intent_stops_before_inventory_reads(self):
+        self.cursor.fetchone.return_value = None
+        self.assertEqual(self.read()["reason"], "durable_fill_unverified")
+        self.get.assert_called_once_with("/v2/account")
+
+    def test_stale_clock_and_incomplete_order_inventory_block(self):
+        clock = self.responses["/v2/clock"]
+        clock["timestamp"] = NOW.replace(minute=30).isoformat()
+        self.assertEqual(self.read()["reason"], "broker_clock_stale")
+        clock["timestamp"] = NOW.isoformat()
+        self.responses["/v2/orders?status=open&limit=500&nested=false"] = [{}] * 500
+        self.assertEqual(self.read()["reason"], "protective_inventory_unverified")
 
 
 if __name__=="__main__":
