@@ -234,6 +234,23 @@ def main():
                 "close_confirmed_hits_after_cost": stats["cost_stressed_close_hits"],
                 "hit_rate_after_cost": stats["cost_stressed_close_hit_rate"],
             }
+    # Personal-use interpretation: diagnostics, not trade recommendations.
+    result["personal_research_summary"] = {
+        "purpose": "BYND price-movement research only; no orders or account integration",
+        "targets": {
+            f"{horizon}m": {
+                "upside_move_pct": round(threshold * 100, 2),
+                "holdout_signals": result["horizons"][f"{horizon}m_test"]["signals"],
+                "holdout_close_confirmed_hit_rate": result["horizons"][f"{horizon}m_test"]["close_confirmed_hit_rate"],
+                "days_with_signals": result["horizons"][f"{horizon}m_test"]["days_with_signals"],
+                "small_sample_warning": result["horizons"][f"{horizon}m_test"]["small_sample_warning"],
+            }
+            for horizon, threshold in TARGETS
+        },
+        "interpretation": ("Observed historical hit rates are not calibrated probabilities "
+                           "of future price moves. Price levels and future predictions "
+                           "require separately validated current-market observations."),
+    }
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
