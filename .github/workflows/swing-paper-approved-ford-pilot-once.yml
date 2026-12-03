@@ -37,6 +37,8 @@ jobs:
           from urllib.parse import quote
           
           PAPER = "https://paper-api.alpaca.markets"
+          OPEN = "/v2/orders?status=open&limit=500&nested=true"
+          HISTORY = "/v2/orders?status=all&limit=500&nested=true"
           WORKING = {"new", "accepted", "partially_filled"}
           
           class Blocked(Exception):
