@@ -126,6 +126,11 @@ def build_features(df):
         future_high = future.max(axis=1)
         x[f"jump_{horizon}m"] = (future_high / x["close"] - 1 >= threshold).where(
             endpoint).astype(float)
+        future_closes = pd.concat(
+            [x.groupby("segment")["close"].shift(-k) for k in range(1, horizon + 1)],
+            axis=1)
+        x[f"jump_close_{horizon}m"] = (future_closes.max(axis=1) / x["close"] - 1 >= threshold).where(
+            endpoint).astype(float)
     return x
 
 
@@ -143,6 +148,7 @@ def _stats(part, horizon, cooldown):
             last_by_day[day] = ts
     signals = valid.loc[chosen]
     hits = int(signals[label].sum())
+    close_hits = int(signals[f"jump_close_{horizon}m"].sum())
     n = int(len(signals))
     baseline = float(valid[label].mean()) if len(valid) else None
     hit_rate = hits / n if n else None
@@ -159,6 +165,8 @@ def _stats(part, horizon, cooldown):
         interval = None
     return {"eligible_bars": int(len(valid)), "raw_candidate_signals": int(len(candidates)),
             "signals": n, "hits": hits, "false_positives": n - hits,
+            "close_confirmed_hits": close_hits,
+            "close_confirmed_hit_rate": round(close_hits / n, 4) if n else None,
             "hit_rate": round(hit_rate, 4) if hit_rate is not None else None,
             "baseline_rate": round(baseline, 4) if baseline is not None else None,
             "lift_vs_eligible_bar_baseline": round(hit_rate / baseline, 3) if hit_rate is not None and baseline else None,
@@ -226,7 +234,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / "backtest.json").write_text(json.dumps(result, indent=2))
     df[["open", "high", "low", "close", "volume", "vol_ratio",
-        "signal", "jump_5m", "jump_15m", "jump_30m"]].tail(200).to_csv(
+        "signal", "jump_5m", "jump_15m", "jump_30m",
+        "jump_close_5m", "jump_close_15m", "jump_close_30m"]].tail(200).to_csv(
             out / "recent_signals.csv")
     print(json.dumps(result, indent=2))
 
