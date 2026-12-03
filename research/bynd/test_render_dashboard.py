@@ -48,6 +48,31 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("insufficient_holdout_signals", output)
         self.assertIn("2026-12-03 19:00:00", output)
 
+    def test_cli_generates_downloadable_html_artifact(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "backtest.json"
+            output = Path(temp) / "bynd-dashboard.html"
+            source.write_text(json.dumps({
+                "feed": "sip",
+                "personal_market_snapshot": {
+                    "status": "partial", "as_of": "2026-12-03T19:00:00+00:00",
+                    "price": {"last_observed_close": 5.42},
+                    "momentum": {"status": "noncontiguous_recent_window"}},
+                "research_readiness": {"status": "insufficient_holdout_signals"},
+            }))
+            subprocess.run([sys.executable, str(path), str(source), str(output)],
+                           check=True, capture_output=True, text=True)
+            self.assertTrue(output.is_file())
+            report = output.read_text(encoding="utf-8")
+            self.assertIn("<!doctype html>", report)
+            self.assertIn("5.42", report)
+            self.assertIn("insufficient_holdout_signals", report)
+
     def test_escapes_untrusted_values(self):
         output = mod.render({"feed": "<script>alert(1)</script>",
                              "personal_market_snapshot": {"status": "<img src=x>"}})
