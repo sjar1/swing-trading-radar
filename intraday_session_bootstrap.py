@@ -59,6 +59,33 @@ def insert_session(conn, state):
                 (state["date"],state["sampled_at"],state["equity"]))
     return True
 
+def insert_bot2_session(conn, state, account_id):
+    """Create a blocked session for the verified Bot 2 account, once per date."""
+    if not isinstance(account_id, str) or not account_id.strip():
+        raise ValueError("missing_paper_account_identity")
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SELECT account_id FROM bot2_paper.account_binding WHERE singleton")
+        if cur.fetchone() != (account_id,):
+            raise ValueError("paper_account_binding_mismatch")
+        cur.execute(
+            """INSERT INTO bot2_paper.sessions
+               (account_id, session_date, prior_close_equity, peak_equity, last_equity, trading_blocked)
+               VALUES (%s, %s, %s, %s, %s, TRUE)
+               ON CONFLICT (account_id, session_date) DO NOTHING
+               RETURNING session_date""",
+            (account_id, state["date"], state["prior_close"],
+             max(state["prior_close"], state["equity"]), state["equity"]),
+        )
+        if cur.fetchone() is None:
+            return False
+        cur.execute(
+            """INSERT INTO bot2_paper.equity_samples (account_id, session_date, sampled_at, equity)
+               VALUES (%s, %s, %s, %s)""",
+            (account_id, state["date"], state["sampled_at"], state["equity"]),
+        )
+    return True
+
+
 def main():
     required=("INTRADAY_DATABASE_URL","ALPACA_INTRADAY_API_KEY","ALPACA_INTRADAY_API_SECRET")
     if not all(os.getenv(k) for k in required):
