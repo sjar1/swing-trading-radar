@@ -111,6 +111,19 @@ class BacktestTests(unittest.TestCase):
         self.assertTrue(pd.isna(features.loc[idx[60], "jump_30m"]))
         self.assertTrue(pd.isna(features.iloc[-1]["jump_5m"]))
 
+    def test_personal_research_summary_is_not_a_probability_forecast(self):
+        days = pd.bdate_range("2026-11-02", periods=12)
+        idx = pd.DatetimeIndex([], tz="UTC")
+        for day in days:
+            start = pd.Timestamp(day.date(), tz="UTC") + pd.Timedelta(hours=14, minutes=30)
+            idx = idx.append(pd.date_range(start, periods=100, freq="min"))
+        result = mod.evaluate(mod.build_features(candles(idx)))
+        self.assertIn("horizons", result)
+        for horizon, _ in mod.TARGETS:
+            holdout = result["horizons"][f"{horizon}m_test"]
+            self.assertEqual(holdout["signals"], 0)
+            self.assertIsNone(holdout["close_confirmed_hit_rate"])
+
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
