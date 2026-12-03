@@ -5,6 +5,7 @@ on:
     branches: [safety/paper-gtc-stop-plan-20261203]
     paths:
       - '.github/workflows/paper-gtc-stop-readonly-preflight.yml'
+      - 'paper_execution_test.py'
       - 'paper_legacy_gtc_stop_plan.py'
       - 'test_paper_legacy_gtc_stop_plan.py'
       - 'paper_gtc_stop_readonly_preflight.py'
@@ -38,3 +39,9 @@ jobs:
           test -n "$ALPACA_PAPER_API_KEY"
           test -n "$ALPACA_PAPER_SECRET_KEY"
           python paper_gtc_stop_readonly_preflight.py
+      - name: Preview one-share 3:1 GTC PAPER entry without submitting
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+        run: python paper_execution_test.py --preview-gtc --symbol F
