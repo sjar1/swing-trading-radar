@@ -1,0 +1,134 @@
+name: Swing PAPER Approved Ford Pilot Once
+on:
+  push:
+    branches: [safety/paper-gtc-stop-plan-20261203]
+    paths:
+      - '.github/workflows/swing-paper-approved-ford-pilot-once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: swing-paper-approved-ford-pilot-20261203
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preflight and submit the single approved bracket
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import time
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          from urllib.error import HTTPError
+          from urllib.request import HTTPRedirectHandler, Request, build_opener
+          
+          from paper_execution_test import preview_gtc_pilot
+          from urllib.parse import quote
+          
+          PAPER = "https://paper-api.alpaca.markets"
+          WORKING = {"new", "accepted", "partially_filled"}
+          
+          class Blocked(Exception):
+              pass
+          
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  raise Blocked("Broker redirect refused")
+          
+          def require(condition, message):
+              if not condition:
+                  raise Blocked(message)
+          
+          def order_tree(items):
+              for item in items:
+                  require(isinstance(item, dict), "Malformed order record")
+                  yield item
+                  legs = item.get("legs")
+                  if legs is not None:
+                      require(isinstance(legs, list), "Malformed order legs")
+                      yield from order_tree(legs)
+          
+          
+          def main():
+              require(os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "Repeat run blocked")
+              require(datetime.now(timezone.utc).strftime("%Y-%m-%d") == "2026-12-03", "Approval date expired")
+              client_id = "swing-f-one-share-3r-20261203-approved"
+              key = os.environ["ALPACA_API_KEY"].strip()
+              secret = os.environ["ALPACA_API_SECRET"].strip()
+              require(key and secret, "Missing PAPER credentials")
+              headers = {"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret,
+                         "Content-Type": "application/json", "Accept": "application/json"}
+              opener = build_opener(NoRedirect())
+          
+              def request(path, order=None):
+                  require(path.startswith("/v2/") and (order is None or path == "/v2/orders"), "Invalid broker path")
+                  method = "GET" if order is None else "POST"
+                  body = None if order is None else json.dumps(order).encode()
+                  try:
+                      with opener.open(Request(PAPER + path, data=body, headers=headers, method=method), timeout=10) as response:
+                          return json.load(response)
+                  except HTTPError as error:
+                      raise Blocked(f"PAPER {method} HTTP {error.code}") from None
+          
+              history = request(HISTORY)
+              require(isinstance(history, list) and len(history) < 500 and
+                      not any(o.get("client_order_id") == client_id for o in order_tree(history)),
+                      "Prior attempt exists or broker history is incomplete")
+              pilot = preview_gtc_pilot("F", request("/v2/clock"), request("/v2/account"),
+                                        request("/v2/positions"), request(OPEN), fixed_risk=0.34)
+              require(11.04 < pilot["bid"] <= pilot["ask"] <= 11.38,
+                      "Fresh quote is outside the approved entry and stop range")
+              order = {"symbol": "F", "qty": "1", "side": "buy", "type": "limit",
+                       "time_in_force": "gtc", "order_class": "bracket", "limit_price": "11.38",
+                       "stop_loss": {"stop_price": "11.04"}, "take_profit": {"limit_price": "12.40"},
+                       "client_order_id": client_id}
+              print("Submitting the approved one-share Ford PAPER bracket.", flush=True)
+              response = request("/v2/orders", order)
+              require(response.get("client_order_id") == client_id and response.get("symbol") == "F",
+                      "Submission response could not be reconciled")
+              order_id = response["id"]
+              require(isinstance(order_id, str) and order_id, "Broker order identifier missing")
+              path = "/v2/orders/" + quote(order_id, safe="") + "?nested=true"
+              print("Broker acknowledged the Ford PAPER bracket.", flush=True)
+              for _ in range(30):
+                  parent = request(path)
+                  require(parent.get("status") not in {"rejected", "canceled", "expired", "replaced"},
+                          "PAPER entry became terminal without verified protection")
+                  if parent.get("status") == "filled" and Decimal(parent["filled_qty"]) == 1:
+                      legs = parent.get("legs") or []
+                      active = WORKING | {"held", "pending_new"}
+                      exits = [leg for leg in legs if leg.get("symbol") == "F" and leg.get("side") == "sell"
+                               and leg.get("time_in_force") == "gtc" and leg.get("status") in active
+                               and Decimal(leg["qty"]) - Decimal(leg["filled_qty"]) == 1]
+                      stops = [o for o in exits if o.get("type") == "stop" and Decimal(o["stop_price"]) == Decimal("11.04")]
+                      targets = [o for o in exits if o.get("type") == "limit" and Decimal(o["limit_price"]) == Decimal("12.40")]
+                      positions = request("/v2/positions")
+                      if len(legs) == 2 and len(stops) == len(targets) == 1 and any(
+                              p.get("symbol") == "F" and Decimal(p["qty"]) == 1 for p in positions):
+                          print(f"Verified Ford PAPER fill at {Decimal(parent['filled_avg_price']):.2f}; "
+                                f"one share held; GTC stop 11.04 ({stops[0]['status']}), "
+                                f"target 12.40 ({targets[0]['status']}).", flush=True)
+                          return
+                  time.sleep(2)
+              raise Blocked(f"Ford entry acknowledged; final fill and exit verification pending ({parent.get('status')}).")
+          
+          try:
+              main()
+          except (Blocked, SystemExit) as error:
+              print(str(error), flush=True)
+              raise SystemExit(1) from None
+          except Exception as error:
+              print(f"Broker outcome needs read-only reconciliation ({type(error).__name__}).", flush=True)
+              raise SystemExit(1) from None
+          PY
