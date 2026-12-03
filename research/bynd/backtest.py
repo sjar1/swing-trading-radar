@@ -247,6 +247,13 @@ def main():
                    "exploratory_only"),
         "minimum_holdout_signals_per_horizon": min(holdout_counts),
         "minimum_recommended_holdout_signals": 30,
+        "holdout_signal_concentration": {
+            f"{horizon}m": {
+                "days_with_signals": result["horizons"][f"{horizon}m_test"]["days_with_signals"],
+                "max_signals_on_one_day": result["horizons"][f"{horizon}m_test"]["max_signals_on_one_day"],
+            }
+            for horizon, _ in TARGETS
+        },
         "eligible_horizon_bars_total": eligible,
         "note": ("Zero eligible observations means predictive performance is unmeasurable. "
                  "Fewer than 30 holdout signals per horizon is too small for reliable inference; "
