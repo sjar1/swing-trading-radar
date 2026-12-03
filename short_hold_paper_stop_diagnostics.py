@@ -20,11 +20,23 @@ def _fresh(stamp, now, seconds=300):
 def audit_positions(snapshot, *, now=None, max_age_seconds=300):
     """Read-only facts, never authorization to open, close or modify orders."""
     now = now or datetime.now(timezone.utc)
+    if not isinstance(snapshot, dict):
+        snapshot = {}
     positions = snapshot.get("positions")
     orders = snapshot.get("orders")
     valid_source = snapshot.get("environment") == "paper"
     fresh = _fresh(snapshot.get("generated_at"), now, max_age_seconds)
     valid_lists = isinstance(positions, list) and isinstance(orders, list)
+    def malformed_tree(items):
+        for item in items:
+            if not isinstance(item, dict) or not item.get("id"):
+                return True
+            legs = item.get("legs")
+            if legs is not None and (not isinstance(legs, list) or malformed_tree(legs)):
+                return True
+        return False
+
+    malformed_orders = isinstance(orders, list) and malformed_tree(orders)
     flat, conflicts = flatten(orders) if isinstance(orders, list) else ([], {"missing"})
     results = []
     for position in positions if isinstance(positions, list) else []:
@@ -41,6 +53,8 @@ def audit_positions(snapshot, *, now=None, max_age_seconds=300):
             reasons.append("position_quantity_invalid")
         if conflicts:
             reasons.append("conflicting_broker_orders")
+        if malformed_orders:
+            reasons.append("malformed_broker_order_tree")
         if not valid_lists:
             reasons.append("broker_snapshot_lists_invalid")
         related = [o for o in flat if o.get("symbol") == symbol and o.get("side") == "sell"]
