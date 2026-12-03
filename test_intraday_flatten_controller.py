@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from intraday_flatten_controller import liquidation_plan, rehearse_pilot_exit
+from intraday_flatten_controller import liquidation_plan, pilot_exit_plan, rehearse_pilot_exit
 
 NOW=datetime(2026,11,18,15,40,tzinfo=ZoneInfo("America/New_York"))
 DAY={"date":"2026-11-18","open":"09:30","close":"16:00"}
@@ -92,6 +92,52 @@ class PilotExitRehearsalTests(unittest.TestCase):
         observed = {"account_id": "mock-paper-account",
                     "positions": [{"symbol": "SPY", "qty": "1"}], "open_orders": []}
         self.assertEqual(self.run_rehearsal(after_exit=observed)["reason"], "account_not_flat")
+
+
+class PilotExitPlanTests(unittest.TestCase):
+    def plan(self, statuses=("new", "held"), **overrides):
+        account = "bot2-paper"
+        intent = {"account_id": account, "state": "filled", "broker_order_id": "entry",
+                  "client_order_id": "intraday-pilot", "symbol": "SPY"}
+        legs = [{"id": order_id, "status": status, "side": "sell",
+                 "symbol": "SPY", "filled_qty": "0"}
+                for order_id, status in zip(("take-profit", "stop-loss"), statuses)]
+        parent = {"id": "entry", "client_order_id": "intraday-pilot", "symbol": "SPY",
+                  "side": "buy", "order_class": "bracket", "status": "filled",
+                  "filled_qty": "1", "legs": legs}
+        orders = [leg for leg in legs if leg["status"] not in {"canceled", "expired"}]
+        options = dict(calendar_day=DAY, broker_clock={"is_open": True}, now=NOW,
+                       account_id=account, bound_account=account, intent=intent,
+                       parent=parent, positions=[{"symbol": "SPY", "qty": "1"}],
+                       open_orders=orders)
+        options.update(overrides)
+        return pilot_exit_plan(**options)
+
+    def test_proposes_only_exact_bracket_legs(self):
+        result = self.plan()
+        self.assertEqual(result["cancel_order_ids"], ["stop-loss", "take-profit"])
+        self.assertIsNone(result["close"])
+        self.assertFalse(result["execution_enabled"])
+
+    def test_requires_terminal_legs_before_proposing_close(self):
+        result = self.plan(statuses=("canceled", "expired"))
+        self.assertEqual(result["close"], {"symbol": "SPY", "qty": "1", "side": "sell"})
+        self.assertEqual(result["cancel_order_ids"], [])
+        self.assertFalse(result["execution_enabled"])
+
+    def test_unrelated_order_or_missing_leg_fails_closed(self):
+        self.assertEqual(self.plan(open_orders=[{"id": "unrelated"}])["reason"],
+                         "open_order_ownership_unverified")
+        self.assertEqual(self.plan(open_orders=[])["reason"], "protective_inventory_unverified")
+
+    def test_wrong_account_or_mismatched_position_fails_closed(self):
+        self.assertEqual(self.plan(account_id="bot1-paper")["reason"], "account_binding_mismatch")
+        self.assertEqual(self.plan(positions=[{"symbol": "SPY", "qty": "2"}])["reason"],
+                         "position_attribution_unverified")
+
+    def test_after_close_fails_closed(self):
+        self.assertEqual(self.plan(now=NOW.replace(hour=16), broker_clock={"is_open": False})["reason"],
+                         "outside_flatten_window")
 
 
 if __name__=="__main__":
