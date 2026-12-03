@@ -44,63 +44,7 @@ function mark(v){return v==null?'Unavailable':Number(v)===1?'Hit':'Miss'}
 $('horizon').onchange=renderScenario;$('cost').onchange=renderScenario;$('search').oninput=renderRows;$('limit').onchange=renderRows;
 $('download').onclick=()=>{const a=filtered(),keys=['timestamp','close','vol_ratio','jump_5m','jump_15m','jump_30m'],csv=[keys.join(','),...a.map(e=>keys.map(k=>JSON.stringify(e[k]??'')).join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='bynd-historical-signals.csv';link.click();URL.revokeObjectURL(url)};
 $('provenance').textContent='Source: '+(r.feed||'unknown')+' historical feed; first bar '+time(r.first_bar,'America/New_York')+'; last bar '+time(r.last_bar,'America/New_York')+'.';
-renderAlerts();renderScenario();renderRows();
-</script></body></html>'''
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument('--results',default='research/bynd/results')
-    args=parser.parse_args()
-    directory=Path(args.results)
-    report=json.loads((directory/'backtest.json').read_text())
-    events=[]
-    source=directory/'signal_events.json'
-    if source.exists():
-        events=json.loads(source.read_text())
-    payload=json.dumps({'report':report,'events':events}).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
-    (directory/'interactive_report.html').write_text(PAGE.replace('__PAYLOAD__',payload),encoding='utf-8')
-    print('Wrote',directory/'interactive_report.html','with',len(events),'historical signal events')
-if __name__=='__main__':
-    main()
-+fmt(price,4))+
-card('Resistance proxy',resistance==null?'—':'const h=$('horizon').value,c=$('cost').value,s=r.cost_sensitivity?.[c]?.[h+'m_test']||{};$('scenario').innerHTML=card('Cost stress',c+' bps','Round-trip proxy')+card('Holdout signals',s.signals??'—')+card('Close-confirmed hits after cost',s.close_confirmed_hits_after_cost??'—')+card('Hit rate',pct(s.hit_rate_after_cost));draw(h)}
-function draw(h){const canvas=$('plot'),ctx=canvas.getContext('2d'),w=canvas.width,H=canvas.height;ctx.clearRect(0,0,w,H);ctx.strokeStyle='#566b86';ctx.beginPath();ctx.moveTo(60,18);ctx.lineTo(60,215);ctx.lineTo(w-25,215);ctx.stroke();ctx.fillStyle='#a9b8cc';ctx.font='15px system-ui';[0,.25,.5,.75,1].forEach(v=>{const y=215-v*185;ctx.fillText(Math.round(v*100)+'%',10,y+5)});const costs=[0,10,25,50,100];ctx.strokeStyle='#69b4ff';ctx.lineWidth=3;ctx.beginPath();costs.forEach((c,i)=>{const v=r.cost_sensitivity?.[String(c)]?.[h+'m_test']?.hit_rate_after_cost;const x=65+i*(w-110)/4,y=215-(v||0)*185;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);ctx.fillStyle='#a9b8cc';ctx.fillText(c+' bps',x-18,242)});ctx.stroke()}
-function filtered(){return events.filter(e=>String(e.timestamp||'').includes($('search').value)).sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp)))}
-function renderRows(){const all=filtered(),rows=all.slice(0,Number($('limit').value));$('rows').innerHTML=rows.map(e=>'<tr><td>'+time(e.timestamp,'America/New_York')+'</td><td>'+time(e.timestamp,'America/Chicago')+'</td><td>$'+fmt(e.close,4)+'</td><td>'+fmt(e.vol_ratio,2)+'×</td><td>'+mark(e.jump_5m)+'</td><td>'+mark(e.jump_15m)+'</td><td>'+mark(e.jump_30m)+'</td></tr>').join('');$('count').textContent=all.length+' historical signals match; showing '+rows.length+'.';}
-function mark(v){return v==null?'Unavailable':Number(v)===1?'Hit':'Miss'}
-$('horizon').onchange=renderScenario;$('cost').onchange=renderScenario;$('search').oninput=renderRows;$('limit').onchange=renderRows;
-$('download').onclick=()=>{const a=filtered(),keys=['timestamp','close','vol_ratio','jump_5m','jump_15m','jump_30m'],csv=[keys.join(','),...a.map(e=>keys.map(k=>JSON.stringify(e[k]??'')).join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='bynd-historical-signals.csv';link.click();URL.revokeObjectURL(url)};
-$('provenance').textContent='Source: '+(r.feed||'unknown')+' historical feed; first bar '+time(r.first_bar,'America/New_York')+'; last bar '+time(r.last_bar,'America/New_York')+'.';
-renderScenario();renderRows();
-</script></body></html>'''
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument('--results',default='research/bynd/results')
-    args=parser.parse_args()
-    directory=Path(args.results)
-    report=json.loads((directory/'backtest.json').read_text())
-    events=[]
-    source=directory/'signal_events.json'
-    if source.exists():
-        events=json.loads(source.read_text())
-    payload=json.dumps({'report':report,'events':events}).replace('<','\\u003c').replace('>','\\u003e').replace('&','\\u0026')
-    (directory/'interactive_report.html').write_text(PAGE.replace('__PAYLOAD__',payload),encoding='utf-8')
-    print('Wrote',directory/'interactive_report.html','with',len(events),'historical signal events')
-if __name__=='__main__':
-    main()
-+fmt(resistance,4))+
-card('Recent volume / baseline',ratio==null?'—':fmt(ratio,2)+'×')+
-card('Short squeeze assessment','UNVERIFIED','Borrow fee, shares available and dated short interest not supplied');
-$('alertnote').textContent='As of '+time(p.as_of||r.last_bar,'America/New_York')+' ET / '+time(p.as_of||r.last_bar,'America/Chicago')+' CT. Breakout detection here uses last observed close versus prior 20-bar high and recent volume ratio; it is NOT the full historical backtest signal. Short-squeeze conditions cannot be confirmed without separately sourced and timestamped short-interest and securities-lending data. Static reports do not auto-refresh.';
-}
-function renderScenario(){const h=$('horizon').value,c=$('cost').value,s=r.cost_sensitivity?.[c]?.[h+'m_test']||{};$('scenario').innerHTML=card('Cost stress',c+' bps','Round-trip proxy')+card('Holdout signals',s.signals??'—')+card('Close-confirmed hits after cost',s.close_confirmed_hits_after_cost??'—')+card('Hit rate',pct(s.hit_rate_after_cost));draw(h)}
-function draw(h){const canvas=$('plot'),ctx=canvas.getContext('2d'),w=canvas.width,H=canvas.height;ctx.clearRect(0,0,w,H);ctx.strokeStyle='#566b86';ctx.beginPath();ctx.moveTo(60,18);ctx.lineTo(60,215);ctx.lineTo(w-25,215);ctx.stroke();ctx.fillStyle='#a9b8cc';ctx.font='15px system-ui';[0,.25,.5,.75,1].forEach(v=>{const y=215-v*185;ctx.fillText(Math.round(v*100)+'%',10,y+5)});const costs=[0,10,25,50,100];ctx.strokeStyle='#69b4ff';ctx.lineWidth=3;ctx.beginPath();costs.forEach((c,i)=>{const v=r.cost_sensitivity?.[String(c)]?.[h+'m_test']?.hit_rate_after_cost;const x=65+i*(w-110)/4,y=215-(v||0)*185;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);ctx.fillStyle='#a9b8cc';ctx.fillText(c+' bps',x-18,242)});ctx.stroke()}
-function filtered(){return events.filter(e=>String(e.timestamp||'').includes($('search').value)).sort((a,b)=>String(b.timestamp).localeCompare(String(a.timestamp)))}
-function renderRows(){const all=filtered(),rows=all.slice(0,Number($('limit').value));$('rows').innerHTML=rows.map(e=>'<tr><td>'+time(e.timestamp,'America/New_York')+'</td><td>'+time(e.timestamp,'America/Chicago')+'</td><td>$'+fmt(e.close,4)+'</td><td>'+fmt(e.vol_ratio,2)+'×</td><td>'+mark(e.jump_5m)+'</td><td>'+mark(e.jump_15m)+'</td><td>'+mark(e.jump_30m)+'</td></tr>').join('');$('count').textContent=all.length+' historical signals match; showing '+rows.length+'.';}
-function mark(v){return v==null?'Unavailable':Number(v)===1?'Hit':'Miss'}
-$('horizon').onchange=renderScenario;$('cost').onchange=renderScenario;$('search').oninput=renderRows;$('limit').onchange=renderRows;
-$('download').onclick=()=>{const a=filtered(),keys=['timestamp','close','vol_ratio','jump_5m','jump_15m','jump_30m'],csv=[keys.join(','),...a.map(e=>keys.map(k=>JSON.stringify(e[k]??'')).join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='bynd-historical-signals.csv';link.click();URL.revokeObjectURL(url)};
-$('provenance').textContent='Source: '+(r.feed||'unknown')+' historical feed; first bar '+time(r.first_bar,'America/New_York')+'; last bar '+time(r.last_bar,'America/New_York')+'.';
-renderScenario();renderRows();
+renderAlerts();renderAlerts();renderScenario();renderRows();
 </script></body></html>'''
 def main():
     parser=argparse.ArgumentParser()
