@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-12-03T15:16:00.222152+00:00",
+  "generated_at": "2026-12-03T15:31:05.256877+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7406.64,
+  "equity": 7454.09,
   "cash": 4572.91,
-  "buying_power": 11555.2,
+  "buying_power": 11597.53,
   "positions": [
     {
       "ticker": "BBAI",
       "shares": "205",
       "entry": 2.06,
-      "market_value": 424.35,
-      "unrealized_pl": 2.05
+      "market_value": 429.475,
+      "unrealized_pl": 7.175
     },
     {
       "ticker": "F",
       "shares": "1",
       "entry": 11.26,
-      "market_value": 11.235,
-      "unrealized_pl": -0.025
+      "market_value": 11.2399,
+      "unrealized_pl": -0.0201
     },
     {
       "ticker": "GRAB",
@@ -31,36 +31,36 @@
       "ticker": "LUNR",
       "shares": "31",
       "entry": 11.387097,
-      "market_value": 350.61,
-      "unrealized_pl": -2.390007
+      "market_value": 354.64,
+      "unrealized_pl": 1.639993
     },
     {
       "ticker": "QBTS",
       "shares": "38",
       "entry": 9.94,
-      "market_value": 392.54,
-      "unrealized_pl": 14.82
+      "market_value": 406.03,
+      "unrealized_pl": 28.31
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 410.22,
-      "unrealized_pl": 21.06
+      "market_value": 423.54,
+      "unrealized_pl": 34.38
     },
     {
       "ticker": "SNAP",
       "shares": "91",
       "entry": 5.78,
-      "market_value": 509.145,
-      "unrealized_pl": -16.835
+      "market_value": 514.15,
+      "unrealized_pl": -11.83
     },
     {
       "ticker": "WULF",
       "shares": "27",
       "entry": 12.91,
-      "market_value": 345.735,
-      "unrealized_pl": -2.835
+      "market_value": 352.215,
+      "unrealized_pl": 3.645
     }
   ],
   "orders_submitted_this_run": [],
@@ -68,17 +68,17 @@
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 29,
-    "qualified_momentum_signals": 7,
+    "qualified_momentum_signals": 9,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 8,
     "open_risk_ledger": {
-      "total": 384.94000000000005,
+      "total": 424.89,
       "positions": [
         {
           "ticker": "BBAI",
-          "reserved_risk": 69.7,
+          "reserved_risk": 76.88,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -93,17 +93,17 @@
         },
         {
           "ticker": "LUNR",
-          "reserved_risk": 21.92,
+          "reserved_risk": 23.56,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 83.22,
+          "reserved_risk": 96.71,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 89.82,
+          "reserved_risk": 103.68,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -113,14 +113,14 @@
         },
         {
           "ticker": "WULF",
-          "reserved_risk": 22.68,
+          "reserved_risk": 26.46,
           "source": "broker_visible_full_quantity_stop"
         }
       ],
-      "budget": 444.09
+      "budget": 447.16
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 59.15,
+    "available_risk_budget": 22.27,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -148,6 +148,18 @@
         "signal_qualified": true,
         "execution_status": "BLOCKED",
         "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "ticker": "CIFR",
+        "signal_qualified": true,
+        "execution_status": "BLOCKED",
+        "reason": "new_entries_paused_for_gtc_exit_validation"
+      },
+      {
+        "ticker": "OKLO",
+        "signal_qualified": true,
+        "execution_status": "BLOCKED",
+        "reason": "new_entries_paused_for_gtc_exit_validation"
       },
       {
         "ticker": "RGTI",
@@ -292,7 +304,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 1.7,
       "entry_risk_dollars": 73.8,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -303,7 +315,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.7,
       "entry_risk_dollars": 0.56,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "sell_order_requires_review"
     },
     {
@@ -314,7 +326,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 2.6,
       "entry_risk_dollars": 83.4,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -325,7 +337,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.01,
       "entry_risk_dollars": 73.69,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -336,7 +348,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 7.57,
       "entry_risk_dollars": 90.06,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -347,7 +359,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.42,
       "entry_risk_dollars": 86.04,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -358,7 +370,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 5.04,
       "entry_risk_dollars": 67.34,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     },
     {
@@ -369,7 +381,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.44,
       "entry_risk_dollars": 66.69,
-      "risk_budget_dollars": 74.01,
+      "risk_budget_dollars": 74.53,
       "status": "protected_visible"
     }
   ],
@@ -387,56 +399,56 @@
       "ticker": "BBAI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LUNR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "SNAP",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "WULF",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 74.01,
+      "maximum_risk_dollars": 74.53,
       "status": "original_stop_reference_required"
     }
   ],
@@ -453,7 +465,7 @@
       "quantity": 205.0,
       "entry_risk_dollars": 73.8,
       "current_price_to_stop_dollars": 73.8,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -468,7 +480,7 @@
       "quantity": 1.0,
       "entry_risk_dollars": 0.56,
       "current_price_to_stop_dollars": 0.77,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -483,7 +495,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 83.4,
       "current_price_to_stop_dollars": 36.14,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -498,7 +510,7 @@
       "quantity": 31.0,
       "entry_risk_dollars": 73.69,
       "current_price_to_stop_dollars": 70.06,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -513,7 +525,7 @@
       "quantity": 38.0,
       "entry_risk_dollars": 90.06,
       "current_price_to_stop_dollars": 68.78,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -528,7 +540,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 86.04,
       "current_price_to_stop_dollars": 69.84,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -543,7 +555,7 @@
       "quantity": 91.0,
       "entry_risk_dollars": 67.34,
       "current_price_to_stop_dollars": 69.16,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -558,7 +570,7 @@
       "quantity": 27.0,
       "entry_risk_dollars": 66.69,
       "current_price_to_stop_dollars": 70.74,
-      "maximum_entry_risk_dollars": 74.01,
+      "maximum_entry_risk_dollars": 74.53,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
