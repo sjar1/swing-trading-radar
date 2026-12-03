@@ -37,10 +37,14 @@ jobs:
       - name: Fetch the reviewed Bot 2 adapter
         uses: actions/checkout@v4
         with:
-          ref: 0ab1af17eb016e9fed247c19b17843e35bc7efd4
+          ref: ed5349f2a2b4be3169adf4eda28107ff184c54ab
           path: pilot-source
           persist-credentials: false
-          sparse-checkout: intraday_single_order_db_adapter.py
+          sparse-checkout: |
+            intraday_single_order_db_adapter.py
+            intraday_single_order_lifecycle.py
+            intraday_single_order_transport.py
+            intraday_durable_ack.py
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
