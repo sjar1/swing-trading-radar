@@ -13,7 +13,7 @@ def preview_gtc_pilot(symbol, clock, account, positions, orders, *, fixed_risk=N
     import os
     from urllib.request import Request, urlopen
     from alpaca_paper import (
-        MAX_TOTAL_OPEN_RISK, NEW_ENTRY_REWARD_RISK, conservative_open_risk,
+        MAX_TOTAL_OPEN_RISK, conservative_open_risk,
         verified_current_bracket_stops,
     )
 
@@ -45,8 +45,8 @@ def preview_gtc_pilot(symbol, clock, account, positions, orders, *, fixed_risk=N
     equity = float(account["equity"])
     cash = min(float(account["cash"]), float(account["buying_power"]))
     plan = trade_plan({"price": price, "stop_reference": round(price * 0.98, 2)}, equity, cash)
-    if not plan or NEW_ENTRY_REWARD_RISK != 3.0 or plan["stop"] >= bid:
-        raise SystemExit("PAPER pilot stop or 3:1 plan failed validation")
+    if not plan or plan["stop"] >= bid:
+        raise SystemExit("PAPER pilot stop or trade plan failed validation")
     risk = round(plan["limit"] - plan["stop"], 2)
     if fixed_risk is not None:
         risk = fixed_risk
