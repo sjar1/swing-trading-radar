@@ -16,6 +16,32 @@ CREATE POLICY bot2_runtime_pilot_update
                       'canceled', 'rejected', 'expired') AND broker_order_id IS NOT NULL)
     );
 
+CREATE FUNCTION bot2_paper.validate_pilot_intent_update() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path = pg_catalog
+AS $
+BEGIN
+    IF current_user = 'bot2_paper_runtime' AND (
+        NEW.version <> OLD.version + 1
+        OR NOT (
+            (OLD.state = 'reserved' AND NEW.state = 'unknown')
+            OR (OLD.state = 'unknown' AND NEW.state IN (
+                'submitted', 'accepted', 'partially_filled', 'filled',
+                'canceled', 'rejected', 'expired'
+            ))
+        )
+    ) THEN
+        RAISE EXCEPTION 'invalid Bot 2 pilot transition' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+END;
+$;
+
+REVOKE ALL ON FUNCTION bot2_paper.validate_pilot_intent_update() FROM PUBLIC;
+CREATE TRIGGER bot2_validate_pilot_intent_update
+    BEFORE UPDATE ON bot2_paper.order_intents
+    FOR EACH ROW EXECUTE FUNCTION bot2_paper.validate_pilot_intent_update();
+
 CREATE POLICY bot2_runtime_pilot_append
     ON bot2_paper.order_events FOR INSERT TO bot2_paper_runtime
     WITH CHECK (
