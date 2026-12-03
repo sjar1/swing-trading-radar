@@ -4,7 +4,7 @@ import os
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 
-from short_hold_paper_history_collector import collect
+from short_hold_paper_history_collector import advisory_stop_visibility, collect
 from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 DATA_HOST = "https://data.alpaca.markets"
@@ -43,6 +43,7 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
         "orders_submitted": 0, "orders_cancelled": 0,
         "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
         "order_records_count": len(snapshot["orders"]),
+        "stop_visibility": advisory_stop_visibility(snapshot["positions"], snapshot["orders"]),
         "proposals": [
             {"ticker": p["ticker"], "position_status": p["status"],
              "quote_check": next((q["reason"] for q in gate["rows"]
