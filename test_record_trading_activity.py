@@ -43,6 +43,22 @@ class IntradayActivityFreshnessTests(unittest.TestCase):
         paper["scan_type"] = "swing"
         self.assertEqual(build_entry(self.signal(), paper, now=NOW)["orders_submitted"], [])
 
+    def test_duplicate_snapshot_not_counted_twice(self):
+        first = build_entry(self.signal(), self.paper(), now=NOW)
+        second = build_entry(self.signal(), self.paper(), now=NOW + timedelta(seconds=20), history=[first])
+        self.assertEqual(len(first["orders_submitted"]), 1)
+        self.assertEqual(second["orders_submitted"], [])
+        self.assertEqual(second["paper_generated_at"], first["paper_generated_at"])
+
+    def test_public_activity_redacts_order_identifiers(self):
+        paper = self.paper()
+        paper["orders_submitted_this_run"] = [
+            {"ticker": "TEST", "qty": 4, "id": "private-id", "client_order_id": "private-client",
+             "account_id": "private-account", "limit": 10.25}]
+        row = build_entry(self.signal(), paper, now=NOW)
+        self.assertEqual(row["orders_submitted"], [{"ticker": "TEST", "qty": 4}])
+        self.assertNotIn("private-id", str(row))
+
     def test_missing_timestamps_fail_closed(self):
         row = build_entry({"signals": [{"ticker": "TEST", "qualified": True}]},
                           {"orders_submitted_this_run": [{"ticker": "TEST"}]}, now=NOW)
