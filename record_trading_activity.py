@@ -61,7 +61,7 @@ def build_entry(signals, paper, now=None, history=None):
     return {
         "timestamp": now.isoformat(),
         "signal_generated_at": signals.get("generated_at") if fresh_signal else None,
-        "paper_generated_at": paper.get("generated_at") if paper_fresh and not seen else None,
+        "paper_generated_at": paper.get("generated_at") if paper_fresh else None,
         "signal_fresh": fresh_signal,
         "paper_fresh": paper_fresh,
         "evaluated": len(rows),
