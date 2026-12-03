@@ -1,0 +1,57 @@
+name: BYND Research Historical Backtest (manual, read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Calendar-day lookback (90 is approximately 60 trading sessions)
+        required: true
+        type: choice
+        default: '90'
+        options: ['60', '90', '120']
+      feed:
+        description: Alpaca historical feed (SIP requires entitlement)
+        required: true
+        type: choice
+        default: iex
+        options: [iex, sip]
+permissions:
+  contents: read
+jobs:
+  bynd-historical-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout isolated BYND research branch
+        uses: actions/checkout@v4
+        with:
+          ref: research/bynd-breakout-model
+          persist-credentials: false
+      - name: Verify research-only branch and script
+        shell: bash
+        run: |
+          test "$(git branch --show-current)" = "research/bynd-breakout-model"
+          test -f research/bynd/backtest.py
+          test -f research/bynd/test_backtest.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install research dependencies
+        run: python -m pip install 'numpy>=1.26,<3' 'pandas>=2.2,<3'
+      - name: Run offline regression tests
+        run: python -m unittest discover -s research/bynd -p 'test_*.py' -v
+      - name: Fetch historical market data and evaluate (no orders)
+        env:
+          APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
+          APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
+        run: python research/bynd/backtest.py --days "${{ inputs.days }}" --feed "${{ inputs.feed }}"
+      - name: Render mobile-friendly BYND report (no orders)
+        if: success()
+        run: python research/bynd/render_dashboard.py research/bynd/results/backtest.json research/bynd/results/bynd-dashboard.html
+      - name: Upload research results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bynd-historical-research
+          path: research/bynd/results/
+          if-no-files-found: ignore
+          retention-days: 7
