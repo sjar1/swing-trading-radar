@@ -203,14 +203,23 @@ def main():
     parser.add_argument("--days", type=int, default=90,
                         help="Calendar-day lookback; ~90 days may contain ~60 sessions")
     parser.add_argument("--feed", choices=["iex", "sip"], default="iex")
+    parser.add_argument("--execution-cost-bps", type=float, default=0,
+                        help="Research-only round-trip cost stress, in basis points")
     parser.add_argument("--output", default="research/bynd/results")
     args = parser.parse_args()
+    if not 0 <= args.execution_cost_bps <= 1000:
+        raise ValueError("execution-cost-bps must be between 0 and 1000")
     bars = fetch_bars(args.symbol, args.days, args.feed)
     quality = data_quality(bars)
     if quality["invalid_ohlcv_bars"] or quality["duplicate_timestamps"]:
         raise RuntimeError("Data quality check failed: " + json.dumps(quality))
     df = build_features(bars)
     result = evaluate(df)
+    result["execution_cost_stress"] = {
+        "round_trip_bps": args.execution_cost_bps,
+        "note": ("Sensitivity proxy only: a target reached by the high or close does not "
+                 "establish fillability or net profitability. No simulated orders.")
+    }
     eligible = sum(v["eligible_bars"] for v in result["horizons"].values())
     holdout_counts = [result["horizons"][f"{horizon}m_test"]["signals"] for horizon, _ in TARGETS]
     result["research_readiness"] = {
