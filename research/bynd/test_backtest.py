@@ -82,6 +82,19 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_high_only_hit_is_reported_separately(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[idx[70], "signal"] = True
+        df.loc[idx[70], "jump_5m"] = 1.0
+        df.loc[idx[70], "jump_close_5m"] = 0.0
+        stats = mod._stats(df, 5, 5)
+        self.assertEqual(stats["signals"], 1)
+        self.assertEqual(stats["hits"], 1)
+        self.assertEqual(stats["close_confirmed_hits"], 0)
+        self.assertEqual(stats["high_only_hits"], 1)
+
     def test_cooldown_deduplicates_signals(self):
         idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
