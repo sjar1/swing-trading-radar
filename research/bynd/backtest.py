@@ -146,12 +146,26 @@ def _stats(part, horizon, cooldown):
     n = int(len(signals))
     baseline = float(valid[label].mean()) if len(valid) else None
     hit_rate = hits / n if n else None
+    days_with_signals = int(signals["day"].nunique()) if n else 0
+    max_signals_on_one_day = int(signals.groupby("day").size().max()) if n else 0
+    # Wilson 95% interval; a small signal count should never look precise.
+    if n:
+        z = 1.96
+        denom = 1 + z * z / n
+        center = (hit_rate + z * z / (2 * n)) / denom
+        half = z * ((hit_rate * (1 - hit_rate) / n + z * z / (4 * n * n)) ** .5) / denom
+        interval = [round(max(0, center - half), 4), round(min(1, center + half), 4)]
+    else:
+        interval = None
     return {"eligible_bars": int(len(valid)), "raw_candidate_signals": int(len(candidates)),
             "signals": n, "hits": hits, "false_positives": n - hits,
             "hit_rate": round(hit_rate, 4) if hit_rate is not None else None,
             "baseline_rate": round(baseline, 4) if baseline is not None else None,
             "lift_vs_eligible_bar_baseline": round(hit_rate / baseline, 3) if hit_rate is not None and baseline else None,
             "small_sample_warning": n < 30,
+            "days_with_signals": days_with_signals,
+            "max_signals_on_one_day": max_signals_on_one_day,
+            "wilson_95pct_hit_rate_interval": interval,
             "cooldown_minutes": cooldown}
 
 
