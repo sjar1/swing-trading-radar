@@ -8,9 +8,71 @@ import math
 from datetime import datetime, timezone
 from alpaca_paper import request, trade_plan, MAX_TRADE_RISK, MAX_OPEN_POSITIONS
 
+def preview_gtc_pilot(symbol, clock, account, positions, orders):
+    """Read-only preview of one share using the production entry sizing formula."""
+    import os
+    from urllib.request import Request, urlopen
+    from alpaca_paper import (
+        MAX_TOTAL_OPEN_RISK, NEW_ENTRY_REWARD_RISK, conservative_open_risk,
+        verified_current_bracket_stops,
+    )
+
+    excluded = os.environ.get("ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID", "").strip()
+    if not excluded or not account.get("id") or excluded in (account["id"], account.get("account_number")):
+        raise SystemExit("PAPER account isolation could not be verified")
+    if not clock.get("is_open") or account.get("status") != "ACTIVE" or account.get("trading_blocked") or account.get("account_blocked"):
+        raise SystemExit("PAPER account or market is unavailable")
+    if len(orders) >= 500:
+        raise SystemExit("Open order list may be incomplete")
+    if any(p.get("symbol") == symbol for p in positions) or any(o.get("symbol") == symbol for o in orders):
+        raise SystemExit("Test symbol is already held or has an open order")
+    occupied = {p["symbol"] for p in positions} | {o["symbol"] for o in orders if o.get("side") == "buy"}
+    if len(occupied) >= MAX_OPEN_POSITIONS:
+        raise SystemExit("Position cap reached")
+
+    headers = {"APCA-API-KEY-ID": os.environ["ALPACA_API_KEY"],
+               "APCA-API-SECRET-KEY": os.environ["ALPACA_API_SECRET"]}
+    quote_url = f"https://data.alpaca.markets/v2/stocks/{symbol}/quotes/latest?feed=iex"
+    with urlopen(Request(quote_url, headers=headers), timeout=10) as response:
+        quote = json.load(response)["quote"]
+    as_of = datetime.fromisoformat(quote["t"].replace("Z", "+00:00"))
+    price = float(quote["ap"])
+    bid = float(quote["bp"])
+    if not (math.isfinite(price) and math.isfinite(bid) and 0 < bid <= price
+            and 0 <= (datetime.now(timezone.utc) - as_of).total_seconds() <= 60):
+        raise SystemExit("No fresh valid IEX bid and ask")
+
+    equity = float(account["equity"])
+    cash = min(float(account["cash"]), float(account["buying_power"]))
+    plan = trade_plan({"price": price, "stop_reference": round(price * 0.98, 2)}, equity, cash)
+    if not plan or NEW_ENTRY_REWARD_RISK != 3.0 or plan["stop"] >= bid:
+        raise SystemExit("PAPER pilot stop or 3:1 plan failed validation")
+    risk = round(plan["limit"] - plan["stop"], 2)
+    history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+    if len(history) >= 500:
+        raise SystemExit("Order history may be incomplete")
+    verified_stops = verified_current_bracket_stops(positions, orders, history)
+    ledger = conservative_open_risk(positions, orders, equity, verified_stops)
+    coverage_sources = {"broker_visible_full_quantity_stop", "broker_verified_linked_oco_stop",
+                        "broker_verified_linked_held_bracket_stop"}
+    if any(row["source"] not in coverage_sources for row in ledger["positions"]):
+        raise SystemExit("Existing protection or working entries need review")
+    if (not 0 < risk <= min(5, equity * MAX_TRADE_RISK)
+            or ledger["total"] + risk > equity * MAX_TOTAL_OPEN_RISK):
+        raise SystemExit("Pilot would exceed a PAPER risk cap")
+    print("READ_ONLY_GTC_PILOT " + json.dumps({
+        "symbol": symbol, "quantity": 1, "limit": plan["limit"], "stop": plan["stop"],
+        "take_profit": plan["target"], "planned_stop_risk": risk,
+        "quote_timestamp": quote["t"], "bid": bid, "ask": price,
+        "position_slots_occupied": len(occupied),
+    }))
+
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--execute",action="store_true")
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument("--execute",action="store_true")
+    mode.add_argument("--preview-gtc",action="store_true")
     parser.add_argument("--symbol",default="F")
     args=parser.parse_args()
     symbol=args.symbol.upper().strip()
@@ -22,6 +84,9 @@ def main():
     orders=request("GET","/v2/orders?status=open&limit=500&nested=true")
     print("PAPER endpoint verified; market open:",bool(clock.get("is_open")))
     print("Account status:",account.get("status"),"existing positions:",len(positions),"open orders:",len(orders))
+    if args.preview_gtc:
+        preview_gtc_pilot(symbol, clock, account, positions, orders)
+        return
     if not args.execute:
         print("DRY RUN ONLY: credentials, account, clock and positions checked; no order submitted")
         return
