@@ -198,5 +198,32 @@ class MigrationTests(unittest.TestCase):
    runtime.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
   with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
    runtime.execute("UPDATE bot2_paper.sessions SET trading_blocked = false")
+  # Exercise the compare-and-set against the migrated schema. A simulated
+  # timeout leaves UNKNOWN durable, preventing a second submission attempt.
+  reserve_attempt = """
+   UPDATE bot2_paper.order_intents
+   SET state = 'unknown', version = version + 1, updated_at = now()
+   WHERE account_id = %s AND client_order_id = %s
+    AND state = 'reserved' AND broker_order_id IS NULL AND version = 0
+   RETURNING version
+  """
+  intent = ("test-paper-bot2", "intraday-test")
+  with psycopg.connect(**CONN) as admin:
+   self.assertIsNone(admin.execute(reserve_attempt, ("test-paper-bot1", intent[1])).fetchone())
+   self.assertEqual(admin.execute(reserve_attempt, intent).fetchone(), (1,))
+
+  with psycopg.connect(**CONN) as admin:
+   self.assertIsNone(admin.execute(reserve_attempt, intent).fetchone())
+   self.assertEqual(admin.execute("""
+    UPDATE bot2_paper.order_intents
+    SET state = 'accepted', broker_order_id = %s, version = version + 1,
+     updated_at = now()
+    WHERE account_id = %s AND client_order_id = %s
+     AND state = 'unknown' AND version = 1 AND broker_order_id IS NULL
+    RETURNING version
+   """, ("simulated-broker-order", *intent)).fetchone(), (2,))
+
+  account["id"] = intent[0]
+  self.assertEqual(adapter.read_intent(intent[1]), ("accepted", "simulated-broker-order"))
 
 if __name__=="__main__":unittest.main()
