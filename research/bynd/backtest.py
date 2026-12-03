@@ -224,6 +224,10 @@ def recent_momentum_context(df):
     session = x[x.index.tz_convert(NY).date == day]
     if len(session) < 21:
         return {"status": "insufficient_session_bars", "bars": len(session)}
+    recent_index = session.index[-21:]
+    if not recent_index.to_series().diff().iloc[1:].eq(pd.Timedelta(minutes=1)).all():
+        return {"status": "noncontiguous_recent_window", "bars": len(session),
+                "note": "Missing minutes prevent a valid five-minute momentum comparison."}
     latest = session.iloc[-1]
     previous = session.iloc[-6]
     last20 = session.iloc[-21:-1]
