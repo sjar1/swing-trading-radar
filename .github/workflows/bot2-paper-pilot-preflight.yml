@@ -4,7 +4,8 @@ on:
   push:
     branches: [integration/intraday-safe-port-20261201]
     paths: ['.github/workflows/bot2-paper-pilot-preflight.yml']
-permissions: {}
+permissions:
+  contents: read
 concurrency:
   group: bot2-paper-pilot-preflight
   cancel-in-progress: false
@@ -13,6 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out the reviewed Bot 2 pilot components
+        uses: actions/checkout@v4
+        with:
+          ref: 13b2501ebf4851ff26cc0c855bcbba5b6c26dae1
+          persist-credentials: false
+          sparse-checkout: |
+            intraday_calendar.py
+            intraday_durable_ack.py
+            intraday_flatten_controller.py
+            intraday_single_order_db_adapter.py
+            intraday_single_order_lifecycle.py
+            intraday_single_order_transport.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -35,6 +49,12 @@ jobs:
           import re
           import tempfile
           from contextlib import ExitStack
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+          from intraday_flatten_controller import read_pilot_exit_plan
+          from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
+          from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
+          from intraday_single_order_transport import PaperPilotBroker, TransportBlocked
 
           import psycopg
           from psycopg.conninfo import conninfo_to_dict
@@ -71,9 +91,14 @@ jobs:
 
               stage = "read-only PAPER inventory"
               from decimal import Decimal
-              clock = read_paper("ALPACA_INTRADAY_API", "/v2/clock")
-              positions = read_paper("ALPACA_INTRADAY_API", "/v2/positions")
-              orders = read_paper("ALPACA_INTRADAY_API", "/v2/orders?status=open&limit=500")
+              broker = PaperPilotBroker(
+                  key=os.environ["ALPACA_INTRADAY_API_KEY"],
+                  secret=os.environ["ALPACA_INTRADAY_API_SECRET"],
+                  bound_account=bot2["id"],
+              )
+              clock = broker.get("/v2/clock")
+              positions = broker.get("/v2/positions")
+              orders = broker.get("/v2/orders?status=open&limit=500")
               buying_power = Decimal(bot2["buying_power"])
               if (not buying_power.is_finite() or not isinstance(clock.get("is_open"), bool)
                   or not isinstance(positions, list) or not isinstance(orders, list)):
@@ -104,7 +129,10 @@ jobs:
                   tls = dict(connect_timeout=12, sslmode="verify-full", sslrootcert=bundle)
                   stage = "restricted login verification"
                   login = role + "." + project if pooler else role
-                  with psycopg.connect(dsn, user=login, password=password, **tls) as runtime:
+                  def connect_runtime():
+                      return psycopg.connect(dsn, user=login, password=password, **tls)
+
+                  with connect_runtime() as runtime:
                       runtime.execute("SET TRANSACTION READ ONLY")
                       if runtime.execute("SELECT current_user").fetchone() != (role,):
                           raise ValueError("wrong runtime role")
@@ -127,6 +155,45 @@ jobs:
                       ).fetchone()
                       if outside_access != (False,):
                           raise ValueError("runtime role can access the existing ledger")
+                      claims, = runtime.execute("SELECT count(*) FROM bot2_paper.pilot_exit_claims").fetchone()
+
+                  stage = "read-only pilot wiring"
+                  now = datetime.now(timezone.utc)
+                  day = now.astimezone(ZoneInfo("America/New_York")).date()
+                  adapter = DurablePilotAdapter(
+                      connect_runtime, day,
+                      fetch_paper_account=lambda: broker.get("/v2/account"),
+                      fetch_paper_order=broker.get_order,
+                  )
+                  probe = "intraday-readonly-preflight-" + day.isoformat()
+                  plan = read_pilot_exit_plan(connection_factory=connect_runtime,
+                                              paper_get=broker.get, client_order_id=probe, now=now)
+                  if plan.get("reason") != "durable_fill_unverified" or plan.get("execution_enabled"):
+                      raise ValueError("unreserved exit must fail closed")
+                  try:
+                      adapter.mark_unknown(probe)
+                  except DurableAdapterBlocked as exc:
+                      if str(exc) != "production_submission_transition_disabled":
+                          raise
+                  else:
+                      raise ValueError("dry run allowed a durable entry claim")
+                  try:
+                      execute_one(payload={"client_order_id": probe}, account_isolated=True,
+                                  flatten_executor_verified=False, session_authorized=False,
+                                  read_intent=adapter.read_intent, mark_unknown=adapter.mark_unknown,
+                                  record_ack=adapter.record_ack, post=broker.post_entry)
+                  except LifecycleBlocked as exc:
+                      if str(exc) != "execution_preconditions_not_certified":
+                          raise
+                  else:
+                      raise ValueError("dry run allowed the execution path")
+                  try:
+                      broker.cancel_order("00000000-0000-0000-0000-000000000000")
+                  except TransportBlocked as exc:
+                      if str(exc) != "paper_writes_disabled":
+                          raise
+                  else:
+                      raise ValueError("dry run allowed cancellation")
           except Exception as exc:
               if stage == "database connection":
                   detail = str(exc).lower()
@@ -145,6 +212,8 @@ jobs:
               "open_orders": len(orders),
               "blocked_session_rows_today": sessions,
               "nonterminal_order_intents": intents,
+              "pilot_exit_claims": claims,
+              "dry_run_entry_and_exit_blocked": True,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
