@@ -1,0 +1,33 @@
+name: Intraday Activity Freshness Offline CI
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/intraday-activity-freshness-20261203]
+    paths:
+      - 'record_trading_activity.py'
+      - 'test_record_trading_activity.py'
+      - '.github/workflows/intraday-activity-freshness-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify no-order offline mode
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+      - name: Compile and test stale-order detection
+        run: |
+          python -m py_compile record_trading_activity.py test_record_trading_activity.py
+          python -m unittest -v test_record_trading_activity.py
