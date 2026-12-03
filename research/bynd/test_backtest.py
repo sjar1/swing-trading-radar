@@ -82,6 +82,21 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_cost_scenarios_preserve_denominators_and_monotonic_hits(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[idx[70], "signal"] = True
+        df.loc[idx[70], "jump_5m"] = 1.0
+        df.loc[idx[70], "jump_close_5m"] = 1.0
+        df.loc[idx[70], "future_close_max_5m"] = 5.06
+        scenarios = [mod._stats(df, 5, 5, bps) for bps in (0, 10, 25, 50, 100)]
+        self.assertEqual([s["signals"] for s in scenarios], [1] * 5)
+        hits = [s["cost_stressed_close_hits"] for s in scenarios]
+        self.assertEqual(hits, sorted(hits, reverse=True))
+        self.assertEqual(hits[0], 1)
+        self.assertEqual(hits[-1], 0)
+
     def test_cost_stress_cannot_increase_close_hits(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
