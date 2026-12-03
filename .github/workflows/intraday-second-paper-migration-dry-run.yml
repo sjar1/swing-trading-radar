@@ -1,6 +1,11 @@
 name: Intraday SECOND PAPER Migration Dry Run
 on:
   workflow_dispatch:
+  push:
+    branches: [integration/intraday-safe-port-20261201]
+    paths:
+      - '.github/workflows/intraday-second-paper-migration-dry-run.yml'
+      - 'test_second_paper_migration_dry_run.py'
 permissions:
   contents: read
 jobs:
@@ -28,6 +33,14 @@ jobs:
         with:
           ref: integration/intraday-safe-port-20261201
           persist-credentials: false
+      - name: Fetch the reviewed Bot 2 adapter
+        uses: actions/checkout@v4
+        with:
+          ref: 0ab1af17eb016e9fed247c19b17843e35bc7efd4
+          path: pilot-source
+          persist-credentials: false
+          sparse-checkout: intraday_single_order_db_adapter.py
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -41,7 +54,7 @@ jobs:
               c.execute(open('sql/second_paper_dedicated_runtime_review.sql').read())
           PY
       - name: Verify runtime role and ledger behavior
-        run: python -m unittest -v test_second_paper_migration_dry_run.py
+        run: PYTHONPATH="$PWD/pilot-source" python -m unittest -v test_second_paper_migration_dry_run.py
       - name: Summary
         if: always()
         run: echo 'Disposable schema clone only. No Supabase connections, migrations, secrets or Alpaca orders.' >> "$GITHUB_STEP_SUMMARY"
