@@ -64,4 +64,37 @@ class MigrationTests(unittest.TestCase):
    VALUES ('intraday-test-update','2026-12-02','TEST','vwap_reclaim',10)""")
   query_as_runtime("UPDATE intraday_paper.order_intents SET state='accepted',version=1 WHERE client_order_id='intraday-test-update'")
   self.assertEqual(query_as_runtime("SELECT state,version FROM intraday_paper.order_intents WHERE client_order_id='intraday-test-update'"),[('accepted',1)])
+ def test_shared_database_account_binding_prototype(self):
+  # Model a separate Bot 2 schema alongside an existing ledger in the same database.
+  with psycopg.connect(**CONN) as conn:
+   conn.execute("CREATE ROLE bot2_isolation_test NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT")
+   conn.execute("CREATE SCHEMA bot2_isolation_test")
+   conn.execute("""
+    CREATE TABLE bot2_isolation_test.account_binding (
+     singleton boolean PRIMARY KEY CHECK (singleton),
+     account_id text NOT NULL UNIQUE
+    )
+   """)
+   conn.execute("INSERT INTO bot2_isolation_test.account_binding VALUES (true, 'test-paper-bot2')")
+   conn.execute("""
+    CREATE TABLE bot2_isolation_test.sessions (
+     account_id text REFERENCES bot2_isolation_test.account_binding(account_id),
+     session_date date,
+     PRIMARY KEY (account_id, session_date)
+    )
+   """)
+   conn.execute("GRANT USAGE ON SCHEMA bot2_isolation_test TO bot2_isolation_test")
+   conn.execute("GRANT SELECT ON bot2_isolation_test.account_binding TO bot2_isolation_test")
+   conn.execute("GRANT SELECT, INSERT ON bot2_isolation_test.sessions TO bot2_isolation_test")
+   conn.execute("SET LOCAL ROLE bot2_isolation_test")
+   self.assertEqual(conn.execute("SELECT account_id FROM bot2_isolation_test.account_binding").fetchone(),
+                    ("test-paper-bot2",))
+   conn.execute("INSERT INTO bot2_isolation_test.sessions VALUES ('test-paper-bot2', '2026-12-03')")
+   with self.assertRaises(psycopg.errors.ForeignKeyViolation), conn.transaction():
+    conn.execute("INSERT INTO bot2_isolation_test.sessions VALUES ('test-paper-bot1', '2026-12-03')")
+   with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+    conn.execute("UPDATE bot2_isolation_test.account_binding SET account_id = 'test-paper-bot1'")
+   with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+    conn.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
+   conn.rollback()
 if __name__=="__main__":unittest.main()
