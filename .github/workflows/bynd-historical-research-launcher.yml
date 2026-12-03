@@ -44,6 +44,9 @@ jobs:
           APCA_API_KEY_ID: ${{ secrets.ALPACA_API_KEY }}
           APCA_API_SECRET_KEY: ${{ secrets.ALPACA_API_SECRET }}
         run: python research/bynd/backtest.py --days "${{ inputs.days }}" --feed "${{ inputs.feed }}"
+      - name: Render mobile-friendly BYND report (no orders)
+        if: success()
+        run: python research/bynd/render_dashboard.py research/bynd/results/backtest.json research/bynd/results/bynd-dashboard.html
       - name: Upload research results
         if: always()
         uses: actions/upload-artifact@v4
