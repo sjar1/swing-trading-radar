@@ -1,10 +1,37 @@
 """Read-only effective privilege inventory for the shared Supabase intraday schema."""
 import json,os,sys
+from hashlib import sha256
 if os.getenv("INTRADAY_PAPER_ORDERS")!="0" or os.getenv("SHARED_PRIVILEGE_AUDIT")!="YES":
  sys.exit("BLOCKED: safety guard")
 url=os.getenv("INTRADAY_DATABASE_URL")
 if not url:sys.exit("BLOCKED: database secret missing")
 import psycopg
+from psycopg.conninfo import conninfo_to_dict
+
+KNOWN_PROJECTS = {
+    "3b68404fafa54b0ec0de7a90e9071fd7e4b393a4cf944e5424259f686b73608a": "recovery",
+    "2aacc2c010d130e2c86c516dfe46f4afd1b2e0e4badc2a8dc573c7434dd395ea": "original",
+}
+KNOWN_ROLES = {"postgres", "intraday_paper_runtime", "intraday_audit_reader"}
+
+
+def project_label(project_ref):
+    return KNOWN_PROJECTS.get(sha256(project_ref.encode()).hexdigest(), "unrecognized")
+
+
+def project_from_connection(dsn):
+    parameters = conninfo_to_dict(dsn)
+    host = parameters.get("host", "")
+    login = parameters.get("user", "")
+    if host.startswith("db.") and host.endswith(".supabase.co"):
+        return project_label(host.removeprefix("db.").removesuffix(".supabase.co"))
+    if host.endswith(".pooler.supabase.com"):
+        _, separator, project = login.rpartition(".")
+        if separator:
+            return project_label(project)
+    return "unrecognized"
+
+
 try:
  with psycopg.connect(url,sslmode="require",connect_timeout=10,
    options="-c default_transaction_read_only=on -c statement_timeout=8000") as conn:
@@ -12,6 +39,16 @@ try:
    c.execute("SET TRANSACTION READ ONLY")
    c.execute("SELECT current_setting('transaction_read_only')")
    if c.fetchone()[0]!="on":raise RuntimeError("not_read_only")
+   c.execute("""SELECT session_user, current_user, r.rolsuper, r.rolbypassrls
+     FROM pg_roles r WHERE r.rolname = current_user""")
+   session_role, effective_role, superuser, bypass_rls = c.fetchone()
+   connection_identity = {
+       "configured_project": project_from_connection(url),
+       "session_role": session_role if session_role in KNOWN_ROLES else "other",
+       "effective_role": effective_role if effective_role in KNOWN_ROLES else "other",
+       "effective_role_is_superuser": superuser,
+       "effective_role_bypasses_rls": bypass_rls,
+   }
    c.execute("""SELECT rolname,rolsuper,rolbypassrls,rolcanlogin
      FROM pg_roles WHERE rolname IN ('postgres','anon','authenticated','service_role','intraday_paper_runtime')
      ORDER BY rolname""")
@@ -59,7 +96,7 @@ try:
      WHERE n.nspname='intraday_paper' OR n.nspname IS NULL
      ORDER BY 1,2,3""")
    defaults=[dict(owner=o,schema=s,object_type=t,acl=a) for o,s,t,a in c.fetchall()]
-   print(json.dumps(dict(mode="read_only",roles=roles,memberships=memberships,
+   print(json.dumps(dict(mode="read_only",connection_identity=connection_identity,roles=roles,memberships=memberships,
     schema_privileges=schemas,table_privileges=tables,sequence_privileges=sequences,
     default_privileges=defaults,backup_restore_verified=False,
     production_migration_allowed=False,broker_orders=0),default=str))
