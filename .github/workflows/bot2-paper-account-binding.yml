@@ -1,8 +1,6 @@
 name: Bind Bot 2 PAPER account
 on:
-  push:
-    branches: [integration/intraday-safe-port-20261201]
-    paths: ['.github/workflows/bot2-paper-account-binding.yml']
+  workflow_dispatch:
 permissions: {}
 concurrency:
   group: bot2-paper-account-binding
