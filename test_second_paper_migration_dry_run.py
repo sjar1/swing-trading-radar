@@ -83,9 +83,42 @@ class MigrationTests(unittest.TestCase):
      PRIMARY KEY (account_id, session_date)
     )
    """)
+   conn.execute("""
+    CREATE TABLE bot2_isolation_test.order_intents (
+     account_id text NOT NULL,
+     session_date date NOT NULL,
+     client_order_id text NOT NULL,
+     state text NOT NULL DEFAULT 'reserved',
+     PRIMARY KEY (account_id, client_order_id),
+     FOREIGN KEY (account_id, session_date)
+      REFERENCES bot2_isolation_test.sessions(account_id, session_date)
+    );
+    CREATE TABLE bot2_isolation_test.order_events (
+     account_id text NOT NULL,
+     client_order_id text NOT NULL,
+     event_id bigint GENERATED ALWAYS AS IDENTITY,
+     PRIMARY KEY (account_id, event_id),
+     FOREIGN KEY (account_id, client_order_id)
+      REFERENCES bot2_isolation_test.order_intents(account_id, client_order_id)
+    );
+    CREATE TABLE bot2_isolation_test.equity_samples (
+     account_id text NOT NULL,
+     session_date date NOT NULL,
+     equity numeric NOT NULL,
+     sample_id bigint GENERATED ALWAYS AS IDENTITY,
+     PRIMARY KEY (account_id, sample_id),
+     FOREIGN KEY (account_id, session_date)
+      REFERENCES bot2_isolation_test.sessions(account_id, session_date)
+    );
+   """)
    conn.execute("GRANT USAGE ON SCHEMA bot2_isolation_test TO bot2_isolation_test")
    conn.execute("GRANT SELECT ON bot2_isolation_test.account_binding TO bot2_isolation_test")
    conn.execute("GRANT SELECT, INSERT ON bot2_isolation_test.sessions TO bot2_isolation_test")
+   conn.execute("""
+    GRANT SELECT, INSERT ON bot2_isolation_test.order_intents,
+     bot2_isolation_test.order_events, bot2_isolation_test.equity_samples TO bot2_isolation_test;
+    GRANT UPDATE (state) ON bot2_isolation_test.order_intents TO bot2_isolation_test;
+   """)
    conn.execute("SET LOCAL ROLE bot2_isolation_test")
    self.assertEqual(conn.execute("SELECT account_id FROM bot2_isolation_test.account_binding").fetchone(),
                     ("test-paper-bot2",))
@@ -94,7 +127,26 @@ class MigrationTests(unittest.TestCase):
     conn.execute("INSERT INTO bot2_isolation_test.sessions VALUES ('test-paper-bot1', '2026-12-03')")
    with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
     conn.execute("UPDATE bot2_isolation_test.account_binding SET account_id = 'test-paper-bot1'")
+   inserts = {
+    "order_intents": "INSERT INTO bot2_isolation_test.order_intents VALUES (%s, '2026-12-03', 'test-order')",
+    "order_events": "INSERT INTO bot2_isolation_test.order_events (account_id, client_order_id) VALUES (%s, 'test-order')",
+    "equity_samples": "INSERT INTO bot2_isolation_test.equity_samples (account_id, session_date, equity) VALUES (%s, '2026-12-03', 5000)",
+   }
+   for table, insert in inserts.items():
+    with self.subTest(table=table):
+     conn.execute(insert, ("test-paper-bot2",))
+     with self.assertRaises(psycopg.errors.ForeignKeyViolation), conn.transaction():
+      conn.execute(insert, ("test-paper-bot1",))
+   conn.execute("UPDATE bot2_isolation_test.order_intents SET state = 'accepted'")
+   self.assertEqual(conn.execute("SELECT state FROM bot2_isolation_test.order_intents").fetchone(),
+                    ("accepted",))
    with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
-    conn.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
+    conn.execute("UPDATE bot2_isolation_test.order_intents SET account_id = 'test-paper-bot1'")
+   for table in ("sessions", *inserts):
+    for statement in (f"SELECT 1 FROM intraday_paper.{table} LIMIT 0",
+                      f"DELETE FROM intraday_paper.{table} WHERE false"):
+     with self.subTest(statement=statement):
+      with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+       conn.execute(statement)
    conn.rollback()
 if __name__=="__main__":unittest.main()
