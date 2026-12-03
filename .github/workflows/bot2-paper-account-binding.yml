@@ -75,7 +75,7 @@ jobs:
                   raise ValueError("wrong Supabase project")
 
               stage = "database connection"
-              with psycopg.connect(dsn, connect_timeout=12, sslmode="verify-full", sslrootcert="system") as connection:
+              with psycopg.connect(dsn, connect_timeout=12, sslmode="verify-full", sslrootcert="/etc/ssl/certs/ca-certificates.crt") as connection:
                   stage = "account binding"
                   connection.execute("SET LOCAL statement_timeout = '8s'")
                   connection.execute(
@@ -89,6 +89,13 @@ jobs:
                   if not matches:
                       raise ValueError("existing binding differs")
           except Exception as exc:
+              if stage == "database connection":
+                  detail = str(exc).lower()
+                  reason = next((label for label in (
+                      "certificate", "password authentication", "timeout", "tenant",
+                      "hostname", "network", "connection refused",
+                  ) if label in detail), "unknown")
+                  print(f"Connection failure category: {reason}")
               raise SystemExit(f"BLOCKED: {stage} ({type(exc).__name__})") from None
           print("Verified distinct PAPER accounts and confirmed the Bot 2 database binding.")
           PY
