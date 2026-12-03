@@ -39,6 +39,7 @@ jobs:
           PAPER = "https://paper-api.alpaca.markets"
           PLANS = {"BBAI": ("205", "1.72", "2.80"), "QBTS": ("38", "8.12", "13.85"),
                    "RGTI": ("36", "8.87", "14.99")}
+          OPEN = "/v2/orders?status=open&limit=500&nested=true"
           HISTORY = "/v2/orders?status=all&limit=500&nested=true"
           WORKING = {"new", "accepted", "partially_filled"}
           
