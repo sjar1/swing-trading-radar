@@ -221,6 +221,13 @@ def main():
         raise RuntimeError("Data quality check failed: " + json.dumps(quality))
     df = build_features(bars)
     result = evaluate(df, args.execution_cost_bps)
+    result["cost_sensitivity"] = {
+        str(bps): {f"{horizon}m_test": _stats(
+            df[df["day"] >= sorted(df["day"].unique())[int(len(df["day"].unique()) * .7)]],
+            horizon, horizon, bps)["cost_stressed_close_hits"]
+            for horizon, _ in TARGETS}
+        for bps in (0, 10, 25, 50, 100)
+    }
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
