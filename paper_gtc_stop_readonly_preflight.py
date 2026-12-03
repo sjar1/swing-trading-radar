@@ -1,0 +1,67 @@
+"""GET-only PAPER broker preflight for four proposed stops. No order mutation."""
+import json
+import os
+from datetime import datetime, timezone
+from urllib.request import Request, urlopen
+
+from short_hold_paper_history_collector import collect
+from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
+
+DATA_HOST = "https://data.alpaca.markets"
+SYMBOLS = ("SNAP", "NU", "LUNR", "WULF")
+
+
+def fetch_quotes(*, key, secret, transport=None):
+    """Use latest SIP-independent IEX quotes; only bid and timestamp are retained."""
+    if transport is None:
+        transport = urlopen
+    request = Request(
+        DATA_HOST + "/v2/stocks/quotes/latest?symbols=" + "%2C".join(SYMBOLS) + "&feed=iex",
+        headers={"APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret,
+                 "Accept": "application/json"},
+        method="GET",
+    )
+    with transport(request, timeout=15) as response:
+        payload = json.load(response)
+    quotes = payload.get("quotes") if isinstance(payload, dict) else None
+    if not isinstance(quotes, dict):
+        raise ValueError("Invalid quote response")
+    return {ticker: {"bid": quote.get("bp"), "timestamp": quote.get("t")}
+            for ticker, quote in quotes.items()
+            if ticker in SYMBOLS and isinstance(quote, dict)}
+
+
+def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=None):
+    snapshot = collect(key=key, secret=secret, transport=broker_transport, now=now)
+    plan = propose(snapshot["positions"], snapshot["orders"])
+    quotes = fetch_quotes(key=key, secret=secret, transport=quote_transport)
+    gate = validate_reference_quotes(plan, quotes, now=now or datetime.now(timezone.utc))
+    # Do not expose account numbers, order IDs, quotes, raw positions or credentials.
+    return {
+        "mode": "PAPER_READ_ONLY", "history_complete": False,
+        "protective_stop_verified": False, "ready_to_submit": False,
+        "orders_submitted": 0, "orders_cancelled": 0,
+        "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
+        "order_records_count": len(snapshot["orders"]),
+        "proposals": [
+            {"ticker": p["ticker"], "position_status": p["status"],
+             "quote_check": next((q["reason"] for q in gate["rows"]
+                                  if q["ticker"] == p["ticker"]), "MISSING"),
+             "ready_to_submit": False}
+            for p in plan["proposals"]
+        ],
+        "warning": "IEX quotes may be delayed or absent; no live order approval. Broker history completeness unverified.",
+    }
+
+
+def main():
+    key = os.environ.get("ALPACA_PAPER_API_KEY")
+    secret = os.environ.get("ALPACA_PAPER_SECRET_KEY")
+    if not key or not secret:
+        raise RuntimeError("Dedicated PAPER credentials missing")
+    result = preflight(key=key, secret=secret)
+    print(json.dumps(result, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
