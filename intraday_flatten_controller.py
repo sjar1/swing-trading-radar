@@ -4,6 +4,7 @@ This module NEVER cancels orders or submits liquidation orders.
 The output is a proposed sequence requiring an independently verified executor.
 """
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from intraday_calendar import verify_clock, CalendarBlocked
 
 PREFIX = "intraday-"
@@ -52,3 +53,66 @@ def liquidation_plan(calendar_day, broker_clock, now, positions, open_orders,
     return {**base,"reason":"no_positions",
             "cancel_order_ids":[o["id"] for o in open_orders],
             "close_symbols":[],"window":window}
+
+
+def rehearse_pilot_exit(*, calendar_day, broker_clock, now, bound_account,
+                        entry, protective_order_ids, before, after_cancel, after_exit):
+    """Validate a one-position exit rehearsal from mocked broker observations."""
+    base = {"verified": False, "execution_enabled": False, "orders_submitted": 0}
+    try:
+        window = verify_clock(calendar_day, broker_clock, now)
+    except (CalendarBlocked, ValueError, TypeError):
+        return {**base, "reason": "calendar_unverified"}
+    if not window["flatten_due"]:
+        return {**base, "reason": "outside_flatten_window"}
+    if not isinstance(bound_account, str) or not bound_account.strip():
+        return {**base, "reason": "account_unverified"}
+    for snapshot in (before, after_cancel, after_exit):
+        if (not isinstance(snapshot, dict) or snapshot.get("account_id") != bound_account
+                or not isinstance(snapshot.get("positions"), list)
+                or not isinstance(snapshot.get("open_orders"), list)):
+            return {**base, "reason": "account_or_inventory_unverified"}
+
+    if (not isinstance(entry, dict) or entry.get("account_id") != bound_account
+            or entry.get("side") != "buy" or entry.get("status") != "filled"
+            or not isinstance(entry.get("id"), str) or not entry["id"]
+            or not isinstance(entry.get("symbol"), str) or not entry["symbol"]):
+        return {**base, "reason": "entry_fill_unverified"}
+    try:
+        qty = Decimal(str(entry.get("filled_qty")))
+    except InvalidOperation:
+        return {**base, "reason": "entry_fill_unverified"}
+    if not qty.is_finite() or qty != 1:
+        return {**base, "reason": "entry_fill_unverified"}
+
+    symbol = entry["symbol"]
+    for snapshot in (before, after_cancel):
+        positions = snapshot["positions"]
+        if len(positions) != 1 or not isinstance(positions[0], dict):
+            return {**base, "reason": "position_attribution_unverified"}
+        position = positions[0]
+        try:
+            quantity = Decimal(str(position.get("qty")))
+        except InvalidOperation:
+            return {**base, "reason": "position_attribution_unverified"}
+        if position.get("symbol") != symbol or not quantity.is_finite() or quantity != qty:
+            return {**base, "reason": "position_attribution_unverified"}
+
+    if (not isinstance(protective_order_ids, (set, frozenset))
+            or not protective_order_ids
+            or not all(isinstance(order_id, str) and order_id for order_id in protective_order_ids)):
+        return {**base, "reason": "open_order_ownership_unverified"}
+    seen = set()
+    for order in before["open_orders"]:
+        if (not isinstance(order, dict) or not isinstance(order.get("id"), str)
+                or order["id"] in seen or order["id"] not in protective_order_ids
+                or order.get("symbol") != symbol or order.get("side") != "sell"
+                or order.get("status") not in ACTIVE):
+            return {**base, "reason": "open_order_ownership_unverified"}
+        seen.add(order["id"])
+
+    if after_cancel["open_orders"]:
+        return {**base, "reason": "cancellation_unconfirmed"}
+    if after_exit["positions"] or after_exit["open_orders"]:
+        return {**base, "reason": "account_not_flat"}
+    return {**base, "verified": True, "reason": "mock_exit_reconciled"}
