@@ -1,5 +1,6 @@
 import unittest
-from paper_legacy_gtc_stop_plan import propose
+from datetime import datetime, timedelta, timezone
+from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 
 class LegacyStopPlanTests(unittest.TestCase):
@@ -19,6 +20,46 @@ class LegacyStopPlanTests(unittest.TestCase):
                          {"SNAP": "5.55", "NU": "12.10", "LUNR": "10.68", "WULF": "12.07"})
         self.assertTrue(all(r["price_validated"] is False and r["ready_to_submit"] is False for r in rows))
         self.assertTrue(all(r["status"] == "REQUIRES_FRESH_BROKER_QUOTE_VALIDATION" for r in rows))
+
+    def test_quote_gate_all_fresh_above_stop_still_requires_approval(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        quotes = {t: {"bid": bid, "timestamp": now.isoformat()} for t, bid in
+                  [("SNAP", "6.00"), ("NU", "13.00"), ("LUNR", "12.00"), ("WULF", "13.00")]}
+        row = validate_reference_quotes(propose(self.positions, []), quotes, now=now)
+        self.assertTrue(row["all_quotes_valid"])
+        self.assertFalse(row["ready_to_submit"])
+        self.assertEqual(row["orders_submitted"], 0)
+
+    def test_quote_at_or_below_stop_fails_closed(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        row = validate_reference_quotes(propose(self.positions, []),
+                                        {"SNAP": {"bid": "5.55", "timestamp": now.isoformat()}}, now=now)
+        self.assertFalse(row["all_quotes_valid"])
+        self.assertEqual(row["rows"][0]["reason"], "STOP_NOT_BELOW_CURRENT_BID")
+
+    def test_stale_quote_fails_closed(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        row = validate_reference_quotes(propose(self.positions, []),
+                                        {"SNAP": {"bid": "6.00", "timestamp": (now - timedelta(hours=1)).isoformat()}}, now=now)
+        self.assertEqual(row["rows"][0]["reason"], "STALE_OR_FUTURE_QUOTE")
+
+    def test_future_quote_fails_closed(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        row = validate_reference_quotes(propose(self.positions, []),
+                                        {"SNAP": {"bid": "6.00", "timestamp": (now + timedelta(minutes=1)).isoformat()}}, now=now)
+        self.assertEqual(row["rows"][0]["reason"], "STALE_OR_FUTURE_QUOTE")
+
+    def test_nan_quote_fails_closed(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        row = validate_reference_quotes(propose(self.positions, []),
+                                        {"SNAP": {"bid": "NaN", "timestamp": now.isoformat()}}, now=now)
+        self.assertEqual(row["rows"][0]["reason"], "INVALID_PRICE")
+
+    def test_conflicting_order_not_quote_approved(self):
+        now = datetime(2026, 12, 3, 15, tzinfo=timezone.utc)
+        plan = propose(self.positions, [{"symbol": "SNAP", "side": "sell"}])
+        row = validate_reference_quotes(plan, {"SNAP": {"bid": "6", "timestamp": now.isoformat()}}, now=now)
+        self.assertEqual(row["rows"][0]["reason"], "BROKER_POSITION_OR_ORDER_REVIEW_REQUIRED")
 
     def test_changed_quantity_blocks(self):
         self.positions[0]["qty"] = "90"
