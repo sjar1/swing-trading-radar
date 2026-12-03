@@ -129,12 +129,13 @@ def build_features(df):
         future_closes = pd.concat(
             [x.groupby("segment")["close"].shift(-k) for k in range(1, horizon + 1)],
             axis=1)
+        x[f"future_close_max_{horizon}m"] = future_closes.max(axis=1).where(endpoint)
         x[f"jump_close_{horizon}m"] = (future_closes.max(axis=1) / x["close"] - 1 >= threshold).where(
             endpoint).astype(float)
     return x
 
 
-def _stats(part, horizon, cooldown):
+def _stats(part, horizon, cooldown, execution_cost_bps=0):
     label = f"jump_{horizon}m"
     valid = part.dropna(subset=[label, "vol_ratio", "sma50", "macd_hist"])
     candidates = valid[valid["signal"]].copy()
@@ -149,6 +150,9 @@ def _stats(part, horizon, cooldown):
     signals = valid.loc[chosen]
     hits = int(signals[label].sum())
     close_hits = int(signals[f"jump_close_{horizon}m"].sum())
+    # A cost-adjusted threshold is a stress proxy, not a trade fill simulation.
+    threshold = dict(TARGETS)[horizon] + execution_cost_bps / 10000
+    stress_hits = int((signals[f"future_close_max_{horizon}m"] / signals["close"] - 1 >= threshold).sum())
     n = int(len(signals))
     baseline = float(valid[label].mean()) if len(valid) else None
     hit_rate = hits / n if n else None
@@ -166,6 +170,8 @@ def _stats(part, horizon, cooldown):
     return {"eligible_bars": int(len(valid)), "raw_candidate_signals": int(len(candidates)),
             "signals": n, "hits": hits, "false_positives": n - hits,
             "close_confirmed_hits": close_hits,
+            "cost_stressed_close_hits": stress_hits,
+            "cost_stressed_close_hit_rate": round(stress_hits / n, 4) if n else None,
             "high_only_hits": hits - close_hits,
             "close_confirmed_hit_rate": round(close_hits / n, 4) if n else None,
             "hit_rate": round(hit_rate, 4) if hit_rate is not None else None,
@@ -178,7 +184,7 @@ def _stats(part, horizon, cooldown):
             "cooldown_minutes": cooldown}
 
 
-def evaluate(df):
+def evaluate(df, execution_cost_bps=0):
     days = sorted(df["day"].unique())
     if len(days) < 12:
         raise RuntimeError("Need at least 12 trading sessions for chronological evaluation")
@@ -192,7 +198,7 @@ def evaluate(df):
               "horizons": {}}
     for horizon, _ in TARGETS:
         for name, part in (("train", df[df["day"] < cut]), ("test", df[df["day"] >= cut])):
-            result["horizons"][f"{horizon}m_{name}"] = _stats(part, horizon, horizon)
+            result["horizons"][f"{horizon}m_{name}"] = _stats(part, horizon, horizon, execution_cost_bps)
     return result
 
 
@@ -214,7 +220,7 @@ def main():
     if quality["invalid_ohlcv_bars"] or quality["duplicate_timestamps"]:
         raise RuntimeError("Data quality check failed: " + json.dumps(quality))
     df = build_features(bars)
-    result = evaluate(df)
+    result = evaluate(df, args.execution_cost_bps)
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
