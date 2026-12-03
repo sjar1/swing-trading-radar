@@ -124,6 +124,26 @@ class BacktestTests(unittest.TestCase):
             self.assertEqual(holdout["signals"], 0)
             self.assertIsNone(holdout["close_confirmed_hit_rate"])
 
+    def test_recent_momentum_detects_volume_spike(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=30, freq="min", tz="UTC")
+        frame = candles(idx)
+        frame.loc[idx[-5:], "volume"] = 5000
+        result = mod.recent_momentum_context(frame)
+        self.assertEqual(result["status"], "descriptive_only")
+        self.assertGreater(result["recent_volume_ratio"], 2)
+        self.assertEqual(result["momentum_direction"], "flat")
+
+    def test_recent_momentum_rejects_short_session(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=15, freq="min", tz="UTC")
+        result = mod.recent_momentum_context(candles(idx))
+        self.assertEqual(result["status"], "insufficient_session_bars")
+
+    def test_recent_momentum_is_labeled_descriptive_when_bars_are_missing(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=40, freq="min", tz="UTC").delete(30)
+        result = mod.recent_momentum_context(candles(idx))
+        self.assertEqual(result["status"], "descriptive_only")
+        self.assertIn("missing minutes", result["note"])
+
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
