@@ -107,7 +107,7 @@ def rehearse_pilot_exit(*, calendar_day, broker_clock, now, bound_account,
         if (not isinstance(order, dict) or not isinstance(order.get("id"), str)
                 or order["id"] in seen or order["id"] not in protective_order_ids
                 or order.get("symbol") != symbol or order.get("side") != "sell"
-                or order.get("status") not in ACTIVE):
+                or not isinstance(order.get("status"), str) or order["status"] not in ACTIVE):
             return {**base, "reason": "open_order_ownership_unverified"}
         seen.add(order["id"])
 
@@ -115,4 +115,17 @@ def rehearse_pilot_exit(*, calendar_day, broker_clock, now, bound_account,
         return {**base, "reason": "cancellation_unconfirmed"}
     if after_exit["positions"] or after_exit["open_orders"]:
         return {**base, "reason": "account_not_flat"}
+    exit_fill = after_exit.get("exit_fill")
+    if (not isinstance(exit_fill, dict) or exit_fill.get("account_id") != bound_account
+            or exit_fill.get("symbol") != symbol or exit_fill.get("side") != "sell"
+            or exit_fill.get("status") != "filled"
+            or not isinstance(exit_fill.get("id"), str) or not exit_fill["id"]
+            or exit_fill["id"] == entry["id"] or exit_fill["id"] in protective_order_ids):
+        return {**base, "reason": "exit_fill_unverified"}
+    try:
+        exit_quantity = Decimal(str(exit_fill.get("filled_qty")))
+    except InvalidOperation:
+        return {**base, "reason": "exit_fill_unverified"}
+    if not exit_quantity.is_finite() or exit_quantity != qty:
+        return {**base, "reason": "exit_fill_unverified"}
     return {**base, "verified": True, "reason": "mock_exit_reconciled"}
