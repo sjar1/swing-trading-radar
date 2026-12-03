@@ -5,6 +5,10 @@ credentials. This adapter cannot authorize broker submission.
 """
 
 
+import hashlib
+import json
+
+
 class DurableAdapterBlocked(RuntimeError):
     pass
 
@@ -115,3 +119,39 @@ class DurablePilotAdapter:
                     VALUES (%s, %s, %s, %s, now())""",
                     (account_id, client, broker_id, status))
         return updated
+
+
+    def claim_exit_once(self, client, action):
+        """Commit a single attempt for this bound entry and exit action."""
+        if not self.allow_durable_writes:
+            raise DurableAdapterBlocked("exit_claim_writes_disabled")
+        if not isinstance(action, dict) or action.get("environment") != "PAPER":
+            raise DurableAdapterBlocked("invalid_exit_claim")
+        kind = action.get("kind")
+        if kind == "cancel_protection":
+            target = action.get("order_id")
+            if not isinstance(target, str) or not target.strip():
+                raise DurableAdapterBlocked("invalid_exit_claim")
+        elif kind == "close_position" and isinstance(action.get("order"), dict):
+            target = ""
+        else:
+            raise DurableAdapterBlocked("invalid_exit_claim")
+        digest = hashlib.sha256(json.dumps(
+            action, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode()).hexdigest()
+
+        account_id = self._account_id(client)
+        with self.connect() as conn, conn.transaction(), conn.cursor() as cur:
+            self._verify_binding(cur, account_id)
+            cur.execute("""INSERT INTO bot2_paper.pilot_exit_claims
+                (account_id, entry_client_order_id, action_kind, target, action_digest)
+                SELECT i.account_id, i.client_order_id, %s, %s, %s
+                FROM bot2_paper.order_intents AS i
+                JOIN bot2_paper.sessions AS s ON s.account_id = i.account_id
+                    AND s.session_date = i.session_date
+                WHERE i.account_id = %s AND i.session_date = %s AND i.client_order_id = %s
+                    AND i.state = 'filled' AND i.broker_order_id IS NOT NULL AND s.trading_blocked
+                ON CONFLICT DO NOTHING
+                RETURNING action_kind""", (kind, target, digest, account_id, self.day, client))
+            committed = cur.fetchone() is not None
+        return committed
