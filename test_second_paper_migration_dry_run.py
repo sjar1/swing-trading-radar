@@ -154,42 +154,34 @@ class MigrationTests(unittest.TestCase):
   from intraday_single_order_db_adapter import DurableAdapterBlocked, DurablePilotAdapter
   from datetime import date
 
-  with psycopg.connect(**CONN) as admin:
+  from pathlib import Path
+
+  with psycopg.connect(**CONN, autocommit=True) as admin:
+   admin.execute("CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN")
+   admin.execute(Path("sql/bot2_shared_supabase_review.sql").read_text())
+   self.assertEqual(admin.execute("""
+    SELECT rolcanlogin, rolbypassrls, rolsuper
+    FROM pg_roles WHERE rolname = 'bot2_paper_runtime'
+   """).fetchone(), (False, False, False))
    admin.execute("""
-    CREATE ROLE bot2_adapter_test LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT
-     PASSWORD 'disposable-test-only';
-    CREATE SCHEMA bot2_paper;
-    CREATE TABLE bot2_paper.account_binding (
-     singleton boolean PRIMARY KEY CHECK (singleton),
-     account_id text NOT NULL UNIQUE
-    );
-    INSERT INTO bot2_paper.account_binding VALUES (true, 'test-paper-bot2');
-    CREATE TABLE bot2_paper.sessions (
-     account_id text REFERENCES bot2_paper.account_binding(account_id),
-     session_date date,
-     trading_blocked boolean NOT NULL,
-     PRIMARY KEY (account_id, session_date)
-    );
-    CREATE TABLE bot2_paper.order_intents (
-     account_id text NOT NULL,
-     session_date date NOT NULL,
-     client_order_id text NOT NULL,
-     state text NOT NULL,
-     broker_order_id text,
-     PRIMARY KEY (account_id, client_order_id),
-     FOREIGN KEY (account_id, session_date)
-      REFERENCES bot2_paper.sessions(account_id, session_date)
-    );
-    INSERT INTO bot2_paper.sessions VALUES ('test-paper-bot2', '2026-12-03', true);
+    INSERT INTO bot2_paper.account_binding (account_id) VALUES ('test-paper-bot2');
+    INSERT INTO bot2_paper.sessions
+     (account_id, session_date, prior_close_equity, peak_equity, last_equity)
+     VALUES ('test-paper-bot2', '2026-12-03', 5000, 5000, 5000);
     INSERT INTO bot2_paper.order_intents
-     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'reserved', NULL);
-    GRANT USAGE ON SCHEMA bot2_paper TO bot2_adapter_test;
-    GRANT SELECT ON bot2_paper.account_binding, bot2_paper.sessions, bot2_paper.order_intents
-     TO bot2_adapter_test;
+     (account_id, session_date, client_order_id, symbol, strategy, reserved_risk)
+     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'TEST', 'vwap_reclaim', 10);
+    ALTER ROLE bot2_paper_runtime LOGIN PASSWORD 'disposable-test-only';
    """)
+   with self.assertRaises(psycopg.errors.ForeignKeyViolation):
+    admin.execute("""
+     INSERT INTO bot2_paper.order_events
+      (account_id, client_order_id, broker_status, event_at)
+      VALUES ('test-paper-bot1', 'intraday-test', 'accepted', now())
+    """)
 
   def connect_as_bot2():
-   return psycopg.connect(**{**CONN, "user": "bot2_adapter_test",
+   return psycopg.connect(**{**CONN, "user": "bot2_paper_runtime",
                              "password": "disposable-test-only"})
 
   # Simulate the account payload returned by the dedicated PAPER GET.
@@ -202,5 +194,9 @@ class MigrationTests(unittest.TestCase):
    adapter.read_intent("intraday-test")
   with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
    runtime.execute("UPDATE bot2_paper.account_binding SET account_id = 'test-paper-bot1'")
+  with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
+   runtime.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
+  with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
+   runtime.execute("UPDATE bot2_paper.sessions SET trading_blocked = false")
 
 if __name__=="__main__":unittest.main()
