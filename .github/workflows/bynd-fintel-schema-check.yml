@@ -1,0 +1,28 @@
+name: BYND Fintel Schema Check (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/bynd-breakout-model
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Inspect accessible Fintel response field names
+        env:
+          FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
+        run: python research/bynd/fintel_schema_check.py
+      - name: Upload schema only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bynd-fintel-schema
+          path: research/bynd/results/fintel_schema.json
+          if-no-files-found: ignore
+          retention-days: 7
