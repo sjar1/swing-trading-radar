@@ -44,7 +44,7 @@ function mark(v){return v==null?'Unavailable':Number(v)===1?'Hit':'Miss'}
 $('horizon').onchange=renderScenario;$('cost').onchange=renderScenario;$('search').oninput=renderRows;$('limit').onchange=renderRows;
 $('download').onclick=()=>{const a=filtered(),keys=['timestamp','close','vol_ratio','jump_5m','jump_15m','jump_30m'],csv=[keys.join(','),...a.map(e=>keys.map(k=>JSON.stringify(e[k]??'')).join(','))].join('\n');const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='bynd-historical-signals.csv';link.click();URL.revokeObjectURL(url)};
 $('provenance').textContent='Source: '+(r.feed||'unknown')+' historical feed; first bar '+time(r.first_bar,'America/New_York')+'; last bar '+time(r.last_bar,'America/New_York')+'.';
-renderAlerts();renderAlerts();renderScenario();renderRows();
+renderAlerts();renderScenario();renderRows();
 </script></body></html>'''
 def main():
     parser=argparse.ArgumentParser()
