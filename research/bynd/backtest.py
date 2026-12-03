@@ -214,6 +214,35 @@ def recent_price_context(df, lookback=20):
     }
 
 
+
+def recent_momentum_context(df):
+    """Backward-looking momentum and volume, never a probability forecast."""
+    if df.empty:
+        return {"status": "no_bars"}
+    x = df.sort_index()
+    day = x.index[-1].tz_convert(NY).date()
+    session = x[x.index.tz_convert(NY).date == day]
+    if len(session) < 21:
+        return {"status": "insufficient_session_bars", "bars": len(session)}
+    latest = session.iloc[-1]
+    previous = session.iloc[-6]
+    last20 = session.iloc[-21:-1]
+    avg_volume = float(last20["volume"].mean())
+    recent_volume = float(session.iloc[-5:]["volume"].mean())
+    change5 = (float(latest["close"]) / float(previous["close"]) - 1) * 100
+    ratio = recent_volume / avg_volume if avg_volume > 0 else None
+    return {
+        "status": "descriptive_only",
+        "as_of": str(session.index[-1]),
+        "five_bar_close_change_pct": round(change5, 3),
+        "recent_5bar_avg_volume": round(recent_volume, 2),
+        "prior_20bar_avg_volume": round(avg_volume, 2),
+        "recent_volume_ratio": round(ratio, 3) if ratio is not None else None,
+        "momentum_direction": "up" if change5 > 0 else "down" if change5 < 0 else "flat",
+        "note": "Backward-looking observations only; five-bar intervals may span missing minutes and do not predict future moves.",
+    }
+
+
 def evaluate(df, execution_cost_bps=0):
     days = sorted(df["day"].unique())
     if len(days) < 12:
@@ -282,6 +311,7 @@ def main():
                            "require separately validated current-market observations."),
     }
     result["recent_price_context"] = recent_price_context(bars)
+    result["recent_momentum_context"] = recent_momentum_context(bars)
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
