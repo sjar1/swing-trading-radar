@@ -247,6 +247,27 @@ def recent_momentum_context(df):
     }
 
 
+
+def personal_market_snapshot(bars):
+    """Single read-only view; do not infer calibrated prediction probabilities."""
+    price = recent_price_context(bars)
+    momentum = recent_momentum_context(bars)
+    if price["status"] == "no_bars":
+        return {"status": "no_bars", "price": price, "momentum": momentum}
+    status = "complete" if momentum["status"] == "descriptive_only" else "partial"
+    return {
+        "status": status,
+        "as_of": price["as_of"],
+        "price": price,
+        "momentum": momentum,
+        "interpretation": (
+            "Observed price extrema and volume/momentum describe recent activity only. "
+            "They do not estimate the probability of a breakout, predict its timing, "
+            "or imply a buy or sell decision."
+        ),
+    }
+
+
 def evaluate(df, execution_cost_bps=0):
     days = sorted(df["day"].unique())
     if len(days) < 12:
@@ -316,6 +337,7 @@ def main():
     }
     result["recent_price_context"] = recent_price_context(bars)
     result["recent_momentum_context"] = recent_momentum_context(bars)
+    result["personal_market_snapshot"] = personal_market_snapshot(bars)
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
