@@ -20,6 +20,8 @@ jobs:
           python-version: '3.11'
       - name: Validate quality checks offline
         run: python -m unittest discover -s research/bynd -p test_fintel_quality.py
+      - name: Validate dashboard rendering offline
+        run: python -m unittest discover -s research/bynd -p test_fintel_dashboard.py
       - name: Collect timestamped Fintel snapshot
         env:
           FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
