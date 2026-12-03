@@ -222,15 +222,15 @@ def recent_momentum_context(df):
     x = df.sort_index()
     day = x.index[-1].tz_convert(NY).date()
     session = x[x.index.tz_convert(NY).date == day]
-    if len(session) < 21:
+    if len(session) < 25:
         return {"status": "insufficient_session_bars", "bars": len(session)}
-    recent_index = session.index[-21:]
+    recent_index = session.index[-25:]
     if not recent_index.to_series().diff().iloc[1:].eq(pd.Timedelta(minutes=1)).all():
         return {"status": "noncontiguous_recent_window", "bars": len(session),
                 "note": "Missing minutes prevent a valid five-minute momentum comparison."}
     latest = session.iloc[-1]
     previous = session.iloc[-6]
-    last20 = session.iloc[-21:-1]
+    last20 = session.iloc[-25:-5]
     avg_volume = float(last20["volume"].mean())
     recent_volume = float(session.iloc[-5:]["volume"].mean())
     change5 = (float(latest["close"]) / float(previous["close"]) - 1) * 100
@@ -243,7 +243,7 @@ def recent_momentum_context(df):
         "prior_20bar_avg_volume": round(avg_volume, 2),
         "recent_volume_ratio": round(ratio, 3) if ratio is not None else None,
         "momentum_direction": "up" if change5 > 0 else "down" if change5 < 0 else "flat",
-        "note": "Backward-looking observations only; five-bar intervals may span missing minutes and do not predict future moves.",
+        "note": "Backward-looking observations only; five-minute comparison requires contiguous candles and does not predict future moves.",
     }
 
 
