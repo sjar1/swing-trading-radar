@@ -839,8 +839,16 @@ def main():
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
+    execution_candidates = []
+    if market_open:
+        diagnostics["execution_reason"] = "new_entries_paused_for_gtc_exit_validation"
+        for decision in diagnostics["candidate_decisions"]:
+            if decision["execution_status"] == "PENDING_PREFLIGHT":
+                decision["execution_status"] = "BLOCKED"
+                decision["reason"] = "new_entries_paused_for_gtc_exit_validation"
     print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
-    for signal in candidates:
+    # Hold new buys while existing DAY exits are reconciled. Keep publishing the PAPER snapshot.
+    for signal in execution_candidates:
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue
@@ -876,12 +884,6 @@ def main():
         except RuntimeError as error:
             if "HTTP 404" not in str(error):
                 raise
-        # Safety hold: DAY bracket exits were observed canceled/expired on
-        # 2026-12-02. No new entries until persistent exits are independently
-        # validated and a separate, explicit enablement is reviewed.
-        diagnostics["execution_reason"] = "gtc_bracket_exit_persistence_not_verified"
-        print(f"BLOCKED PAPER entry for {ticker}: GTC bracket stop persistence unverified")
-        break
         submitted = request("POST", "/v2/orders", order)
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
                            "limit": plan["limit"], "stop": plan["stop"], "target": plan["target"]})
