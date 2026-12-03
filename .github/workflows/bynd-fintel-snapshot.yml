@@ -18,10 +18,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Validate quality checks offline
+        run: python -m unittest discover -s research/bynd -p test_fintel_quality.py
       - name: Collect timestamped Fintel snapshot
         env:
           FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
         run: python research/bynd/fintel_snapshot.py
+      - name: Evaluate data freshness
+        run: python research/bynd/fintel_quality.py
       - name: Build read-only HTML snapshot dashboard
         run: python research/bynd/fintel_dashboard.py
       - uses: actions/upload-artifact@v4
@@ -29,6 +33,7 @@ jobs:
           name: bynd-fintel-snapshot
           path: |
             research/bynd/results/fintel_snapshot.json
+            research/bynd/results/fintel_quality.json
             research/bynd/results/fintel_dashboard.html
           if-no-files-found: error
           retention-days: 7
