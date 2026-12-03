@@ -144,7 +144,7 @@ jobs:
                       return True
                   if orders or Decimal(position["qty"]) != Decimal(qty) or Decimal(position["qty_available"]) != Decimal(qty):
                       return False
-                  recovery_id = oco_id + "-restore"
+                  recovery_id = oco_id + "-restore-r2"
                   if lookup(recovery_id) is None:
                       request("/v2/orders", "POST", {"symbol": symbol, "qty": qty, "side": "sell",
                               "type": "stop", "time_in_force": "gtc", "stop_price": stop,
@@ -178,15 +178,16 @@ jobs:
                   post_started = False
                   try:
                       request(old_path, "DELETE")
-                      for _ in range(10):
+                      for _ in range(16):
                           old = request(old_path)
                           if old.get("status") in {"filled", "expired", "rejected", "replaced"}:
                               raise Blocked(f"{symbol} original order changed during conversion")
                           if old.get("status") == "canceled":
                               position_after, orders_after = positions_and_orders(symbol)
-                              require(Decimal(position_after["qty"]) == Decimal(qty) and not orders_after,
+                              require(Decimal(position_after["qty"]) == Decimal(qty)
+                                      and all(o["id"] == orders[0]["id"] for o in orders_after),
                                       f"{symbol} exposure changed during conversion")
-                              if Decimal(position_after["qty_available"]) == Decimal(qty):
+                              if not orders_after and Decimal(position_after["qty_available"]) == Decimal(qty):
                                   break
                           time.sleep(0.25)
                       else:
@@ -203,7 +204,7 @@ jobs:
                       else:
                           raise Blocked(f"{symbol} OCO state unverified")
                   except Exception as error:
-                      reason = f"HTTP {error.status}" if isinstance(error, BrokerHTTP) else type(error).__name__
+                      reason = f"HTTP {error.status}" if isinstance(error, BrokerHTTP) else str(error) if isinstance(error, Blocked) else type(error).__name__
                       print(f"{symbol} conversion interrupted ({reason}); reconciling broker state.", flush=True)
                       try:
                           if exact_oco(oco_id, symbol, qty, stop, target):
