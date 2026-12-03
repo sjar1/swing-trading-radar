@@ -1,37 +1,46 @@
-"""Production-schema durable adapter for one-shot PAPER pilot.
+"""Account-bound Bot 2 ledger adapter for the one-shot PAPER pilot.
 
-No broker network calls and no workflow entry point. The existing BLOCKED
-session remains blocked. Writes are limited to an already-reserved intent's
-state and broker acknowledgment; never creates or unblocks a session.
+The caller injects a fresh account lookup using the pilot's dedicated PAPER
+credentials. This adapter cannot authorize broker submission.
 """
-from datetime import datetime,timezone
-from intraday_durable_ack import transition,TransitionBlocked
+
 
 class DurableAdapterBlocked(RuntimeError):
     pass
 
-STATUS_TO_STATE={"new":"accepted","accepted":"accepted","pending_new":"submitted",
-                 "partially_filled":"partially_filled","filled":"filled",
-                 "canceled":"canceled","rejected":"rejected","expired":"expired"}
-
 class DurablePilotAdapter:
-    def __init__(self,connection_factory,session_date):
-        if not callable(connection_factory) or not hasattr(session_date,"isoformat"):
+    def __init__(self,connection_factory,session_date,*,fetch_paper_account):
+        if not callable(connection_factory) or not callable(fetch_paper_account) or not hasattr(session_date,"isoformat"):
             raise DurableAdapterBlocked("invalid_database_adapter")
         self.connect=connection_factory
         self.day=session_date
+        self.fetch_paper_account = fetch_paper_account
 
     def read_intent(self,client):
         if not isinstance(client,str) or not client.startswith("intraday-"):
             raise DurableAdapterBlocked("invalid_client")
+        try:
+            account = self.fetch_paper_account()
+        except Exception:
+            raise DurableAdapterBlocked("paper_account_lookup_failed") from None
+        account_id = account.get("id") if isinstance(account, dict) else None
+        if not isinstance(account_id, str) or not account_id.strip():
+            raise DurableAdapterBlocked("paper_account_identity_missing")
+
         with self.connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("SET TRANSACTION READ ONLY")
-                cur.execute("""SELECT i.state,i.broker_order_id
-                    FROM intraday_paper.order_intents i
-                    JOIN intraday_paper.sessions s ON s.session_date=i.session_date
-                    WHERE i.client_order_id=%s AND i.session_date=%s
-                    AND s.trading_blocked=TRUE""",(client,self.day))
+                cur.execute("SELECT account_id FROM bot2_paper.account_binding WHERE singleton")
+                binding = cur.fetchone()
+                if not binding or binding[0] != account_id:
+                    raise DurableAdapterBlocked("paper_account_binding_mismatch")
+                cur.execute("""SELECT i.state, i.broker_order_id
+                    FROM bot2_paper.order_intents i
+                    JOIN bot2_paper.sessions s ON s.account_id = i.account_id
+                        AND s.session_date = i.session_date
+                    WHERE i.client_order_id = %s AND i.session_date = %s
+                        AND i.account_id = %s AND s.trading_blocked = TRUE""",
+                    (client, self.day, account_id))
                 row=cur.fetchone()
         if row is None:
             raise DurableAdapterBlocked("missing_intent_or_blocked_session")
