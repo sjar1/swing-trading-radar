@@ -1,5 +1,6 @@
 import unittest
-from intraday_single_order_lifecycle import execute_one,LifecycleBlocked,recovery_action
+from unittest.mock import Mock
+from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action
 
 def payload():
     return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
@@ -64,7 +65,66 @@ class LifecycleTests(unittest.TestCase):
         events,args=self.setup();args["record_ack"]=lambda client,ack:False
         with self.assertRaisesRegex(LifecycleBlocked,"no_retry"):execute_one(**args)
         self.assertEqual(events,["read","commit_unknown","post"])
+    def test_invalid_payload_never_claims_or_posts(self):
+        events, args = self.setup()
+        args["payload"]["qty"] = "2"
+        with self.assertRaisesRegex(LifecycleBlocked, "invalid_pilot_order_no_submission"):
+            execute_one(**args)
+        self.assertEqual(events, ["read"])
+
     def test_unknown_recovery_is_manual(self):
         self.assertEqual(recovery_action("unknown",None),"manual_broker_reconciliation_no_retry")
+
+class ExitStepTests(unittest.TestCase):
+    def setUp(self):
+        self.approved = {"environment": "PAPER", "kind": "cancel_protection", "order_id": "stop"}
+        self.read = Mock(return_value={"reason": "protective_cancellation_required",
+                                       "cancel_order_ids": ["stop", "target"]})
+        self.claim, self.cancel, self.sell = Mock(return_value=True), Mock(), Mock()
+
+    def run_exit(self):
+        return execute_exit_step(approved_action=self.approved, read_exit_plan=self.read,
+                                 claim_once=self.claim, cancel_order=self.cancel,
+                                 submit_exit=self.sell)
+
+    def test_only_exact_approved_leg_can_be_canceled(self):
+        self.cancel.side_effect = lambda _: self.claim.assert_called_once_with(self.approved)
+        self.assertTrue(self.run_exit()["reconciliation_required"])
+        self.cancel.assert_called_once_with("stop")
+        self.sell.assert_not_called()
+
+    def test_close_waits_for_fresh_confirmation(self):
+        order = {"symbol": "AAPL", "side": "sell", "qty": "1", "type": "market",
+                 "time_in_force": "day", "client_order_id": "intraday-exit-pilot"}
+        self.approved = {"environment": "PAPER", "kind": "close_position", "order": order}
+        with self.assertRaisesRegex(LifecycleBlocked, "does_not_match_fresh_plan"):
+            self.run_exit()
+        self.claim.assert_not_called()
+        self.sell.assert_not_called()
+        self.read.return_value = {"reason": "verified_position_ready_for_exit_review",
+                                  "close": {"symbol": "AAPL", "side": "sell", "qty": "1"}}
+        self.assertTrue(self.run_exit()["reconciliation_required"])
+        self.sell.assert_called_once_with(order)
+
+    def test_ambiguous_cancel_cannot_run_again_after_consumed_claim(self):
+        self.claim.side_effect = [True, False]
+        self.cancel.side_effect = TimeoutError()
+        with self.assertRaisesRegex(LifecycleBlocked, "reconcile_no_retry"):
+            self.run_exit()
+        with self.assertRaisesRegex(LifecycleBlocked, "missing_no_broker_write"):
+            self.run_exit()
+        self.cancel.assert_called_once_with("stop")
+        self.sell.assert_not_called()
+
+    def test_wrong_order_or_live_environment_stops_before_claim(self):
+        self.approved["order_id"] = "unrelated"
+        with self.assertRaisesRegex(LifecycleBlocked, "does_not_match_fresh_plan"):
+            self.run_exit()
+        self.approved["environment"] = "LIVE"
+        with self.assertRaisesRegex(LifecycleBlocked, "paper_exit_approval_required"):
+            self.run_exit()
+        self.claim.assert_not_called()
+        self.cancel.assert_not_called()
+
 
 if __name__=="__main__":unittest.main()
