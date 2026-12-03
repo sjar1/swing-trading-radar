@@ -30,13 +30,15 @@ def propose(positions, open_orders):
         else:
             try:
                 qty = Decimal(str(matches[0]["qty"]))
-                if qty != Decimal(expected_qty):
+                if not qty.is_finite():
+                    status = "INVALID_QUANTITY"
+                elif qty != Decimal(expected_qty):
                     status = "POSITION_QUANTITY_CHANGED_REVIEW"
                 elif qty <= 0:
                     status = "INVALID_QUANTITY"
                 else:
                     status = "REQUIRES_FRESH_BROKER_QUOTE_VALIDATION"
-            except (InvalidOperation, KeyError, TypeError):
+            except (InvalidOperation, KeyError, TypeError, ValueError):
                 status = "INVALID_QUANTITY"
         proposals.append({
             "ticker": ticker, "status": status, "mode": "PAPER_REVIEW_ONLY",
