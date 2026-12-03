@@ -95,6 +95,22 @@ class BacktestTests(unittest.TestCase):
             self.assertEqual(rates[0], 1)
             self.assertEqual(rates[-1], 0)
 
+    def test_volume_ratio_excludes_current_candle_from_baseline(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=90, freq="min", tz="UTC")
+        frame = candles(idx)
+        frame.loc[idx[60], "volume"] = 100000
+        features = mod.build_features(frame)
+        self.assertAlmostEqual(features.loc[idx[60], "vol_ratio"], 100.0)
+        self.assertAlmostEqual(features.loc[idx[61], "vol_ratio"], 1000 / 5950)
+
+    def test_forward_labels_require_full_contiguous_horizon(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        idx = idx.delete(80)
+        features = mod.build_features(candles(idx))
+        self.assertTrue(pd.isna(features.loc[idx[75], "jump_5m"]))
+        self.assertTrue(pd.isna(features.loc[idx[60], "jump_30m"]))
+        self.assertTrue(pd.isna(features.iloc[-1]["jump_5m"]))
+
     def test_insufficient_sessions_rejected_without_live_data(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
