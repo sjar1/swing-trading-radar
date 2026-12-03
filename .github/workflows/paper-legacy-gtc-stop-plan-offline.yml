@@ -1,0 +1,32 @@
+name: PAPER Legacy GTC Stop Plan Offline Safety
+on:
+  workflow_dispatch:
+  push:
+    branches: [safety/paper-gtc-stop-plan-20261203]
+    paths:
+      - 'paper_legacy_gtc_stop_plan.py'
+      - 'test_paper_legacy_gtc_stop_plan.py'
+      - 'alpaca_paper.py'
+      - '.github/workflows/paper-legacy-gtc-stop-plan-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Synthetic tests only, no broker access
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m py_compile alpaca_paper.py paper_legacy_gtc_stop_plan.py
+          python -m unittest -v test_paper_legacy_gtc_stop_plan.py
