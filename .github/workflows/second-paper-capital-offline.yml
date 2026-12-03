@@ -1,0 +1,30 @@
+name: Second PAPER Capital Strategy Offline Safety
+on:
+  workflow_dispatch:
+  push:
+    branches: [strategy/second-paper-capital-turnover-20261203]
+    paths:
+      - 'second_paper_capital_strategy.py'
+      - 'test_second_paper_capital_strategy.py'
+      - '.github/workflows/second-paper-capital-offline.yml'
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Offline fail-closed tests, no broker credentials
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m unittest -v test_second_paper_capital_strategy.py
