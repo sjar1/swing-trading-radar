@@ -18,6 +18,7 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Verify both PAPER accounts and bind only Bot 2
         env:
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
           INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -30,6 +31,8 @@ jobs:
           import json
           import os
           import re
+          import tempfile
+          from contextlib import ExitStack
 
           import psycopg
           from psycopg.conninfo import conninfo_to_dict
@@ -75,7 +78,17 @@ jobs:
                   raise ValueError("wrong Supabase project")
 
               stage = "database connection"
-              with psycopg.connect(dsn, connect_timeout=12, sslmode="verify-full", sslrootcert="/etc/ssl/certs/ca-certificates.crt") as connection:
+              with ExitStack() as stack:
+                  bundle = "/etc/ssl/certs/ca-certificates.crt"
+                  ca = os.environ.get("SUPABASE_CA_PEM", "")
+                  if ca.strip():
+                      cert = stack.enter_context(tempfile.NamedTemporaryFile(mode="w"))
+                      cert.write(ca.rstrip() + "\n")
+                      cert.flush()
+                      bundle = cert.name
+                  connection = stack.enter_context(psycopg.connect(
+                      dsn, connect_timeout=12, sslmode="verify-full", sslrootcert=bundle
+                  ))
                   stage = "account binding"
                   connection.execute("SET LOCAL statement_timeout = '8s'")
                   connection.execute(
