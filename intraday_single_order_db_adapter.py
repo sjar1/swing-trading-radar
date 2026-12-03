@@ -8,15 +8,25 @@ credentials. This adapter cannot authorize broker submission.
 class DurableAdapterBlocked(RuntimeError):
     pass
 
+BROKER_STATES = {
+    "new": "accepted", "accepted": "accepted", "pending_new": "submitted",
+    "partially_filled": "partially_filled", "filled": "filled",
+    "canceled": "canceled", "rejected": "rejected", "expired": "expired",
+}
+
+
 class DurablePilotAdapter:
-    def __init__(self,connection_factory,session_date,*,fetch_paper_account):
+    def __init__(self,connection_factory,session_date,*,fetch_paper_account,
+                 allow_durable_writes=False, fetch_paper_order=None):
         if not callable(connection_factory) or not callable(fetch_paper_account) or not hasattr(session_date,"isoformat"):
             raise DurableAdapterBlocked("invalid_database_adapter")
         self.connect=connection_factory
         self.day=session_date
         self.fetch_paper_account = fetch_paper_account
+        self.allow_durable_writes = allow_durable_writes is True
+        self.fetch_paper_order = fetch_paper_order
 
-    def read_intent(self,client):
+    def _account_id(self, client):
         if not isinstance(client,str) or not client.startswith("intraday-"):
             raise DurableAdapterBlocked("invalid_client")
         try:
@@ -27,13 +37,21 @@ class DurablePilotAdapter:
         if not isinstance(account_id, str) or not account_id.strip():
             raise DurableAdapterBlocked("paper_account_identity_missing")
 
+        return account_id
+
+    @staticmethod
+    def _verify_binding(cur, account_id):
+        cur.execute("SELECT account_id FROM bot2_paper.account_binding WHERE singleton")
+        binding = cur.fetchone()
+        if not binding or binding[0] != account_id:
+            raise DurableAdapterBlocked("paper_account_binding_mismatch")
+
+    def read_intent(self, client):
+        account_id = self._account_id(client)
         with self.connect() as conn:
             with conn.cursor() as cur:
                 cur.execute("SET TRANSACTION READ ONLY")
-                cur.execute("SELECT account_id FROM bot2_paper.account_binding WHERE singleton")
-                binding = cur.fetchone()
-                if not binding or binding[0] != account_id:
-                    raise DurableAdapterBlocked("paper_account_binding_mismatch")
+                self._verify_binding(cur, account_id)
                 cur.execute("""SELECT i.state, i.broker_order_id
                     FROM bot2_paper.order_intents i
                     JOIN bot2_paper.sessions s ON s.account_id = i.account_id
@@ -46,18 +64,54 @@ class DurablePilotAdapter:
             raise DurableAdapterBlocked("missing_intent_or_blocked_session")
         return row
 
-    def mark_unknown(self,client):
-        # A BLOCKED session is never permission to prepare a broker POST.
-        # No caller may use this adapter to change production intent state.
-        raise DurableAdapterBlocked("production_submission_transition_disabled")
+    def mark_unknown(self, client):
+        if not self.allow_durable_writes or not callable(self.fetch_paper_order):
+            raise DurableAdapterBlocked("production_submission_transition_disabled")
+        account_id = self._account_id(client)
+        with self.connect() as conn, conn.transaction(), conn.cursor() as cur:
+            self._verify_binding(cur, account_id)
+            cur.execute("""UPDATE bot2_paper.order_intents AS i
+                SET state = 'unknown', version = i.version + 1, updated_at = now()
+                FROM bot2_paper.sessions AS s
+                WHERE i.account_id = %s AND i.session_date = %s AND i.client_order_id = %s
+                    AND i.state = 'reserved' AND i.broker_order_id IS NULL
+                    AND s.account_id = i.account_id AND s.session_date = i.session_date
+                    AND s.trading_blocked = TRUE
+                RETURNING i.version""", (account_id, self.day, client))
+            updated = cur.fetchone() is not None
+        return updated
 
-    def record_ack(self,client,ack):
-        if not isinstance(ack,dict) or ack.get("client_order_id")!=client:
+    def record_ack(self, client, ack):
+        if not isinstance(ack, dict) or ack.get("client_order_id") != client:
             raise DurableAdapterBlocked("ack_identity_mismatch")
-        broker_id=ack.get("broker_order_id")
-        if not isinstance(broker_id,str) or not broker_id:
+        broker_id = ack.get("broker_order_id")
+        if not isinstance(broker_id, str) or not broker_id:
             raise DurableAdapterBlocked("missing_broker_id")
-        # Transport's minimal ack is insufficient to establish broker status.
-        # Observe exact order via read-only Alpaca lookup, then persist the
-        # verified broker status in a separate, reviewed reconciliation step.
-        raise DurableAdapterBlocked("broker_status_observation_required")
+        if not self.allow_durable_writes or not callable(self.fetch_paper_order):
+            raise DurableAdapterBlocked("broker_status_observation_required")
+        account_id = self._account_id(client)
+        try:
+            order = self.fetch_paper_order(client)
+        except Exception:
+            raise DurableAdapterBlocked("broker_status_observation_failed") from None
+        if not isinstance(order, dict) or order.get("client_order_id") != client or order.get("id") != broker_id:
+            raise DurableAdapterBlocked("broker_order_observation_mismatch")
+        status = order.get("status")
+        state = BROKER_STATES.get(status) if isinstance(status, str) else None
+        if state is None:
+            raise DurableAdapterBlocked("broker_status_unrecognized")
+
+        with self.connect() as conn, conn.transaction(), conn.cursor() as cur:
+            self._verify_binding(cur, account_id)
+            cur.execute("""UPDATE bot2_paper.order_intents
+                SET state = %s, broker_order_id = %s, version = version + 1, updated_at = now()
+                WHERE account_id = %s AND session_date = %s AND client_order_id = %s
+                    AND state = 'unknown' AND broker_order_id IS NULL
+                RETURNING version""", (state, broker_id, account_id, self.day, client))
+            updated = cur.fetchone() is not None
+            if updated:
+                cur.execute("""INSERT INTO bot2_paper.order_events
+                    (account_id, client_order_id, broker_order_id, broker_status, event_at)
+                    VALUES (%s, %s, %s, %s, now())""",
+                    (account_id, client, broker_id, status))
+        return updated
