@@ -106,6 +106,7 @@ def audit_positions(snapshot, *, now=None, max_age_seconds=300):
         "status": status,
         "snapshot_fresh": bool(fresh),
         "history_complete": snapshot.get("history_complete") is True,
+        "protective_stop_verified": False,
         "positions_count": len(positions) if isinstance(positions, list) else 0,
         "orders_count": len(orders) if isinstance(orders, list) else 0,
         "visible_gtc_stop_count": sum(r["visible_active_gtc_stop"] for r in results),
