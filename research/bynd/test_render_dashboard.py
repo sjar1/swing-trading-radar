@@ -16,6 +16,38 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("not live quotes", output)
         self.assertIn("viewport", output)
 
+    def test_renders_actual_backtest_json_structure(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        payload = {
+            "feed": "sip", "last_bar": "2026-12-03 19:00:00+00:00",
+            "personal_market_snapshot": {
+                "status": "complete", "as_of": "2026-12-03 19:00:00+00:00",
+                "price": {"last_observed_close": 5.42,
+                          "prior_candle_support_proxy": 5.12,
+                          "prior_candle_resistance_proxy": 5.66},
+                "momentum": {"status": "descriptive_only",
+                             "five_bar_close_change_pct": 1.25,
+                             "recent_volume_ratio": 2.4}},
+            "horizons": {"5m_test": {"signals": 9,
+                                     "close_confirmed_hit_rate": .4444,
+                                     "days_with_signals": 5}},
+            "research_readiness": {"status": "insufficient_holdout_signals"},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "backtest.json"
+            target = Path(temp) / "dashboard.html"
+            source.write_text(json.dumps(payload))
+            parsed = json.loads(source.read_text())
+            target.write_text(mod.render(parsed), encoding="utf-8")
+            output = target.read_text()
+        self.assertIn("5.42", output)
+        self.assertIn("2.4", output)
+        self.assertIn("44.4%", output)
+        self.assertIn("insufficient_holdout_signals", output)
+        self.assertIn("2026-12-03 19:00:00", output)
+
     def test_escapes_untrusted_values(self):
         output = mod.render({"feed": "<script>alert(1)</script>",
                              "personal_market_snapshot": {"status": "<img src=x>"}})
