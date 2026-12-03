@@ -54,6 +54,19 @@ class BacktestTests(unittest.TestCase):
         df.iloc[0, df.columns.get_loc("high")] = 4.0
         self.assertEqual(mod.data_quality(df)["invalid_ohlcv_bars"], 1)
 
+    def test_small_sample_uncertainty_and_day_concentration(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[idx[60:65], "signal"] = True
+        df.loc[idx[60:65], "jump_5m"] = 1.0
+        stats = mod._stats(df, 5, 5)
+        self.assertEqual(stats["days_with_signals"], 1)
+        self.assertEqual(stats["max_signals_on_one_day"], 1)
+        self.assertTrue(stats["small_sample_warning"])
+        self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
+        self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
+
     def test_cooldown_deduplicates_signals(self):
         idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
