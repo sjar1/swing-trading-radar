@@ -8,7 +8,7 @@ from short_hold_paper_history_collector import advisory_stop_visibility, collect
 from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 DATA_HOST = "https://data.alpaca.markets"
-SYMBOLS = ("SNAP", "NU", "LUNR", "WULF")
+SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB")
 
 
 def fetch_quotes(*, key, secret, transport=None):
@@ -36,11 +36,12 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
     plan = propose(snapshot["positions"], snapshot["orders"])
     quotes = fetch_quotes(key=key, secret=secret, transport=quote_transport)
     gate = validate_reference_quotes(plan, quotes, now=now or datetime.now(timezone.utc))
-    # Do not expose account numbers, order IDs, quotes, raw positions or credentials.
+    # Do not expose account numbers, order IDs, raw positions or credentials.
     return {
         "mode": "PAPER_READ_ONLY", "history_complete": False,
         "protective_stop_verified": False, "ready_to_submit": False,
         "orders_submitted": 0, "orders_cancelled": 0,
+        "public_iex_bids": quotes,
         "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
         "order_records_count": len(snapshot["orders"]),
         "stop_visibility": advisory_stop_visibility(snapshot["positions"], snapshot["orders"]),
