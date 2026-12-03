@@ -19,7 +19,7 @@ CREATE POLICY bot2_runtime_pilot_update
 CREATE FUNCTION bot2_paper.validate_pilot_intent_update() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path = pg_catalog
-AS $
+AS $pilot$
 BEGIN
     IF current_user = 'bot2_paper_runtime' AND (
         NEW.version <> OLD.version + 1
@@ -35,7 +35,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$;
+$pilot$;
 
 REVOKE ALL ON FUNCTION bot2_paper.validate_pilot_intent_update() FROM PUBLIC;
 CREATE TRIGGER bot2_validate_pilot_intent_update
