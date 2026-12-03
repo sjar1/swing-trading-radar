@@ -129,3 +129,76 @@ def rehearse_pilot_exit(*, calendar_day, broker_clock, now, bound_account,
     if not exit_quantity.is_finite() or exit_quantity != qty:
         return {**base, "reason": "exit_fill_unverified"}
     return {**base, "verified": True, "reason": "mock_exit_reconciled"}
+
+
+def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_id,
+                    intent, parent, positions, open_orders):
+    """Propose exit actions from one fresh Bot 2 broker and ledger snapshot."""
+    blocked = {"execution_enabled": False, "cancel_order_ids": [], "close": None}
+    try:
+        window = verify_clock(calendar_day, broker_clock, now)
+    except (CalendarBlocked, ValueError, TypeError):
+        return {**blocked, "reason": "calendar_unverified"}
+    if not window["flatten_due"] or window["past_close"]:
+        return {**blocked, "reason": "outside_flatten_window"}
+    if not isinstance(bound_account, str) or not bound_account or account_id != bound_account:
+        return {**blocked, "reason": "account_binding_mismatch"}
+    if not isinstance(intent, dict) or intent.get("account_id") != bound_account or intent.get("state") != "filled":
+        return {**blocked, "reason": "durable_fill_unverified"}
+
+    parent_id = intent.get("broker_order_id")
+    symbol = intent.get("symbol")
+    client_id = intent.get("client_order_id")
+    if (not all(isinstance(value, str) and value for value in (parent_id, symbol, client_id))
+            or not isinstance(parent, dict) or parent.get("id") != parent_id
+            or parent.get("client_order_id") != client_id or parent.get("symbol") != symbol
+            or parent.get("side") != "buy" or parent.get("order_class") != "bracket"
+            or parent.get("status") != "filled"):
+        return {**blocked, "reason": "broker_entry_mismatch"}
+    if (not isinstance(positions, list) or len(positions) != 1
+            or not isinstance(positions[0], dict) or positions[0].get("symbol") != symbol):
+        return {**blocked, "reason": "position_attribution_unverified"}
+    try:
+        entry_qty = Decimal(str(parent.get("filled_qty")))
+        position_qty = Decimal(str(positions[0].get("qty")))
+    except InvalidOperation:
+        return {**blocked, "reason": "position_attribution_unverified"}
+    if not entry_qty.is_finite() or not position_qty.is_finite() or entry_qty != 1 or position_qty != 1:
+        return {**blocked, "reason": "position_attribution_unverified"}
+
+    legs = parent.get("legs")
+    if not isinstance(legs, list) or len(legs) != 2 or not isinstance(open_orders, list):
+        return {**blocked, "reason": "protective_inventory_unverified"}
+    seen, active = set(), set()
+    for leg in legs:
+        if not isinstance(leg, dict):
+            return {**blocked, "reason": "protective_inventory_unverified"}
+        leg_id, status = leg.get("id"), leg.get("status")
+        if (not isinstance(leg_id, str) or not leg_id or leg_id == parent_id or leg_id in seen
+                or leg.get("symbol") != symbol or leg.get("side") != "sell"
+                or not isinstance(status, str) or status not in (ACTIVE | {"canceled", "expired"})):
+            return {**blocked, "reason": "protective_inventory_unverified"}
+        try:
+            filled = Decimal(str(leg.get("filled_qty")))
+        except InvalidOperation:
+            return {**blocked, "reason": "protective_fill_unverified"}
+        if not filled.is_finite() or filled != 0:
+            return {**blocked, "reason": "protective_fill_unverified"}
+        seen.add(leg_id)
+        if status in ACTIVE:
+            active.add(leg_id)
+
+    open_ids = set()
+    for order in open_orders:
+        if not isinstance(order, dict) or not isinstance(order.get("id"), str):
+            return {**blocked, "reason": "protective_inventory_unverified"}
+        order_id = order["id"]
+        if order_id in open_ids or order_id not in active:
+            return {**blocked, "reason": "open_order_ownership_unverified"}
+        open_ids.add(order_id)
+    if open_ids != active:
+        return {**blocked, "reason": "protective_inventory_unverified"}
+    if active:
+        return {**blocked, "reason": "protective_cancellation_required", "cancel_order_ids": sorted(active)}
+    return {**blocked, "reason": "verified_position_ready_for_exit_review",
+            "close": {"symbol": symbol, "qty": "1", "side": "sell"}}
