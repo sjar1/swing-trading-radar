@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from intraday_flatten_controller import liquidation_plan
+from intraday_flatten_controller import liquidation_plan, rehearse_pilot_exit
 
 NOW=datetime(2026,11,18,15,40,tzinfo=ZoneInfo("America/New_York"))
 DAY={"date":"2026-11-18","open":"09:30","close":"16:00"}
@@ -41,6 +41,58 @@ class FlattenControllerTests(unittest.TestCase):
         self.assertEqual(self.run_plan(orders=[ORDER,ORDER])["reason"],"duplicate_order_id")
     def test_invalid_open_order_state_blocks(self):
         self.assertEqual(self.run_plan(orders=[{**ORDER,"status":"filled"}])["reason"],"unexpected_open_order_status")
+
+class PilotExitRehearsalTests(unittest.TestCase):
+    def run_rehearsal(self, **overrides):
+        account = "mock-paper-account"
+        position = {"symbol": "SPY", "qty": "1"}
+        entry = {"account_id": account, "symbol": "SPY", "side": "buy",
+                 "status": "filled", "filled_qty": "1", "id": "entry"}
+        before = {"account_id": account, "positions": [position],
+                  "open_orders": [{**ORDER, "side": "sell"}]}
+        after_cancel = {**before, "open_orders": []}
+        after_exit = {**after_cancel, "positions": [],
+                      "exit_fill": {**entry, "id": "exit", "side": "sell"}}
+        args = dict(calendar_day=DAY, broker_clock={"is_open": True}, now=NOW,
+                    bound_account=account, entry=entry, protective_order_ids={"a"},
+                    before=before, after_cancel=after_cancel, after_exit=after_exit)
+        args.update(overrides)
+        return rehearse_pilot_exit(**args)
+
+    def test_verified_exit_has_no_broker_writes(self):
+        result = self.run_rehearsal()
+        self.assertTrue(result["verified"])
+        self.assertFalse(result["execution_enabled"])
+        self.assertEqual(result["orders_submitted"], 0)
+
+    def test_early_close_uses_exchange_close_time(self):
+        self.assertTrue(self.run_rehearsal(calendar_day=EARLY,
+                        now=NOW.replace(hour=12, minute=40))["verified"])
+
+    def test_untracked_protective_order_blocks(self):
+        self.assertEqual(self.run_rehearsal(protective_order_ids={"other"})["reason"],
+                         "open_order_ownership_unverified")
+
+    def test_wrong_account_blocks(self):
+        self.assertEqual(self.run_rehearsal(bound_account="other")["reason"],
+                         "account_or_inventory_unverified")
+
+    def test_unconfirmed_cancellation_blocks(self):
+        observed = {"account_id": "mock-paper-account",
+                    "positions": [{"symbol": "SPY", "qty": "1"}], "open_orders": [ORDER]}
+        self.assertEqual(self.run_rehearsal(after_cancel=observed)["reason"],
+                         "cancellation_unconfirmed")
+
+    def test_flat_snapshot_without_exit_fill_blocks(self):
+        observed = {"account_id": "mock-paper-account", "positions": [], "open_orders": []}
+        self.assertEqual(self.run_rehearsal(after_exit=observed)["reason"],
+                         "exit_fill_unverified")
+
+    def test_residual_position_blocks(self):
+        observed = {"account_id": "mock-paper-account",
+                    "positions": [{"symbol": "SPY", "qty": "1"}], "open_orders": []}
+        self.assertEqual(self.run_rehearsal(after_exit=observed)["reason"], "account_not_flat")
+
 
 if __name__=="__main__":
     unittest.main()
