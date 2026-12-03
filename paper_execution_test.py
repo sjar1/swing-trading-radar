@@ -8,7 +8,7 @@ import math
 from datetime import datetime, timezone
 from alpaca_paper import request, trade_plan, MAX_TRADE_RISK, MAX_OPEN_POSITIONS
 
-def preview_gtc_pilot(symbol, clock, account, positions, orders):
+def preview_gtc_pilot(symbol, clock, account, positions, orders, *, fixed_risk=None):
     """Read-only preview of one share using the production entry sizing formula."""
     import os
     from urllib.request import Request, urlopen
@@ -48,6 +48,8 @@ def preview_gtc_pilot(symbol, clock, account, positions, orders):
     if not plan or NEW_ENTRY_REWARD_RISK != 3.0 or plan["stop"] >= bid:
         raise SystemExit("PAPER pilot stop or 3:1 plan failed validation")
     risk = round(plan["limit"] - plan["stop"], 2)
+    if fixed_risk is not None:
+        risk = fixed_risk
     history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
     if len(history) >= 500:
         raise SystemExit("Order history may be incomplete")
@@ -60,12 +62,14 @@ def preview_gtc_pilot(symbol, clock, account, positions, orders):
     if (not 0 < risk <= min(5, equity * MAX_TRADE_RISK)
             or ledger["total"] + risk > equity * MAX_TOTAL_OPEN_RISK):
         raise SystemExit("Pilot would exceed a PAPER risk cap")
-    print("READ_ONLY_GTC_PILOT " + json.dumps({
+    evidence = {
         "symbol": symbol, "quantity": 1, "limit": plan["limit"], "stop": plan["stop"],
         "take_profit": plan["target"], "planned_stop_risk": risk,
         "quote_timestamp": quote["t"], "bid": bid, "ask": price,
         "position_slots_occupied": len(occupied),
-    }))
+    }
+    print("READ_ONLY_GTC_PILOT " + json.dumps(evidence))
+    return evidence
 
 
 def main():
