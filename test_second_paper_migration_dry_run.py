@@ -198,32 +198,48 @@ class MigrationTests(unittest.TestCase):
    runtime.execute("SELECT 1 FROM intraday_paper.sessions LIMIT 0")
   with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
    runtime.execute("UPDATE bot2_paper.sessions SET trading_blocked = false")
-  # Exercise the compare-and-set against the migrated schema. A simulated
-  # timeout leaves UNKNOWN durable, preventing a second submission attempt.
-  reserve_attempt = """
-   UPDATE bot2_paper.order_intents
-   SET state = 'unknown', version = version + 1, updated_at = now()
-   WHERE account_id = %s AND client_order_id = %s
-    AND state = 'reserved' AND broker_order_id IS NULL AND version = 0
-   RETURNING version
-  """
-  intent = ("test-paper-bot2", "intraday-test")
-  with psycopg.connect(**CONN) as admin:
-   self.assertIsNone(admin.execute(reserve_attempt, ("test-paper-bot1", intent[1])).fetchone())
-   self.assertEqual(admin.execute(reserve_attempt, intent).fetchone(), (1,))
+  from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
 
-  with psycopg.connect(**CONN) as admin:
-   self.assertIsNone(admin.execute(reserve_attempt, intent).fetchone())
-   self.assertEqual(admin.execute("""
-    UPDATE bot2_paper.order_intents
-    SET state = 'accepted', broker_order_id = %s, version = version + 1,
-     updated_at = now()
-    WHERE account_id = %s AND client_order_id = %s
-     AND state = 'unknown' AND version = 1 AND broker_order_id IS NULL
-    RETURNING version
-   """, ("simulated-broker-order", *intent)).fetchone(), (2,))
+  account["id"] = "test-paper-bot2"
+  client = "intraday-test"
+  broker_order = {"id": "simulated-broker-order", "client_order_id": client,
+                  "status": "accepted"}
+  writer = DurablePilotAdapter(lambda: psycopg.connect(**CONN), date(2026, 12, 3),
+                               fetch_paper_account=lambda: account,
+                               allow_durable_writes=True,
+                               fetch_paper_order=lambda order_id: broker_order)
+  attempts = []
 
-  account["id"] = intent[0]
-  self.assertEqual(adapter.read_intent(intent[1]), ("accepted", "simulated-broker-order"))
+  def mock_post(endpoint, payload):
+   self.assertEqual(endpoint, "/v2/orders")
+   self.assertEqual(payload["client_order_id"], client)
+   self.assertEqual(adapter.read_intent(client), ("unknown", None))
+   attempts.append(client)
+   raise TimeoutError("simulated response loss")
+
+  payload = {"client_order_id": client, "symbol": "AAPL", "qty": 1,
+             "side": "buy", "type": "limit", "time_in_force": "day",
+             "order_class": "bracket", "limit_price": "100.00",
+             "take_profit": {"limit_price": "103.00"},
+             "stop_loss": {"stop_price": "99.00"}}
+  def execute():
+   return execute_one(payload=payload, account_isolated=True,
+                      flatten_executor_verified=True, session_authorized=True,
+                      read_intent=writer.read_intent, mark_unknown=writer.mark_unknown,
+                      record_ack=writer.record_ack, post=mock_post)
+
+  with self.assertRaisesRegex(LifecycleBlocked, "submission_ambiguous"):
+   execute()
+  with self.assertRaisesRegex(LifecycleBlocked, "intent_not_fresh"):
+   execute()
+  self.assertEqual(attempts, [client])
+  ack = {"client_order_id": client, "broker_order_id": broker_order["id"]}
+  self.assertTrue(writer.record_ack(client, ack))
+  self.assertFalse(writer.record_ack(client, ack))
+  self.assertEqual(adapter.read_intent(client), ("accepted", broker_order["id"]))
+  with connect_as_bot2() as runtime:
+   self.assertEqual(runtime.execute(
+    "SELECT broker_status FROM bot2_paper.order_events WHERE client_order_id = %s", (client,)
+   ).fetchall(), [("accepted",)])
 
 if __name__=="__main__":unittest.main()
