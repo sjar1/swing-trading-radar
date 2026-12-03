@@ -37,7 +37,7 @@ def propose(positions, open_orders):
             "proposed_order": ({
                 "symbol": ticker, "qty": expected_qty, "side": "sell",
                 "type": "stop", "time_in_force": "gtc", "stop_price": prior_stop
-            } if status == "REQUIRES_LIVE_QUOTE_AND_EXPLICIT_APPROVAL" else None),
+            } if status == "REQUIRES_FRESH_BROKER_QUOTE_VALIDATION" else None),
             "order_submitted": False,
         })
     return {"mode": "PAPER_REVIEW_ONLY", "status": "MANUAL_REVIEW_REQUIRED",
