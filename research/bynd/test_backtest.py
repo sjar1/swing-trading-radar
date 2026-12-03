@@ -82,6 +82,26 @@ class BacktestTests(unittest.TestCase):
         self.assertLess(stats["wilson_95pct_hit_rate_interval"][0], 1)
         self.assertEqual(stats["wilson_95pct_hit_rate_interval"][1], 1.0)
 
+    def test_insufficient_sessions_rejected_without_live_data(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        with self.assertRaisesRegex(RuntimeError, "at least 12 trading sessions"):
+            mod.evaluate(df)
+
+    def test_signal_cooldown_resets_on_new_session(self):
+        first = pd.date_range("2026-11-02 14:30", periods=110, freq="min", tz="UTC")
+        second = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
+        idx = first.append(second)
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[first[70], "signal"] = True
+        df.loc[second[70], "signal"] = True
+        df.loc[[first[70], second[70]], "jump_5m"] = 1.0
+        stats = mod._stats(df, 5, 5)
+        self.assertEqual(stats["signals"], 2)
+        self.assertEqual(stats["days_with_signals"], 2)
+        self.assertEqual(stats["max_signals_on_one_day"], 1)
+
     def test_zero_cost_matches_close_confirmation_and_no_signals_are_safe(self):
         idx = pd.date_range("2026-11-03 14:30", periods=110, freq="min", tz="UTC")
         df = mod.build_features(candles(idx))
