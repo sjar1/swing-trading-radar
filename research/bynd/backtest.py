@@ -221,13 +221,19 @@ def main():
         raise RuntimeError("Data quality check failed: " + json.dumps(quality))
     df = build_features(bars)
     result = evaluate(df, args.execution_cost_bps)
-    result["cost_sensitivity"] = {
-        str(bps): {f"{horizon}m_test": _stats(
-            df[df["day"] >= sorted(df["day"].unique())[int(len(df["day"].unique()) * .7)]],
-            horizon, horizon, bps)["cost_stressed_close_hits"]
-            for horizon, _ in TARGETS}
-        for bps in (0, 10, 25, 50, 100)
-    }
+    # Keep denominator visible: scenario hit counts alone can be misleading.
+    test_days = sorted(df["day"].unique())
+    holdout = df[df["day"] >= test_days[int(len(test_days) * .7)]]
+    result["cost_sensitivity"] = {}
+    for bps in (0, 10, 25, 50, 100):
+        result["cost_sensitivity"][str(bps)] = {}
+        for horizon, _ in TARGETS:
+            stats = _stats(holdout, horizon, horizon, bps)
+            result["cost_sensitivity"][str(bps)][f"{horizon}m_test"] = {
+                "signals": stats["signals"],
+                "close_confirmed_hits_after_cost": stats["cost_stressed_close_hits"],
+                "hit_rate_after_cost": stats["cost_stressed_close_hit_rate"],
+            }
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
