@@ -1,25 +1,70 @@
-"""Offline smoke tests; never contact Alpaca or a broker."""
+"""Offline BYND research tests: synthetic candles only, never connect to Alpaca."""
 import importlib.util
 import pathlib
 import unittest
 import numpy as np
 import pandas as pd
 
-spec = importlib.util.spec_from_file_location("bynd_backtest", pathlib.Path(__file__).with_name("backtest.py"))
+spec = importlib.util.spec_from_file_location(
+    "bynd_backtest", pathlib.Path(__file__).with_name("backtest.py"))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
+
+
+def candles(idx, close=None):
+    if close is None:
+        close = np.full(len(idx), 5.0)
+    close = np.asarray(close, dtype=float)
+    return pd.DataFrame({"open": close, "high": close + .01, "low": close - .01,
+                         "close": close, "volume": np.full(len(idx), 1000)},
+                        index=idx)
+
 
 class BacktestTests(unittest.TestCase):
     def test_forward_label_never_crosses_session(self):
         idx = pd.date_range("2026-11-02 14:30", periods=80, freq="min", tz="UTC").append(
             pd.date_range("2026-11-03 14:30", periods=80, freq="min", tz="UTC"))
-        close = np.linspace(5, 6, len(idx))
-        frame = pd.DataFrame({"open":close,"high":close+.01,"low":close-.01,
-                              "close":close,"volume":np.full(len(idx),1000)},index=idx)
-        result = mod.build_features(frame)
+        result = mod.build_features(candles(idx))
         self.assertTrue(pd.isna(result.iloc[79]["jump_5m"]))
         self.assertTrue(pd.notna(result.iloc[20]["jump_5m"]))
         self.assertTrue(pd.isna(result.iloc[-1]["jump_30m"]))
+
+    def test_intrasession_gap_resets_features_and_labels(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=120, freq="min", tz="UTC")
+        idx = idx.delete(75)
+        result = mod.build_features(candles(idx))
+        self.assertTrue(pd.isna(result.iloc[70]["jump_5m"]))
+        self.assertTrue(pd.isna(result.iloc[74]["jump_5m"]))
+        self.assertTrue(pd.isna(result.iloc[75]["sma20"]))
+        self.assertTrue(pd.isna(result.iloc[75]["vol_ratio"]))
+        self.assertTrue(pd.isna(result.iloc[-1]["jump_5m"]))
+
+    def test_forward_label_counts_intraminute_high_without_leaking(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
+        frame = candles(idx)
+        frame.iloc[51, frame.columns.get_loc("high")] = 5.10
+        result = mod.build_features(frame)
+        self.assertEqual(result.iloc[50]["jump_5m"], 1.0)
+        self.assertEqual(result.iloc[51]["jump_5m"], 0.0)
+
+    def test_quality_missing_minutes_and_invalid_ohlcv(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=60, freq="min", tz="UTC")
+        df = candles(idx.delete(20))
+        self.assertEqual(mod.data_quality(df)["missing_minutes_inside_sessions"], 1)
+        df.iloc[0, df.columns.get_loc("high")] = 4.0
+        self.assertEqual(mod.data_quality(df)["invalid_ohlcv_bars"], 1)
+
+    def test_cooldown_deduplicates_signals(self):
+        idx = pd.date_range("2026-11-03 14:30", periods=100, freq="min", tz="UTC")
+        df = mod.build_features(candles(idx))
+        df["signal"] = False
+        df.loc[idx[60:65], "signal"] = True
+        df.loc[idx[60:65], "jump_5m"] = 1.0
+        stats = mod._stats(df, 5, 5)
+        self.assertEqual(stats["raw_candidate_signals"], 5)
+        self.assertEqual(stats["signals"], 1)
+        self.assertEqual(stats["hits"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
