@@ -4,6 +4,8 @@ This module NEVER cancels orders or submits liquidation orders.
 The output is a proposed sequence requiring an independently verified executor.
 """
 from datetime import datetime
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
 from decimal import Decimal, InvalidOperation
 from intraday_calendar import verify_clock, CalendarBlocked
 
@@ -202,3 +204,65 @@ def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_i
         return {**blocked, "reason": "protective_cancellation_required", "cancel_order_ids": sorted(active)}
     return {**blocked, "reason": "verified_position_ready_for_exit_review",
             "close": {"symbol": symbol, "qty": "1", "side": "sell"}}
+
+
+def read_pilot_exit_plan(*, connection_factory, paper_get, client_order_id, now):
+    """Read a scoped ledger intent and fresh PAPER inventory for exit review."""
+    blocked = {"execution_enabled": False, "cancel_order_ids": [], "close": None}
+    if (not isinstance(client_order_id, str) or not client_order_id.startswith(PREFIX)
+            or not isinstance(now, datetime) or now.utcoffset() is None):
+        return {**blocked, "reason": "invalid_pilot_exit_request"}
+
+    session_date = now.astimezone(ZoneInfo("America/New_York")).date()
+    stage = "paper_account_unavailable"
+    try:
+        account = paper_get("/v2/account")
+        account_id = account.get("id") if isinstance(account, dict) else None
+        if not isinstance(account_id, str) or not account_id.strip():
+            return {**blocked, "reason": "account_binding_mismatch"}
+
+        stage = "pilot_ledger_unavailable"
+        with connection_factory() as conn, conn.cursor() as cur:
+            cur.execute("SET TRANSACTION READ ONLY")
+            cur.execute("""
+                SELECT i.state, i.broker_order_id, i.symbol
+                FROM bot2_paper.account_binding AS binding
+                JOIN bot2_paper.sessions AS s ON s.account_id = binding.account_id
+                JOIN bot2_paper.order_intents AS i
+                    ON i.account_id = s.account_id AND i.session_date = s.session_date
+                WHERE binding.singleton AND binding.account_id = %s
+                    AND s.session_date = %s AND s.trading_blocked = TRUE
+                    AND i.client_order_id = %s
+            """, (account_id, session_date, client_order_id))
+            row = cur.fetchone()
+        if not row or row[0] != "filled" or not isinstance(row[1], str) or not row[1]:
+            return {**blocked, "reason": "durable_fill_unverified"}
+        state, parent_id, symbol = row
+
+        stage = "paper_inventory_unavailable"
+        day = session_date.isoformat()
+        clock = paper_get("/v2/clock")
+        days = paper_get(f"/v2/calendar?start={day}&end={day}")
+        if not isinstance(days, list) or len(days) != 1:
+            return {**blocked, "reason": "calendar_unverified"}
+        timestamp = clock.get("timestamp") if isinstance(clock, dict) else None
+        if not isinstance(timestamp, str):
+            return {**blocked, "reason": "calendar_unverified"}
+        broker_now = datetime.fromisoformat(timestamp)
+        if broker_now.utcoffset() is None or abs((broker_now - now).total_seconds()) > 60:
+            return {**blocked, "reason": "broker_clock_stale"}
+        parent = paper_get(f"/v2/orders/{quote(parent_id, safe='')}?nested=true")
+        positions = paper_get("/v2/positions")
+        orders = paper_get("/v2/orders?status=open&limit=500&nested=false")
+        if not isinstance(orders, list) or len(orders) >= 500:
+            return {**blocked, "reason": "protective_inventory_unverified"}
+    except Exception:
+        return {**blocked, "reason": stage}
+
+    return pilot_exit_plan(
+        calendar_day=days[0], broker_clock=clock, now=broker_now,
+        bound_account=account_id, account_id=account_id,
+        intent={"account_id": account_id, "state": state, "broker_order_id": parent_id,
+                "client_order_id": client_order_id, "symbol": symbol},
+        parent=parent, positions=positions, open_orders=orders,
+    )
