@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """BYND research-only intraday breakout backtest. Never submits orders."""
 import argparse
-import csv
 import datetime as dt
 import json
 import os
 import urllib.parse
 import urllib.request
-from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -50,24 +48,24 @@ def build_features(df):
     day = pd.Series(x.index.tz_convert("America/New_York").date, index=x.index)
     x["day"] = day
     x["minute"] = x.groupby("day").cumcount()
-    x["ret5"] = x["close"].pct_change(5)
-    x["sma20"] = x["close"].rolling(20).mean()
-    x["sma50"] = x["close"].rolling(50).mean()
-    x["vol_ratio"] = x["volume"] / x["volume"].shift(1).rolling(20).mean().replace(0, np.nan)
-    x["breakout20"] = x["close"] > x["high"].shift(1).rolling(20).max()
-    x["ema12"] = x["close"].ewm(span=12, adjust=False).mean()
-    x["ema26"] = x["close"].ewm(span=26, adjust=False).mean()
+    x["ret5"] = x.groupby("day")["close"].pct_change(5)
+    x["sma20"] = x.groupby("day")["close"].transform(lambda v: v.rolling(20).mean())
+    x["sma50"] = x.groupby("day")["close"].transform(lambda v: v.rolling(50).mean())
+    x["vol_ratio"] = x["volume"] / x.groupby("day")["volume"].transform(lambda v: v.shift(1).rolling(20).mean()).replace(0, np.nan)
+    x["breakout20"] = x["close"] > x.groupby("day")["high"].transform(lambda v: v.shift(1).rolling(20).max())
+    x["ema12"] = x.groupby("day")["close"].transform(lambda v: v.ewm(span=12, adjust=False).mean())
+    x["ema26"] = x.groupby("day")["close"].transform(lambda v: v.ewm(span=26, adjust=False).mean())
     macd = x["ema12"] - x["ema26"]
-    x["macd_hist"] = macd - macd.ewm(span=9, adjust=False).mean()
-    x["bb_width"] = (4 * x["close"].rolling(20).std()) / x["sma20"]
-    x["bb_tight"] = x["bb_width"] < x["bb_width"].shift(1).rolling(50).quantile(.25)
+    x["macd_hist"] = macd - macd.groupby(x["day"]).transform(lambda v: v.ewm(span=9, adjust=False).mean())
+    x["bb_width"] = (4 * x.groupby("day")["close"].transform(lambda v: v.rolling(20).std())) / x["sma20"]
+    x["bb_tight"] = x["bb_width"] < x.groupby("day")["bb_width"].transform(lambda v: v.shift(1).rolling(50).quantile(.25))
     x["signal"] = (x["breakout20"] & (x["vol_ratio"] >= 2) &
                    (x["close"] > x["sma20"]) & (x["sma20"] > x["sma50"]) &
                    (x["macd_hist"] > 0))
     # Avoid overnight and irregular timestamp gaps when assigning forward labels.
     for horizon, threshold in [(5,.01),(15,.02),(30,.03)]:
         future_high = pd.concat([x["high"].shift(-k) for k in range(1,horizon+1)],axis=1).max(axis=1)
-        valid = (x["day"] == x["day"].shift(-horizon)) & (
+        gaps = x.index.to_series().diff().ne(pd.Timedelta(minutes=1)).astype(int).cumsum()\n        valid = (gaps == gaps.shift(-horizon)) & (x["day"] == x["day"].shift(-horizon)) & (
             (x.index.to_series().shift(-horizon) - x.index.to_series()) ==
             pd.Timedelta(minutes=horizon))
         x[f"jump_{horizon}m"] = np.where(valid, (future_high / x["close"] - 1 >= threshold).astype(float), np.nan)
