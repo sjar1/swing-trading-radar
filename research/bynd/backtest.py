@@ -65,7 +65,8 @@ def build_features(df):
     # Avoid overnight and irregular timestamp gaps when assigning forward labels.
     for horizon, threshold in [(5,.01),(15,.02),(30,.03)]:
         future_high = pd.concat([x["high"].shift(-k) for k in range(1,horizon+1)],axis=1).max(axis=1)
-        gaps = x.index.to_series().diff().ne(pd.Timedelta(minutes=1)).astype(int).cumsum()\n        valid = (gaps == gaps.shift(-horizon)) & (x["day"] == x["day"].shift(-horizon)) & (
+        gaps = x.index.to_series().diff().ne(pd.Timedelta(minutes=1)).astype(int).cumsum()
+        valid = (gaps == gaps.shift(-horizon)) & (x["day"] == x["day"].shift(-horizon)) & (
             (x.index.to_series().shift(-horizon) - x.index.to_series()) ==
             pd.Timedelta(minutes=horizon))
         x[f"jump_{horizon}m"] = np.where(valid, (future_high / x["close"] - 1 >= threshold).astype(float), np.nan)
