@@ -149,4 +149,57 @@ class MigrationTests(unittest.TestCase):
       with self.assertRaises(psycopg.errors.InsufficientPrivilege), conn.transaction():
        conn.execute(statement)
    conn.rollback()
+ def test_account_bound_adapter_with_restricted_login(self):
+  from intraday_single_order_db_adapter import DurableAdapterBlocked, DurablePilotAdapter
+  from datetime import date
+
+  with psycopg.connect(**CONN) as admin:
+   admin.execute("""
+    CREATE ROLE bot2_adapter_test LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT
+     PASSWORD 'disposable-test-only';
+    CREATE SCHEMA bot2_paper;
+    CREATE TABLE bot2_paper.account_binding (
+     singleton boolean PRIMARY KEY CHECK (singleton),
+     account_id text NOT NULL UNIQUE
+    );
+    INSERT INTO bot2_paper.account_binding VALUES (true, 'test-paper-bot2');
+    CREATE TABLE bot2_paper.sessions (
+     account_id text REFERENCES bot2_paper.account_binding(account_id),
+     session_date date,
+     trading_blocked boolean NOT NULL,
+     PRIMARY KEY (account_id, session_date)
+    );
+    CREATE TABLE bot2_paper.order_intents (
+     account_id text NOT NULL,
+     session_date date NOT NULL,
+     client_order_id text NOT NULL,
+     state text NOT NULL,
+     broker_order_id text,
+     PRIMARY KEY (account_id, client_order_id),
+     FOREIGN KEY (account_id, session_date)
+      REFERENCES bot2_paper.sessions(account_id, session_date)
+    );
+    INSERT INTO bot2_paper.sessions VALUES ('test-paper-bot2', '2026-12-03', true);
+    INSERT INTO bot2_paper.order_intents
+     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'reserved', NULL);
+    GRANT USAGE ON SCHEMA bot2_paper TO bot2_adapter_test;
+    GRANT SELECT ON bot2_paper.account_binding, bot2_paper.sessions, bot2_paper.order_intents
+     TO bot2_adapter_test;
+   """)
+
+  def connect_as_bot2():
+   return psycopg.connect(**{**CONN, "user": "bot2_adapter_test",
+                             "password": "disposable-test-only"})
+
+  # Simulate the account payload returned by the dedicated PAPER GET.
+  account = {"id": "test-paper-bot2"}
+  adapter = DurablePilotAdapter(connect_as_bot2, date(2026, 12, 3),
+                                fetch_paper_account=lambda: account)
+  self.assertEqual(adapter.read_intent("intraday-test"), ("reserved", None))
+  account["id"] = "test-paper-bot1"
+  with self.assertRaisesRegex(DurableAdapterBlocked, "paper_account_binding_mismatch"):
+   adapter.read_intent("intraday-test")
+  with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
+   runtime.execute("UPDATE bot2_paper.account_binding SET account_id = 'test-paper-bot1'")
+
 if __name__=="__main__":unittest.main()
