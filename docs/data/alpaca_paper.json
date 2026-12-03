@@ -1,84 +1,84 @@
 {
-  "generated_at": "2026-12-03T16:45:54.007151+00:00",
+  "generated_at": "2026-12-03T17:00:55.016670+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7491.29,
+  "equity": 7492.99,
   "cash": 4572.91,
-  "buying_power": 11627.55,
+  "buying_power": 11631.3,
   "positions": [
     {
       "ticker": "BBAI",
       "shares": "205",
       "entry": 2.06,
-      "market_value": 436.65,
-      "unrealized_pl": 14.35
+      "market_value": 434.6,
+      "unrealized_pl": 12.3
     },
     {
       "ticker": "F",
       "shares": "1",
       "entry": 11.26,
-      "market_value": 11.225,
-      "unrealized_pl": -0.035
+      "market_value": 11.2055,
+      "unrealized_pl": -0.0545
     },
     {
       "ticker": "GRAB",
       "shares": "139",
       "entry": 3.2,
-      "market_value": 394.7739,
-      "unrealized_pl": -50.0261
+      "market_value": 396.845,
+      "unrealized_pl": -47.955
     },
     {
       "ticker": "LUNR",
       "shares": "31",
       "entry": 11.387097,
-      "market_value": 356.19,
-      "unrealized_pl": 3.189993
+      "market_value": 357.12,
+      "unrealized_pl": 4.119993
     },
     {
       "ticker": "QBTS",
       "shares": "38",
       "entry": 9.94,
-      "market_value": 408.88,
-      "unrealized_pl": 31.16
+      "market_value": 407.74,
+      "unrealized_pl": 30.02
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 434.7,
-      "unrealized_pl": 45.54
+      "market_value": 434.88,
+      "unrealized_pl": 45.72
     },
     {
       "ticker": "SNAP",
       "shares": "91",
       "entry": 5.78,
-      "market_value": 515.515,
-      "unrealized_pl": -10.465
+      "market_value": 516.425,
+      "unrealized_pl": -9.555
     },
     {
       "ticker": "WULF",
       "shares": "27",
       "entry": 12.91,
-      "market_value": 360.45,
-      "unrealized_pl": 11.88
+      "market_value": 361.26,
+      "unrealized_pl": 12.69
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 28,
-    "qualified_momentum_signals": 7,
+    "signals_seen": 30,
+    "qualified_momentum_signals": 9,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 8,
     "open_risk_ledger": {
-      "total": 457.23,
+      "total": 455.84000000000003,
       "positions": [
         {
           "ticker": "BBAI",
-          "reserved_risk": 84.05,
+          "reserved_risk": 82.0,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -93,17 +93,17 @@
         },
         {
           "ticker": "LUNR",
-          "reserved_risk": 24.96,
+          "reserved_risk": 25.88,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 100.32,
+          "reserved_risk": 98.89,
           "source": "broker_visible_full_quantity_stop"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 115.87,
+          "reserved_risk": 115.56,
           "source": "broker_visible_full_quantity_stop"
         },
         {
@@ -113,11 +113,11 @@
         },
         {
           "ticker": "WULF",
-          "reserved_risk": 34.43,
+          "reserved_risk": 35.91,
           "source": "broker_visible_full_quantity_stop"
         }
       ],
-      "budget": 449.53
+      "budget": 449.54
     },
     "unverified_risk_coverage": false,
     "available_risk_budget": 0,
@@ -150,6 +150,12 @@
         "reason": "aggregate_risk_budget_exhausted"
       },
       {
+        "ticker": "RGTI",
+        "signal_qualified": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
         "ticker": "PINS",
         "signal_qualified": true,
         "execution_status": "BLOCKED",
@@ -172,6 +178,12 @@
         "signal_qualified": true,
         "execution_status": "BLOCKED",
         "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "ticker": "LI",
+        "signal_qualified": true,
+        "execution_status": "BLOCKED",
+        "reason": "aggregate_risk_budget_exhausted"
       }
     ]
   },
