@@ -31,7 +31,7 @@ class DashboardTests(unittest.TestCase):
         })
         self.assertIn("44.4%", output)
         self.assertIn("insufficient_holdout_signals", output)
-        self.assertIn("not calibrated forecasts", output)
+        self.assertIn("not live quotes or calibrated forecasts", output)
 
 
 if __name__ == "__main__":
