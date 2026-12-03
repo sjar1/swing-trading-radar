@@ -228,7 +228,7 @@ class MigrationTests(unittest.TestCase):
      with self.assertRaises(psycopg.errors.InsufficientPrivilege), runtime.transaction():
       runtime.execute(statement)
 
-  from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
+  from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked
 
   account["id"] = "test-paper-bot2"
   client = "intraday-test"
@@ -271,5 +271,45 @@ class MigrationTests(unittest.TestCase):
    self.assertEqual(runtime.execute(
     "SELECT broker_status FROM bot2_paper.order_events WHERE client_order_id = %s", (client,)
    ).fetchall(), [("accepted",)])
+
+  with psycopg.connect(**CONN, autocommit=True) as admin:
+   admin.execute(Path("sql/bot2_paper_exit_claims_review.sql").read_text())
+  action = {"environment": "PAPER", "kind": "cancel_protection", "order_id": "test-stop"}
+  self.assertFalse(writer.claim_exit_once(client, action))
+  with psycopg.connect(**CONN) as admin:
+   admin.execute("UPDATE bot2_paper.order_intents SET state = 'filled' WHERE client_order_id = %s",
+                 (client,))
+  observed = []
+
+  def lose_cancel_response(order_id):
+   with connect_as_bot2() as runtime:
+    self.assertEqual(runtime.execute(
+     "SELECT target FROM bot2_paper.pilot_exit_claims"
+    ).fetchall(), [(order_id,)])
+   observed.append(order_id)
+   raise TimeoutError("simulated broker response loss")
+
+  def cancel_once():
+   return execute_exit_step(
+    approved_action=action,
+    read_exit_plan=lambda: {"reason": "protective_cancellation_required",
+                            "cancel_order_ids": ["test-stop"]},
+    claim_once=lambda approval: writer.claim_exit_once(client, approval),
+    cancel_order=lose_cancel_response,
+    submit_exit=lambda _: self.fail("unexpected exit order"),
+   )
+
+  with self.assertRaisesRegex(LifecycleBlocked, "exit_broker_response_uncertain"):
+   cancel_once()
+  with self.assertRaisesRegex(LifecycleBlocked, "durable_exit_claim_missing"):
+   cancel_once()
+  self.assertEqual(observed, ["test-stop"])
+  close = {"environment": "PAPER", "kind": "close_position",
+           "order": {"client_order_id": "intraday-exit-first"}}
+  self.assertTrue(writer.claim_exit_once(client, close))
+  close["order"]["client_order_id"] = "intraday-exit-second"
+  self.assertFalse(writer.claim_exit_once(client, close))
+  with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
+   runtime.execute("DELETE FROM bot2_paper.pilot_exit_claims")
 
 if __name__=="__main__":unittest.main()
