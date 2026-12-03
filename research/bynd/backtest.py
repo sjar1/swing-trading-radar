@@ -144,10 +144,14 @@ def _stats(part, horizon, cooldown):
     signals = valid.loc[chosen]
     hits = int(signals[label].sum())
     n = int(len(signals))
+    baseline = float(valid[label].mean()) if len(valid) else None
+    hit_rate = hits / n if n else None
     return {"eligible_bars": int(len(valid)), "raw_candidate_signals": int(len(candidates)),
             "signals": n, "hits": hits, "false_positives": n - hits,
-            "hit_rate": round(hits / n, 4) if n else None,
-            "baseline_rate": round(float(valid[label].mean()), 4) if len(valid) else None,
+            "hit_rate": round(hit_rate, 4) if hit_rate is not None else None,
+            "baseline_rate": round(baseline, 4) if baseline is not None else None,
+            "lift_vs_eligible_bar_baseline": round(hit_rate / baseline, 3) if hit_rate is not None and baseline else None,
+            "small_sample_warning": n < 30,
             "cooldown_minutes": cooldown}
 
 
@@ -184,20 +188,26 @@ def main():
     df = build_features(bars)
     result = evaluate(df)
     eligible = sum(v["eligible_bars"] for v in result["horizons"].values())
+    holdout_counts = [result["horizons"][f"{horizon}m_test"]["signals"] for horizon, _ in TARGETS]
     result["research_readiness"] = {
-        "status": "insufficient_contiguous_bars" if eligible == 0 else "exploratory_only",
+        "status": ("insufficient_contiguous_bars" if eligible == 0 else
+                   "insufficient_holdout_signals" if min(holdout_counts) < 30 else
+                   "exploratory_only"),
+        "minimum_holdout_signals_per_horizon": min(holdout_counts),
+        "minimum_recommended_holdout_signals": 30,
         "eligible_horizon_bars_total": eligible,
-        "note": ("Zero eligible observations means predictive performance is unmeasurable; "
-                 "do not interpret as zero breakout probability. IEX coverage can be sparse. "
-                 "Consider SIP if entitled, without changing any broker execution settings.")
+        "note": ("Zero eligible observations means predictive performance is unmeasurable. "
+                 "Fewer than 30 holdout signals per horizon is too small for reliable inference; "
+                 "even 30 is not sufficient to validate live profitability. "
+                 "Venue coverage, gaps, spread and execution costs remain limitations.")
     }
     result.update({"symbol": args.symbol, "feed": args.feed,
                    "adjustment": "all", "calendar_days_requested": args.days,
                    "bars": len(df), "first_bar": str(df.index.min()),
                    "last_bar": str(df.index.max()), "data_quality": quality,
-                   "data_warning": ("IEX is a venue-specific subset of consolidated equity "
-                                    "volume; subscription and split adjustment must be verified "
-                                    "before comparing against external price/volume series.")})
+                   "data_warning": ("IEX is venue-specific; SIP is consolidated, but missing "
+                                    "minutes and corporate-action adjustments still require "
+                                    "verification before external comparisons.")})
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     (out / "backtest.json").write_text(json.dumps(result, indent=2))
