@@ -92,6 +92,15 @@ class LegacyStopPlanTests(unittest.TestCase):
                                         "status": "unrecognized"}])["proposals"][2]
         self.assertEqual(row["status"], "OPEN_SELL_ORDER_CONFLICT_REVIEW")
 
+    def test_nan_and_infinite_quantities_fail_closed(self):
+        for invalid in ("NaN", "Infinity", "-Infinity", "oops"):
+            with self.subTest(invalid=invalid):
+                positions = [dict(p) for p in self.positions]
+                positions[0]["qty"] = invalid
+                row = propose(positions, [])["proposals"][0]
+                self.assertEqual(row["status"], "INVALID_QUANTITY")
+                self.assertIsNone(row["proposed_order"])
+
     def test_missing_position_blocks(self):
         row = propose(self.positions[1:], [])["proposals"][0]
         self.assertIsNone(row["proposed_order"])
