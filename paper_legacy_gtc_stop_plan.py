@@ -2,6 +2,8 @@
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timezone
 
+TERMINAL = frozenset(("canceled", "cancelled", "expired", "rejected", "filled", "done_for_day"))
+
 REFERENCE = {"SNAP": ("91", "5.55"), "NU": ("55", "12.10"),
              "LUNR": ("31", "10.68"), "WULF": ("27", "12.07")}
 
@@ -14,11 +16,16 @@ def propose(positions, open_orders):
     proposals = []
     for ticker, (expected_qty, prior_stop) in REFERENCE.items():
         matches = [p for p in positions if isinstance(p, dict) and p.get("symbol") == ticker]
-        related = [o for o in open_orders if isinstance(o, dict) and
-                   o.get("symbol") == ticker and o.get("side") == "sell"]
+        # History includes canceled/expired exits. Only currently active or
+        # unknown-status sell orders block; terminal history is advisory.
+        related = [leg for parent in open_orders if isinstance(parent, dict)
+                   for leg in [parent, *(parent.get("legs") if isinstance(parent.get("legs"), list) else [])]
+                   if isinstance(leg, dict) and leg.get("symbol") == ticker
+                   and leg.get("side") == "sell"]
+        conflicting = [o for o in related if str(o.get("status", "")).lower() not in TERMINAL]
         if len(matches) != 1:
             status = "POSITION_MISSING_OR_AMBIGUOUS"
-        elif related:
+        elif conflicting:
             status = "OPEN_SELL_ORDER_CONFLICT_REVIEW"
         else:
             try:
@@ -35,6 +42,7 @@ def propose(positions, open_orders):
             "ticker": ticker, "status": status, "mode": "PAPER_REVIEW_ONLY",
             "historical_qty": expected_qty, "candidate_stop": prior_stop,
             "price_validated": False, "ready_to_submit": False,
+            "historical_terminal_sell_orders": sum(str(o.get("status", "")).lower() in TERMINAL for o in related),
             "proposed_order": ({
                 "symbol": ticker, "qty": expected_qty, "side": "sell",
                 "type": "stop", "time_in_force": "gtc", "stop_price": prior_stop
