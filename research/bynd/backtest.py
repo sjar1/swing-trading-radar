@@ -184,6 +184,36 @@ def _stats(part, horizon, cooldown, execution_cost_bps=0):
             "cooldown_minutes": cooldown}
 
 
+
+def recent_price_context(df, lookback=20):
+    """Descriptive intraday levels from completed candles, never a forecast."""
+    if df.empty:
+        return {"status": "no_bars"}
+    x = df.sort_index()
+    last = x.iloc[-1]
+    day = x.index[-1].tz_convert(NY).date()
+    session = x[x.index.tz_convert(NY).date == day]
+    window = session.tail(lookback)
+    prior = session.iloc[:-1].tail(lookback)
+    price = float(last["close"])
+    support = float(prior["low"].min()) if len(prior) else None
+    resistance = float(prior["high"].max()) if len(prior) else None
+    return {
+        "status": "descriptive_only",
+        "as_of": str(x.index[-1]),
+        "session_day": str(day),
+        "last_observed_close": round(price, 4),
+        "session_high": round(float(session["high"].max()), 4),
+        "session_low": round(float(session["low"].min()), 4),
+        "prior_candle_support_proxy": round(support, 4) if support is not None else None,
+        "prior_candle_resistance_proxy": round(resistance, 4) if resistance is not None else None,
+        "distance_to_resistance_pct": round((resistance / price - 1) * 100, 2) if resistance is not None else None,
+        "distance_to_support_pct": round((price / support - 1) * 100, 2) if support else None,
+        "bars_in_window": len(window),
+        "note": "Historical price extrema are descriptive proxies, not validated support/resistance or future predictions.",
+    }
+
+
 def evaluate(df, execution_cost_bps=0):
     days = sorted(df["day"].unique())
     if len(days) < 12:
@@ -251,6 +281,7 @@ def main():
                            "of future price moves. Price levels and future predictions "
                            "require separately validated current-market observations."),
     }
+    result["recent_price_context"] = recent_price_context(bars)
     result["execution_cost_stress"] = {
         "round_trip_bps": args.execution_cost_bps,
         "note": ("Sensitivity proxy only: a target reached by the high or close does not "
