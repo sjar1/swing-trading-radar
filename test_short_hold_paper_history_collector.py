@@ -179,12 +179,14 @@ class CollectorTests(unittest.TestCase):
                      {"symbol": "C", "qty": "2"}]
         orders = [
             {"id": "stop-a", "symbol": "A", "side": "sell", "type": "stop",
-             "status": "accepted", "qty": "10", "filled_qty": "0", "stop_price": "9.50"},
+             "status": "accepted", "qty": "10", "filled_qty": "0", "stop_price": "9.50", "time_in_force": "gtc"},
             {"id": "stop-c", "symbol": "C", "side": "sell", "type": "stop",
              "status": "accepted", "qty": "1", "filled_qty": "0", "stop_price": "9.50"},
         ]
         result = advisory_stop_visibility(positions, orders)
         self.assertEqual(result["positions_with_visible_stop"], 1)
+        self.assertEqual(result["positions_with_visible_gtc_stop"], 1)
+        self.assertEqual(result["positions_with_non_gtc_or_unknown_stop"], 0)
         self.assertEqual(result["positions_without_visible_stop"], 1)
         self.assertEqual(result["positions_with_ambiguous_stops"], 1)
         self.assertEqual(result["status"], "ADVISORY_VISIBILITY_ONLY")
@@ -199,6 +201,8 @@ class CollectorTests(unittest.TestCase):
         result = advisory_stop_visibility(positions, orders)
         self.assertEqual(result["status"], "UNVERIFIED_CONFLICTING_ORDER_RECORDS")
         self.assertEqual(result["positions_with_visible_stop"], 0)
+        self.assertEqual(result["positions_with_ambiguous_stops"], 1)
+        self.assertEqual(result["positions_without_visible_stop"], 0)
 
 
     def test_missing_stop_price_or_fill_quantity_is_ambiguous(self):
@@ -212,6 +216,31 @@ class CollectorTests(unittest.TestCase):
             with self.subTest(extra=extra):
                 self.assertEqual(result["positions_with_visible_stop"], 0)
                 self.assertEqual(result["positions_with_ambiguous_stops"], 1)
+
+
+    def test_day_and_unknown_tif_are_not_counted_as_gtc(self):
+        positions = [{"symbol": "A", "qty": "10"}]
+        for tif in ("day", None, "ioc"):
+            order = {"id": "stop", "symbol": "A", "side": "sell",
+                     "type": "stop", "status": "accepted", "qty": "10",
+                     "filled_qty": "0", "stop_price": "9.5"}
+            if tif is not None:
+                order["time_in_force"] = tif
+            result = advisory_stop_visibility(positions, [order])
+            with self.subTest(tif=tif):
+                self.assertEqual(result["positions_with_visible_stop"], 1)
+                self.assertEqual(result["positions_with_visible_gtc_stop"], 0)
+                self.assertEqual(result["positions_with_non_gtc_or_unknown_stop"], 1)
+
+    def test_multiple_active_stops_are_ambiguous(self):
+        positions = [{"symbol": "A", "qty": "10"}]
+        orders = [{"id": str(i), "symbol": "A", "side": "sell",
+                   "type": "stop", "status": "accepted", "qty": "10",
+                   "filled_qty": "0", "stop_price": "9.5",
+                   "time_in_force": "gtc"} for i in range(2)]
+        result = advisory_stop_visibility(positions, orders)
+        self.assertEqual(result["positions_with_ambiguous_stops"], 1)
+        self.assertEqual(result["positions_with_visible_gtc_stop"], 0)
 
 if __name__ == "__main__":
     unittest.main()
