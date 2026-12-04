@@ -4,6 +4,9 @@ The coordinator requires a durable state transition BEFORE the broker POST,
 never retries uncertain submissions, and requires independently certified
 flattening. This module does not enable scheduled or manual broker execution.
 """
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
 from intraday_single_order_transport import submit_once, validate_order, TransportBlocked, PAPER
 from intraday_durable_ack import next_action
 
@@ -111,3 +114,52 @@ def execute_exit_step(*, approved_action, read_exit_plan, claim_once,
         raise LifecycleBlocked("exit_broker_response_uncertain_reconcile_no_retry") from exc
     return {"reconciliation_required": True, "retry_allowed": False,
             "automatic_trading_enabled": False}
+
+
+def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
+    """Connect verified, single-order approval evidence to Bot 2's adapters.
+
+    The caller must authenticate approval and gather fresh account and quote
+    evidence. This function has no workflow trigger or credentials of its own.
+    """
+    if not isinstance(now, datetime) or now.utcoffset() is None:
+        raise LifecycleBlocked("invalid_pilot_clock")
+    if (not isinstance(approval, dict) or approval.get("environment") != "PAPER"
+            or approval.get("payload") != payload
+            or not isinstance(approval.get("account_id"), str) or not approval["account_id"].strip()
+            or not isinstance(approval.get("expires_at"), datetime)
+            or approval["expires_at"].utcoffset() is None
+            or not now < approval["expires_at"] <= now + timedelta(minutes=15)):
+        raise LifecycleBlocked("exact_unexpired_paper_approval_required")
+
+    if (not isinstance(preflight, dict) or preflight.get("account_id") != approval["account_id"]
+            or preflight.get("paper_account_distinct_and_bound") is not True
+            or preflight.get("entry_window_open") is not True
+            or preflight.get("blocked_session_verified") is not True
+            or preflight.get("broker_trading_blocked") is not False
+            or preflight.get("flatten_executor_verified") is not True
+            or any(type(preflight.get(field)) is not int or preflight[field] != 0
+                   for field in ("open_positions", "open_orders", "unresolved_intents", "exit_claims"))):
+        raise LifecycleBlocked("supervised_paper_preflight_blocked")
+
+    observed = preflight.get("quote_timestamp")
+    if (not isinstance(payload, dict) or preflight.get("quote_symbol") != payload.get("symbol")
+            or not isinstance(observed, datetime) or observed.utcoffset() is None
+            or not timedelta(0) <= now - observed <= timedelta(seconds=30)):
+        raise LifecycleBlocked("fresh_pilot_quote_required")
+    try:
+        validate_order(payload)
+        ask = Decimal(str(preflight.get("quote_ask")))
+        limit = Decimal(str(payload["limit_price"]))
+        buying_power = Decimal(str(preflight.get("buying_power")))
+    except (TransportBlocked, InvalidOperation, TypeError, ValueError) as exc:
+        raise LifecycleBlocked("invalid_supervised_pilot_order") from exc
+    if (not ask.is_finite() or not buying_power.is_finite()
+            or not 0 < ask <= limit <= buying_power):
+        raise LifecycleBlocked("approved_limit_or_buying_power_no_longer_valid")
+
+    return execute_one(
+        payload=payload, account_isolated=True, flatten_executor_verified=True,
+        session_authorized=True, read_intent=ledger.read_intent,
+        mark_unknown=ledger.mark_unknown, record_ack=ledger.record_ack, post=broker.post_entry,
+    )
