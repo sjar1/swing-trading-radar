@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-12-04T15:30:54.704339+00:00",
+  "generated_at": "2026-12-04T15:45:50.621267+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7351.77,
+  "equity": 7368.34,
   "cash": 5321.71,
-  "buying_power": 11864.84,
+  "buying_power": 11875.6,
   "positions": [
     {
       "ticker": "BBAI",
       "shares": "205",
       "entry": 2.06,
-      "market_value": 397.6795,
-      "unrealized_pl": -24.6205
+      "market_value": 399.75,
+      "unrealized_pl": -22.55
     },
     {
       "ticker": "F",
       "shares": "1",
       "entry": 11.26,
-      "market_value": 11.695,
-      "unrealized_pl": 0.435
+      "market_value": 11.711,
+      "unrealized_pl": 0.451
     },
     {
       "ticker": "GRAB",
@@ -31,36 +31,36 @@
       "ticker": "QBTS",
       "shares": "38",
       "entry": 9.94,
-      "market_value": 401.47,
-      "unrealized_pl": 23.75
+      "market_value": 403.56,
+      "unrealized_pl": 25.84
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 419.7564,
-      "unrealized_pl": 30.5964
+      "market_value": 428.4,
+      "unrealized_pl": 39.24
     },
     {
       "ticker": "RIOT",
       "shares": "22",
       "entry": 18.941818,
-      "market_value": 410.96,
-      "unrealized_pl": -5.759996
+      "market_value": 414.7,
+      "unrealized_pl": -2.019996
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 29,
-    "qualified_momentum_signals": 4,
+    "signals_seen": 28,
+    "qualified_momentum_signals": 5,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 6,
     "open_risk_ledger": {
-      "total": 407.99,
+      "total": 419.12,
       "positions": [
         {
           "ticker": "BBAI",
@@ -69,7 +69,7 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 0.66,
+          "reserved_risk": 0.68,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -79,12 +79,12 @@
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 92.72,
+          "reserved_risk": 95.19,
           "source": "broker_verified_linked_oco_stop"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 100.44,
+          "reserved_risk": 109.08,
           "source": "broker_verified_linked_oco_stop"
         },
         {
@@ -93,10 +93,10 @@
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 441.12
+      "budget": 442.14
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 33.13,
+    "available_risk_budget": 23.02,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -112,6 +112,12 @@
         "signal_qualified": true,
         "execution_status": "BLOCKED",
         "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "ticker": "CIFR",
+        "signal_qualified": true,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
       },
       {
         "ticker": "RGTI",
@@ -224,7 +230,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 1.67,
       "entry_risk_dollars": 79.95,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "protected_visible"
     },
     {
@@ -235,7 +241,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.55,
       "entry_risk_dollars": 0.71,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "sell_order_requires_review"
     },
     {
@@ -246,7 +252,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 2.58,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "protected_visible"
     },
     {
@@ -257,7 +263,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.74,
       "entry_risk_dollars": 45.6,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "protected_visible"
     },
     {
@@ -268,7 +274,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.97,
       "entry_risk_dollars": 30.24,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "protected_visible"
     },
     {
@@ -279,7 +285,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 17.29,
       "entry_risk_dollars": 36.34,
-      "risk_budget_dollars": 73.52,
+      "risk_budget_dollars": 73.69,
       "status": "sell_order_requires_review"
     }
   ],
@@ -297,42 +303,42 @@
       "ticker": "BBAI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "GRAB",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.52,
+      "maximum_risk_dollars": 73.69,
       "status": "original_stop_reference_required"
     }
   ],
@@ -349,7 +355,7 @@
       "quantity": 205.0,
       "entry_risk_dollars": 79.95,
       "current_price_to_stop_dollars": 73.8,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -364,7 +370,7 @@
       "quantity": 1.0,
       "entry_risk_dollars": 0.71,
       "current_price_to_stop_dollars": 0.77,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -379,7 +385,7 @@
       "quantity": 139.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 34.75,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -394,7 +400,7 @@
       "quantity": 38.0,
       "entry_risk_dollars": 45.6,
       "current_price_to_stop_dollars": 72.2,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -409,7 +415,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 30.24,
       "current_price_to_stop_dollars": 74.16,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -424,7 +430,7 @@
       "quantity": 22.0,
       "entry_risk_dollars": 36.34,
       "current_price_to_stop_dollars": 68.64,
-      "maximum_entry_risk_dollars": 73.52,
+      "maximum_entry_risk_dollars": 73.69,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
