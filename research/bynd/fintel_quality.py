@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Assess BYND Fintel data quality without asserting a squeeze or placing orders."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timezone, time
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 ROOT=Path("research/bynd/results")
@@ -22,6 +23,8 @@ def age_hours(value,now):
 
 def assess(snap,now=None):
     now=now or datetime.now(timezone.utc)
+    et=now.astimezone(ZoneInfo("America/New_York"))
+    market_open=et.weekday()<5 and time(9,30)<=et.time()<time(16,0)
     fields=[
         ("price","as_of",2),
         ("borrow","asOf",36),
@@ -32,11 +35,11 @@ def assess(snap,now=None):
     for section,key,threshold in fields:
         record=snap.get(section) or {}
         age=age_hours(record.get(key),now)
-        status="missing_timestamp" if age is None else "stale" if age>threshold else "within_threshold"
+        status="missing_timestamp" if age is None else "previous_session_or_delayed" if section=="price" and not market_open and age>threshold else "stale" if age>threshold else "within_threshold"
         checks.append({"dataset":section,"source_timestamp":record.get(key),"age_hours":age,
                        "freshness_threshold_hours":threshold,"status":status})
     return {"symbol":"BYND","evaluated_at_utc":now.isoformat(),"research_only":True,
-            "squeeze_status":"UNVERIFIED",
+            "squeeze_status":"UNVERIFIED","us_regular_session_open":market_open,
             "short_interest_status":"restricted" if snap.get("short_interest_access_status")==403 else "not_validated",
             "checks":checks,
             "warnings":[c["dataset"]+": "+c["status"] for c in checks if c["status"]!="within_threshold"],
