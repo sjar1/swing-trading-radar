@@ -1,6 +1,11 @@
 name: Bot 2 PAPER pilot read-only preflight
 on:
   workflow_dispatch:
+    inputs:
+      review_bracket:
+        description: 'Optional exact bracket JSON for owner-only review rehearsal'
+        required: false
+        type: string
   push:
     branches: [integration/intraday-safe-port-20261201]
     paths: ['.github/workflows/bot2-paper-pilot-preflight.yml']
@@ -17,7 +22,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 13b2501ebf4851ff26cc0c855bcbba5b6c26dae1
+          ref: 00aeb3936abfc020bb2a41e76275746267208be4
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -33,6 +38,9 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Check PAPER broker and pilot ledger without writes
         env:
+          BOT2_REVIEW_BRACKET: ${{ inputs.review_bracket }}
+          BOT2_REPO_OWNER: ${{ github.repository_owner }}
+          BOT2_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
           BOT2_PAPER_DATABASE_PASSWORD: ${{ secrets.BOT2_PAPER_DATABASE_PASSWORD }}
           SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
           INTRADAY_DATABASE_URL: ${{ secrets.INTRADAY_DATABASE_URL }}
@@ -49,13 +57,13 @@ jobs:
           import re
           import tempfile
           from contextlib import ExitStack
-          from datetime import datetime, timezone
+          from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           from intraday_calendar import verify_clock
           from urllib.parse import urlencode
           from intraday_flatten_controller import read_pilot_exit_plan
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
-          from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
+          from intraday_single_order_lifecycle import execute_one, LifecycleBlocked, run_supervised_entry
           from intraday_single_order_transport import PaperPilotBroker, TransportBlocked, validate_order
 
           import psycopg
@@ -197,6 +205,12 @@ jobs:
                   else:
                       raise ValueError("dry run allowed cancellation")
               candidate = None
+              review = os.environ.get("BOT2_REVIEW_BRACKET", "")
+              owner_review_matches = False
+              if review and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                             or os.environ.get("GITHUB_ACTOR") != os.environ["BOT2_REPO_OWNER"]
+                             or os.environ["BOT2_TRIGGERING_ACTOR"] != os.environ["BOT2_REPO_OWNER"]):
+                  raise ValueError("owner review required")
               proposal_status = "market_closed"
               if clock["is_open"]:
                   stage = "read-only bracket proposal"
@@ -268,6 +282,49 @@ jobs:
                                        "quote_timestamp": stamp.isoformat(),
                                        "purpose": "supervised_connectivity_test"}
                           proposal_status = "review_only"
+
+              stage = "supervised runner approval refusal"
+              proposed = payload if candidate is not None else None
+              if review:
+                  if proposed is None or json.loads(review) != proposed:
+                      raise ValueError("review does not match fresh bracket")
+                  owner_review_matches = True
+              runner_now = datetime.now(timezone.utc)
+              try:
+                  run_supervised_entry(
+                      payload=proposed, approval=None, preflight={}, now=runner_now,
+                      ledger=adapter, broker=broker,
+                  )
+              except LifecycleBlocked as exc:
+                  if str(exc) != "exact_unexpired_paper_approval_required":
+                      raise
+              else:
+                  raise ValueError("missing approval did not block the supervised runner")
+
+              exit_certification = "broker_exit_not_verified"
+              if owner_review_matches:
+                  stage = "supervised runner exit refusal rehearsal"
+                  try:
+                      run_supervised_entry(
+                          payload=proposed,
+                          approval={"environment": "PAPER", "account_id": bot2["id"],
+                                    "payload": proposed,
+                                    "expires_at": runner_now + timedelta(minutes=5)},
+                          preflight={"account_id": bot2["id"],
+                                     "paper_account_distinct_and_bound": True,
+                                     "entry_window_open": True,
+                                     "blocked_session_verified": sessions == 1,
+                                     "broker_trading_blocked": bot2.get("trading_blocked"),
+                                     "flatten_executor_verified": False,
+                                     "open_positions": len(positions), "open_orders": len(orders),
+                                     "unresolved_intents": intents, "exit_claims": claims},
+                          now=runner_now, ledger=adapter, broker=broker,
+                      )
+                  except LifecycleBlocked as exc:
+                      if str(exc) != "supervised_paper_preflight_blocked":
+                          raise
+                  else:
+                      raise ValueError("uncertified exit did not block the runner")
           except Exception as exc:
               if stage == "database connection":
                   detail = str(exc).lower()
@@ -290,6 +347,9 @@ jobs:
               "dry_run_entry_and_exit_blocked": True,
               "proposal_status": proposal_status,
               "candidate": candidate,
+              "supervised_runner_missing_approval_blocked": True,
+              "owner_review_matches": owner_review_matches,
+              "exit_certification": exit_certification,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
