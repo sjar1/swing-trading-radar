@@ -1,66 +1,77 @@
 {
-  "generated_at": "2026-12-04T17:30:49.182962+00:00",
+  "generated_at": "2026-12-04T17:45:43.104276+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7391.24,
-  "cash": 5321.71,
-  "buying_power": 11895.08,
+  "equity": 7370.63,
+  "cash": 5708.13,
+  "buying_power": 11988.3,
   "positions": [
     {
       "ticker": "BBAI",
       "shares": "205",
       "entry": 2.06,
-      "market_value": 396.675,
-      "unrealized_pl": -25.625
+      "market_value": 391.714,
+      "unrealized_pl": -30.586
     },
     {
       "ticker": "F",
       "shares": "1",
       "entry": 11.26,
-      "market_value": 11.82,
-      "unrealized_pl": 0.56
-    },
-    {
-      "ticker": "GRAB",
-      "shares": "139",
-      "entry": 3.2,
-      "market_value": 386.42,
-      "unrealized_pl": -58.38
+      "market_value": 11.8512,
+      "unrealized_pl": 0.5912
     },
     {
       "ticker": "QBTS",
       "shares": "38",
       "entry": 9.94,
-      "market_value": 414.58,
-      "unrealized_pl": 36.86
+      "market_value": 408.5532,
+      "unrealized_pl": 30.8332
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 438.8436,
-      "unrealized_pl": 49.6836
+      "market_value": 431.28,
+      "unrealized_pl": 42.12
     },
     {
       "ticker": "RIOT",
       "shares": "22",
       "entry": 18.941818,
-      "market_value": 421.19,
-      "unrealized_pl": 4.470004
+      "market_value": 419.1,
+      "unrealized_pl": 2.380004
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "CIFR",
+      "id": "68c71303-fd49-4b54-b1b0-75b4dd1a92d6",
+      "client_order_id": "radar-20261204-CIFR",
+      "submitted_at": "2026-12-04T17:45:43.104276+00:00",
+      "qty": 39,
+      "limit": 7.17,
+      "stop": 5.29,
+      "target": 12.81
+    }
+  ],
+  "entry_metadata_summary": {
+    "CIFR": {
+      "status": "new",
+      "original_stop": 5.29,
+      "original_3r_target": 12.81,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 28,
+    "signals_seen": 27,
     "qualified_momentum_signals": 5,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 6,
+    "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 444.84999999999997,
+      "total": 352.65999999999997,
       "positions": [
         {
           "ticker": "BBAI",
@@ -69,34 +80,29 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 0.78,
+          "reserved_risk": 0.83,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
-          "ticker": "GRAB",
-          "reserved_risk": 76.45,
-          "source": "broker_verified_linked_oco_stop"
-        },
-        {
           "ticker": "QBTS",
-          "reserved_risk": 106.02,
+          "reserved_risk": 99.99,
           "source": "broker_verified_linked_oco_stop"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 119.52,
+          "reserved_risk": 111.96,
           "source": "broker_verified_linked_oco_stop"
         },
         {
           "ticker": "RIOT",
-          "reserved_risk": 72.38,
+          "reserved_risk": 70.18,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 443.47
+      "budget": 442.22
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 0,
+    "available_risk_budget": 89.56,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -105,7 +111,7 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "aggregate_risk_budget_exhausted",
+    "execution_reason": "evaluating_candidates",
     "candidate_decisions": [
       {
         "ticker": "RIOT",
@@ -116,8 +122,8 @@
       {
         "ticker": "CIFR",
         "signal_qualified": true,
-        "execution_status": "BLOCKED",
-        "reason": "aggregate_risk_budget_exhausted"
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
       },
       {
         "ticker": "RGTI",
@@ -134,8 +140,8 @@
       {
         "ticker": "AMC",
         "signal_qualified": true,
-        "execution_status": "BLOCKED",
-        "reason": "aggregate_risk_budget_exhausted"
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
       }
     ]
   },
@@ -152,13 +158,6 @@
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
-    },
-    {
-      "ticker": "GRAB",
-      "protective_sell_order_visible": true,
-      "open_sell_orders": 2,
-      "review_reason": "none",
       "action": "review_only"
     },
     {
@@ -197,12 +196,6 @@
       "action": "READ_ONLY"
     },
     {
-      "ticker": "GRAB",
-      "held_bracket_stop_verified": false,
-      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
-      "action": "READ_ONLY"
-    },
-    {
       "ticker": "QBTS",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -230,7 +223,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 1.67,
       "entry_risk_dollars": 79.95,
-      "risk_budget_dollars": 73.91,
+      "risk_budget_dollars": 73.7,
       "status": "protected_visible"
     },
     {
@@ -241,19 +234,8 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.55,
       "entry_risk_dollars": 0.71,
-      "risk_budget_dollars": 73.91,
+      "risk_budget_dollars": 73.7,
       "status": "sell_order_requires_review"
-    },
-    {
-      "ticker": "GRAB",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": true,
-      "sell_order_conflict": true,
-      "suggested_stop": 2.58,
-      "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 73.91,
-      "status": "protected_visible"
     },
     {
       "ticker": "QBTS",
@@ -263,7 +245,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.74,
       "entry_risk_dollars": 45.6,
-      "risk_budget_dollars": 73.91,
+      "risk_budget_dollars": 73.7,
       "status": "protected_visible"
     },
     {
@@ -274,7 +256,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.97,
       "entry_risk_dollars": 30.24,
-      "risk_budget_dollars": 73.91,
+      "risk_budget_dollars": 73.7,
       "status": "protected_visible"
     },
     {
@@ -285,7 +267,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 17.29,
       "entry_risk_dollars": 36.34,
-      "risk_budget_dollars": 73.91,
+      "risk_budget_dollars": 73.7,
       "status": "sell_order_requires_review"
     }
   ],
@@ -303,42 +285,35 @@
       "ticker": "BBAI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
+      "maximum_risk_dollars": 73.7,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "GRAB",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
+      "maximum_risk_dollars": 73.7,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
+      "maximum_risk_dollars": 73.7,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
+      "maximum_risk_dollars": 73.7,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.91,
+      "maximum_risk_dollars": 73.7,
       "status": "original_stop_reference_required"
     }
   ],
@@ -355,7 +330,7 @@
       "quantity": 205.0,
       "entry_risk_dollars": 79.95,
       "current_price_to_stop_dollars": 73.8,
-      "maximum_entry_risk_dollars": 73.91,
+      "maximum_entry_risk_dollars": 73.7,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -370,22 +345,7 @@
       "quantity": 1.0,
       "entry_risk_dollars": 0.71,
       "current_price_to_stop_dollars": 0.77,
-      "maximum_entry_risk_dollars": 73.91,
-      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "GRAB",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "exceeds_entry_risk_budget",
-      "reference_price": 2.83,
-      "atr14": 0.1267,
-      "suggested_stop": 2.58,
-      "quantity": 139.0,
-      "entry_risk_dollars": 86.18,
-      "current_price_to_stop_dollars": 34.75,
-      "maximum_entry_risk_dollars": 73.91,
+      "maximum_entry_risk_dollars": 73.7,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -400,7 +360,7 @@
       "quantity": 38.0,
       "entry_risk_dollars": 45.6,
       "current_price_to_stop_dollars": 72.2,
-      "maximum_entry_risk_dollars": 73.91,
+      "maximum_entry_risk_dollars": 73.7,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -415,7 +375,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 30.24,
       "current_price_to_stop_dollars": 74.16,
-      "maximum_entry_risk_dollars": 73.91,
+      "maximum_entry_risk_dollars": 73.7,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -430,7 +390,7 @@
       "quantity": 22.0,
       "entry_risk_dollars": 36.34,
       "current_price_to_stop_dollars": 68.64,
-      "maximum_entry_risk_dollars": 73.91,
+      "maximum_entry_risk_dollars": 73.7,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -450,14 +410,6 @@
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 1
-    },
-    {
-      "ticker": "GRAB",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 2
     },
     {
       "ticker": "QBTS",
