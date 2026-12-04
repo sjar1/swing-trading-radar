@@ -1,15 +1,29 @@
 {
-  "generated_at": "2026-12-04T11:10:09.664532+00:00",
-  "source_snapshot_at": "2026-12-04T11:10:06.472148+00:00",
+  "generated_at": "2026-12-04T21:21:15.702585+00:00",
+  "source_snapshot_at": "2026-12-04T21:21:12.628022+00:00",
   "mode": "PAPER_READ_ONLY",
-  "alert_count": 4,
+  "alert_count": 6,
   "alerts": [
+    {
+      "type": "missing_protection",
+      "severity": "warning",
+      "ticker": "AMC",
+      "message": "No verified protective sell order"
+    },
+    {
+      "type": "entry_risk_breach",
+      "severity": "warning",
+      "ticker": "AMC",
+      "entry_risk": 96.86,
+      "budget": 72.57,
+      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
+    },
     {
       "type": "entry_risk_breach",
       "severity": "warning",
       "ticker": "BBAI",
       "entry_risk": 79.95,
-      "budget": 73.51,
+      "budget": 72.57,
       "message": "Entry-to-reference-stop estimate exceeds 1% equity"
     },
     {
@@ -19,20 +33,16 @@
       "message": "No verified protective sell order"
     },
     {
-      "type": "entry_risk_breach",
+      "type": "missing_protection",
       "severity": "warning",
-      "ticker": "GRAB",
-      "entry_risk": 86.18,
-      "budget": 73.51,
-      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
+      "ticker": "PINS",
+      "message": "No verified protective sell order"
     },
     {
-      "type": "entry_risk_breach",
+      "type": "missing_protection",
       "severity": "warning",
-      "ticker": "SNAP",
-      "entry_risk": 82.81,
-      "budget": 73.51,
-      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
+      "ticker": "RIOT",
+      "message": "No verified protective sell order"
     }
   ]
 }
