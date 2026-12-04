@@ -1,6 +1,7 @@
+from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import Mock
-from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action
+from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry
 
 def payload():
     return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
@@ -125,6 +126,74 @@ class ExitStepTests(unittest.TestCase):
             self.run_exit()
         self.claim.assert_not_called()
         self.cancel.assert_not_called()
+
+
+class SupervisedEntryTests(unittest.TestCase):
+    def setUp(self):
+        now = datetime(2026, 12, 4, 15, tzinfo=timezone.utc)
+        self.order = payload()
+        self.ledger = Mock()
+        self.ledger.read_intent.return_value = ("reserved", None)
+        self.ledger.mark_unknown.return_value = True
+        self.ledger.record_ack.return_value = True
+        self.broker = Mock()
+        self.broker.post_entry.return_value = {
+            "id": "paper-order", "client_order_id": self.order["client_order_id"],
+        }
+        self.approval = {"environment": "PAPER", "account_id": "bot2",
+                         "expires_at": now + timedelta(minutes=5), "payload": payload()}
+        self.preflight = {
+            "account_id": "bot2", "paper_account_distinct_and_bound": True,
+            "entry_window_open": True, "blocked_session_verified": True,
+            "broker_trading_blocked": False, "flatten_executor_verified": True,
+            "open_positions": 0, "open_orders": 0, "unresolved_intents": 0, "exit_claims": 0,
+            "quote_timestamp": now, "quote_symbol": "AAPL", "quote_ask": "100.00",
+            "buying_power": "5000",
+        }
+        self.now = now
+
+    def run_entry(self):
+        return run_supervised_entry(payload=self.order, approval=self.approval,
+                                    preflight=self.preflight, now=self.now,
+                                    ledger=self.ledger, broker=self.broker)
+
+    def test_durable_claim_precedes_broker_write(self):
+        self.broker.post_entry.side_effect = lambda *args: (
+            self.ledger.mark_unknown.assert_called_once_with(self.order["client_order_id"])
+            or self.broker.post_entry.return_value
+        )
+        self.assertTrue(self.run_entry()["ack_durable"])
+        self.broker.post_entry.assert_called_once_with("/v2/orders", self.order)
+        self.ledger.record_ack.assert_called_once()
+
+    def test_changed_order_or_expired_approval_blocks_all_callbacks(self):
+        self.approval["payload"]["limit_price"] = "99.00"
+        with self.assertRaisesRegex(LifecycleBlocked, "exact_unexpired"):
+            self.run_entry()
+        self.approval["payload"] = payload()
+        self.approval["expires_at"] = self.now
+        with self.assertRaisesRegex(LifecycleBlocked, "exact_unexpired"):
+            self.run_entry()
+        self.assertEqual(self.ledger.mock_calls, [])
+        self.broker.post_entry.assert_not_called()
+
+    def test_stale_quote_or_unverified_exit_blocks_before_reservation(self):
+        self.preflight["quote_timestamp"] -= timedelta(seconds=31)
+        with self.assertRaisesRegex(LifecycleBlocked, "fresh_pilot_quote_required"):
+            self.run_entry()
+        self.preflight["quote_timestamp"] = self.now
+        self.preflight["flatten_executor_verified"] = False
+        with self.assertRaisesRegex(LifecycleBlocked, "supervised_paper_preflight_blocked"):
+            self.run_entry()
+        self.assertEqual(self.ledger.mock_calls, [])
+        self.broker.post_entry.assert_not_called()
+
+    def test_quote_above_limit_does_not_change_approved_order(self):
+        self.preflight["quote_ask"] = "100.01"
+        with self.assertRaisesRegex(LifecycleBlocked, "approved_limit"):
+            self.run_entry()
+        self.assertEqual(self.ledger.mock_calls, [])
+        self.broker.post_entry.assert_not_called()
 
 
 if __name__=="__main__":unittest.main()
