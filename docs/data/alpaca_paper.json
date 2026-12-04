@@ -1,78 +1,72 @@
 {
-  "generated_at": "2026-12-04T18:15:42.508770+00:00",
+  "generated_at": "2026-12-04T18:30:56.177091+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7363.08,
-  "cash": 5705.79,
-  "buying_power": 11173.91,
+  "equity": 7361.13,
+  "cash": 5168.05,
+  "buying_power": 11177.9,
   "positions": [
+    {
+      "ticker": "AMC",
+      "shares": "167",
+      "entry": 3.22,
+      "market_value": 536.905,
+      "unrealized_pl": -0.835
+    },
     {
       "ticker": "BBAI",
       "shares": "205",
       "entry": 2.06,
-      "market_value": 391.55,
-      "unrealized_pl": -30.75
+      "market_value": 397.044,
+      "unrealized_pl": -25.256
     },
     {
       "ticker": "F",
       "shares": "1",
       "entry": 11.26,
-      "market_value": 11.825,
-      "unrealized_pl": 0.565
+      "market_value": 11.8051,
+      "unrealized_pl": 0.5451
     },
     {
       "ticker": "QBTS",
       "shares": "38",
       "entry": 9.94,
-      "market_value": 407.9794,
-      "unrealized_pl": 30.2594
+      "market_value": 403.75,
+      "unrealized_pl": 26.03
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 428.0436,
-      "unrealized_pl": 38.8836
+      "market_value": 426.24,
+      "unrealized_pl": 37.08
     },
     {
       "ticker": "RIOT",
       "shares": "22",
       "entry": 18.941818,
-      "market_value": 417.8966,
-      "unrealized_pl": 1.176604
+      "market_value": 417.34,
+      "unrealized_pl": 0.620004
     }
   ],
-  "orders_submitted_this_run": [
-    {
-      "ticker": "AMC",
-      "id": "acedcb86-a65d-4044-87b9-4b92ae1994f0",
-      "client_order_id": "radar-20261204-AMC",
-      "submitted_at": "2026-12-04T18:15:42.508770+00:00",
-      "qty": 167,
-      "limit": 3.25,
-      "stop": 2.81,
-      "target": 4.57
-    }
-  ],
-  "entry_metadata_summary": {
-    "AMC": {
-      "status": "new",
-      "original_stop": 2.81,
-      "original_3r_target": 4.57,
-      "entry_filled_at": null
-    }
-  },
+  "orders_submitted_this_run": [],
+  "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 28,
+    "signals_seen": 29,
     "qualified_momentum_signals": 6,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 5,
+    "occupied_position_slots": 6,
     "open_risk_ledger": {
-      "total": 347.82,
+      "total": 409.68,
       "positions": [
+        {
+          "ticker": "AMC",
+          "reserved_risk": 68.47,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
         {
           "ticker": "BBAI",
           "reserved_risk": 69.7,
@@ -80,29 +74,29 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 0.78,
+          "reserved_risk": 0.76,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 99.42,
+          "reserved_risk": 95.19,
           "source": "broker_verified_linked_oco_stop"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 108.72,
+          "reserved_risk": 106.92,
           "source": "broker_verified_linked_oco_stop"
         },
         {
           "ticker": "RIOT",
-          "reserved_risk": 69.2,
+          "reserved_risk": 68.64,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 441.85
+      "budget": 441.65
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 94.03,
+    "available_risk_budget": 31.97,
     "maximum_position_slots": 10,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 0,
@@ -140,8 +134,8 @@
       {
         "ticker": "AMC",
         "signal_qualified": true,
-        "execution_status": "PENDING_PREFLIGHT",
-        "reason": "eligible_for_order_planning"
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "ticker": "PINS",
@@ -152,6 +146,13 @@
     ]
   },
   "position_lifecycle_audit": [
+    {
+      "ticker": "AMC",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
     {
       "ticker": "BBAI",
       "protective_sell_order_visible": true,
@@ -190,6 +191,12 @@
   ],
   "bracket_relationship_audit": [
     {
+      "ticker": "AMC",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "BBAI",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -222,6 +229,17 @@
   ],
   "protective_coverage": [
     {
+      "ticker": "AMC",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 2.64,
+      "entry_risk_dollars": 96.86,
+      "risk_budget_dollars": 73.61,
+      "status": "sell_order_requires_review"
+    },
+    {
       "ticker": "BBAI",
       "mode": "READ_ONLY",
       "order_submitted": false,
@@ -229,7 +247,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 1.67,
       "entry_risk_dollars": 79.95,
-      "risk_budget_dollars": 73.64,
+      "risk_budget_dollars": 73.61,
       "status": "protected_visible"
     },
     {
@@ -240,7 +258,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.55,
       "entry_risk_dollars": 0.71,
-      "risk_budget_dollars": 73.64,
+      "risk_budget_dollars": 73.61,
       "status": "sell_order_requires_review"
     },
     {
@@ -251,7 +269,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.74,
       "entry_risk_dollars": 45.6,
-      "risk_budget_dollars": 73.64,
+      "risk_budget_dollars": 73.61,
       "status": "protected_visible"
     },
     {
@@ -262,7 +280,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.97,
       "entry_risk_dollars": 30.24,
-      "risk_budget_dollars": 73.64,
+      "risk_budget_dollars": 73.61,
       "status": "protected_visible"
     },
     {
@@ -273,7 +291,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 17.29,
       "entry_risk_dollars": 36.34,
-      "risk_budget_dollars": 73.64,
+      "risk_budget_dollars": 73.61,
       "status": "sell_order_requires_review"
     }
   ],
@@ -288,42 +306,64 @@
   },
   "legacy_stop_plans": [
     {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 73.61,
+      "status": "original_stop_reference_required"
+    },
+    {
       "ticker": "BBAI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.64,
+      "maximum_risk_dollars": 73.61,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.64,
+      "maximum_risk_dollars": 73.61,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.64,
+      "maximum_risk_dollars": 73.61,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.64,
+      "maximum_risk_dollars": 73.61,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIOT",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 73.64,
+      "maximum_risk_dollars": 73.61,
       "status": "original_stop_reference_required"
     }
   ],
   "atr_stop_recommendations": [
+    {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 3.06,
+      "atr14": 0.2119,
+      "suggested_stop": 2.64,
+      "quantity": 167.0,
+      "entry_risk_dollars": 96.86,
+      "current_price_to_stop_dollars": 70.14,
+      "maximum_entry_risk_dollars": 73.61,
+      "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
+    },
     {
       "ticker": "BBAI",
       "action": "review_only",
@@ -336,7 +376,7 @@
       "quantity": 205.0,
       "entry_risk_dollars": 79.95,
       "current_price_to_stop_dollars": 73.8,
-      "maximum_entry_risk_dollars": 73.64,
+      "maximum_entry_risk_dollars": 73.61,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -351,7 +391,7 @@
       "quantity": 1.0,
       "entry_risk_dollars": 0.71,
       "current_price_to_stop_dollars": 0.77,
-      "maximum_entry_risk_dollars": 73.64,
+      "maximum_entry_risk_dollars": 73.61,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -366,7 +406,7 @@
       "quantity": 38.0,
       "entry_risk_dollars": 45.6,
       "current_price_to_stop_dollars": 72.2,
-      "maximum_entry_risk_dollars": 73.64,
+      "maximum_entry_risk_dollars": 73.61,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -381,7 +421,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 30.24,
       "current_price_to_stop_dollars": 74.16,
-      "maximum_entry_risk_dollars": 73.64,
+      "maximum_entry_risk_dollars": 73.61,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -396,11 +436,19 @@
       "quantity": 22.0,
       "entry_risk_dollars": 36.34,
       "current_price_to_stop_dollars": 68.64,
-      "maximum_entry_risk_dollars": 73.64,
+      "maximum_entry_risk_dollars": 73.61,
       "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
+    {
+      "ticker": "AMC",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
     {
       "ticker": "BBAI",
       "mode": "DRY_RUN_ONLY",
