@@ -128,15 +128,17 @@ def collect(*, key, secret, transport=None, now=None):
 
 
 def advisory_stop_visibility(positions, orders):
-    """Counts only. Visible stops are NOT verified protective coverage."""
+    """Counts only; an active stop is not proof of broker protection."""
     from short_hold_broker_history_reconciliation import ACTIVE, dec, flatten
     flat, conflicts = flatten(orders)
     if conflicts:
         return {"status": "UNVERIFIED_CONFLICTING_ORDER_RECORDS",
                 "positions_with_visible_stop": 0,
-                "positions_without_visible_stop": len(positions),
-                "positions_with_ambiguous_stops": 0}
-    visible = missing = ambiguous = 0
+                "positions_without_visible_stop": 0,
+                "positions_with_ambiguous_stops": len(positions),
+                "positions_with_visible_gtc_stop": 0,
+                "positions_with_non_gtc_or_unknown_stop": 0}
+    visible = missing = ambiguous = gtc = non_gtc = 0
     for position in positions:
         symbol = position["symbol"]
         qty = dec(position["qty"])
@@ -146,7 +148,8 @@ def advisory_stop_visibility(positions, orders):
                       and o.get("status") in ACTIVE]
         if not candidates:
             missing += 1
-        elif (len(candidates) != 1
+            continue
+        if (len(candidates) != 1
               or dec(candidates[0].get("qty")) is None
               or dec(candidates[0].get("filled_qty")) is None
               or dec(candidates[0].get("filled_qty")) < 0
@@ -155,12 +158,18 @@ def advisory_stop_visibility(positions, orders):
               or (dec(candidates[0].get("qty")) -
                   dec(candidates[0].get("filled_qty"))) != qty):
             ambiguous += 1
+            continue
+        visible += 1
+        if candidates[0].get("time_in_force") == "gtc":
+            gtc += 1
         else:
-            visible += 1
+            non_gtc += 1
     return {"status": "ADVISORY_VISIBILITY_ONLY",
             "positions_with_visible_stop": visible,
             "positions_without_visible_stop": missing,
-            "positions_with_ambiguous_stops": ambiguous}
+            "positions_with_ambiguous_stops": ambiguous,
+            "positions_with_visible_gtc_stop": gtc,
+            "positions_with_non_gtc_or_unknown_stop": non_gtc}
 
 def main():
     # Do not persist account data to GitHub Actions logs or artifacts.
