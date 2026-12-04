@@ -184,6 +184,21 @@ jobs:
                           raise ValueError("runtime role can access the existing ledger")
                       claims, = runtime.execute("SELECT count(*) FROM bot2_paper.pilot_exit_claims").fetchone()
 
+                      # Inspect the exact grant used by the one-time exit claim without inserting a row.
+                      exit_claim_grants, = runtime.execute("""
+                          SELECT bool_and(has_column_privilege(
+                              'bot2_paper.pilot_exit_claims', required.column_name, 'INSERT'
+                          ))
+                          FROM (VALUES ('account_id'), ('entry_client_order_id'),
+                                       ('action_kind'), ('target'), ('action_digest'))
+                               AS required(column_name)
+                      """).fetchone()
+                      exit_claim_returning, = runtime.execute("""
+                          SELECT has_column_privilege(
+                              'bot2_paper.pilot_exit_claims', 'action_kind', 'SELECT'
+                          )
+                      """).fetchone()
+
                   stage = "read-only pilot wiring"
                   now = datetime.now(timezone.utc)
                   day = now.astimezone(ZoneInfo("America/New_York")).date()
@@ -392,6 +407,8 @@ jobs:
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
+              "exit_claim_role_grants_verified": exit_claim_grants and exit_claim_returning,
+              "exit_claim_actual_write_verified": False,
               "paper_order_history": history_summary,
               "orders_submitted": 0,
           }, sort_keys=True))
