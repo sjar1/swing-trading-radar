@@ -14,7 +14,7 @@ def sample():
 class CatalystTests(unittest.TestCase):
     def test_no_future_event_data(self):
         x=sample()
-        result=mod.study(x,"2026-12-11")
+        result=mod.study(x,"2026-12-14")
         self.assertEqual(result["status"],"not_evaluable")
     def test_neutral_completed_event(self):
         x=sample();event=x.iloc[-1]["date"]
