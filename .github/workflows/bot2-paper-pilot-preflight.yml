@@ -114,6 +114,23 @@ jobs:
                   or not isinstance(positions, list) or not isinstance(orders, list)):
                   raise ValueError("unexpected inventory shape")
 
+              stage = "read-only Bot 2 PAPER order history"
+              history = broker.get("/v2/orders?status=all&limit=500&nested=true")
+              if not isinstance(history, list) or any(not isinstance(row, dict) for row in history):
+                  raise ValueError("unexpected order history shape")
+              history_summary = {
+                  "orders_returned": len(history),
+                  "page_may_be_truncated": len(history) == 500,
+                  "filled_bracket_entries": sum(
+                      row.get("order_class") == "bracket" and row.get("side") == "buy"
+                      and row.get("status") == "filled" for row in history
+                  ),
+                  "filled_top_level_sells": sum(
+                      row.get("side") == "sell" and row.get("status") == "filled"
+                      for row in history
+                  ),
+              }
+
               stage = "shared project verification"
               dsn = os.environ["INTRADAY_DATABASE_URL"]
               params = conninfo_to_dict(dsn)
@@ -375,6 +392,7 @@ jobs:
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
+              "paper_order_history": history_summary,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
