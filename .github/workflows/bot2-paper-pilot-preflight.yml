@@ -51,10 +51,12 @@ jobs:
           from contextlib import ExitStack
           from datetime import datetime, timezone
           from zoneinfo import ZoneInfo
+          from intraday_calendar import verify_clock
+          from urllib.parse import urlencode
           from intraday_flatten_controller import read_pilot_exit_plan
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
           from intraday_single_order_lifecycle import execute_one, LifecycleBlocked
-          from intraday_single_order_transport import PaperPilotBroker, TransportBlocked
+          from intraday_single_order_transport import PaperPilotBroker, TransportBlocked, validate_order
 
           import psycopg
           from psycopg.conninfo import conninfo_to_dict
@@ -194,6 +196,78 @@ jobs:
                           raise
                   else:
                       raise ValueError("dry run allowed cancellation")
+              candidate = None
+              proposal_status = "market_closed"
+              if clock["is_open"]:
+                  stage = "read-only bracket proposal"
+                  from decimal import ROUND_DOWN
+                  today = day.isoformat()
+                  calendar = broker.get("/v2/calendar?" + urlencode({"start": today, "end": today}))
+                  if not isinstance(calendar, list) or len(calendar) != 1:
+                      raise ValueError("calendar unavailable")
+                  window = verify_clock(calendar[0], clock, datetime.now(timezone.utc))
+                  if not window["entry_allowed"]:
+                      proposal_status = "outside_pilot_entry_window"
+                  elif sessions != 1 or positions or orders or intents or claims:
+                      proposal_status = "session_or_inventory_not_ready"
+                  elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
+                      proposal_status = "broker_account_blocked"
+                  else:
+                      symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY")
+                      path = "/v2/stocks/quotes/latest?" + urlencode({
+                          "symbols": ",".join(symbols), "feed": "iex",
+                      })
+                      data = http.client.HTTPSConnection("data.alpaca.markets", timeout=15)
+                      try:
+                          data.request("GET", path, headers={
+                              "APCA-API-KEY-ID": os.environ["ALPACA_INTRADAY_API_KEY"],
+                              "APCA-API-SECRET-KEY": os.environ["ALPACA_INTRADAY_API_SECRET"],
+                          })
+                          response = data.getresponse()
+                          if response.status != 200:
+                              raise ValueError("quote endpoint unavailable")
+                          quotes = json.load(response)["quotes"]
+                      finally:
+                          data.close()
+                      quoted_at = datetime.now(timezone.utc)
+                      ranked = []
+                      for symbol in symbols:
+                          item = quotes.get(symbol)
+                          if not isinstance(item, dict) or not item.get("t"):
+                              continue
+                          try:
+                              stamp = datetime.fromisoformat(item["t"])
+                              bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
+                              age = (quoted_at - stamp).total_seconds()
+                          except (ArithmeticError, KeyError, TypeError, ValueError):
+                              continue
+                          if (not bid.is_finite() or not ask.is_finite() or not 0 <= age <= 30
+                              or not 5 <= bid <= ask <= min(Decimal("250"), buying_power)
+                              or (ask - bid) / ask > Decimal("0.0015")):
+                              continue
+                          ranked.append(((ask - bid) / ask, symbol, ask, stamp))
+                      proposal_status = "no_fresh_eligible_quote"
+                      if ranked:
+                          _, symbol, ask, stamp = min(ranked)
+                          limit = ask.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+                          risk = min(Decimal("1.00"), limit * Decimal("0.005")).quantize(
+                              Decimal("0.01"), rounding=ROUND_DOWN
+                          )
+                          stop, target = limit - risk, limit + 3 * risk
+                          payload = {
+                              "symbol": symbol, "qty": "1", "side": "buy", "type": "limit",
+                              "time_in_force": "day", "order_class": "bracket",
+                              "limit_price": str(limit), "stop_loss": {"stop_price": str(stop)},
+                              "take_profit": {"limit_price": str(target)},
+                              "client_order_id": "intraday-pilot-" + today,
+                          }
+                          validate_order(payload)
+                          candidate = {"symbol": symbol, "qty": 1, "entry_limit": str(limit),
+                                       "stop": str(stop), "target": str(target),
+                                       "maximum_planned_loss": str(risk), "feed": "iex",
+                                       "quote_timestamp": stamp.isoformat(),
+                                       "purpose": "supervised_connectivity_test"}
+                          proposal_status = "review_only"
           except Exception as exc:
               if stage == "database connection":
                   detail = str(exc).lower()
@@ -214,6 +288,8 @@ jobs:
               "nonterminal_order_intents": intents,
               "pilot_exit_claims": claims,
               "dry_run_entry_and_exit_blocked": True,
+              "proposal_status": proposal_status,
+              "candidate": candidate,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
