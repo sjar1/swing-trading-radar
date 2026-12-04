@@ -228,8 +228,9 @@ jobs:
                   elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
                       proposal_status = "broker_account_blocked"
                   else:
-                      symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY",
-                                 "IWM", "SCHB", "XLF", "XLI", "XLU", "XLV")
+                      pilot_symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY")
+                      diagnostic_symbols = ("IWM", "SCHB", "XLF", "XLI", "XLU", "XLV")
+                      symbols = pilot_symbols + diagnostic_symbols
                       path = "/v2/stocks/quotes/latest?" + urlencode({
                           "symbols": ",".join(symbols), "feed": "iex",
                       })
@@ -250,6 +251,7 @@ jobs:
                       quote_rejections = dict.fromkeys((
                           "missing_quote_or_timestamp", "malformed_quote", "nonfinite_price",
                           "future_timestamp", "stale_quote", "price_or_buying_power", "wide_spread",
+                          "outside_transport_allowlist",
                       ), 0)
                       for symbol in symbols:
                           item = quotes.get(symbol)
@@ -277,6 +279,9 @@ jobs:
                               continue
                           if (ask - bid) / ask > Decimal("0.0015"):
                               quote_rejections["wide_spread"] += 1
+                              continue
+                          if symbol not in pilot_symbols:
+                              quote_rejections["outside_transport_allowlist"] += 1
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
