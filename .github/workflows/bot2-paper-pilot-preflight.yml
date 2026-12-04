@@ -205,6 +205,7 @@ jobs:
                   else:
                       raise ValueError("dry run allowed cancellation")
               candidate = None
+              quote_rejections = None
               review = os.environ.get("BOT2_REVIEW_BRACKET", "")
               owner_review_matches = False
               if review and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
@@ -245,19 +246,36 @@ jobs:
                           data.close()
                       quoted_at = datetime.now(timezone.utc)
                       ranked = []
+                      quote_rejections = dict.fromkeys((
+                          "missing_quote_or_timestamp", "malformed_quote", "nonfinite_price",
+                          "future_timestamp", "stale_quote", "price_or_buying_power", "wide_spread",
+                      ), 0)
                       for symbol in symbols:
                           item = quotes.get(symbol)
                           if not isinstance(item, dict) or not item.get("t"):
+                              quote_rejections["missing_quote_or_timestamp"] += 1
                               continue
                           try:
                               stamp = datetime.fromisoformat(item["t"])
                               bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
                               age = (quoted_at - stamp).total_seconds()
                           except (ArithmeticError, KeyError, TypeError, ValueError):
+                              quote_rejections["malformed_quote"] += 1
                               continue
-                          if (not bid.is_finite() or not ask.is_finite() or not 0 <= age <= 30
-                              or not 5 <= bid <= ask <= min(Decimal("250"), buying_power)
-                              or (ask - bid) / ask > Decimal("0.0015")):
+                          if not bid.is_finite() or not ask.is_finite():
+                              quote_rejections["nonfinite_price"] += 1
+                              continue
+                          if age < 0:
+                              quote_rejections["future_timestamp"] += 1
+                              continue
+                          if age > 30:
+                              quote_rejections["stale_quote"] += 1
+                              continue
+                          if not 5 <= bid <= ask <= min(Decimal("250"), buying_power):
+                              quote_rejections["price_or_buying_power"] += 1
+                              continue
+                          if (ask - bid) / ask > Decimal("0.0015"):
+                              quote_rejections["wide_spread"] += 1
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
@@ -347,6 +365,7 @@ jobs:
               "dry_run_entry_and_exit_blocked": True,
               "proposal_status": proposal_status,
               "candidate": candidate,
+              "quote_rejections": quote_rejections,
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
