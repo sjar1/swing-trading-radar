@@ -27,7 +27,7 @@ def study(daily, event_date, baseline_sessions=20):
     event=pd.Timestamp(event_date).normalize()
     if event not in set(x["date"]):
         return {"status":"not_evaluable","reason":"Event date not in observed sessions; do not substitute calendar days.","event_date":str(event.date())}
-    event_i=int(x.index.get_indexer_for(x.index[x["date"]==event][0])) if False else int(x["date"].tolist().index(event))
+    event_i=int(x["date"].tolist().index(event))
     # Trading-session offsets, not calendar-day offsets.
     rows=[]
     for i in range(max(0,event_i-5),min(len(x),event_i+2)):
