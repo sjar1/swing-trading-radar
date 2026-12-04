@@ -181,7 +181,7 @@ class MigrationTests(unittest.TestCase):
    admin.execute("""
     INSERT INTO bot2_paper.order_intents
      (account_id, session_date, client_order_id, symbol, strategy, reserved_risk)
-     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'TEST', 'vwap_reclaim', 10)
+     VALUES ('test-paper-bot2', '2026-12-03', 'intraday-test', 'AAPL', 'vwap_reclaim', 10)
    """)
    with self.assertRaises(psycopg.errors.ForeignKeyViolation):
     admin.execute("""
@@ -276,9 +276,18 @@ class MigrationTests(unittest.TestCase):
    admin.execute(Path("sql/bot2_paper_exit_claims_review.sql").read_text())
   action = {"environment": "PAPER", "kind": "cancel_protection", "order_id": "test-stop"}
   self.assertFalse(writer.claim_exit_once(client, action))
-  with psycopg.connect(**CONN) as admin:
-   admin.execute("UPDATE bot2_paper.order_intents SET state = 'filled' WHERE client_order_id = %s",
-                 (client,))
+  with psycopg.connect(**CONN, autocommit=True) as admin:
+   admin.execute(Path("sql/bot2_paper_fill_reconciliation_review.sql").read_text())
+  with self.assertRaises(psycopg.errors.InsufficientPrivilege), connect_as_bot2() as runtime:
+   runtime.execute("UPDATE bot2_paper.order_intents SET state = 'filled', "
+                   "broker_order_id = 'wrong', version = version + 1")
+  broker_order.update(status="filled", symbol="AAPL", side="buy",
+                      order_class="bracket", filled_qty="1")
+  with self.assertRaisesRegex(DurableAdapterBlocked, "broker_entry_fill_unverified"):
+   writer.reconcile_filled_entry(client, "wrong")
+  self.assertTrue(writer.reconcile_filled_entry(client, broker_order["id"]))
+  self.assertFalse(writer.reconcile_filled_entry(client, broker_order["id"]))
+  self.assertEqual(adapter.read_intent(client), ("filled", broker_order["id"]))
   observed = []
 
   def lose_cancel_response(order_id):
