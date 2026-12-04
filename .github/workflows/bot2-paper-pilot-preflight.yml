@@ -247,7 +247,7 @@ jobs:
               proposal_status = "market_closed"
               if clock["is_open"]:
                   stage = "read-only bracket proposal"
-                  from decimal import ROUND_DOWN
+                  from decimal import ROUND_DOWN, ROUND_UP
                   today = day.isoformat()
                   calendar = broker.get("/v2/calendar?" + urlencode({"start": today, "end": today}))
                   if not isinstance(calendar, list) or len(calendar) != 1:
@@ -306,7 +306,11 @@ jobs:
                           if age > 30:
                               quote_rejections["stale_quote"] += 1
                               continue
-                          if not 5 <= bid <= ask <= min(Decimal("250"), buying_power):
+                          if not 5 <= bid <= ask <= 250:
+                              quote_rejections["price_or_buying_power"] += 1
+                              continue
+                          limit = ask.quantize(Decimal("0.01"), rounding=ROUND_UP)
+                          if limit > buying_power:
                               quote_rejections["price_or_buying_power"] += 1
                               continue
                           if (ask - bid) / ask > Decimal("0.0015"):
@@ -315,11 +319,10 @@ jobs:
                           if symbol not in pilot_symbols:
                               quote_rejections["outside_transport_allowlist"] += 1
                               continue
-                          ranked.append(((ask - bid) / ask, symbol, ask, stamp))
+                          ranked.append(((ask - bid) / ask, symbol, limit, stamp))
                       proposal_status = "no_fresh_eligible_quote"
                       if ranked:
-                          _, symbol, ask, stamp = min(ranked)
-                          limit = ask.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+                          _, symbol, limit, stamp = min(ranked)
                           risk = min(Decimal("1.00"), limit * Decimal("0.005")).quantize(
                               Decimal("0.01"), rounding=ROUND_DOWN
                           )
