@@ -228,7 +228,8 @@ jobs:
                   elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
                       proposal_status = "broker_account_blocked"
                   else:
-                      symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY")
+                      symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY",
+                                 "IWM", "SCHB", "XLF", "XLI", "XLU", "XLV")
                       path = "/v2/stocks/quotes/latest?" + urlencode({
                           "symbols": ",".join(symbols), "feed": "iex",
                       })
