@@ -8,6 +8,7 @@ on:
       - 'test_second_paper_migration_dry_run.py'
       - 'sql/bot2_paper_pilot_permissions_review.sql'
       - 'sql/bot2_paper_exit_claims_review.sql'
+      - 'sql/bot2_paper_fill_reconciliation_review.sql'
 permissions:
   contents: read
 jobs:
@@ -39,7 +40,7 @@ jobs:
       - name: Fetch the reviewed Bot 2 adapter
         uses: actions/checkout@v4
         with:
-          ref: 2eaa1abdf1dd70b2dadc4f2af1ae0b79270ef4d2
+          ref: 98edb08033337c6455e5cae56709f6f42810fbff
           path: pilot-source
           persist-credentials: false
           sparse-checkout: |
