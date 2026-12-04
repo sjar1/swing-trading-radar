@@ -7,6 +7,7 @@ credentials. This adapter cannot authorize broker submission.
 
 import hashlib
 import json
+from decimal import Decimal, InvalidOperation
 
 
 class DurableAdapterBlocked(RuntimeError):
@@ -155,3 +156,41 @@ class DurablePilotAdapter:
                 RETURNING action_kind""", (kind, target, digest, account_id, self.day, client))
             committed = cur.fetchone() is not None
         return committed
+
+
+    def reconcile_filled_entry(self, client, broker_id):
+        """Record a confirmed one-share fill for the already acknowledged entry."""
+        if not self.allow_durable_writes or not callable(self.fetch_paper_order):
+            raise DurableAdapterBlocked("fill_reconciliation_disabled")
+        if not isinstance(broker_id, str) or not broker_id:
+            raise DurableAdapterBlocked("missing_broker_id")
+        account_id = self._account_id(client)
+        try:
+            order = self.fetch_paper_order(client)
+        except Exception:
+            raise DurableAdapterBlocked("broker_status_observation_failed") from None
+        if (not isinstance(order, dict) or order.get("id") != broker_id
+                or order.get("client_order_id") != client or order.get("status") != "filled"
+                or order.get("side") != "buy" or order.get("order_class") != "bracket"):
+            raise DurableAdapterBlocked("broker_entry_fill_unverified")
+        try:
+            quantity = Decimal(str(order.get("filled_qty")))
+        except InvalidOperation:
+            raise DurableAdapterBlocked("broker_entry_fill_unverified") from None
+        if not quantity.is_finite() or quantity != 1:
+            raise DurableAdapterBlocked("broker_entry_fill_unverified")
+
+        with self.connect() as conn, conn.transaction(), conn.cursor() as cur:
+            self._verify_binding(cur, account_id)
+            cur.execute("""UPDATE bot2_paper.order_intents
+                SET state = 'filled', version = version + 1, updated_at = now()
+                WHERE account_id = %s AND session_date = %s AND client_order_id = %s
+                    AND broker_order_id = %s AND symbol = %s
+                    AND state IN ('submitted', 'accepted', 'partially_filled')
+                RETURNING version""", (account_id, self.day, client, broker_id, order.get("symbol")))
+            changed = cur.fetchone() is not None
+            if changed:
+                cur.execute("""INSERT INTO bot2_paper.order_events
+                    (account_id, client_order_id, broker_order_id, broker_status, event_at)
+                    VALUES (%s, %s, %s, 'filled', now())""", (account_id, client, broker_id))
+        return changed
