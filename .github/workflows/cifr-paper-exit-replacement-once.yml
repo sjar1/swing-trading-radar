@@ -1,0 +1,114 @@
+name: CIFR PAPER approved one-time exit replacement
+on:
+  push:
+    branches: [safety/paper-gtc-stop-plan-20261203]
+    paths: ['.github/workflows/cifr-paper-exit-replacement-once.yml']
+permissions: {}
+concurrency:
+  group: cifr-paper-exit-replacement-once
+  cancel-in-progress: false
+jobs:
+  replace:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SWING_KEY: ${{ secrets.ALPACA_API_KEY }}
+      SWING_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      DAY_ACCOUNT: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - name: Verify and replace only the approved CIFR PAPER bracket exits
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          from urllib.error import HTTPError
+          from urllib.request import Request, urlopen
+          
+          PAPER = "https://paper-api.alpaca.markets"
+          HEADERS = {
+              "APCA-API-KEY-ID": os.environ["SWING_KEY"],
+              "APCA-API-SECRET-KEY": os.environ["SWING_SECRET"],
+              "Content-Type": "application/json",
+          }
+          
+          def require(condition, label):
+              if not condition:
+                  raise SystemExit("Stopped: " + label)
+          
+          def api(path, method="GET", payload=None, host=PAPER):
+              try:
+                  req = Request(host + path, headers=HEADERS, method=method,
+                                data=None if payload is None else json.dumps(payload).encode())
+                  with urlopen(req, timeout=12) as response:
+                      return json.load(response)
+              except HTTPError as error:
+                  raise SystemExit(f"{method} returned HTTP {error.code}; reconcile before retrying") from None
+              except Exception:
+                  raise SystemExit(f"{method} response uncertain; reconcile before retrying") from None
+          
+          def price(value):
+              return Decimal(str(value))
+          
+          def exits(expected_stop):
+              position = api("/v2/positions/CIFR")
+              require(position.get("side") == "long" and price(position["qty"]) == 39,
+                      "position differs from the approved 39 shares")
+              orders = api("/v2/orders?status=all&limit=500&nested=true&symbols=CIFR")
+              matches = []
+              for order in orders:
+                  if (order.get("symbol"), order.get("side"), order.get("status"),
+                          order.get("order_class")) != ("CIFR", "buy", "filled", "bracket"):
+                      continue
+                  legs = order.get("legs") or []
+                  if len(legs) != 2 or any(
+                          leg.get("symbol") != "CIFR" or leg.get("side") != "sell"
+                          or leg.get("time_in_force") != "gtc" or price(leg.get("qty")) != 39
+                          or price(leg.get("filled_qty")) != 0 for leg in legs):
+                      continue
+                  targets = [leg for leg in legs if leg.get("type") == "limit"
+                             and leg.get("status") in ("new", "accepted")
+                             and price(leg["limit_price"]) == Decimal("12.81")]
+                  stops = [leg for leg in legs if leg.get("type") == "stop"
+                           and leg.get("status") in ("held", "new", "accepted")
+                           and price(leg["stop_price"]) == expected_stop]
+                  if len(targets) == len(stops) == 1:
+                      matches.append((targets[0], stops[0]))
+              require(len(matches) == 1, "approved linked bracket state was not verified")
+              return matches[0]
+          
+          deadline = datetime.fromisoformat("2026-12-04T19:00:00+00:00")
+          require(datetime.now(timezone.utc) < deadline, "one-time execution window ended")
+          account = api("/v2/account")
+          other = os.environ["DAY_ACCOUNT"].strip()
+          require(other and account.get("id") and account.get("account_number")
+                  and other not in (account["id"], account["account_number"]), "PAPER account separation unverified")
+          require(api("/v2/clock").get("is_open") is True, "regular session closed")
+          target, stop = exits(Decimal("5.29"))
+          quote = api("/v2/stocks/CIFR/quotes/latest?feed=iex",
+                      host="https://data.alpaca.markets")["quote"]
+          age = (datetime.now(timezone.utc) - datetime.fromisoformat(
+              quote["t"].replace("Z", "+00:00"))).total_seconds()
+          require(0 <= age <= 30 and price(quote["bp"]) >= Decimal("7.05")
+                  and price(quote["ap"]) >= price(quote["bp"]), "fresh bid does not support the approved stop")
+          print("Preflight passed for 39 CIFR PAPER shares; replacing the linked stop.", flush=True)
+          result = api("/v2/orders/" + stop["id"], "PATCH", {"stop_price": "7.04"})
+          require(price(result.get("stop_price")) == Decimal("7.04"), "stop replacement response differs")
+          print("Alpaca acknowledged the $7.04 stop replacement.", flush=True)
+          import time
+          for attempt in range(4):
+              if attempt:
+                  time.sleep(2)
+              replacement = api("/v2/orders/" + result["id"])
+              if replacement.get("status") != "pending_replace":
+                  break
+          require(replacement.get("status") in ("held", "new", "accepted"),
+                  "stop replacement did not reach an eligible state")
+          target, stop = exits(Decimal("7.04"))
+          require(stop["id"] == result["id"], "replacement stop linkage not verified")
+          result = api("/v2/orders/" + target["id"], "PATCH", {"limit_price": "7.10"})
+          require(price(result.get("limit_price")) == Decimal("7.10"), "target replacement response differs")
+          print("Alpaca acknowledged the $7.10 take-profit replacement.", flush=True)
+          PY
