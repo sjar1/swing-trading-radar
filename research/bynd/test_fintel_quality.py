@@ -15,6 +15,12 @@ class TestQuality(unittest.TestCase):
         q=assess({"price":{"as_of":"2026-12-03T20:00:00Z"},"borrow":{"asOf":"2026-11-30T00:00:00Z"}},NOW)
         self.assertEqual(q["checks"][0]["status"],"within_threshold")
         self.assertEqual(q["checks"][1]["status"],"stale")
+    def test_previous_session_price_is_labeled_not_live(self):
+        q=assess({"price":{"as_of":"2026-12-03T20:00:00Z"}},datetime(2026,12,4,13,tzinfo=timezone.utc))
+        self.assertEqual(q["checks"][0]["status"],"previous_session_or_delayed")
+    def test_stale_during_regular_session(self):
+        q=assess({"price":{"as_of":"2026-12-03T20:00:00Z"}},datetime(2026,12,4,16,tzinfo=timezone.utc))
+        self.assertEqual(q["checks"][0]["status"],"stale")
     def test_invalid_timestamp(self):
         self.assertIsNone(age_hours("unknown",NOW))
 if __name__=="__main__":
