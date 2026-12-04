@@ -45,7 +45,8 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
          ("symbol", "type", "qty", "filled_qty", "status", "time_in_force",
           "stop_price", "limit_price", "expires_at")}
         for order in order_rows
-        if order.get("symbol") in held and order.get("side") == "sell"
+        if (order.get("symbol") in held or order.get("symbol") == "GRAB")
+        and order.get("side") == "sell"
         and order.get("status") in ACTIVE
     ] if not conflicts else []
     exit_fields = ("side", "symbol", "type", "order_class", "qty", "filled_qty",
