@@ -50,14 +50,17 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
         and order.get("status") in ACTIVE
     ] if not conflicts else []
     exit_fields = ("side", "symbol", "type", "order_class", "qty", "filled_qty",
-                   "status", "time_in_force", "stop_price", "limit_price", "expires_at")
+                   "status", "time_in_force", "stop_price", "limit_price", "expires_at",
+                   "filled_avg_price", "filled_at", "canceled_at")
     linked_exits = [
         {"parent": {field: order.get(field) for field in exit_fields},
          "legs": [{field: leg.get(field) for field in exit_fields} for leg in order["legs"]]}
         for order in snapshot["orders"]
-        if order.get("symbol") in held and order.get("legs")
-        and any(leg.get("side") == "sell" and leg.get("status") in ACTIVE
+        if order.get("legs") and (order.get("symbol") == "CIFR" or (
+            order.get("symbol") in held and any(
+                leg.get("side") == "sell" and leg.get("status") in ACTIVE
                 for leg in order["legs"])
+        ))
     ] if not conflicts else []
     return {
         "mode": "PAPER_READ_ONLY", "history_complete": False,
@@ -66,6 +69,11 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
         "public_iex_bids": quotes,
         "open_exits": open_exits,
         "linked_exits": linked_exits,
+        "cifr_sell_history": [
+            {field: order.get(field) for field in exit_fields}
+            for order in order_rows
+            if order.get("symbol") == "CIFR" and order.get("side") == "sell"
+        ] if not conflicts else [],
         "position_quantities": {p["symbol"]: p["qty"] for p in snapshot["positions"]},
         "exit_records_conflict": bool(conflicts),
         "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
