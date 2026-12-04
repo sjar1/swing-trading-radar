@@ -8,7 +8,7 @@ from short_hold_paper_history_collector import advisory_stop_visibility, collect
 from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 DATA_HOST = "https://data.alpaca.markets"
-SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB", "BBAI", "QBTS", "RGTI", "F")
+SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB", "BBAI", "QBTS", "RGTI", "F", "RIOT")
 
 
 def fetch_quotes(*, key, secret, transport=None):
@@ -48,12 +48,24 @@ def preflight(*, key, secret, broker_transport=None, quote_transport=None, now=N
         if order.get("symbol") in held and order.get("side") == "sell"
         and order.get("status") in ACTIVE
     ] if not conflicts else []
+    exit_fields = ("side", "symbol", "type", "order_class", "qty", "filled_qty",
+                   "status", "time_in_force", "stop_price", "limit_price", "expires_at")
+    linked_exits = [
+        {"parent": {field: order.get(field) for field in exit_fields},
+         "legs": [{field: leg.get(field) for field in exit_fields} for leg in order["legs"]]}
+        for order in snapshot["orders"]
+        if order.get("symbol") in held and order.get("legs")
+        and any(leg.get("side") == "sell" and leg.get("status") in ACTIVE
+                for leg in order["legs"])
+    ] if not conflicts else []
     return {
         "mode": "PAPER_READ_ONLY", "history_complete": False,
         "protective_stop_verified": False, "ready_to_submit": False,
         "orders_submitted": 0, "orders_cancelled": 0,
         "public_iex_bids": quotes,
         "open_exits": open_exits,
+        "linked_exits": linked_exits,
+        "position_quantities": {p["symbol"]: p["qty"] for p in snapshot["positions"]},
         "exit_records_conflict": bool(conflicts),
         "quote_feed": "iex", "positions_count": len(snapshot["positions"]),
         "order_records_count": len(snapshot["orders"]),
