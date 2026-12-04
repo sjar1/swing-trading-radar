@@ -8,7 +8,7 @@ from short_hold_paper_history_collector import advisory_stop_visibility, collect
 from paper_legacy_gtc_stop_plan import propose, validate_reference_quotes
 
 DATA_HOST = "https://data.alpaca.markets"
-SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB", "BBAI", "QBTS", "RGTI", "F", "RIOT")
+SYMBOLS = ("SNAP", "NU", "LUNR", "WULF", "GRAB", "BBAI", "QBTS", "RGTI", "F", "RIOT", "CIFR")
 
 
 def fetch_quotes(*, key, secret, transport=None):
@@ -26,7 +26,7 @@ def fetch_quotes(*, key, secret, transport=None):
     quotes = payload.get("quotes") if isinstance(payload, dict) else None
     if not isinstance(quotes, dict):
         raise ValueError("Invalid quote response")
-    return {ticker: {"bid": quote.get("bp"), "timestamp": quote.get("t")}
+    return {ticker: {"bid": quote.get("bp"), "ask": quote.get("ap"), "timestamp": quote.get("t")}
             for ticker, quote in quotes.items()
             if ticker in SYMBOLS and isinstance(quote, dict)}
 
