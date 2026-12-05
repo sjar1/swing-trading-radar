@@ -1,15 +1,27 @@
 {
   "starting_cash": 5000.0,
-  "cash": 5000.0,
-  "positions": {},
-  "pending": [
-    {
-      "ticker": "RGTI",
+  "cash": 4639.1,
+  "positions": {
+    "RGTI": {
+      "shares": 30,
+      "entry": 12.03,
       "stop": 10.38,
-      "signal_date": "2026-12-04"
+      "target": 16.98,
+      "opened": "2026-12-05",
+      "last_price": 12.03
+    }
+  },
+  "pending": [],
+  "trades": [
+    {
+      "date": "2026-12-05",
+      "ticker": "RGTI",
+      "action": "BUY",
+      "shares": 30,
+      "price": 12.03,
+      "note": "Next observed daily close; simulated"
     }
   ],
-  "trades": [],
   "equity_history": [
     {
       "date": "2026-11-17",
@@ -85,8 +97,13 @@
       "date": "2026-12-04",
       "equity": 5000.0,
       "cash": 5000.0
+    },
+    {
+      "date": "2026-12-05",
+      "equity": 5000.0,
+      "cash": 4639.1
     }
   ],
-  "last_processed_date": "2026-12-04",
-  "updated_at": "2026-12-04T08:51:32.715140+00:00"
+  "last_processed_date": "2026-12-05",
+  "updated_at": "2026-12-05T03:43:58.742080+00:00"
 }
