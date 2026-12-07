@@ -1,5 +1,5 @@
 import unittest
-from alpaca_paper import verified_current_bracket_stops, conservative_open_risk
+from alpaca_paper import verified_current_bracket_stops, conservative_open_risk, reconcile_add_on_stops
 
 
 class CurrentBracketCoverageTests(unittest.TestCase):
@@ -17,6 +17,42 @@ class CurrentBracketCoverageTests(unittest.TestCase):
                               "type": "stop", "status": "held", "qty": "31",
                               "stop_price": "9.13"},
                          ]}]
+
+    def test_add_on_coverage_with_partial_profit_fill(self):
+        from copy import deepcopy
+
+        first = deepcopy(self.history[0])
+        target, stop = first["legs"]
+        target.update(qty="21", filled_qty="0", limit_price="15", time_in_force="gtc")
+        stop.update(qty="21", filled_qty="0", time_in_force="gtc")
+        second = deepcopy(first)
+        second["id"] = "entry2"
+        target2, stop2 = second["legs"]
+        target2.update(id="exit3", qty="12", filled_qty="2", status="partially_filled")
+        stop2.update(id="exit4", qty="10", stop_price="10")
+        orders = [target, target2]
+        history = [first, second]
+        self.assertEqual(reconcile_add_on_stops(self.positions[0], orders, history), {
+            "covered_shares": 31, "exit_pairs": 2, "reserved_risk": 61.05,
+        })
+        ledger = conservative_open_risk(self.positions, orders, 10000, order_history=history)
+        self.assertEqual(ledger["positions"], [{
+            "ticker": "LUNR", "reserved_risk": 61.05,
+            "source": "broker_verified_multiple_linked_stops",
+        }])
+        pending = {"id": "pending", "symbol": "LUNR", "side": "buy"}
+        ledger = conservative_open_risk(self.positions, orders + [pending], 10000,
+                                        order_history=history)
+        self.assertEqual(ledger["positions"], [{
+            "ticker": "LUNR", "reserved_risk": 161.05,
+            "source": "pending_buy_on_existing_position",
+        }])
+        stop2["qty"] = "12"
+        self.assertIsNone(reconcile_add_on_stops(self.positions[0], orders, history))
+        stop2["qty"] = "10"
+        self.assertIsNone(reconcile_add_on_stops(self.positions[0], orders, history + [second]))
+        second["status"] = "partially_filled"
+        self.assertIsNone(reconcile_add_on_stops(self.positions[0], orders, history))
 
     def test_verified_held_bracket_counts_as_coverage(self):
         verified = verified_current_bracket_stops(self.positions, self.open_orders, self.history)

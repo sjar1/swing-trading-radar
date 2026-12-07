@@ -105,7 +105,7 @@ def current_oco_stop(parent, symbol, qty):
     return price
 
 
-def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None):
+def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None, *, order_history=()):
     """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
 
     Never treat ATR recommendations as broker protection. Pending buys reserve 1%.
@@ -127,6 +127,15 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
     for position in positions:
         symbol = position.get("symbol")
         held.add(symbol)
+        linked = reconcile_add_on_stops(position, open_orders, order_history) if symbol else None
+        if linked is not None and linked["exit_pairs"] > 1:
+            risk = linked["reserved_risk"]
+            source = "broker_verified_multiple_linked_stops"
+            if symbol in pending:
+                risk += budget
+                source = "pending_buy_on_existing_position"
+            detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
+            continue
         try:
             qty = float(position["qty"])
             entry = float(position["avg_entry_price"])
@@ -168,6 +177,9 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
                 risk, source = budget, "full_budget_reserved_unverified_stop"
         except (KeyError, ValueError, TypeError, ZeroDivisionError, OverflowError):
             risk, source = budget, "full_budget_reserved_invalid_data"
+        if symbol in pending:
+            risk += budget
+            source = "pending_buy_on_existing_position"
         detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
     for symbol in sorted(pending - held):
         detail.append({"ticker": symbol, "reserved_risk": round(budget, 2),
@@ -217,6 +229,55 @@ def verified_current_bracket_stops(positions, open_orders, history):
         if len(matches) == 1:
             result[symbol] = matches[0]
     return result
+
+
+def reconcile_add_on_stops(position, open_orders, history):
+    """Verify distinct exit pairs against the remaining broker position."""
+    symbol = position["symbol"]
+    open_sells = {
+        order["id"] for parent in open_orders
+        for order in (parent, *(parent.get("legs") or []))
+        if order.get("symbol") == symbol and order.get("side") == "sell" and order.get("id")
+    }
+    groups = [(parent, parent["legs"][0]) for parent in open_orders
+              if parent.get("symbol") == symbol and parent.get("order_class") == "oco"
+              and len(parent.get("legs") or []) == 1]
+    for parent in history:
+        if (parent.get("symbol") != symbol or parent.get("side") != "buy"
+                or parent.get("order_class") != "bracket" or parent.get("status") != "filled"):
+            continue
+        legs = parent.get("legs") or []
+        targets = [leg for leg in legs if leg.get("type") == "limit"
+                   and leg.get("id") in open_sells]
+        stops = [leg for leg in legs if leg.get("type") in ("stop", "stop_limit")]
+        if len(legs) == 2 and len(targets) == len(stops) == 1:
+            groups.append((targets[0], stops[0]))
+
+    try:
+        quantity = float(position["qty"])
+        reference = max(float(position["avg_entry_price"]),
+                        float(position["market_value"]) / quantity)
+        if not all(math.isfinite(v) and v > 0 for v in (quantity, reference)):
+            return None
+        matched = set()
+        covered = reserved = 0.0
+        for target, stop in groups:
+            ids = {target.get("id"), stop.get("id")}
+            if None in ids or len(ids) != 2 or ids & matched:
+                return None
+            remaining = float(target["qty"]) - float(target["filled_qty"])
+            stop_price = current_oco_stop({**target, "legs": [stop]}, symbol, remaining)
+            if stop_price is None or remaining <= 0:
+                return None
+            matched.update(ids)
+            covered += remaining
+            reserved += remaining * max(0, reference - stop_price)
+    except (TypeError, ValueError, KeyError, ZeroDivisionError, OverflowError):
+        return None
+    if not open_sells <= matched or not math.isclose(covered, quantity, rel_tol=0, abs_tol=1e-8):
+        return None
+    return {"covered_shares": covered, "exit_pairs": len(groups),
+            "reserved_risk": round(reserved, 2)}
 
 
 def bracket_stop_relationship_audit(positions, open_orders):
@@ -779,9 +840,11 @@ def main():
     # Any API failure aborts before submitting new PAPER buys.
     order_history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
     verified_bracket_stops = verified_current_bracket_stops(positions, open_orders, order_history)
-    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops)
+    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops,
+                                         order_history=order_history)
     existing_risk = risk_ledger["total"]
-    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop")
+    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop",
+                                                       "broker_verified_multiple_linked_stops")
                                 for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full 1% each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
@@ -820,6 +883,27 @@ def main():
             "evaluating_candidates"
         ),
     }
+    # An add-on needs tranche-level broker reconciliation before execution.
+    diagnostics["add_on_preview"] = []
+    if not unverified_protection:
+        remaining_risk = equity * MAX_TOTAL_OPEN_RISK - existing_risk
+        for signal in candidates:
+            ticker = signal.get("ticker")
+            if ticker not in held or ticker in pending:
+                continue
+            position = next(p for p in positions if p["symbol"] == ticker)
+            linked_coverage = reconcile_add_on_stops(position, open_orders, order_history)
+            if linked_coverage is None:
+                continue
+            position_capacity = equity * MAX_ACCOUNT_ALLOCATION - float(position["market_value"])
+            plan = trade_plan(signal, equity, min(buying_power, position_capacity))
+            if plan is None or plan["risk"] > remaining_risk:
+                continue
+            diagnostics["add_on_preview"].append({
+                "ticker": ticker, "status": "read_only_broker_validation_required",
+                "existing_protection": linked_coverage, **plan,
+            })
+
     # Publish per-candidate decision reasons without exposing broker identifiers.
     diagnostics["candidate_decisions"] = []
     for signal in candidates:
