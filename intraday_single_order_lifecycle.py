@@ -163,3 +163,41 @@ def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
         session_authorized=True, read_intent=ledger.read_intent,
         mark_unknown=ledger.mark_unknown, record_ack=ledger.record_ack, post=broker.post_entry,
     )
+
+
+def run_supervised_exit(*, entry_client_order_id, action, approval, account_id,
+                        now, read_exit_plan, ledger, broker):
+    """Apply one exact, short-lived PAPER exit approval to the bound entry."""
+    if (not isinstance(now, datetime) or now.utcoffset() is None
+            or not isinstance(account_id, str) or not account_id.strip()
+            or not isinstance(entry_client_order_id, str)
+            or not entry_client_order_id.startswith("intraday-pilot-")
+            or not isinstance(action, dict) or not isinstance(approval, dict)
+            or approval.get("environment") != "PAPER"
+            or approval.get("account_id") != account_id
+            or approval.get("entry_client_order_id") != entry_client_order_id
+            or approval.get("action") != action):
+        raise LifecycleBlocked("exact_bound_paper_exit_approval_required")
+    expires = approval.get("expires_at")
+    if (not isinstance(expires, datetime) or expires.utcoffset() is None
+            or not now < expires <= now + timedelta(minutes=15)):
+        raise LifecycleBlocked("exact_bound_paper_exit_approval_required")
+
+    if action.get("kind") == "close_position":
+        order = action.get("order")
+        expected_client = entry_client_order_id.replace("intraday-pilot-", "intraday-exit-", 1)
+        if not isinstance(order, dict) or order.get("client_order_id") != expected_client:
+            raise LifecycleBlocked("supervised_exit_client_id_mismatch")
+
+    account = broker.get("/v2/account")
+    if (not isinstance(account, dict) or account.get("id") != account_id
+            or account.get("status") != "ACTIVE"
+            or account.get("trading_blocked") is not False
+            or account.get("account_blocked") is not False):
+        raise LifecycleBlocked("supervised_exit_account_unverified")
+
+    return execute_exit_step(
+        approved_action=action, read_exit_plan=lambda: read_exit_plan(entry_client_order_id),
+        claim_once=lambda approved: ledger.claim_exit_once(entry_client_order_id, approved),
+        cancel_order=broker.cancel_order, submit_exit=broker.submit_exit,
+    )
