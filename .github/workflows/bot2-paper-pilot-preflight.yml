@@ -30,7 +30,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 98edb08033337c6455e5cae56709f6f42810fbff
+          ref: 1c1c5e5c18fb114a7cb020c6437de9337365dd39
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -222,7 +222,7 @@ jobs:
               proposal_status = "market_closed"
               if clock["is_open"]:
                   stage = "read-only bracket proposal"
-                  from decimal import ROUND_DOWN
+                  from decimal import ROUND_CEILING, ROUND_DOWN
                   today = day.isoformat()
                   calendar = broker.get("/v2/calendar?" + urlencode({"start": today, "end": today}))
                   if not isinstance(calendar, list) or len(calendar) != 1:
@@ -264,18 +264,21 @@ jobs:
                           except (ArithmeticError, KeyError, TypeError, ValueError):
                               continue
                           if (not bid.is_finite() or not ask.is_finite() or not 0 <= age <= 30
-                              or not 5 <= bid <= ask <= min(Decimal("250"), buying_power)
+                              or not 5 <= bid <= ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING) <= min(Decimal("250"), buying_power)
+                              or bid > ask
                               or (ask - bid) / ask > Decimal("0.0015")):
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
                       if ranked:
                           _, symbol, ask, stamp = min(ranked)
-                          limit = ask.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+                          limit = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
                           risk = min(Decimal("1.00"), limit * Decimal("0.005")).quantize(
                               Decimal("0.01"), rounding=ROUND_DOWN
                           )
-                          stop, target = limit - risk, limit + 3 * risk
+                          stop = limit - risk
+                          reward = max(limit * Decimal("0.0075"), risk * Decimal("1.5"))
+                          target = limit + reward.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
                           payload = {
                               "symbol": symbol, "qty": "1", "side": "buy", "type": "limit",
                               "time_in_force": "day", "order_class": "bracket",
