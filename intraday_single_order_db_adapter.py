@@ -87,8 +87,8 @@ class DurablePilotAdapter:
             cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                         ("bot2-paper-pilot:" + account_id + ":" + self.day.isoformat(),))
             cur.execute("""INSERT INTO bot2_paper.order_intents
-                (account_id, client_order_id, session_date, symbol, strategy, reserved_risk, state)
-                SELECT s.account_id, %s, s.session_date, %s, %s, %s, 'reserved'
+                (account_id, client_order_id, session_date, symbol, strategy, reserved_risk)
+                SELECT s.account_id, %s, s.session_date, %s, %s, %s
                 FROM bot2_paper.sessions AS s
                 WHERE s.account_id = %s AND s.session_date = %s AND s.trading_blocked
                     AND NOT EXISTS (
