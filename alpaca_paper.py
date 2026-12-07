@@ -820,6 +820,23 @@ def main():
             "evaluating_candidates"
         ),
     }
+    # An add-on needs tranche-level broker reconciliation before execution.
+    diagnostics["add_on_preview"] = []
+    if not unverified_protection:
+        remaining_risk = equity * MAX_TOTAL_OPEN_RISK - existing_risk
+        for signal in candidates:
+            ticker = signal.get("ticker")
+            if ticker not in held or ticker in pending:
+                continue
+            position = next(p for p in positions if p["symbol"] == ticker)
+            position_capacity = equity * MAX_ACCOUNT_ALLOCATION - float(position["market_value"])
+            plan = trade_plan(signal, equity, min(buying_power, position_capacity))
+            if plan is None or plan["risk"] > remaining_risk:
+                continue
+            diagnostics["add_on_preview"].append({
+                "ticker": ticker, "status": "read_only_broker_validation_required", **plan,
+            })
+
     # Publish per-candidate decision reasons without exposing broker identifiers.
     diagnostics["candidate_decisions"] = []
     for signal in candidates:
