@@ -15,6 +15,10 @@ on:
         required: false
         type: boolean
         default: false
+      reconcile_entry:
+        description: 'Optional original pilot bracket JSON to reconcile an existing broker attempt'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -61,6 +65,7 @@ jobs:
         env:
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
           BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
+          BOT2_RECONCILE_ENTRY: ${{ inputs.reconcile_entry }}
           BOT2_REVIEW_BRACKET: ${{ inputs.review_bracket }}
           BOT2_REPO_OWNER: ${{ github.repository_owner }}
           BOT2_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -364,6 +369,20 @@ jobs:
                               raise
                       else:
                           raise ValueError("manual runner did not refuse broker writes")
+                  reconciliation = None
+                  reconcile_payload = os.environ.get("BOT2_RECONCILE_ENTRY", "")
+                  if reconcile_payload:
+                      stage = "manual PAPER entry reconciliation"
+                      if os.environ.get("BOT2_REVIEW_BRACKET") or os.environ.get("BOT2_VALIDATE_RESERVATION") == "true":
+                          raise ValueError("reconciliation requires a separate invocation")
+                      reconciliation = run_manual_paper_action(
+                          mode="reconcile_entry", account_id=bot2["id"],
+                          credentials={"key": os.environ["ALPACA_INTRADAY_API_KEY"],
+                                       "secret": os.environ["ALPACA_INTRADAY_API_SECRET"]},
+                          connection_factory=connect_runtime, now=now,
+                          request=json.loads(reconcile_payload),
+                      )
+
                   probe = "intraday-readonly-preflight-" + day.isoformat()
                   plan = read_pilot_exit_plan(connection_factory=connect_runtime,
                                               paper_get=broker.get, client_order_id=probe, now=now)
@@ -401,7 +420,9 @@ jobs:
                              or os.environ["BOT2_TRIGGERING_ACTOR"] != os.environ["BOT2_REPO_OWNER"]):
                   raise ValueError("owner review required")
               proposal_status = "market_closed"
-              if clock["is_open"]:
+              if reconciliation is not None:
+                  proposal_status = "entry_reconciliation_only"
+              elif clock["is_open"]:
                   stage = "read-only bracket proposal"
                   from decimal import ROUND_CEILING, ROUND_DOWN
                   today = day.isoformat()
@@ -543,6 +564,7 @@ jobs:
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
               "exit_review": exit_review,
+              "entry_reconciliation": reconciliation,
               "runner_permissions": runner_permissions,
               "reservation_validation": reservation_validation,
               "required_entry_columns": required_entry_columns,
