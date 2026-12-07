@@ -105,7 +105,7 @@ def current_oco_stop(parent, symbol, qty):
     return price
 
 
-def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None):
+def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None, *, order_history=()):
     """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
 
     Never treat ATR recommendations as broker protection. Pending buys reserve 1%.
@@ -127,6 +127,15 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
     for position in positions:
         symbol = position.get("symbol")
         held.add(symbol)
+        linked = reconcile_add_on_stops(position, open_orders, order_history) if symbol else None
+        if linked is not None and linked["exit_pairs"] > 1:
+            risk = linked["reserved_risk"]
+            source = "broker_verified_multiple_linked_stops"
+            if symbol in pending:
+                risk += budget
+                source = "pending_buy_on_existing_position"
+            detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
+            continue
         try:
             qty = float(position["qty"])
             entry = float(position["avg_entry_price"])
@@ -168,6 +177,9 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
                 risk, source = budget, "full_budget_reserved_unverified_stop"
         except (KeyError, ValueError, TypeError, ZeroDivisionError, OverflowError):
             risk, source = budget, "full_budget_reserved_invalid_data"
+        if symbol in pending:
+            risk += budget
+            source = "pending_buy_on_existing_position"
         detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
     for symbol in sorted(pending - held):
         detail.append({"ticker": symbol, "reserved_risk": round(budget, 2),
@@ -828,9 +840,11 @@ def main():
     # Any API failure aborts before submitting new PAPER buys.
     order_history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
     verified_bracket_stops = verified_current_bracket_stops(positions, open_orders, order_history)
-    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops)
+    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops,
+                                         order_history=order_history)
     existing_risk = risk_ledger["total"]
-    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop")
+    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop",
+                                                       "broker_verified_multiple_linked_stops")
                                 for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full 1% each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
