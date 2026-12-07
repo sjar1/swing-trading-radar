@@ -6,6 +6,10 @@ on:
         description: 'Optional exact bracket JSON for owner-only review rehearsal'
         required: false
         type: string
+      exit_session_date:
+        description: 'Optional pilot session date (YYYY-MM-DD) for read-only exit review'
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -46,6 +50,7 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Check PAPER broker and pilot ledger without writes
         env:
+          BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
           BOT2_REVIEW_BRACKET: ${{ inputs.review_bracket }}
           BOT2_REPO_OWNER: ${{ github.repository_owner }}
           BOT2_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -174,6 +179,85 @@ jobs:
                       if outside_access != (False,):
                           raise ValueError("runtime role can access the existing ledger")
                       claims, = runtime.execute("SELECT count(*) FROM bot2_paper.pilot_exit_claims").fetchone()
+
+                  exit_status = "broker_exit_not_verified"
+                  exit_review = None
+                  review_date = os.environ.get("BOT2_EXIT_SESSION_DATE", "")
+                  if review_date:
+                      stage = "read-only pilot exit reconciliation"
+                      from datetime import date
+                      from urllib.parse import quote
+
+                      session_date = date.fromisoformat(review_date)
+                      if session_date.isoformat() != review_date:
+                          raise ValueError("invalid pilot date")
+                      entry_client = "intraday-pilot-" + review_date
+                      exit_client = "intraday-exit-" + review_date
+                      with connect_runtime() as runtime:
+                          runtime.execute("SET TRANSACTION READ ONLY")
+                          evidence = runtime.execute("""
+                              SELECT i.broker_order_id, i.symbol, c.action_digest
+                              FROM bot2_paper.order_intents AS i
+                              JOIN bot2_paper.sessions AS s USING (account_id, session_date)
+                              LEFT JOIN bot2_paper.pilot_exit_claims AS c
+                                ON c.account_id = i.account_id
+                                AND c.entry_client_order_id = i.client_order_id
+                                AND c.action_kind = 'close_position' AND c.target = ''
+                              WHERE i.account_id = %s AND i.session_date = %s
+                                AND i.client_order_id = %s AND i.state = 'filled'
+                                AND s.trading_blocked
+                          """, (bot2["id"], session_date, entry_client)).fetchall()
+                      exit_status = "durable_entry_fill_unverified"
+                      if len(evidence) == 1 and evidence[0][0]:
+                          parent_id, symbol, digest = evidence[0]
+                          exit_status = "durable_close_claim_unverified"
+                          if digest:
+                              action = {
+                                  "environment": "PAPER",
+                                  "kind": "close_position",
+                                  "order": {"symbol": symbol, "qty": "1", "side": "sell",
+                                            "type": "market", "time_in_force": "day",
+                                            "client_order_id": exit_client},
+                              }
+                              expected_digest = hashlib.sha256(json.dumps(
+                                  action, sort_keys=True, separators=(",", ":"), allow_nan=False
+                              ).encode()).hexdigest()
+                              exit_status = "close_claim_does_not_match"
+                              if digest == expected_digest:
+                                  parent = broker.get("/v2/orders/" + quote(parent_id, safe="") + "?nested=true")
+                                  close = broker.get_order(exit_client)
+                                  legs = parent.get("legs")
+                                  exit_status = "broker_exit_evidence_incomplete"
+                                  if (parent.get("id") == parent_id
+                                      and parent.get("client_order_id") == entry_client
+                                      and parent.get("symbol") == symbol
+                                      and parent.get("side") == "buy"
+                                      and parent.get("order_class") == "bracket"
+                                      and parent.get("status") == "filled"
+                                      and Decimal(parent["filled_qty"]) == 1
+                                      and isinstance(legs, list) and len(legs) == 2
+                                      and all(leg.get("status") in {"canceled", "expired"}
+                                              and Decimal(leg["filled_qty"]) == 0 for leg in legs)
+                                      and close.get("id") and close.get("id") != parent_id
+                                      and close.get("client_order_id") == exit_client
+                                      and close.get("symbol") == symbol and close.get("side") == "sell"
+                                      and close.get("type") == "market" and close.get("status") == "filled"
+                                      and Decimal(close["filled_qty"]) == 1):
+                                      remaining_positions = broker.get("/v2/positions")
+                                      remaining_orders = broker.get("/v2/orders?status=open&limit=500")
+                                      if remaining_positions == [] and remaining_orders == []:
+                                          exit_status = "broker_exit_verified"
+                                          exit_review = {"session_date": review_date, "symbol": symbol,
+                                                         "filled_exit_quantity": 1, "account_flat": True}
+                          elif session_date == datetime.now(ZoneInfo("America/New_York")).date():
+                              preview = read_pilot_exit_plan(
+                                  connection_factory=connect_runtime, paper_get=broker.get,
+                                  client_order_id=entry_client, now=datetime.now(timezone.utc),
+                              )
+                              exit_review = {"session_date": review_date, "symbol": symbol,
+                                             "reason": preview["reason"],
+                                             "protective_legs_to_cancel": len(preview["cancel_order_ids"]),
+                                             "close": preview["close"]}
 
                   stage = "read-only pilot wiring"
                   now = datetime.now(timezone.utc)
@@ -312,7 +396,7 @@ jobs:
               else:
                   raise ValueError("missing approval did not block the supervised runner")
 
-              exit_certification = "broker_exit_not_verified"
+              exit_certification = exit_status
               if owner_review_matches:
                   stage = "supervised runner exit refusal rehearsal"
                   try:
@@ -361,6 +445,7 @@ jobs:
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
+              "exit_review": exit_review,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
