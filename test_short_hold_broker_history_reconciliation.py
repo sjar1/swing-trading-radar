@@ -10,8 +10,8 @@ class BrokerHistoryTests(unittest.TestCase):
         self.meta = {"TEST": {"status": "filled", "entry_filled_at": STAMP, "entry_order_id": "entry"}}
         self.orders = [
             {"id": "entry", "symbol": "TEST", "side": "buy", "type": "limit", "status": "filled", "qty": "10", "filled_qty": "10", "filled_avg_price": "10"},
-            {"id": "stop", "parent_order_id": "entry", "symbol": "TEST", "side": "sell", "type": "stop", "status": "new", "qty": "10", "filled_qty": "0", "stop_price": "9"},
-            {"id": "target", "parent_order_id": "entry", "symbol": "TEST", "side": "sell", "type": "limit", "status": "new", "qty": "10", "filled_qty": "0", "limit_price": "12"},
+            {"id": "stop", "parent_order_id": "entry", "symbol": "TEST", "side": "sell", "type": "stop", "status": "new", "qty": "10", "filled_qty": "0", "stop_price": "9", "time_in_force": "gtc"},
+            {"id": "target", "parent_order_id": "entry", "symbol": "TEST", "side": "sell", "type": "limit", "status": "new", "qty": "10", "filled_qty": "0", "limit_price": "12", "time_in_force": "gtc"},
         ]
     def check(self):
         return reconcile(self.position, self.orders, self.meta, snapshot_at=STAMP, now=NOW)
@@ -231,6 +231,27 @@ class BrokerHistoryTests(unittest.TestCase):
     def test_list_entry_metadata_fails_closed(self):
         self.meta["TEST"] = ["filled"]
         self.assertIn("entry_metadata_invalid", self.check()["reasons"])
+
+
+    def test_day_stop_fails_overnight_verification(self):
+        self.orders[1]["time_in_force"] = "day"
+        result = self.check()
+        self.assertIn("overnight_exit_time_in_force_unverified", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_day_target_fails_overnight_verification(self):
+        self.orders[2]["time_in_force"] = "day"
+        self.assertIn("overnight_exit_time_in_force_unverified", self.check()["reasons"])
+
+    def test_missing_exit_tif_fails_closed(self):
+        self.orders[1].pop("time_in_force")
+        self.assertIn("overnight_exit_time_in_force_unverified", self.check()["reasons"])
+
+    def test_conflicting_duplicate_tif_fails_closed(self):
+        self.orders.append(dict(self.orders[1], time_in_force="day"))
+        result = self.check()
+        self.assertIn("conflicting_order_history", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
 
 if __name__ == "__main__":
     unittest.main()
