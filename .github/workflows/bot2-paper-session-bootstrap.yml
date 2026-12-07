@@ -95,7 +95,7 @@ jobs:
               now = datetime.now(timezone.utc)
               market_time = now.astimezone(ZoneInfo("America/New_York"))
               session_date = market_time.date().isoformat()
-              if session_date != "2026-12-04":
+              if session_date != "2026-12-07":
                   raise ValueError("outside the requested session date")
               if clock["is_open"] is not True:
                   print("Bot 2 blocked session setup deferred until the regular market opens.")
