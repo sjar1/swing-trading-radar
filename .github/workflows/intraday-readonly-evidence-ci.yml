@@ -1,0 +1,29 @@
+name: Intraday Read-Only Evidence Report CI
+on:
+  pull_request:
+    branches:
+      - feature/intraday-momentum-paper-engine
+    paths:
+      - 'intraday_paper_evidence_report.py'
+      - 'test_intraday_paper_evidence_report.py'
+      - '.github/workflows/intraday-readonly-evidence-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compile and run offline evidence tests
+        env:
+          INTRADAY_PAPER_ORDERS: '0'
+        run: |
+          python -m py_compile intraday_paper_evidence_report.py test_intraday_paper_evidence_report.py
+          python -m unittest -v test_intraday_paper_evidence_report.py
