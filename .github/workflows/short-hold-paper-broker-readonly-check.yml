@@ -1,6 +1,10 @@
 name: Short Hold PAPER Broker Read-Only Check
 on:
   workflow_dispatch:
+  push:
+    branches: [safety/stop-reconciliation-20261202]
+    paths:
+      - '.github/workflows/short-hold-paper-broker-readonly-check.yml'
 permissions:
   contents: read
 jobs:
@@ -22,8 +26,8 @@ jobs:
           python-version: '3.11'
       - name: Offline safety regression tests before broker access
         run: |
-          python -m py_compile short_hold_paper_history_collector.py test_short_hold_paper_history_collector.py short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py
-          python -m unittest -v test_short_hold_paper_history_collector.py test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py
+          python -m py_compile short_hold_paper_history_collector.py test_short_hold_paper_history_collector.py short_hold_broker_history_reconciliation.py test_short_hold_broker_history_reconciliation.py short_hold_broker_readiness.py test_short_hold_broker_readiness.py short_hold_paper_stop_diagnostics.py test_short_hold_paper_stop_diagnostics.py
+          python -m unittest -v test_short_hold_paper_history_collector.py test_short_hold_broker_history_reconciliation.py test_short_hold_broker_readiness.py test_short_hold_paper_stop_diagnostics.py
       - name: Assert PAPER-only and read-only execution
         shell: bash
         run: |
@@ -33,7 +37,7 @@ jobs:
             echo "PAPER_READ_ONLY_NOT_CONFIGURED: expected repository secrets unavailable"
             exit 1
           fi
-      - name: Run read-only broker inventory (counts only; no artifacts)
+      - name: Run read-only broker inventory (ticker-level categories; no artifacts)
         shell: bash
         run: |
           python short_hold_paper_history_collector.py
