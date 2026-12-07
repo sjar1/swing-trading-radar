@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import Mock
-from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry, run_supervised_exit
+from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry, run_supervised_exit, reconcile_supervised_entry
 
 def payload():
     return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
@@ -133,10 +133,13 @@ class SupervisedEntryTests(unittest.TestCase):
         now = datetime(2026, 12, 4, 15, tzinfo=timezone.utc)
         self.order = payload()
         self.ledger = Mock()
+        self.ledger.reserve_entry.return_value = True
         self.ledger.read_intent.return_value = ("reserved", None)
         self.ledger.mark_unknown.return_value = True
         self.ledger.record_ack.return_value = True
         self.broker = Mock()
+        self.broker.get.return_value = {"id": "bot2", "status": "ACTIVE",
+                                        "trading_blocked": False, "account_blocked": False}
         self.broker.post_entry.return_value = {
             "id": "paper-order", "client_order_id": self.order["client_order_id"],
         }
@@ -193,6 +196,45 @@ class SupervisedEntryTests(unittest.TestCase):
         with self.assertRaisesRegex(LifecycleBlocked, "approved_limit"):
             self.run_entry()
         self.assertEqual(self.ledger.mock_calls, [])
+        self.broker.post_entry.assert_not_called()
+
+
+    def test_duplicate_reservation_blocks_before_submission(self):
+        self.ledger.reserve_entry.return_value = False
+        with self.assertRaisesRegex(LifecycleBlocked, "entry_already_reserved"):
+            self.run_entry()
+        self.ledger.mark_unknown.assert_not_called()
+        self.broker.post_entry.assert_not_called()
+
+    def test_reconcile_unknown_filled_order_without_resubmitting(self):
+        fills = [{
+            "symbol": "AAPL", "side": "sell", "qty": "1",
+            "type": kind, price_key: price,
+        } for kind, price_key, price in (
+            ("limit", "limit_price", "103.00"), ("stop", "stop_price", "99.00"),
+        )]
+        order = self.order | {"id": "paper-order", "status": "filled",
+                              "filled_qty": "1", "legs": fills}
+        self.broker.get.side_effect = [self.broker.get.return_value, order]
+        self.ledger.read_intent.side_effect = [("unknown", None), ("filled", "paper-order")]
+        result = reconcile_supervised_entry(payload=self.order, account_id="bot2",
+                                            ledger=self.ledger, broker=self.broker)
+        self.assertTrue(result["filled_entry_and_linked_exit_terms_verified"])
+        self.ledger.record_ack.assert_called_once_with(
+            self.order["client_order_id"],
+            {"client_order_id": self.order["client_order_id"], "broker_order_id": "paper-order"},
+        )
+        self.broker.post_entry.assert_not_called()
+
+    def test_missing_protective_legs_block_fill_reconciliation(self):
+        order = self.order | {"id": "paper-order", "status": "filled",
+                              "filled_qty": "1", "legs": []}
+        self.broker.get.side_effect = [self.broker.get.return_value, order]
+        self.ledger.read_intent.return_value = ("unknown", None)
+        with self.assertRaisesRegex(LifecycleBlocked, "linked_exits_unverified"):
+            reconcile_supervised_entry(payload=self.order, account_id="bot2",
+                                       ledger=self.ledger, broker=self.broker)
+        self.ledger.record_ack.assert_not_called()
         self.broker.post_entry.assert_not_called()
 
 
