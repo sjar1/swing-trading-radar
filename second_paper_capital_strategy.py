@@ -4,7 +4,7 @@ Offline only. No broker network requests or order submission.
 Profits are not guaranteed. Limits are planning limits; gaps can exceed stops.
 """
 from dataclasses import dataclass
-from decimal import Decimal, ROUND_DOWN, InvalidOperation
+from decimal import Decimal, ROUND_CEILING, ROUND_DOWN, InvalidOperation
 
 @dataclass(frozen=True)
 class Policy:
@@ -66,8 +66,9 @@ def plan(*, equity, cash, price, spread_pct, avg_dollar_volume,
     if qty < 1:
         return {**base, "status": "BLOCKED_INSUFFICIENT_CAPITAL"}
     cent = Decimal("0.01")
-    target = (px * (1 + policy.target_pct)).quantize(cent)
-    stop = (px * (1 - policy.stop_pct)).quantize(cent)
+    # Round exits upward to preserve the planned reward-to-risk and risk cap.
+    target = (px * (1 + policy.target_pct)).quantize(cent, rounding=ROUND_CEILING)
+    stop = (px * (1 - policy.stop_pct)).quantize(cent, rounding=ROUND_CEILING)
     if stop <= 0 or stop >= px or target <= px:
         return {**base, "status": "BLOCKED_PRICE_PRECISION"}
     return {**base, "status": "REVIEW_ONLY_CANDIDATE",
