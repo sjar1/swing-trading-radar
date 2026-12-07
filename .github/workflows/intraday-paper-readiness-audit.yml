@@ -1,0 +1,32 @@
+name: Intraday PAPER Readiness Audit (offline)
+on:
+  workflow_dispatch:
+  push:
+    branches: [audit/intraday-paper-readiness-20261203]
+    paths:
+      - 'intraday_paper_readiness_audit.py'
+      - 'test_intraday_paper_readiness_audit.py'
+      - '.github/workflows/intraday-paper-readiness-audit.yml'
+permissions:
+  contents: read
+jobs:
+  offline-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Confirm no order execution and run regression tests
+        run: |
+          test "$ALPACA_PAPER_ORDERS" = 0
+          test "$INTRADAY_PAPER_ORDERS" = 0
+          python -m unittest -v test_intraday_paper_readiness_audit.py
+      - name: Inspect current published strategy configuration and snapshot freshness
+        run: python intraday_paper_readiness_audit.py
