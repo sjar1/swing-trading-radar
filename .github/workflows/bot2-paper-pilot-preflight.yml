@@ -39,13 +39,14 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 6bae00ac937b9ae649b9d36cddfc4cba28adf2ea
+          ref: ba714f4f750e6175134cf7e8194b24147c542b8b
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
             intraday_durable_ack.py
             intraday_flatten_controller.py
             intraday_manual_paper_runner.py
+            test_intraday_manual_paper_runner.py
             intraday_single_order_db_adapter.py
             intraday_single_order_lifecycle.py
             intraday_single_order_transport.py
@@ -54,6 +55,8 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Rehearse the manual PAPER runner without credentials
+        run: python -m unittest -v test_intraday_manual_paper_runner
       - name: Check PAPER broker and pilot ledger without writes
         env:
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
