@@ -132,12 +132,17 @@ def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
             or not now < approval["expires_at"] <= now + timedelta(minutes=15)):
         raise LifecycleBlocked("exact_unexpired_paper_approval_required")
 
+    exit_ready = isinstance(preflight, dict) and (
+        preflight.get("flatten_executor_verified") is True
+        or (preflight.get("manual_first_pilot_backstop") is True
+            and approval.get("manual_first_pilot_backstop") is True)
+    )
     if (not isinstance(preflight, dict) or preflight.get("account_id") != approval["account_id"]
             or preflight.get("paper_account_distinct_and_bound") is not True
             or preflight.get("entry_window_open") is not True
             or preflight.get("blocked_session_verified") is not True
             or preflight.get("broker_trading_blocked") is not False
-            or preflight.get("flatten_executor_verified") is not True
+            or not exit_ready
             or any(type(preflight.get(field)) is not int or preflight[field] != 0
                    for field in ("open_positions", "open_orders", "unresolved_intents", "exit_claims"))):
         raise LifecycleBlocked("supervised_paper_preflight_blocked")
@@ -167,7 +172,7 @@ def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
         raise LifecycleBlocked("entry_already_reserved_or_session_blocked")
 
     return execute_one(
-        payload=payload, account_isolated=True, flatten_executor_verified=True,
+        payload=payload, account_isolated=True, flatten_executor_verified=exit_ready,
         session_authorized=True, read_intent=ledger.read_intent,
         mark_unknown=ledger.mark_unknown, record_ack=ledger.record_ack, post=broker.post_entry,
     )
