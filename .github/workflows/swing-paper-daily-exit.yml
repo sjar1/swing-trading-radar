@@ -1,0 +1,32 @@
+name: Bot 1 PAPER daily exit
+on:
+  workflow_dispatch:
+  schedule:
+    # The script checks Chicago time and Alpaca's regular-session clock.
+    - cron: '45 19 * * 1-5'
+    - cron: '45 20 * * 1-5'
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  daily-exit:
+    if: github.event_name == 'workflow_dispatch' || vars.BOT1_DAILY_EXIT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -v test_swing_paper_daily_exit.py
+      - name: Evaluate the daily PAPER exit
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          BOT1_DAILY_EXIT_ENABLED: ${{ vars.BOT1_DAILY_EXIT_ENABLED }}
+        run: python swing_paper_daily_exit.py
