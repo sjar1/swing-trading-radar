@@ -34,7 +34,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 1c1c5e5c18fb114a7cb020c6437de9337365dd39
+          ref: 9197313fabd8c58e2c3284579100aad04e46ad8c
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -182,13 +182,19 @@ jobs:
                       stage = "restricted runner permissions"
                       permissions = runtime.execute("""
                           SELECT
-                            has_table_privilege(current_user, 'bot2_paper.order_intents', 'INSERT'),
+                            (SELECT bool_and(has_column_privilege(current_user,
+                                  'bot2_paper.order_intents', col, 'INSERT'))
+                                  FROM unnest(ARRAY['account_id', 'client_order_id', 'session_date', 'symbol', 'strategy', 'reserved_risk', 'state']) AS cols(col)),
                             has_table_privilege(current_user, 'bot2_paper.order_intents', 'UPDATE')
                               OR (SELECT bool_and(has_column_privilege(current_user,
                                   'bot2_paper.order_intents', col, 'UPDATE'))
                                   FROM unnest(ARRAY['state', 'broker_order_id', 'version', 'updated_at']) AS cols(col)),
-                            has_table_privilege(current_user, 'bot2_paper.order_events', 'INSERT'),
-                            has_table_privilege(current_user, 'bot2_paper.pilot_exit_claims', 'INSERT')
+                            (SELECT bool_and(has_column_privilege(current_user,
+                                  'bot2_paper.order_events', col, 'INSERT'))
+                                  FROM unnest(ARRAY['account_id', 'client_order_id', 'broker_order_id', 'broker_status', 'event_at']) AS cols(col)),
+                            (SELECT bool_and(has_column_privilege(current_user,
+                                  'bot2_paper.pilot_exit_claims', col, 'INSERT'))
+                                  FROM unnest(ARRAY['account_id', 'entry_client_order_id', 'action_kind', 'target', 'action_digest']) AS cols(col))
                       """).fetchone()
                       if not permissions or any(type(granted) is not bool for granted in permissions):
                           raise ValueError("runner privileges unverified")
