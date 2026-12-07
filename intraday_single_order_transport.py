@@ -4,6 +4,7 @@ This is a component, NOT an enabled executor. No workflow calls submit_once.
 Caller must durably record the attempt, prove account separation and flatten
 readiness, and supply a single-use authorization. Any ambiguity fails closed.
 """
+from decimal import Decimal, InvalidOperation
 import http.client
 import json
 import re
@@ -14,6 +15,7 @@ class TransportBlocked(RuntimeError):
     pass
 
 PAPER="https://paper-api.alpaca.markets"
+MIN_PILOT_REWARD_RISK = Decimal("1.5")
 
 def validate_order(payload):
     if not isinstance(payload,dict):
@@ -26,14 +28,13 @@ def validate_order(payload):
         raise TransportBlocked("symbol_not_allowed")
     if payload.get("qty") not in ("1",1) or isinstance(payload.get("qty"),bool):
         raise TransportBlocked("pilot_quantity_must_be_one")
-    from decimal import Decimal, InvalidOperation
     try:
         entry=Decimal(str(payload["limit_price"]))
         stop=Decimal(str(payload["stop_loss"]["stop_price"]))
         target=Decimal(str(payload["take_profit"]["limit_price"]))
     except (InvalidOperation,KeyError,TypeError,ValueError) as exc:
         raise TransportBlocked("invalid_prices") from exc
-    if not all(x.is_finite() for x in (entry,stop,target)) or not 0<stop<entry<target or entry>250 or entry-stop>25 or target-entry<3*(entry-stop):
+    if not all(x.is_finite() for x in (entry,stop,target)) or not 0<stop<entry<target or entry>250 or entry-stop>25 or target-entry<MIN_PILOT_REWARD_RISK*(entry-stop):
         raise TransportBlocked("pilot_risk_or_reward_limit")
     if not isinstance(payload["client_order_id"],str) or not payload["client_order_id"].startswith("intraday-"):
         raise TransportBlocked("invalid_client_order_id")
