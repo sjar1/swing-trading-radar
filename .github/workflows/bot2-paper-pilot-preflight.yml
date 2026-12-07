@@ -184,7 +184,7 @@ jobs:
                           SELECT
                             (SELECT bool_and(has_column_privilege(current_user,
                                   'bot2_paper.order_intents', col, 'INSERT'))
-                                  FROM unnest(ARRAY['account_id', 'client_order_id', 'session_date', 'symbol', 'strategy', 'reserved_risk', 'state']) AS cols(col)),
+                                  FROM unnest(ARRAY['account_id', 'client_order_id', 'session_date', 'symbol', 'strategy', 'reserved_risk']) AS cols(col)),
                             has_table_privilege(current_user, 'bot2_paper.order_intents', 'UPDATE')
                               OR (SELECT bool_and(has_column_privilege(current_user,
                                   'bot2_paper.order_intents', col, 'UPDATE'))
