@@ -10,6 +10,11 @@ on:
         description: 'Optional pilot session date (YYYY-MM-DD) for read-only exit review'
         required: false
         type: string
+      validate_reservation:
+        description: 'Exercise the reservation adapter and roll back the database transaction'
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -51,6 +56,7 @@ jobs:
       - name: Check PAPER broker and pilot ledger without writes
         env:
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
+          BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
           BOT2_REVIEW_BRACKET: ${{ inputs.review_bracket }}
           BOT2_REPO_OWNER: ${{ github.repository_owner }}
           BOT2_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -69,7 +75,7 @@ jobs:
           import os
           import re
           import tempfile
-          from contextlib import ExitStack
+          from contextlib import ExitStack, contextmanager
           from datetime import datetime, timedelta, timezone
           from zoneinfo import ZoneInfo
           from intraday_calendar import verify_clock
@@ -210,6 +216,50 @@ jobs:
                             AND is_identity = 'NO' AND is_generated = 'NEVER'
                           ORDER BY ordinal_position
                       """).fetchall()]
+
+                  reservation_validation = "not_requested"
+                  if os.environ.get("BOT2_VALIDATE_RESERVATION") == "true":
+                      stage = "rollback-only reservation validation"
+                      validation_day = datetime.now(ZoneInfo("America/New_York")).date()
+                      client = "intraday-pilot-" + validation_day.isoformat()
+                      fixture = {
+                          "symbol": "NVDA", "qty": "1", "side": "buy", "type": "limit",
+                          "time_in_force": "day", "order_class": "bracket",
+                          "limit_price": "100.00", "stop_loss": {"stop_price": "99.50"},
+                          "take_profit": {"limit_price": "100.75"}, "client_order_id": client,
+                      }
+                      if sessions != 1 or positions or orders or intents or claims:
+                          raise ValueError("pilot inventory is not clear for validation")
+                      with connect_runtime() as validation_conn:
+                          with validation_conn.transaction(force_rollback=True):
+                              @contextmanager
+                              def rollback_connection():
+                                  yield validation_conn
+
+                              reservation_adapter = DurablePilotAdapter(
+                                  rollback_connection, validation_day,
+                                  fetch_paper_account=lambda: bot2,
+                                  allow_durable_writes=True,
+                              )
+                              if reservation_adapter.reserve_entry(fixture) is not True:
+                                  raise ValueError("first reservation did not succeed")
+                              row = validation_conn.execute("""
+                                  SELECT state, broker_order_id IS NULL
+                                  FROM bot2_paper.order_intents
+                                  WHERE account_id = %s AND client_order_id = %s
+                              """, (bot2["id"], client)).fetchone()
+                              if row != ("reserved", True):
+                                  raise ValueError("reservation state or broker identity mismatch")
+                              if reservation_adapter.reserve_entry(fixture) is not False:
+                                  raise ValueError("duplicate reservation was not blocked")
+                      with connect_runtime() as runtime:
+                          runtime.execute("SET TRANSACTION READ ONLY")
+                          if runtime.execute("""
+                              SELECT 1 FROM bot2_paper.order_intents
+                              WHERE account_id = %s AND client_order_id = %s
+                          """, (bot2["id"], client)).fetchone():
+                              raise ValueError("reservation survived rollback")
+                      reservation_validation = "passed_and_rolled_back"
 
                   exit_status = "broker_exit_not_verified"
                   exit_review = None
@@ -478,6 +528,7 @@ jobs:
               "exit_certification": exit_certification,
               "exit_review": exit_review,
               "runner_permissions": runner_permissions,
+              "reservation_validation": reservation_validation,
               "required_entry_columns": required_entry_columns,
               "orders_submitted": 0,
           }, sort_keys=True))
