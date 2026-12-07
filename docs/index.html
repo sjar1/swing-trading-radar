@@ -326,14 +326,17 @@ async function loadLifecycle(){
   const occupied=Number(diag.occupied_position_slots),limit=Number(diag.swing_position_capacity);
   const free=Number.isFinite(limit)&&Number.isFinite(occupied)?Math.max(0,limit-occupied):null;
   const budget=equity*.01;
+  const ledger=new Map((diag.open_risk_ledger?.positions||[]).map(x=>[x.ticker,x]));
+  const headroom=diag.available_risk_budget;
   const cash=Number(data.cash||0);
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
-  const stale=!Number.isFinite(age)||age>45;
+  const stale=!Number.isFinite(age)||age<0||age>45;
   status.textContent='Snapshot: '+(Number.isFinite(Date.parse(data.generated_at))?new Date(data.generated_at).toLocaleString():'Unknown')+
    (stale?' | STALE — verify in Alpaca':' | read-only broker report');
   capacity.textContent='Slots: '+(free===null?'unknown':free)+' free of '+(Number.isFinite(limit)?limit:'?')+
    ' | Cash: '+money(cash)+' | 25% per-position cap: '+money(equity*.25)+
-   ' | Conservative 4% risk headroom: '+money(Math.max(0,equity*.04-Math.max(0,occupied)*budget))+
+   ' | Open-risk headroom: '+(!stale&&Number.isFinite(headroom)?money(headroom):'Unknown')+
+   (diag.intraday_reserved_slots>0?' | Reserved slots: '+diag.intraday_reserved_slots:'')+
    ' | New-position capacity: '+(free===null?'unknown':free===0?'0 (slots full)':'subject to all risk gates');
   const execution=diag.execution_reason||'not reported';
   const qualified=Number(diag.qualified_momentum_signals);
@@ -355,7 +358,9 @@ async function loadLifecycle(){
    const entryRisk=perShare===null||!validQty?null:qty*perShare;
    const maxShares=perShare===null||!validQty?null:perShare===0?null:Math.floor((budget+1e-9)/perShare);
    const reduceBy=maxShares===null?0:Math.max(0,Math.ceil(qty)-maxShares);
-   const protectedVisible=cov.protective_order_visible===true;
+   const riskSource=ledger.get(p.ticker)?.source;
+   const protectedVisible=['broker_verified_linked_oco_stop','broker_verified_linked_held_bracket_stop',
+    'broker_visible_full_quantity_stop'].includes(riskSource);
    const protectedAboveEntry=protectedVisible&&validEntry&&validStop&&stop>=entry;
    const price=validQty?Number(p.market_value)/qty:NaN;
    const downside=validStop&&Number.isFinite(price)&&validQty?Math.max(0,qty*(price-stop)):null;
@@ -363,7 +368,7 @@ async function loadLifecycle(){
    const entryBreach=entryRisk!==null&&entryRisk>budget+.005;
    const review=!protectedVisible||entryBreach||!validStop;
    if(!protectedVisible)notices.push(p.ticker+': no verified protective sell order.');
-   if(entryBreach)notices.push(p.ticker+': entry-to-stop risk '+money(entryRisk)+' exceeds '+money(budget)+' budget.');
+   if(entryBreach)notices.push(p.ticker+': reference-stop estimate '+money(entryRisk)+' exceeds '+money(budget)+' budget.');
    if(!validStop)notices.push(p.ticker+': reference stop unavailable.');
    const card=document.createElement('article');card.className='lifecycle-card';
    const head=document.createElement('div');head.className='lifecycle-head';
@@ -376,11 +381,11 @@ async function loadLifecycle(){
    add('Shares',validQty?String(qty):'Unknown');
    add('Entry price',validEntry?money(entry):'Unknown');
    add('Unrealized P/L',Number.isFinite(pl)&&validQty&&validEntry?money(pl)+' ('+(100*pl/(qty*entry)).toFixed(1)+'%)':'Unknown');
-   add('Stop coverage',protectedVisible?'Visible protective sell':'UNPROTECTED');
+   add('Stop coverage',protectedVisible?'Broker-verified protective stop':'UNVERIFIED');
    add('Reference stop',validStop?money(stop):'Unavailable');
-   add('Entry-to-stop risk',entryRisk===null?'Unknown':money(entryRisk)+' / '+money(budget));
+   add('Entry-to-reference-stop estimate',entryRisk===null?'Unknown':money(entryRisk)+' / '+money(budget));
    add('Risk-compliant shares',protectedAboveEntry?'Not applicable':maxShares===null?'Unknown / no entry risk':String(maxShares)+' maximum');
-   add('Current-price downside',downside===null?'Unknown':money(downside)+' / '+money(budget)+(withinCurrent?' (within budget)':' (above budget)'));
+   add('Current-to-reference-stop estimate',downside===null?'Unknown':money(downside)+' / '+money(budget)+(withinCurrent?' (within budget)':' (above budget)'));
    card.append(facts);
    const note=document.createElement('p');note.className='lifecycle-note';
    note.textContent=review?(reduceBy>0?'Illustrative size reduction: '+reduceBy+' shares. ':'')+
@@ -397,13 +402,13 @@ async function loadLifecycle(){
    const lifecycle=await getData('position_lifecycle');
    const count=Number(lifecycle.review_count);
    const when=lifecycle.generated_at?new Date(lifecycle.generated_at).toLocaleString():'unknown';
-   byId('lifecycle-exit-review').textContent='Scheduled position lifecycle review: '+
+   byId('lifecycle-exit-review').textContent=(Date.parse(lifecycle.source_snapshot_at)<Date.parse(data.generated_at)?'Earlier scheduled lifecycle review: ':'Scheduled position lifecycle review: ')+
     (lifecycle.error||((Number.isFinite(count)?count:'unknown')+' positions flagged | Report: '+when+
     ' | Original 3R targets and holding age not verified; no automatic exits.'));
   }catch(_error){byId('lifecycle-exit-review').textContent='Scheduled lifecycle report pending next scan; on-page risk checks remain available.';}
   try{
    const saved=await getData('risk_alerts');
-   if(saved.generated_at){const stamp=document.createElement('p');stamp.className='muted';stamp.textContent='Scheduled scan alert report: '+new Date(saved.generated_at).toLocaleString();alerts.append(stamp);}
+   if(saved.generated_at){const stamp=document.createElement('p');stamp.className='muted';stamp.textContent=(Date.parse(saved.source_snapshot_at)<Date.parse(data.generated_at)?'Earlier scheduled alert report: ':'Scheduled scan alert report: ')+new Date(saved.generated_at).toLocaleString();alerts.append(stamp);}
   }catch(_error){/* Older scans may not have generated the alert report yet. */}
  }catch(error){status.textContent='Lifecycle snapshot unavailable: '+error.message;capacity.textContent='';byId('paper-execution-why').textContent='PAPER execution decision unavailable.';rows.replaceChildren();alerts.textContent='Unable to verify risk alerts until broker snapshot is available.';}
 }
