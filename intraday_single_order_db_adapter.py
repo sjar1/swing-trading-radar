@@ -69,6 +69,41 @@ class DurablePilotAdapter:
             raise DurableAdapterBlocked("missing_intent_or_blocked_session")
         return row
 
+    def reserve_entry(self, payload):
+        """Reserve the one supervised client ID for the account's blocked session."""
+        from intraday_single_order_transport import validate_order
+
+        if not self.allow_durable_writes:
+            raise DurableAdapterBlocked("entry_reservation_writes_disabled")
+        validate_order(payload)
+        client = payload["client_order_id"]
+        if client != "intraday-pilot-" + self.day.isoformat():
+            raise DurableAdapterBlocked("entry_reservation_client_id_mismatch")
+        risk = Decimal(str(payload["limit_price"])) - Decimal(str(payload["stop_loss"]["stop_price"]))
+        account_id = self._account_id(client)
+
+        with self.connect() as conn, conn.transaction(), conn.cursor() as cur:
+            self._verify_binding(cur, account_id)
+            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        ("bot2-paper-pilot:" + account_id + ":" + self.day.isoformat(),))
+            cur.execute("""INSERT INTO bot2_paper.order_intents
+                (account_id, client_order_id, session_date, symbol, strategy, reserved_risk, state)
+                SELECT s.account_id, %s, s.session_date, %s, %s, %s, 'reserved'
+                FROM bot2_paper.sessions AS s
+                WHERE s.account_id = %s AND s.session_date = %s AND s.trading_blocked
+                    AND NOT EXISTS (
+                        SELECT 1 FROM bot2_paper.order_intents AS i
+                        WHERE i.account_id = s.account_id AND (
+                            i.session_date = s.session_date OR
+                            i.state IN ('reserved', 'unknown', 'submitted', 'accepted', 'partially_filled')
+                        )
+                    )
+                ON CONFLICT DO NOTHING
+                RETURNING client_order_id""",
+                (client, payload["symbol"], "supervised_paper_pilot", risk, account_id, self.day))
+            reserved = cur.fetchone() == (client,)
+        return reserved
+
     def mark_unknown(self, client):
         if not self.allow_durable_writes or not callable(self.fetch_paper_order):
             raise DurableAdapterBlocked("production_submission_transition_disabled")
