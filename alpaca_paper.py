@@ -15,7 +15,7 @@ from urllib.parse import quote
 
 BASE = "https://paper-api.alpaca.markets"
 DATA = Path("docs/data")
-MAX_OPEN_POSITIONS = 10
+MAX_OPEN_POSITIONS = 12
 MAX_NEW_ORDERS_PER_RUN = 2
 MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = 0.01
