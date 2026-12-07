@@ -158,6 +158,14 @@ def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
             or not 0 < ask <= limit <= buying_power):
         raise LifecycleBlocked("approved_limit_or_buying_power_no_longer_valid")
 
+    verify_supervised_account(broker, approval["account_id"])
+    try:
+        reserved = ledger.reserve_entry(payload)
+    except Exception as exc:
+        raise LifecycleBlocked("entry_reservation_uncertain_no_broker_write") from exc
+    if reserved is not True:
+        raise LifecycleBlocked("entry_already_reserved_or_session_blocked")
+
     return execute_one(
         payload=payload, account_isolated=True, flatten_executor_verified=True,
         session_authorized=True, read_intent=ledger.read_intent,
@@ -189,15 +197,86 @@ def run_supervised_exit(*, entry_client_order_id, action, approval, account_id,
         if not isinstance(order, dict) or order.get("client_order_id") != expected_client:
             raise LifecycleBlocked("supervised_exit_client_id_mismatch")
 
-    account = broker.get("/v2/account")
-    if (not isinstance(account, dict) or account.get("id") != account_id
-            or account.get("status") != "ACTIVE"
-            or account.get("trading_blocked") is not False
-            or account.get("account_blocked") is not False):
-        raise LifecycleBlocked("supervised_exit_account_unverified")
+    verify_supervised_account(broker, account_id)
 
     return execute_exit_step(
         approved_action=action, read_exit_plan=lambda: read_exit_plan(entry_client_order_id),
         claim_once=lambda approved: ledger.claim_exit_once(entry_client_order_id, approved),
         cancel_order=broker.cancel_order, submit_exit=broker.submit_exit,
     )
+
+
+def verify_supervised_account(broker, expected_account):
+    account = broker.get("/v2/account")
+    if (not isinstance(expected_account, str) or not expected_account.strip()
+            or not isinstance(account, dict) or account.get("id") != expected_account
+            or account.get("status") != "ACTIVE"
+            or account.get("trading_blocked") is not False
+            or account.get("account_blocked") is not False):
+        raise LifecycleBlocked("supervised_paper_account_unverified")
+
+
+def reconcile_supervised_entry(*, payload, account_id, ledger, broker):
+    """Observe a previous attempt and repair the ledger without submitting."""
+    from urllib.parse import urlencode
+
+    validate_order(payload)
+    verify_supervised_account(broker, account_id)
+    client = payload["client_order_id"]
+    state, recorded_id = ledger.read_intent(client)
+    if state not in {"unknown", "submitted", "accepted", "partially_filled", "filled",
+                     "canceled", "rejected", "expired"}:
+        raise LifecycleBlocked("entry_has_no_durable_broker_attempt")
+    query = urlencode({"client_order_id": client, "nested": "true"})
+    order = broker.get("/v2/orders:by_client_order_id?" + query)
+    if not isinstance(order, dict):
+        raise LifecycleBlocked("broker_entry_does_not_match_approval")
+    broker_id = order.get("id")
+    status = order.get("status")
+    try:
+        matches = (
+            isinstance(broker_id, str) and bool(broker_id)
+            and (recorded_id == broker_id or (state == "unknown" and recorded_id is None))
+            and order.get("client_order_id") == client
+            and all(order.get(key) == payload[key] for key in (
+                "symbol", "side", "type", "order_class", "time_in_force",
+            ))
+            and Decimal(str(order.get("qty"))) == 1
+            and Decimal(str(order.get("limit_price"))) == Decimal(str(payload["limit_price"]))
+        )
+    except (InvalidOperation, TypeError, ValueError):
+        matches = False
+    if not matches:
+        raise LifecycleBlocked("broker_entry_does_not_match_approval")
+    if status == "filled":
+        legs = order.get("legs")
+        try:
+            expected = {
+                ("limit", Decimal(str(payload["take_profit"]["limit_price"]))),
+                ("stop", Decimal(str(payload["stop_loss"]["stop_price"]))),
+            }
+            observed = {
+                (leg["type"], Decimal(str(leg["limit_price"] if leg["type"] == "limit"
+                                          else leg["stop_price"])))
+                for leg in legs if leg["symbol"] == payload["symbol"] and leg["side"] == "sell"
+                and Decimal(str(leg["qty"])) == 1
+            }
+            fill_verified = len(legs) == 2 and expected == observed and Decimal(str(order["filled_qty"])) == 1
+        except (AttributeError, InvalidOperation, KeyError, TypeError, ValueError):
+            fill_verified = False
+        if not fill_verified:
+            raise LifecycleBlocked("broker_entry_fill_or_linked_exits_unverified")
+
+    if state == "unknown":
+        if ledger.record_ack(client, {"client_order_id": client, "broker_order_id": broker_id}) is not True:
+            raise LifecycleBlocked("broker_ack_not_persisted_reconcile_no_retry")
+    elif status == "filled" and state in {"submitted", "accepted", "partially_filled"}:
+        if ledger.reconcile_filled_entry(client, broker_id) is not True:
+            raise LifecycleBlocked("broker_fill_not_persisted_reconcile_no_retry")
+
+    final_state, final_id = ledger.read_intent(client)
+    if final_id != broker_id or (status == "filled" and final_state != "filled"):
+        raise LifecycleBlocked("broker_ledger_state_requires_reconciliation")
+    return {"broker_status": status, "ledger_state": final_state,
+            "filled_entry_and_linked_exit_terms_verified": status == "filled",
+            "retry_submission": False}
