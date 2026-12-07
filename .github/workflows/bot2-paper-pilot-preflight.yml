@@ -179,6 +179,31 @@ jobs:
                       if outside_access != (False,):
                           raise ValueError("runtime role can access the existing ledger")
                       claims, = runtime.execute("SELECT count(*) FROM bot2_paper.pilot_exit_claims").fetchone()
+                      stage = "restricted runner permissions"
+                      permissions = runtime.execute("""
+                          SELECT
+                            has_table_privilege(current_user, 'bot2_paper.order_intents', 'INSERT'),
+                            has_table_privilege(current_user, 'bot2_paper.order_intents', 'UPDATE')
+                              OR (SELECT bool_and(has_column_privilege(current_user,
+                                  'bot2_paper.order_intents', col, 'UPDATE'))
+                                  FROM unnest(ARRAY['state', 'broker_order_id', 'version', 'updated_at']) AS cols(col)),
+                            has_table_privilege(current_user, 'bot2_paper.order_events', 'INSERT'),
+                            has_table_privilege(current_user, 'bot2_paper.pilot_exit_claims', 'INSERT')
+                      """).fetchone()
+                      if not permissions or any(type(granted) is not bool for granted in permissions):
+                          raise ValueError("runner privileges unverified")
+                      runner_permissions = dict(zip(
+                          ("reserve_entry", "reconcile_intent", "record_broker_event", "claim_exit"),
+                          permissions,
+                      ))
+                      required_entry_columns = [row[0] for row in runtime.execute("""
+                          SELECT column_name
+                          FROM information_schema.columns
+                          WHERE table_schema = 'bot2_paper' AND table_name = 'order_intents'
+                            AND is_nullable = 'NO' AND column_default IS NULL
+                            AND is_identity = 'NO' AND is_generated = 'NEVER'
+                          ORDER BY ordinal_position
+                      """).fetchall()]
 
                   exit_status = "broker_exit_not_verified"
                   exit_review = None
@@ -446,6 +471,8 @@ jobs:
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
               "exit_review": exit_review,
+              "runner_permissions": runner_permissions,
+              "required_entry_columns": required_entry_columns,
               "orders_submitted": 0,
           }, sort_keys=True))
           PY
