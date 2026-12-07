@@ -219,6 +219,55 @@ def verified_current_bracket_stops(positions, open_orders, history):
     return result
 
 
+def reconcile_add_on_stops(position, open_orders, history):
+    """Verify distinct exit pairs against the remaining broker position."""
+    symbol = position["symbol"]
+    open_sells = {
+        order["id"] for parent in open_orders
+        for order in (parent, *(parent.get("legs") or []))
+        if order.get("symbol") == symbol and order.get("side") == "sell" and order.get("id")
+    }
+    groups = [(parent, parent["legs"][0]) for parent in open_orders
+              if parent.get("symbol") == symbol and parent.get("order_class") == "oco"
+              and len(parent.get("legs") or []) == 1]
+    for parent in history:
+        if (parent.get("symbol") != symbol or parent.get("side") != "buy"
+                or parent.get("order_class") != "bracket" or parent.get("status") != "filled"):
+            continue
+        legs = parent.get("legs") or []
+        targets = [leg for leg in legs if leg.get("type") == "limit"
+                   and leg.get("id") in open_sells]
+        stops = [leg for leg in legs if leg.get("type") in ("stop", "stop_limit")]
+        if len(legs) == 2 and len(targets) == len(stops) == 1:
+            groups.append((targets[0], stops[0]))
+
+    try:
+        quantity = float(position["qty"])
+        reference = max(float(position["avg_entry_price"]),
+                        float(position["market_value"]) / quantity)
+        if not all(math.isfinite(v) and v > 0 for v in (quantity, reference)):
+            return None
+        matched = set()
+        covered = reserved = 0.0
+        for target, stop in groups:
+            ids = {target.get("id"), stop.get("id")}
+            if None in ids or len(ids) != 2 or ids & matched:
+                return None
+            remaining = float(target["qty"]) - float(target["filled_qty"])
+            stop_price = current_oco_stop({**target, "legs": [stop]}, symbol, remaining)
+            if stop_price is None or remaining <= 0:
+                return None
+            matched.update(ids)
+            covered += remaining
+            reserved += remaining * max(0, reference - stop_price)
+    except (TypeError, ValueError, KeyError, ZeroDivisionError, OverflowError):
+        return None
+    if not open_sells <= matched or not math.isclose(covered, quantity, rel_tol=0, abs_tol=1e-8):
+        return None
+    return {"covered_shares": covered, "exit_pairs": len(groups),
+            "reserved_risk": round(reserved, 2)}
+
+
 def bracket_stop_relationship_audit(positions, open_orders):
     """Read-only: verify held stop is a linked exit leg, never a standalone promise."""
     findings = []
@@ -829,12 +878,16 @@ def main():
             if ticker not in held or ticker in pending:
                 continue
             position = next(p for p in positions if p["symbol"] == ticker)
+            linked_coverage = reconcile_add_on_stops(position, open_orders, order_history)
+            if linked_coverage is None:
+                continue
             position_capacity = equity * MAX_ACCOUNT_ALLOCATION - float(position["market_value"])
             plan = trade_plan(signal, equity, min(buying_power, position_capacity))
             if plan is None or plan["risk"] > remaining_risk:
                 continue
             diagnostics["add_on_preview"].append({
-                "ticker": ticker, "status": "read_only_broker_validation_required", **plan,
+                "ticker": ticker, "status": "read_only_broker_validation_required",
+                "existing_protection": linked_coverage, **plan,
             })
 
     # Publish per-candidate decision reasons without exposing broker identifiers.
