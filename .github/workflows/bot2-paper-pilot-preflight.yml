@@ -39,12 +39,13 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 878f955b6074787f11799b2c5c830ac142a8ca63
+          ref: 6bae00ac937b9ae649b9d36cddfc4cba28adf2ea
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
             intraday_durable_ack.py
             intraday_flatten_controller.py
+            intraday_manual_paper_runner.py
             intraday_single_order_db_adapter.py
             intraday_single_order_lifecycle.py
             intraday_single_order_transport.py
@@ -81,6 +82,7 @@ jobs:
           from intraday_calendar import verify_clock
           from urllib.parse import urlencode
           from intraday_flatten_controller import read_pilot_exit_plan
+          from intraday_manual_paper_runner import run_manual_paper_action
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
           from intraday_single_order_lifecycle import execute_one, LifecycleBlocked, run_supervised_entry
           from intraday_single_order_transport import PaperPilotBroker, TransportBlocked, validate_order
@@ -348,6 +350,17 @@ jobs:
                       fetch_paper_account=lambda: broker.get("/v2/account"),
                       fetch_paper_order=broker.get_order,
                   )
+                  for mode in ("entry", "exit"):
+                      try:
+                          run_manual_paper_action(
+                              mode=mode, account_id=bot2["id"], credentials={},
+                              connection_factory=connect_runtime, now=now, request={},
+                          )
+                      except LifecycleBlocked as exc:
+                          if str(exc) != "manual_paper_broker_writes_disabled":
+                              raise
+                      else:
+                          raise ValueError("manual runner did not refuse broker writes")
                   probe = "intraday-readonly-preflight-" + day.isoformat()
                   plan = read_pilot_exit_plan(connection_factory=connect_runtime,
                                               paper_get=broker.get, client_order_id=probe, now=now)
