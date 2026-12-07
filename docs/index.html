@@ -360,7 +360,7 @@ async function loadLifecycle(){
    const reduceBy=maxShares===null?0:Math.max(0,Math.ceil(qty)-maxShares);
    const riskSource=ledger.get(p.ticker)?.source;
    const protectedVisible=['broker_verified_linked_oco_stop','broker_verified_linked_held_bracket_stop',
-    'broker_visible_full_quantity_stop'].includes(riskSource);
+    'broker_visible_full_quantity_stop','broker_verified_multiple_linked_stops'].includes(riskSource);
    const protectedAboveEntry=protectedVisible&&validEntry&&validStop&&stop>=entry;
    const price=validQty?Number(p.market_value)/qty:NaN;
    const downside=validStop&&Number.isFinite(price)&&validQty?Math.max(0,qty*(price-stop)):null;
