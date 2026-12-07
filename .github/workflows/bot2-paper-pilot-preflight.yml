@@ -47,7 +47,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: ba714f4f750e6175134cf7e8194b24147c542b8b
+          ref: 8ecc8f271e3cc4b605176ec919b9aea120c9b38e
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -437,7 +437,7 @@ jobs:
                   authorization = json.loads(approved_input)
                   if (not isinstance(authorization, dict)
                       or set(authorization) != {"mode", "request", "expires_at"}
-                      or authorization["mode"] not in {"entry", "exit"}
+                      or authorization["mode"] not in {"entry", "first_pilot_entry", "exit"}
                       or not isinstance(authorization["request"], dict)):
                       raise ValueError("exact entry or exit approval required")
               if review and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
@@ -497,7 +497,7 @@ jobs:
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
-                      if authorization and authorization["mode"] == "entry":
+                      if authorization and authorization["mode"] in {"entry", "first_pilot_entry"}:
                           requested_symbol = authorization["request"].get("symbol")
                           ranked = [item for item in ranked if item[1] == requested_symbol]
                       if ranked:
@@ -568,7 +568,8 @@ jobs:
                       raise ValueError("uncertified exit did not block the runner")
               if authorization:
                   stage = "owner-approved PAPER action"
-                  mode = authorization["mode"]
+                  first_pilot = authorization["mode"] == "first_pilot_entry"
+                  mode = "entry" if first_pilot else authorization["mode"]
                   request = authorization["request"]
                   expires_at = datetime.fromisoformat(authorization["expires_at"])
                   approval = {"environment": "PAPER", "account_id": bot2["id"],
@@ -576,8 +577,23 @@ jobs:
                   fresh_now = datetime.now(timezone.utc)
                   if mode == "entry":
                       if (proposed is None or not all(runner_permissions.values())
-                          or exit_certification != "broker_exit_verified"):
+                          or (not first_pilot and exit_certification != "broker_exit_verified")):
                           raise LifecycleBlocked("entry_quote_permissions_or_broker_exit_unverified")
+                      if first_pilot:
+                          with connect_runtime() as runtime:
+                              runtime.execute("SET TRANSACTION READ ONLY")
+                              prior_attempt = runtime.execute("""
+                                  SELECT EXISTS (
+                                      SELECT 1 FROM bot2_paper.order_intents
+                                      WHERE account_id = %s AND (
+                                          strategy = 'supervised_paper_pilot'
+                                          OR client_order_id LIKE 'intraday-pilot-%%'
+                                      )
+                                  )
+                              """, (bot2["id"],)).fetchone()
+                          if prior_attempt != (False,):
+                              raise LifecycleBlocked("first_pilot_already_attempted")
+                          approval["manual_first_pilot_backstop"] = True
                       validate_order(request)
                       risk = Decimal(str(request["limit_price"])) - Decimal(str(request["stop_loss"]["stop_price"]))
                       if not 0 < risk <= 1:
@@ -588,6 +604,7 @@ jobs:
                           "entry_window_open": window["entry_allowed"], "blocked_session_verified": sessions == 1,
                           "broker_trading_blocked": bot2.get("trading_blocked"),
                           "flatten_executor_verified": exit_certification == "broker_exit_verified",
+                          "manual_first_pilot_backstop": first_pilot,
                           "open_positions": len(positions), "open_orders": len(orders),
                           "unresolved_intents": intents, "exit_claims": claims,
                           "quote_timestamp": stamp, "quote_symbol": symbol,
