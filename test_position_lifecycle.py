@@ -1,7 +1,7 @@
 """Offline regression tests for read-only lifecycle classification."""
 import unittest
 from datetime import datetime, timezone
-from position_lifecycle import evaluate
+from position_lifecycle import end_of_day_exit_preview, evaluate
 
 
 class LifecycleClassificationTests(unittest.TestCase):
@@ -17,6 +17,29 @@ class LifecycleClassificationTests(unittest.TestCase):
                 {"ticker": "TEST", "suggested_stop": 8, "protective_order_visible": False}
             ],
         }
+
+    def test_exit_preview_ranks_dollar_loss_and_uses_ledger(self):
+        snapshot = self.snapshot()
+        snapshot["mode"] = "ALPACA_PAPER_ONLY"
+        snapshot["positions"] = [
+            {"ticker": "A", "shares": "2", "unrealized_pl": -4},
+            {"ticker": "B", "shares": "20", "unrealized_pl": -12},
+        ]
+        snapshot["execution_diagnostics"]["open_risk_ledger"] = {
+            "positions": [{"ticker": "B", "reserved_risk": 65.55}]
+        }
+        now = datetime(2026, 11, 30, 15, 5, tzinfo=timezone.utc)
+        preview = end_of_day_exit_preview(snapshot, now)
+        self.assertEqual(preview["candidate"], {
+            "ticker": "B", "shares": 20, "unrealized_pl": -12,
+            "estimated_reserved_risk_released": 65.55,
+        })
+        snapshot["positions"][0].pop("unrealized_pl")
+        self.assertEqual(end_of_day_exit_preview(snapshot, now)["status"],
+                         "position_data_incomplete")
+        later = datetime(2026, 11, 30, 16, tzinfo=timezone.utc)
+        self.assertEqual(end_of_day_exit_preview(snapshot, later)["status"],
+                         "fresh_paper_snapshot_required")
 
     def test_capacity_is_not_exit_flag(self):
         s = self.snapshot()

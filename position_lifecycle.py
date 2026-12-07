@@ -33,6 +33,44 @@ def trading_sessions_elapsed(entry_date, as_of_date):
     return count
 
 
+def end_of_day_exit_preview(snapshot, now):
+    """Rank held shares by unrealized dollars without sending an exit."""
+    preview = {"mode": "PAPER_READ_ONLY", "ranking": "unrealized_pl_dollars",
+               "candidate": None}
+    try:
+        captured = datetime.fromisoformat(snapshot["generated_at"].replace("Z", "+00:00"))
+        fresh = 0 <= (now - captured).total_seconds() <= 900
+    except (KeyError, AttributeError, TypeError, ValueError):
+        fresh = False
+    if snapshot.get("mode") != "ALPACA_PAPER_ONLY" or not fresh:
+        return {**preview, "status": "fresh_paper_snapshot_required"}
+
+    positions = snapshot.get("positions") or []
+    if not positions:
+        return {**preview, "status": "no_positions"}
+    ranked = []
+    for position in positions:
+        ticker = position.get("ticker")
+        qty = number(position.get("shares"))
+        profit = number(position.get("unrealized_pl"))
+        if not ticker or qty is None or qty <= 0 or profit is None:
+            return {**preview, "status": "position_data_incomplete"}
+        ranked.append((profit, ticker, qty))
+
+    profit, ticker, qty = min(ranked)
+    diagnostics = snapshot.get("execution_diagnostics") or {}
+    ledger = diagnostics.get("open_risk_ledger") or {}
+    reservations = [row for row in ledger.get("positions", []) if row.get("ticker") == ticker]
+    release = None
+    if len(reservations) == 1:
+        reserved = number(reservations[0].get("reserved_risk"))
+        if reserved is not None and reserved >= 0:
+            release = round(reserved, 2)
+    return {**preview, "status": "candidate_for_review",
+            "candidate": {"ticker": ticker, "shares": qty, "unrealized_pl": profit,
+                          "estimated_reserved_risk_released": release}}
+
+
 def evaluate(snapshot, now=None):
     now = now or datetime.now(timezone.utc)
     if now.tzinfo is None:
@@ -113,6 +151,7 @@ def evaluate(snapshot, now=None):
     return {"generated_at": now.isoformat(),
             "source_snapshot_at": snapshot.get("generated_at"),
             "mode": "PAPER_READ_ONLY", "positions": results,
+            "end_of_day_exit_preview": end_of_day_exit_preview(snapshot, now),
             "review_count": sum(x["review_required"] for x in results),
             "capacity_full": bool(slots_full),
             "category_counts": {category: sum(category in item["review_categories"] for item in results)
