@@ -1,0 +1,108 @@
+name: Bot 1 supervised QBTS PAPER add-on
+on:
+  push:
+    branches: [feature/swing-paper-add-on-preview]
+    paths: ['.github/workflows/swing-qbts-addon-supervised-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  submit:
+    if: github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-snapshot
+          sparse-checkout: docs/data
+          persist-credentials: false
+      - name: Verify and submit one approved QBTS PAPER share
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          DAY_ACCOUNT: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json
+          from datetime import datetime, timezone
+          from pathlib import Path
+          from alpaca_paper import (
+              MAX_TOTAL_OPEN_RISK, conservative_open_risk, fresh_signal,
+              reconcile_add_on_stops, request, trade_plan, verified_current_bracket_stops,
+          )
+          
+          def require(condition, reason):
+              if not condition:
+                  raise SystemExit(reason)
+          
+          now = datetime.now(timezone.utc)
+          require(now.date().isoformat() == "2026-12-07" and now.hour < 19, "Pilot window closed")
+          account = request("GET", "/v2/account")
+          import os
+          other = os.environ["DAY_ACCOUNT"].strip()
+          require(other and account.get("id") and account.get("account_number")
+                  and other not in (account["id"], account["account_number"])
+                  and account.get("status") == "ACTIVE" and not account.get("trading_blocked")
+                  and not account.get("account_blocked"), "Swing PAPER account not verified")
+          require(request("GET", "/v2/clock").get("is_open") is True, "Market closed")
+          positions = request("GET", "/v2/positions")
+          orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          require(len(orders) < 500 and len(history) < 500, "Broker orders incomplete")
+          held = [p for p in positions if p.get("symbol") == "QBTS"]
+          require(len(held) == 1 and float(held[0]["qty"]) == 38 and held[0]["side"] == "long",
+                  "QBTS position changed")
+          require(not any(o.get("symbol") == "QBTS" and o.get("side") == "buy" for o in orders),
+                  "QBTS already has a pending buy")
+          verified = reconcile_add_on_stops(held[0], orders, history)
+          require(verified and verified["covered_shares"] == 38, "Existing QBTS exits unverified")
+          equity = float(account["equity"])
+          ledger = conservative_open_risk(positions, orders, equity,
+              verified_current_bracket_stops(positions, orders, history), order_history=history)
+          require(all(row["source"].startswith("broker_") for row in ledger["positions"]),
+                  "Existing account protection unverified")
+          payload = json.loads(Path("main-snapshot/docs/data/intraday_signals.json").read_text())
+          stamp = datetime.fromisoformat(payload["generated_at"].replace("Z", "+00:00"))
+          require(0 <= (now - stamp).total_seconds() <= 1200, "Signal snapshot is stale")
+          signal = next((s for s in payload["signals"] if s.get("ticker") == "QBTS"
+                         and s.get("qualified") is True and s.get("strategy") in
+                         ("momentum", "momentum_pullback") and fresh_signal(s, now.date())), None)
+          require(signal, "QBTS no longer qualifies")
+          plan = trade_plan(signal, equity, min(float(account["cash"]), float(account["buying_power"]),
+              equity * .25 - float(held[0]["market_value"])))
+          require(plan and (plan["limit"], plan["stop"], plan["target"]) == (9.81, 7.76, 15.96)
+                  and equity * MAX_TOTAL_OPEN_RISK - ledger["total"] >= 2.05,
+                  "Pilot order terms or risk room changed")
+          from urllib.request import Request, urlopen
+          req = Request("https://data.alpaca.markets/v2/stocks/QBTS/quotes/latest?feed=iex", headers={
+              "APCA-API-KEY-ID": os.environ["ALPACA_API_KEY"],
+              "APCA-API-SECRET-KEY": os.environ["ALPACA_API_SECRET"],
+          })
+          with urlopen(req, timeout=10) as reply:
+              quote = json.load(reply)["quote"]
+          age = (datetime.now(timezone.utc) - datetime.fromisoformat(quote["t"].replace("Z", "+00:00"))).total_seconds()
+          require(0 <= age <= 30 and 7.76 < float(quote["bp"]) <= float(quote["ap"]) <= 9.81,
+                  "Fresh quote no longer fits the supervised bracket")
+          client = "swing-addon-qbts-20261207-pilot"
+          try:
+              prior = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + client)
+          except RuntimeError as error:
+              if "HTTP 404" not in str(error):
+                  raise
+          else:
+              require(not prior, "Pilot already exists")
+          submitted = request("POST", "/v2/orders", {
+              "symbol": "QBTS", "qty": "1", "side": "buy", "type": "limit",
+              "limit_price": "9.81", "time_in_force": "gtc", "order_class": "bracket",
+              "take_profit": {"limit_price": "15.96"}, "stop_loss": {"stop_price": "7.76"},
+              "client_order_id": client,
+          })
+          print("QBTS one-share PAPER bracket acknowledged:", submitted.get("status"))
+          PY
