@@ -35,18 +35,30 @@ class StrategyIntegrationTests(unittest.TestCase):
                 self.assertEqual(plan(**(self.inputs | overrides))["status"],
                                  "BLOCKED_" + reason)
 
-    def test_planner_bracket_cannot_pass_existing_pilot_limits(self):
-        candidate = plan(**self.inputs)
-        for qty in (str(candidate["quantity"]), "1"):
-            with self.subTest(qty=qty):
+    def test_planner_prices_pass_pilot_with_one_share(self):
+        for price in ("100.00", "101.01"):
+            with self.subTest(price=price):
+                self.pilot.setUp()
+                candidate = plan(**(self.inputs | {"price": price}))
                 self.pilot.order.update(
-                    qty=qty, limit_price=candidate["entry_limit"],
+                    qty=str(candidate["quantity"]), limit_price=candidate["entry_limit"],
                     take_profit={"limit_price": candidate["target_limit"]},
                     stop_loss={"stop_price": candidate["stop_price"]},
                 )
+                self.pilot.preflight["quote_ask"] = price
                 self.pilot.approval["payload"] = self.pilot.order.copy()
                 with self.assertRaisesRegex(LifecycleBlocked, "invalid_supervised_pilot_order"):
                     self.pilot.run_entry()
+                self.pilot.order["qty"] = "1"
+                self.pilot.approval["payload"] = self.pilot.order.copy()
+                self.assertTrue(self.pilot.run_entry()["ack_durable"])
+                self.pilot.broker.post_entry.assert_called_once_with("/v2/orders", self.pilot.order)
+
+    def test_below_minimum_reward_risk_never_posts(self):
+        self.pilot.order["take_profit"] = {"limit_price": "101.49"}
+        self.pilot.approval["payload"] = self.pilot.order.copy()
+        with self.assertRaisesRegex(LifecycleBlocked, "invalid_supervised_pilot_order"):
+            self.pilot.run_entry()
         self.pilot.ledger.mark_unknown.assert_not_called()
         self.pilot.broker.post_entry.assert_not_called()
 
