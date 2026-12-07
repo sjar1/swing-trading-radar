@@ -1,4 +1,4 @@
-name: Bot 2 PAPER pilot read-only preflight
+name: Bot 2 owner-only PAPER pilot
 on:
   workflow_dispatch:
     inputs:
@@ -17,6 +17,10 @@ on:
         default: false
       reconcile_entry:
         description: 'Optional original pilot bracket JSON to reconcile an existing broker attempt'
+        required: false
+        type: string
+      approve_paper_action:
+        description: 'Exact PAPER approval JSON with mode, request, and expires_at. Blank for preflight.'
         required: false
         type: string
 permissions:
@@ -61,11 +65,12 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Rehearse the manual PAPER runner without credentials
         run: python -m unittest -v test_intraday_manual_paper_runner
-      - name: Check PAPER broker and pilot ledger without writes
+      - name: Check PAPER preflight or execute one owner-approved action
         env:
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
           BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
           BOT2_RECONCILE_ENTRY: ${{ inputs.reconcile_entry }}
+          BOT2_APPROVE_PAPER_ACTION: ${{ inputs.approve_paper_action }}
           BOT2_REVIEW_BRACKET: ${{ inputs.review_bracket }}
           BOT2_REPO_OWNER: ${{ github.repository_owner }}
           BOT2_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -194,7 +199,11 @@ jobs:
                       ).fetchone()
                       if outside_access != (False,):
                           raise ValueError("runtime role can access the existing ledger")
-                      claims, = runtime.execute("SELECT count(*) FROM bot2_paper.pilot_exit_claims").fetchone()
+                      claims, = runtime.execute("""
+                          SELECT count(*) FROM bot2_paper.pilot_exit_claims
+                          WHERE entry_client_order_id = 'intraday-pilot-' ||
+                              to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD')
+                      """).fetchone()
                       stage = "restricted runner permissions"
                       permissions = runtime.execute("""
                           SELECT
@@ -415,6 +424,22 @@ jobs:
               candidate = None
               review = os.environ.get("BOT2_REVIEW_BRACKET", "")
               owner_review_matches = False
+              submitted_count = 0
+              executed_action = None
+              approved_input = os.environ.get("BOT2_APPROVE_PAPER_ACTION", "")
+              authorization = None
+              if approved_input:
+                  stage = "owner PAPER action approval"
+                  if (review or reconcile_payload or os.environ.get("BOT2_VALIDATE_RESERVATION") == "true"
+                      or os.environ.get("GITHUB_REF") != "refs/heads/main"
+                      or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"):
+                      raise ValueError("use a fresh owner dispatch on main for one action")
+                  authorization = json.loads(approved_input)
+                  if (not isinstance(authorization, dict)
+                      or set(authorization) != {"mode", "request", "expires_at"}
+                      or authorization["mode"] not in {"entry", "exit"}
+                      or not isinstance(authorization["request"], dict)):
+                      raise ValueError("exact entry or exit approval required")
               if review and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
                              or os.environ.get("GITHUB_ACTOR") != os.environ["BOT2_REPO_OWNER"]
                              or os.environ["BOT2_TRIGGERING_ACTOR"] != os.environ["BOT2_REPO_OWNER"]):
@@ -472,6 +497,9 @@ jobs:
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
+                      if authorization and authorization["mode"] == "entry":
+                          requested_symbol = authorization["request"].get("symbol")
+                          ranked = [item for item in ranked if item[1] == requested_symbol]
                       if ranked:
                           _, symbol, ask, stamp = min(ranked)
                           limit = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
@@ -538,6 +566,52 @@ jobs:
                           raise
                   else:
                       raise ValueError("uncertified exit did not block the runner")
+              if authorization:
+                  stage = "owner-approved PAPER action"
+                  mode = authorization["mode"]
+                  request = authorization["request"]
+                  expires_at = datetime.fromisoformat(authorization["expires_at"])
+                  approval = {"environment": "PAPER", "account_id": bot2["id"],
+                              "expires_at": expires_at}
+                  fresh_now = datetime.now(timezone.utc)
+                  if mode == "entry":
+                      if (proposed is None or not all(runner_permissions.values())
+                          or exit_certification != "broker_exit_verified"):
+                          raise LifecycleBlocked("entry_quote_permissions_or_broker_exit_unverified")
+                      validate_order(request)
+                      risk = Decimal(str(request["limit_price"])) - Decimal(str(request["stop_loss"]["stop_price"]))
+                      if not 0 < risk <= 1:
+                          raise ValueError("pilot risk exceeds one dollar")
+                      approval["payload"] = request
+                      manual_preflight = {
+                          "account_id": bot2["id"], "paper_account_distinct_and_bound": True,
+                          "entry_window_open": window["entry_allowed"], "blocked_session_verified": sessions == 1,
+                          "broker_trading_blocked": bot2.get("trading_blocked"),
+                          "flatten_executor_verified": exit_certification == "broker_exit_verified",
+                          "open_positions": len(positions), "open_orders": len(orders),
+                          "unresolved_intents": intents, "exit_claims": claims,
+                          "quote_timestamp": stamp, "quote_symbol": symbol,
+                          "quote_ask": str(ask), "buying_power": str(buying_power),
+                      }
+                  else:
+                      if not runner_permissions["claim_exit"]:
+                          raise LifecycleBlocked("exit_claim_permissions_unverified")
+                      approval.update(entry_client_order_id=request.get("entry_client_order_id"),
+                                      action=request.get("action"))
+                      manual_preflight = None
+
+                  result = run_manual_paper_action(
+                      mode=mode, account_id=bot2["id"],
+                      credentials={"key": os.environ["ALPACA_INTRADAY_API_KEY"],
+                                   "secret": os.environ["ALPACA_INTRADAY_API_SECRET"]},
+                      connection_factory=connect_runtime, now=fresh_now,
+                      request=request, approval=approval, preflight=manual_preflight,
+                      broker_writes_enabled=True,
+                  )
+                  executed_action = mode if mode == "entry" else request["action"]["kind"]
+                  submitted_count = int(executed_action in {"entry", "close_position"})
+                  print(json.dumps({"manual_action": executed_action,
+                                    "reconciliation_required": result.get("reconciliation_required", True)}))
           except Exception as exc:
               if stage == "database connection":
                   detail = str(exc).lower()
@@ -557,7 +631,7 @@ jobs:
               "blocked_session_rows_today": sessions,
               "nonterminal_order_intents": intents,
               "pilot_exit_claims": claims,
-              "dry_run_entry_and_exit_blocked": True,
+              "dry_run_entry_and_exit_blocked": executed_action is None,
               "proposal_status": proposal_status,
               "candidate": candidate,
               "supervised_runner_missing_approval_blocked": True,
@@ -568,6 +642,7 @@ jobs:
               "runner_permissions": runner_permissions,
               "reservation_validation": reservation_validation,
               "required_entry_columns": required_entry_columns,
-              "orders_submitted": 0,
+              "orders_submitted": submitted_count,
+              "manual_action": executed_action,
           }, sort_keys=True))
           PY
