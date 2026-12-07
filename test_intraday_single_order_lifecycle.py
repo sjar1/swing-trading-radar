@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 from unittest.mock import Mock
-from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry
+from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry, run_supervised_exit
 
 def payload():
     return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
@@ -194,6 +194,57 @@ class SupervisedEntryTests(unittest.TestCase):
             self.run_entry()
         self.assertEqual(self.ledger.mock_calls, [])
         self.broker.post_entry.assert_not_called()
+
+
+class SupervisedExitApprovalTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 7, 20, 50, tzinfo=timezone.utc)
+        self.entry = "intraday-pilot-2026-12-07"
+        self.order = {"symbol": "NVDA", "qty": "1", "side": "sell",
+                      "type": "market", "time_in_force": "day",
+                      "client_order_id": "intraday-exit-2026-12-07"}
+        self.action = {"environment": "PAPER", "kind": "close_position", "order": self.order}
+        self.approval = {"environment": "PAPER", "account_id": "bot2",
+                         "entry_client_order_id": self.entry, "action": self.action,
+                         "expires_at": self.now + timedelta(minutes=5)}
+        self.broker = Mock()
+        self.broker.get.return_value = {"id": "bot2", "status": "ACTIVE",
+                                        "trading_blocked": False, "account_blocked": False}
+        self.ledger = Mock()
+        self.ledger.claim_exit_once.return_value = True
+        self.read = Mock(return_value={"reason": "verified_position_ready_for_exit_review",
+                                      "close": {"symbol": "NVDA", "qty": "1", "side": "sell"}})
+
+    def run_exit(self):
+        return run_supervised_exit(
+            entry_client_order_id=self.entry, action=self.action, approval=self.approval,
+            account_id="bot2", now=self.now, read_exit_plan=self.read,
+            ledger=self.ledger, broker=self.broker,
+        )
+
+    def test_close_claim_is_scoped_and_replay_is_blocked(self):
+        self.broker.submit_exit.side_effect = lambda _: self.ledger.claim_exit_once.assert_called_once_with(
+            self.entry, self.action
+        )
+        self.assertTrue(self.run_exit()["reconciliation_required"])
+        self.read.assert_called_once_with(self.entry)
+        self.ledger.claim_exit_once.return_value = False
+        with self.assertRaisesRegex(LifecycleBlocked, "missing_no_broker_write"):
+            self.run_exit()
+        self.broker.submit_exit.assert_called_once_with(self.order)
+
+    def test_expired_approval_and_wrong_account_fail_before_claim(self):
+        self.approval["expires_at"] = self.now
+        with self.assertRaisesRegex(LifecycleBlocked, "exact_bound"):
+            self.run_exit()
+        self.broker.get.assert_not_called()
+        self.approval["expires_at"] = self.now + timedelta(minutes=5)
+        self.broker.get.return_value["id"] = "bot1"
+        with self.assertRaisesRegex(LifecycleBlocked, "account_unverified"):
+            self.run_exit()
+        self.read.assert_not_called()
+        self.ledger.claim_exit_once.assert_not_called()
+        self.broker.submit_exit.assert_not_called()
 
 
 if __name__=="__main__":unittest.main()
