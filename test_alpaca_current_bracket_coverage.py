@@ -35,6 +35,18 @@ class CurrentBracketCoverageTests(unittest.TestCase):
         self.assertEqual(reconcile_add_on_stops(self.positions[0], orders, history), {
             "covered_shares": 31, "exit_pairs": 2, "reserved_risk": 61.05,
         })
+        ledger = conservative_open_risk(self.positions, orders, 10000, order_history=history)
+        self.assertEqual(ledger["positions"], [{
+            "ticker": "LUNR", "reserved_risk": 61.05,
+            "source": "broker_verified_multiple_linked_stops",
+        }])
+        pending = {"id": "pending", "symbol": "LUNR", "side": "buy"}
+        ledger = conservative_open_risk(self.positions, orders + [pending], 10000,
+                                        order_history=history)
+        self.assertEqual(ledger["positions"], [{
+            "ticker": "LUNR", "reserved_risk": 161.05,
+            "source": "pending_buy_on_existing_position",
+        }])
         stop2["qty"] = "12"
         self.assertIsNone(reconcile_add_on_stops(self.positions[0], orders, history))
         stop2["qty"] = "10"
