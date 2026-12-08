@@ -51,7 +51,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 8ecc8f271e3cc4b605176ec919b9aea120c9b38e
+          ref: 95c21456d921539d32ccb02ecddd6b9c329a33e6
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -103,7 +103,10 @@ jobs:
           from intraday_manual_paper_runner import run_manual_paper_action
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
           from intraday_single_order_lifecycle import execute_one, LifecycleBlocked, run_supervised_entry
-          from intraday_single_order_transport import PaperPilotBroker, TransportBlocked, validate_order
+          from intraday_single_order_transport import (
+              MID_CAP_PILOT_SESSION, MID_CAP_PILOT_SYMBOLS, PaperPilotBroker,
+              TransportBlocked, validate_order,
+          )
 
           import psycopg
           from psycopg.conninfo import conninfo_to_dict
@@ -299,7 +302,7 @@ jobs:
                       validation_day = datetime.now(ZoneInfo("America/New_York")).date()
                       client = "intraday-pilot-" + validation_day.isoformat()
                       fixture = {
-                          "symbol": "NVDA", "qty": "1", "side": "buy", "type": "limit",
+                          "symbol": MID_CAP_PILOT_SYMBOLS[0], "qty": "1", "side": "buy", "type": "limit",
                           "time_in_force": "day", "order_class": "bracket",
                           "limit_price": "100.00", "stop_loss": {"stop_price": "99.50"},
                           "take_profit": {"limit_price": "100.75"}, "client_order_id": client,
@@ -515,12 +518,14 @@ jobs:
                   window = verify_clock(calendar[0], clock, datetime.now(timezone.utc))
                   if not window["entry_allowed"]:
                       proposal_status = "outside_pilot_entry_window"
+                  elif today != MID_CAP_PILOT_SESSION:
+                      proposal_status = "mid_cap_universe_needs_refresh"
                   elif sessions != 1 or positions or orders or intents or claims:
                       proposal_status = "session_or_inventory_not_ready"
                   elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
                       proposal_status = "broker_account_blocked"
                   else:
-                      symbols = ("AAPL", "AMD", "MSFT", "NVDA", "QQQ", "SPY")
+                      symbols = MID_CAP_PILOT_SYMBOLS
                       path = "/v2/stocks/quotes/latest?" + urlencode({
                           "symbols": ",".join(symbols), "feed": "iex",
                       })
