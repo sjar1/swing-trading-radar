@@ -242,5 +242,27 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(result["positions_with_ambiguous_stops"], 1)
         self.assertEqual(result["positions_with_visible_gtc_stop"], 0)
 
+
+    def test_competing_active_sells_are_ambiguous(self):
+        positions = [{"symbol": "A", "qty": "10"}]
+        stop = {"id": "stop", "symbol": "A", "side": "sell",
+                "type": "stop", "status": "accepted", "qty": "10",
+                "filled_qty": "0", "stop_price": "9", "time_in_force": "gtc"}
+        target = {"id": "target", "symbol": "A", "side": "sell",
+                  "type": "limit", "status": "accepted", "qty": "10"}
+        extra = {"id": "extra", "symbol": "A", "side": "sell",
+                 "type": "limit", "status": "accepted", "qty": "10"}
+        for orders in ([stop, target, extra],
+                       [stop, {"id": "market", "symbol": "A", "side": "sell",
+                               "type": "market", "status": "accepted", "qty": "10"}]):
+            with self.subTest(orders=orders):
+                result = advisory_stop_visibility(positions, orders)
+                self.assertEqual(result["positions_with_ambiguous_stops"], 1)
+                self.assertEqual(result["positions_with_visible_gtc_stop"], 0)
+        # An ordinary bracket-shaped stop and target remain advisory-visible.
+        result = advisory_stop_visibility(positions, [stop, target])
+        self.assertEqual(result["positions_with_visible_gtc_stop"], 1)
+        self.assertEqual(result["status"], "ADVISORY_VISIBILITY_ONLY")
+
 if __name__ == "__main__":
     unittest.main()
