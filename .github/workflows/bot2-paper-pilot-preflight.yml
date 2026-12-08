@@ -23,6 +23,10 @@ on:
         description: 'Exact PAPER approval JSON with mode, request, and expires_at. Blank for preflight.'
         required: false
         type: string
+      initialize_blocked_session:
+        description: 'Initialize the current Bot 2 PAPER session with trading blocked'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -67,6 +71,7 @@ jobs:
         run: python -m unittest -v test_intraday_manual_paper_runner
       - name: Check PAPER preflight or execute one owner-approved action
         env:
+          BOT2_INITIALIZE_BLOCKED_SESSION: ${{ inputs.initialize_blocked_session }}
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
           BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
           BOT2_RECONCILE_ENTRY: ${{ inputs.reconcile_entry }}
@@ -235,6 +240,58 @@ jobs:
                             AND is_identity = 'NO' AND is_generated = 'NEVER'
                           ORDER BY ordinal_position
                       """).fetchall()]
+
+                  session_initialization = "not_requested"
+                  if os.environ.get("BOT2_INITIALIZE_BLOCKED_SESSION") == "true":
+                      stage = "blocked PAPER session initialization"
+                      if (os.environ.get("GITHUB_REF") != "refs/heads/main"
+                          or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+                          or any(os.environ.get(key) for key in (
+                              "BOT2_APPROVE_PAPER_ACTION", "BOT2_REVIEW_BRACKET",
+                              "BOT2_RECONCILE_ENTRY", "BOT2_EXIT_SESSION_DATE",
+                          ))
+                          or os.environ.get("BOT2_VALIDATE_RESERVATION") == "true"):
+                          raise ValueError("use a fresh owner dispatch on main for session initialization only")
+                      if positions or orders or intents or claims:
+                          raise ValueError("pilot inventory is not clear")
+                      now = datetime.now(timezone.utc)
+                      broker_now = datetime.fromisoformat(clock["timestamp"])
+                      if broker_now.utcoffset() is None or abs((now - broker_now).total_seconds()) > 60:
+                          raise ValueError("PAPER clock is stale")
+                      session_day = now.astimezone(ZoneInfo("America/New_York")).date()
+                      date_text = session_day.isoformat()
+                      calendar = broker.get("/v2/calendar?" + urlencode({"start": date_text, "end": date_text}))
+                      if (not isinstance(calendar, list) or len(calendar) != 1
+                          or calendar[0].get("date") != date_text):
+                          raise ValueError("no Alpaca trading session for today")
+                      prior = Decimal(bot2["last_equity"])
+                      equity = Decimal(bot2["equity"])
+                      if not all(value.is_finite() and value > 0 for value in (prior, equity)):
+                          raise ValueError("invalid PAPER equity")
+                      if sessions == 0:
+                          with psycopg.connect(dsn, **tls) as initializer:
+                              initializer.execute("""
+                                  INSERT INTO bot2_paper.sessions
+                                      (account_id, session_date, prior_close_equity, peak_equity,
+                                       last_equity, drawdown, trading_blocked)
+                                  SELECT b.account_id, %s, %s, %s, %s, %s, TRUE
+                                  FROM bot2_paper.account_binding AS b
+                                  WHERE b.singleton AND b.account_id = %s
+                                    AND %s = (now() AT TIME ZONE 'America/New_York')::date
+                                  ON CONFLICT DO NOTHING
+                              """, (session_day, prior, max(prior, equity), equity,
+                                    max(Decimal("0"), 1 - equity / max(prior, equity)),
+                                    bot2["id"], session_day))
+                      with connect_runtime() as runtime:
+                          runtime.execute("SET TRANSACTION READ ONLY")
+                          verified = runtime.execute("""
+                              SELECT trading_blocked FROM bot2_paper.sessions
+                              WHERE account_id = %s AND session_date = %s
+                          """, (bot2["id"], session_day)).fetchall()
+                      if verified != [(True,)]:
+                          raise ValueError("blocked session was not verified through runtime role")
+                      sessions = 1
+                      session_initialization = "blocked_session_verified"
 
                   reservation_validation = "not_requested"
                   if os.environ.get("BOT2_VALIDATE_RESERVATION") == "true":
@@ -658,6 +715,7 @@ jobs:
               "entry_reconciliation": reconciliation,
               "runner_permissions": runner_permissions,
               "reservation_validation": reservation_validation,
+              "session_initialization": session_initialization,
               "required_entry_columns": required_entry_columns,
               "orders_submitted": submitted_count,
               "manual_action": executed_action,
