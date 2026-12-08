@@ -1,6 +1,9 @@
 name: Bot 1 PAPER daily exit
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/swing-paper-daily-exit]
+    paths: ['.github/workflows/swing-paper-daily-exit.yml']
   schedule:
     # The script checks Chicago time and Alpaca's regular-session clock.
     - cron: '45 19 * * 1-5'
@@ -12,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   daily-exit:
-    if: github.event_name == 'workflow_dispatch' || vars.BOT1_DAILY_EXIT_ENABLED == 'true'
+    if: github.event_name != 'schedule' || vars.BOT1_DAILY_EXIT_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,4 +32,21 @@ jobs:
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
           BOT1_DAILY_EXIT_ENABLED: ${{ vars.BOT1_DAILY_EXIT_ENABLED }}
-        run: python swing_paper_daily_exit.py
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python - <<'PY'
+          import os
+          from datetime import datetime
+          from swing_paper_daily_exit import CENTRAL, request, run
+
+          def read_only(method, path):
+              if method != "GET":
+                  raise RuntimeError("Preview permits only broker GET requests")
+              return request(method, path)
+
+          print(run(datetime.now(CENTRAL), False,
+                    os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID"), broker=read_only))
+          PY
+          else
+            python swing_paper_daily_exit.py
+          fi
