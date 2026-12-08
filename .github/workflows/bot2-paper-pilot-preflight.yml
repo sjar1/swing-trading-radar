@@ -478,6 +478,7 @@ jobs:
                           raise
                   else:
                       raise ValueError("dry run allowed cancellation")
+              quote_rejections = {}
               candidate = None
               review = os.environ.get("BOT2_REVIEW_BRACKET", "")
               owner_review_matches = False
@@ -539,18 +540,40 @@ jobs:
                       ranked = []
                       for symbol in symbols:
                           item = quotes.get(symbol)
-                          if not isinstance(item, dict) or not item.get("t"):
+                          if not isinstance(item, dict):
+                              quote_rejections[symbol] = ["quote_missing"]
                               continue
+                          reasons = []
                           try:
                               stamp = datetime.fromisoformat(item["t"])
-                              bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
                               age = (quoted_at - stamp).total_seconds()
                           except (ArithmeticError, KeyError, TypeError, ValueError):
-                              continue
-                          if (not bid.is_finite() or not ask.is_finite() or not 0 <= age <= 30
-                              or not 5 <= bid <= ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING) <= min(Decimal("250"), buying_power)
-                              or bid > ask
-                              or (ask - bid) / ask > Decimal("0.0015")):
+                              reasons.append("timestamp_missing_or_invalid")
+                          else:
+                              if age < 0:
+                                  reasons.append("quote_timestamp_in_future")
+                              elif age > 30:
+                                  reasons.append("quote_older_than_30_seconds")
+                          try:
+                              bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
+                              if not bid.is_finite() or not ask.is_finite():
+                                  raise ValueError("nonfinite price")
+                              rounded_ask = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+                          except (ArithmeticError, KeyError, TypeError, ValueError):
+                              reasons.append("bid_or_ask_missing_or_invalid")
+                          else:
+                              if bid < 5:
+                                  reasons.append("bid_below_5_dollars")
+                              if rounded_ask > 250:
+                                  reasons.append("ask_above_250_dollar_cap")
+                              if rounded_ask > buying_power:
+                                  reasons.append("ask_above_buying_power")
+                              if bid > ask:
+                                  reasons.append("crossed_quote")
+                              elif ask > 0 and (ask - bid) / ask > Decimal("0.0015"):
+                                  reasons.append("spread_above_0_15_percent")
+                          if reasons:
+                              quote_rejections[symbol] = reasons
                               continue
                           ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                       proposal_status = "no_fresh_eligible_quote"
@@ -708,6 +731,7 @@ jobs:
               "dry_run_entry_and_exit_blocked": executed_action is None,
               "proposal_status": proposal_status,
               "candidate": candidate,
+              "quote_rejections": quote_rejections,
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
