@@ -54,80 +54,47 @@ jobs:
               if not bot2 or not expected or bot2 in (expected, account.get("account_number")):
                   raise RuntimeError("PAPER account separation check failed")
               print("GET-only preview uses the configured Swing keys and verifies separation from Bot 2.")
-          from decimal import Decimal
           import json
+          from decimal import Decimal
+          from swing_paper_daily_exit import matching_exit_pair
 
-          def get(path):
-              return read_only("GET", path)
+          captured = {}
+          def tracked_get(method, path):
+              response = read_only(method, path)
+              captured[path] = response
+              return response
 
-          position = get("/v2/positions/QBTS")
-          open_orders = get("/v2/orders?status=open&nested=true&limit=500&symbols=QBTS")
-          history = get("/v2/orders?status=all&nested=true&limit=500&symbols=QBTS")
-          again = get("/v2/positions/QBTS")
-          if any(position[key] != again[key] for key in ("qty", "avg_entry_price", "side")):
-              raise RuntimeError("QBTS position changed during reconciliation")
-          if max(len(history), len(open_orders)) >= 500 or again.get("side") != "long":
-              raise RuntimeError("QBTS inventory incomplete or unsupported")
-          terminal = {"filled", "canceled", "expired", "rejected", "replaced"}
-          active = {"new", "accepted", "held", "partially_filled"}
-          def remaining(order):
-              return Decimal(order["qty"]) - Decimal(order["filled_qty"])
-
-          # Check duplicates before constructing order-ID maps.
-          evidence_by_id = {}
-          conflicting_ids = set()
-          fields = ("symbol", "side", "type", "status", "qty", "filled_qty",
-                    "time_in_force", "stop_price", "limit_price")
-          for root in [*open_orders, *history]:
-              for order in [root, *(root.get("legs") or [])]:
-                  if order.get("symbol") != "QBTS":
-                      continue
-                  fingerprint = tuple(order.get(field) for field in fields)
-                  if evidence_by_id.setdefault(order["id"], fingerprint) != fingerprint:
-                      conflicting_ids.add(order["id"])
-
-          visible = {o["id"]: o for root in open_orders for o in [root, *(root.get("legs") or [])]
-                     if o.get("symbol") == "QBTS" and o.get("status") not in terminal}
-          found = {}
-          for root in [*open_orders, *history]:
-              legs = root.get("legs") or []
-              kind = root.get("order_class")
-              pair = [root, *legs] if kind == "oco" else legs if (
-                  kind == "bracket" and root.get("side") == "buy" and root.get("status") == "filled") else []
-              if len(pair) != 2 or any(o.get("symbol") != "QBTS" or o.get("side") != "sell" or
-                                       o.get("status") not in active or o.get("time_in_force") != "gtc"
-                                       for o in pair):
-                  continue
-              targets = [o for o in pair if o.get("type") == "limit"]
-              stops = [o for o in pair if o.get("type") in {"stop", "stop_limit"}]
-              if len(targets) != 1 or len(stops) != 1:
-                  continue
-              target, stop = targets[0], stops[0]
-              if target["id"] not in visible or remaining(stop) != remaining(target) or remaining(stop) <= 0:
-                  continue
-              if any(o["id"] in visible and any(o[k] != visible[o["id"]][k] for k in (
-                  "status", "qty", "filled_qty", "type", "time_in_force")) for o in pair):
-                  continue
-              found[(target["id"], stop["id"])] = (kind, target, stop)
-          covered = sum((remaining(stop) for _, _, stop in found.values()), Decimal(0))
-          matched_ids = [order_id for pair_ids in found for order_id in pair_ids]
-          qty = Decimal(again["qty"])
-          entry = Decimal(again["avg_entry_price"])
-          mark = Decimal(again["current_price"])
-          equity = Decimal(get("/v2/account")["equity"])
-          verified = (not conflicting_ids and covered == qty
-                      and len(matched_ids) == len(set(matched_ids))
-                      and visible.keys() <= set(matched_ids))
-          print(json.dumps({"symbol": "QBTS", "paper_get_only": True, "shares": str(qty),
-                            "average_entry": str(entry), "mark": str(mark), "equity": str(equity),
-                            "covered_shares": str(covered), "verified": verified,
-                            "unmatched_open_orders": len(visible.keys() - set(matched_ids)),
-                            "conflicting_order_records": len(conflicting_ids),
-                            "pairs": [{"kind": kind, "shares": str(remaining(stop)),
-                                       "stop": stop["stop_price"], "stop_type": stop["type"],
-                                       "stop_limit": stop.get("limit_price"),
-                                       "target": target["limit_price"], "stop_status": stop["status"]}
-                                      for kind, target, stop in found.values()]}))
+          review = run(datetime.now(CENTRAL), False, expected, broker=tracked_get)
+          print(review)
+          positions = [p for p in captured.get("/v2/positions", [])
+                       if p.get("side") == "long" and p.get("asset_class") == "us_equity"]
+          if positions:
+              p = min(positions, key=lambda v: (Decimal(v["unrealized_pl"]), v["symbol"]))
+              qty = Decimal(p["qty"])
+              opened = next((v for k, v in captured.items() if k.startswith("/v2/orders?status=open")), [])
+              history = next((v for k, v in captured.items() if k.startswith("/v2/orders?status=all")), [])
+              pair = matching_exit_pair(opened, p["symbol"], qty)
+              if not pair:
+                  ids = {o["id"] for o in opened}
+                  candidates = [matching_exit_pair([parent], p["symbol"], qty) for parent in history
+                                if parent.get("order_class") == "bracket"]
+                  matches = [legs for legs in candidates if legs and legs[0]["id"] in ids
+                             and ids <= {o["id"] for o in legs}]
+                  if len(matches) == 1:
+                      pair = matches[0]
+              result = {"symbol": p["symbol"], "shares": p["qty"], "unrealized_pl": p["unrealized_pl"],
+                        "mark": p["current_price"], "strict_binding_configured": bool(os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")),
+                        "market_open": captured.get("/v2/clock", {}).get("is_open")}
+              if pair:
+                  target, stop = pair
+                  result.update(target=target["limit_price"], stop=stop["stop_price"], stop_status=stop["status"],
+                                target_status=target["status"], tif=stop["time_in_force"])
+                  if review.startswith("Preview:") and review.endswith("PATCH"):
+                      discounted = Decimal(p["current_price"]) * Decimal("0.995")
+                      result["proposed_target"] = str(discounted.quantize(Decimal(".01") if discounted >= 1 else Decimal(".0001")))
+              elif review.startswith("Preview:") and review.endswith("POST"):
+                  result["proposed_order"] = "day market sell"
+              print("CLOSE REVIEW", json.dumps(result))
           PY
           else
             python swing_paper_daily_exit.py
