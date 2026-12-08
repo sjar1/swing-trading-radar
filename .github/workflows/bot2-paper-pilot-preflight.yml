@@ -212,6 +212,16 @@ jobs:
                           WHERE entry_client_order_id = 'intraday-pilot-' ||
                               to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD')
                       """).fetchone()
+                      stage = "first pilot history check"
+                      prior_attempt = runtime.execute("""
+                          SELECT EXISTS (
+                              SELECT 1 FROM bot2_paper.order_intents
+                              WHERE account_id = %s AND (
+                                  strategy = 'supervised_paper_pilot'
+                                  OR client_order_id LIKE 'intraday-pilot-%%'
+                              )
+                          )
+                      """, (bot2["id"],)).fetchone()
                       stage = "restricted runner permissions"
                       permissions = runtime.execute("""
                           SELECT
@@ -665,17 +675,6 @@ jobs:
                           or (not first_pilot and exit_certification != "broker_exit_verified")):
                           raise LifecycleBlocked("entry_quote_permissions_or_broker_exit_unverified")
                       if first_pilot:
-                          with connect_runtime() as runtime:
-                              runtime.execute("SET TRANSACTION READ ONLY")
-                              prior_attempt = runtime.execute("""
-                                  SELECT EXISTS (
-                                      SELECT 1 FROM bot2_paper.order_intents
-                                      WHERE account_id = %s AND (
-                                          strategy = 'supervised_paper_pilot'
-                                          OR client_order_id LIKE 'intraday-pilot-%%'
-                                      )
-                                  )
-                              """, (bot2["id"],)).fetchone()
                           if prior_attempt != (False,):
                               raise LifecycleBlocked("first_pilot_already_attempted")
                           approval["manual_first_pilot_backstop"] = True
@@ -715,7 +714,7 @@ jobs:
                   print(json.dumps({"manual_action": executed_action,
                                     "reconciliation_required": result.get("reconciliation_required", True)}))
           except Exception as exc:
-              if stage == "database connection":
+              if isinstance(exc, psycopg.OperationalError):
                   detail = str(exc).lower()
                   reason = next((label for label in (
                       "certificate", "password authentication", "timeout", "tenant",
