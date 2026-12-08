@@ -59,7 +59,13 @@ jobs:
           account = read_only("GET", "/v2/account")
           account_uuid = UUID(account["id"])
           if str(account_uuid) != expected:
-              raise RuntimeError("Swing PAPER account UUID binding does not match")
+              try:
+                  saved = UUID(expected.strip().strip('"').strip("'"))
+              except ValueError:
+                  raise RuntimeError("Saved Bot 1 binding is not a UUID. Copy only the account id field.") from None
+              if saved == account_uuid:
+                  raise RuntimeError("Saved Bot 1 UUID matches after normalization. Save it as lowercase with hyphens, no quotes or spaces.")
+              raise RuntimeError("Saved Bot 1 binding is a UUID for a different account.")
           print("SWING UUID CHECK: valid account UUID retrieved from Alpaca PAPER.")
           print("SWING UUID CHECK: dedicated secret " +
                 ("verified." if os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID") else "missing."))
