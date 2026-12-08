@@ -4,7 +4,7 @@ from unittest.mock import Mock
 from intraday_single_order_lifecycle import execute_exit_step, execute_one, LifecycleBlocked, recovery_action, run_supervised_entry, run_supervised_exit, reconcile_supervised_entry
 
 def payload():
-    return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
+    return {"symbol":"HIMS","qty":"1","side":"buy","type":"limit",
             "time_in_force":"day","limit_price":"100.00","order_class":"bracket",
             "take_profit":{"limit_price":"103.00"},
             "stop_loss":{"stop_price":"99.00"},"client_order_id":"intraday-test-once"}
@@ -95,7 +95,7 @@ class ExitStepTests(unittest.TestCase):
         self.sell.assert_not_called()
 
     def test_close_waits_for_fresh_confirmation(self):
-        order = {"symbol": "AAPL", "side": "sell", "qty": "1", "type": "market",
+        order = {"symbol": "HIMS", "side": "sell", "qty": "1", "type": "market",
                  "time_in_force": "day", "client_order_id": "intraday-exit-pilot"}
         self.approved = {"environment": "PAPER", "kind": "close_position", "order": order}
         with self.assertRaisesRegex(LifecycleBlocked, "does_not_match_fresh_plan"):
@@ -103,7 +103,7 @@ class ExitStepTests(unittest.TestCase):
         self.claim.assert_not_called()
         self.sell.assert_not_called()
         self.read.return_value = {"reason": "verified_position_ready_for_exit_review",
-                                  "close": {"symbol": "AAPL", "side": "sell", "qty": "1"}}
+                                  "close": {"symbol": "HIMS", "side": "sell", "qty": "1"}}
         self.assertTrue(self.run_exit()["reconciliation_required"])
         self.sell.assert_called_once_with(order)
 
@@ -150,7 +150,7 @@ class SupervisedEntryTests(unittest.TestCase):
             "entry_window_open": True, "blocked_session_verified": True,
             "broker_trading_blocked": False, "flatten_executor_verified": True,
             "open_positions": 0, "open_orders": 0, "unresolved_intents": 0, "exit_claims": 0,
-            "quote_timestamp": now, "quote_symbol": "AAPL", "quote_ask": "100.00",
+            "quote_timestamp": now, "quote_symbol": "HIMS", "quote_ask": "100.00",
             "buying_power": "5000",
         }
         self.now = now
@@ -208,7 +208,7 @@ class SupervisedEntryTests(unittest.TestCase):
 
     def test_reconcile_unknown_filled_order_without_resubmitting(self):
         fills = [{
-            "symbol": "AAPL", "side": "sell", "qty": "1",
+            "symbol": "HIMS", "side": "sell", "qty": "1",
             "type": kind, price_key: price,
         } for kind, price_key, price in (
             ("limit", "limit_price", "103.00"), ("stop", "stop_price", "99.00"),
@@ -242,7 +242,7 @@ class SupervisedExitApprovalTests(unittest.TestCase):
     def setUp(self):
         self.now = datetime(2026, 12, 7, 20, 50, tzinfo=timezone.utc)
         self.entry = "intraday-pilot-2026-12-07"
-        self.order = {"symbol": "NVDA", "qty": "1", "side": "sell",
+        self.order = {"symbol": "HIMS", "qty": "1", "side": "sell",
                       "type": "market", "time_in_force": "day",
                       "client_order_id": "intraday-exit-2026-12-07"}
         self.action = {"environment": "PAPER", "kind": "close_position", "order": self.order}
@@ -255,7 +255,7 @@ class SupervisedExitApprovalTests(unittest.TestCase):
         self.ledger = Mock()
         self.ledger.claim_exit_once.return_value = True
         self.read = Mock(return_value={"reason": "verified_position_ready_for_exit_review",
-                                      "close": {"symbol": "NVDA", "qty": "1", "side": "sell"}})
+                                      "close": {"symbol": "HIMS", "qty": "1", "side": "sell"}})
 
     def run_exit(self):
         return run_supervised_exit(
