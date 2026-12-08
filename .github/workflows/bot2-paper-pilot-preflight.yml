@@ -419,7 +419,38 @@ jobs:
                                           exit_status = "broker_exit_verified"
                                           exit_review = {"session_date": review_date, "symbol": symbol,
                                                          "filled_exit_quantity": 1, "account_flat": True}
-                          elif session_date == datetime.now(ZoneInfo("America/New_York")).date():
+                          else:
+                              parent = broker.get("/v2/orders/" + quote(parent_id, safe="") + "?nested=true")
+                              legs = parent.get("legs")
+                              if (parent.get("id") == parent_id
+                                  and parent.get("client_order_id") == entry_client
+                                  and parent.get("symbol") == symbol
+                                  and parent.get("side") == "buy"
+                                  and parent.get("order_class") == "bracket"
+                                  and parent.get("status") == "filled"
+                                  and Decimal(parent["filled_qty"]) == 1
+                                  and isinstance(legs, list) and len(legs) == 2
+                                  and all(leg.get("symbol") == symbol and leg.get("side") == "sell"
+                                          and leg.get("id") and leg["id"] != parent_id for leg in legs)
+                                  and legs[0]["id"] != legs[1]["id"]
+                                  and {leg.get("type") for leg in legs} == {"limit", "stop"}):
+                                  filled = [leg for leg in legs if leg.get("status") == "filled"
+                                            and Decimal(leg["filled_qty"]) == 1]
+                                  terminal = [leg for leg in legs if leg.get("status") in {"canceled", "expired"}
+                                              and Decimal(leg["filled_qty"]) == 0]
+                                  if len(filled) == 1 and len(terminal) == 1:
+                                      remaining_positions = broker.get("/v2/positions")
+                                      remaining_orders = broker.get("/v2/orders?status=open&limit=500")
+                                      exit_status = "bracket_exit_filled"
+                                      exit_review = {
+                                          "session_date": review_date, "symbol": symbol,
+                                          "exit_method": "target" if filled[0]["type"] == "limit" else "stop",
+                                          "filled_exit_quantity": 1,
+                                          "account_flat": remaining_positions == [] and remaining_orders == [],
+                                      }
+                                      if exit_review["account_flat"]:
+                                          exit_status = "broker_bracket_exit_verified"
+                          if exit_review is None and not digest and session_date == datetime.now(ZoneInfo("America/New_York")).date():
                               preview = read_pilot_exit_plan(
                                   connection_factory=connect_runtime, paper_get=broker.get,
                                   client_order_id=entry_client, now=datetime.now(timezone.utc),
