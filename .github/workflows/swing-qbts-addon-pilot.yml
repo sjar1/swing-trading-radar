@@ -1,5 +1,8 @@
 name: Bot 1 one-share QBTS PAPER pilot
 on:
+  push:
+    branches: [feature/swing-paper-split-stop-ledger]
+    paths: ['.github/workflows/swing-qbts-addon-pilot.yml']
   workflow_dispatch:
     inputs:
       approval:
@@ -12,8 +15,57 @@ concurrency:
   group: trading-radar-data-writes
   cancel-in-progress: false
 jobs:
+  read-only-branch-check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -q test_swing_split_stop_ledger test_swing_qbts_addon_pilot
+      - name: Run the pilot preflight with broker writes denied
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from urllib.request import urlopen
+
+          from swing_qbts_addon_pilot import request, run
+
+          def get_only(method, path):
+              if method != "GET":
+                  raise RuntimeError("Broker writes prohibited")
+              return request(method, path)
+
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
+          if not expected:
+              other = os.environ.get("ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID")
+              account = get_only("GET", "/v2/account")
+              expected = account.get("id")
+              if not expected or not other or other in (expected, account.get("account_number")):
+                  raise RuntimeError("Swing PAPER separation could not be verified")
+              print("Dedicated Bot 1 binding absent. Swing/Bot 2 separation verified for this read-only check.")
+          else:
+              print("Dedicated binding configured. Pilot will verify it against Alpaca.")
+          with urlopen("https://raw.githubusercontent.com/sjar1/swing-trading-radar/main/docs/data/intraday_signals.json", timeout=20) as response:
+              signal = json.load(response)
+          try:
+              print(json.dumps(run(signal, expected, "", broker=get_only)))
+          except RuntimeError as error:
+              print("PILOT BLOCKED:", error)
+              raise SystemExit(2)
+          PY
   pilot:
-    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
