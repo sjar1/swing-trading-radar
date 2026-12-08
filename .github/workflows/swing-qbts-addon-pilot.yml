@@ -1,0 +1,35 @@
+name: Bot 1 one-share QBTS PAPER pilot
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: Leave blank for read-only review, or paste the exact review approval
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -q test_swing_split_stop_ledger test_swing_qbts_addon_pilot
+      - name: Review or submit one authorized PAPER bracket
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          QBTS_PILOT_APPROVAL: ${{ inputs.approval }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: python swing_qbts_addon_pilot.py
