@@ -726,6 +726,10 @@ jobs:
                       "hostname", "network", "connection refused",
                   ) if label in detail), "unknown")
                   print(f"Connection failure category: {reason}")
+              db_error = exc.__cause__
+              if isinstance(db_error, psycopg.Error):
+                  sqlstate = db_error.sqlstate or "unavailable"
+                  print(f"Database diagnostic: {type(db_error).__name__}, SQLSTATE {sqlstate}")
               reason_code = str(exc) if isinstance(exc, LifecycleBlocked) else ""
               if re.fullmatch(r"[a-z_]{1,100}", reason_code):
                   raise SystemExit(f"BLOCKED: {stage} ({reason_code})") from None
