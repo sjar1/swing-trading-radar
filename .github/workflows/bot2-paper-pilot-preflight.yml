@@ -539,7 +539,7 @@ jobs:
                       authorization = json.loads(approved_input)
                       if (not isinstance(authorization, dict)
                           or set(authorization) != {"mode", "request", "expires_at"}
-                          or authorization["mode"] not in {"entry", "first_pilot_entry", "exit"}
+                          or authorization["mode"] not in {"entry", "first_pilot_entry", "supervised_close_test_entry", "exit"}
                           or not isinstance(authorization["request"], dict)):
                           raise ValueError("exact entry or exit approval required")
                   if review and (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
@@ -623,7 +623,7 @@ jobs:
                                   continue
                               ranked.append(((ask - bid) / ask, symbol, ask, stamp))
                           proposal_status = "no_fresh_eligible_quote"
-                          if authorization and authorization["mode"] in {"entry", "first_pilot_entry"}:
+                          if authorization and authorization["mode"] in {"entry", "first_pilot_entry", "supervised_close_test_entry"}:
                               requested_symbol = authorization["request"].get("symbol")
                               ranked = [item for item in ranked if item[1] == requested_symbol]
                           if ranked:
@@ -695,7 +695,8 @@ jobs:
                   if authorization:
                       stage = "owner-approved PAPER action"
                       first_pilot = authorization["mode"] == "first_pilot_entry"
-                      mode = "entry" if first_pilot else authorization["mode"]
+                      close_test = authorization["mode"] == "supervised_close_test_entry"
+                      mode = "entry" if first_pilot or close_test else authorization["mode"]
                       request = authorization["request"]
                       expires_at = datetime.fromisoformat(authorization["expires_at"])
                       approval = {"environment": "PAPER", "account_id": bot2["id"],
@@ -708,11 +709,24 @@ jobs:
                               raise LifecycleBlocked("approved_entry_quote_unavailable")
                           if not all(runner_permissions.values()):
                               raise LifecycleBlocked("entry_ledger_permissions_unverified")
-                          if not first_pilot and exit_certification != "broker_exit_verified":
+                          if not (first_pilot or close_test) and exit_certification != "broker_exit_verified":
                               raise LifecycleBlocked("broker_exit_unverified")
                           if first_pilot:
                               if prior_attempt != (False,):
                                   raise LifecycleBlocked("first_pilot_already_attempted")
+                              approval["manual_first_pilot_backstop"] = True
+                          if close_test:
+                              if (exit_certification != "broker_bracket_exit_verified"
+                                  or review_date >= day.isoformat()):
+                                  raise LifecycleBlocked("prior_flat_bracket_exit_required")
+                              with connect_runtime() as runtime:
+                                  runtime.execute("SET TRANSACTION READ ONLY")
+                                  attempts, = runtime.execute("""
+                                      SELECT count(*) FROM bot2_paper.order_intents
+                                      WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
+                                  """, (bot2["id"],)).fetchone()
+                              if attempts != 1:
+                                  raise LifecycleBlocked("supervised_close_test_already_attempted_or_missing_first_pilot")
                               approval["manual_first_pilot_backstop"] = True
                           validate_order(request)
                           risk = Decimal(str(request["limit_price"])) - Decimal(str(request["stop_loss"]["stop_price"]))
@@ -724,7 +738,7 @@ jobs:
                               "entry_window_open": window["entry_allowed"], "blocked_session_verified": sessions == 1,
                               "broker_trading_blocked": bot2.get("trading_blocked"),
                               "flatten_executor_verified": exit_certification == "broker_exit_verified",
-                              "manual_first_pilot_backstop": first_pilot,
+                              "manual_first_pilot_backstop": first_pilot or close_test,
                               "open_positions": len(positions), "open_orders": len(orders),
                               "unresolved_intents": intents, "exit_claims": claims,
                               "quote_timestamp": stamp, "quote_symbol": symbol,
