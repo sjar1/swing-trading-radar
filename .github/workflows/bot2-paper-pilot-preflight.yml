@@ -51,7 +51,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 95c21456d921539d32ccb02ecddd6b9c329a33e6
+          ref: 2458a951862e149d025529241710ae8507c86a3c
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -104,7 +104,7 @@ jobs:
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
           from intraday_single_order_lifecycle import execute_one, LifecycleBlocked, run_supervised_entry
           from intraday_single_order_transport import (
-              MID_CAP_PILOT_SESSION, MID_CAP_PILOT_SYMBOLS, PaperPilotBroker,
+              SMALL_MID_CAP_PILOT_SESSION, SMALL_MID_CAP_PILOT_SYMBOLS, PaperPilotBroker,
               TransportBlocked, validate_order,
           )
 
@@ -222,6 +222,20 @@ jobs:
                               )
                           )
                       """, (bot2["id"],)).fetchone()
+                      policy_row = runtime.execute("""
+                          SELECT with_check FROM pg_catalog.pg_policies
+                          WHERE schemaname = 'bot2_paper' AND tablename = 'order_intents'
+                            AND policyname = 'bot2_supervised_pilot_reservation' AND cmd = 'INSERT'
+                      """).fetchone()
+                      policy = policy_row[0] if policy_row else ""
+                      policy_symbols = re.search(r"symbol = ANY \(ARRAY\[(.*?)\]\)", policy or "")
+                      policy_date = re.search(r"session_date = '(\d{4}-\d{2}-\d{2})'::date", policy or "")
+                      universe_matches_ledger = (
+                          policy_symbols is not None and policy_date is not None
+                          and set(re.findall(r"'([A-Z]{1,8})'::text", policy_symbols[1]))
+                          == set(SMALL_MID_CAP_PILOT_SYMBOLS)
+                          and policy_date[1] == SMALL_MID_CAP_PILOT_SESSION
+                      )
                       stage = "restricted runner permissions"
                       permissions = runtime.execute("""
                           SELECT
@@ -312,7 +326,7 @@ jobs:
                       validation_day = datetime.now(ZoneInfo("America/New_York")).date()
                       client = "intraday-pilot-" + validation_day.isoformat()
                       fixture = {
-                          "symbol": MID_CAP_PILOT_SYMBOLS[0], "qty": "1", "side": "buy", "type": "limit",
+                          "symbol": SMALL_MID_CAP_PILOT_SYMBOLS[0], "qty": "1", "side": "buy", "type": "limit",
                           "time_in_force": "day", "order_class": "bracket",
                           "limit_price": "100.00", "stop_loss": {"stop_price": "99.50"},
                           "take_profit": {"limit_price": "100.75"}, "client_order_id": client,
@@ -559,14 +573,16 @@ jobs:
                       window = verify_clock(calendar[0], clock, datetime.now(timezone.utc))
                       if not window["entry_allowed"]:
                           proposal_status = "outside_pilot_entry_window"
-                      elif today != MID_CAP_PILOT_SESSION:
-                          proposal_status = "mid_cap_universe_needs_refresh"
+                      elif today != SMALL_MID_CAP_PILOT_SESSION:
+                          proposal_status = "small_mid_cap_universe_needs_refresh"
+                      elif not universe_matches_ledger:
+                          proposal_status = "pilot_universe_ledger_mismatch"
                       elif sessions != 1 or positions or orders or intents or claims:
                           proposal_status = "session_or_inventory_not_ready"
                       elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
                           proposal_status = "broker_account_blocked"
                       else:
-                          symbols = MID_CAP_PILOT_SYMBOLS
+                          symbols = SMALL_MID_CAP_PILOT_SYMBOLS
                           path = "/v2/stocks/quotes/latest?" + urlencode({
                               "symbols": ",".join(symbols), "feed": "iex",
                           })
@@ -793,6 +809,7 @@ jobs:
               "proposal_status": proposal_status,
               "candidate": candidate,
               "quote_rejections": quote_rejections,
+              "pilot_universe_matches_ledger": universe_matches_ledger,
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
