@@ -54,6 +54,16 @@ jobs:
               if not bot2 or not expected or bot2 in (expected, account.get("account_number")):
                   raise RuntimeError("PAPER account separation check failed")
               print("GET-only preview uses the configured Swing keys and verifies separation from Bot 2.")
+          from uuid import UUID
+
+          account = read_only("GET", "/v2/account")
+          account_uuid = UUID(account["id"])
+          if str(account_uuid) != expected:
+              raise RuntimeError("Swing PAPER account UUID binding does not match")
+          print("SWING UUID CHECK: valid account UUID retrieved from Alpaca PAPER.")
+          print("SWING UUID CHECK: dedicated secret " +
+                ("verified." if os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID") else "missing."))
+
           import json
           from decimal import Decimal
           from swing_paper_daily_exit import matching_exit_pair
