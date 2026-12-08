@@ -12,7 +12,7 @@ class ManualPaperRunnerTests(unittest.TestCase):
         self.account = {"id": "paper-bot2", "status": "ACTIVE",
                         "trading_blocked": False, "account_blocked": False}
         self.entry = {
-            "symbol": "NVDA", "qty": "1", "side": "buy", "type": "limit",
+            "symbol": "HIMS", "qty": "1", "side": "buy", "type": "limit",
             "order_class": "bracket", "time_in_force": "day",
             "limit_price": "100.00", "take_profit": {"limit_price": "100.75"},
             "stop_loss": {"stop_price": "99.50"},
@@ -24,7 +24,7 @@ class ManualPaperRunnerTests(unittest.TestCase):
             "entry_window_open": True, "blocked_session_verified": True,
             "broker_trading_blocked": False, "flatten_executor_verified": True,
             "open_positions": 0, "open_orders": 0, "unresolved_intents": 0, "exit_claims": 0,
-            "quote_timestamp": self.now, "quote_symbol": "NVDA",
+            "quote_timestamp": self.now, "quote_symbol": "HIMS",
             "quote_ask": "100.00", "buying_power": "5000",
         }
         self.approval = {"environment": "PAPER", "account_id": self.account["id"],
@@ -75,8 +75,8 @@ class ManualPaperRunnerTests(unittest.TestCase):
     def test_reconcile_unknown_entry_without_broker_write(self):
         self.ledger.read_intent.side_effect = [("unknown", None), ("filled", "paper-entry")]
         legs = [
-            {"symbol": "NVDA", "side": "sell", "qty": "1", "type": "limit", "limit_price": "100.75"},
-            {"symbol": "NVDA", "side": "sell", "qty": "1", "type": "stop", "stop_price": "99.50"},
+            {"symbol": "HIMS", "side": "sell", "qty": "1", "type": "limit", "limit_price": "100.75"},
+            {"symbol": "HIMS", "side": "sell", "qty": "1", "type": "stop", "stop_price": "99.50"},
         ]
         self.broker.get.side_effect = [self.account, self.entry | {
             "id": "paper-entry", "status": "filled", "filled_qty": "1", "legs": legs,
@@ -88,7 +88,7 @@ class ManualPaperRunnerTests(unittest.TestCase):
 
     @patch("intraday_manual_paper_runner.read_pilot_exit_plan")
     def test_close_requires_fresh_plan_and_durable_claim(self, read_plan):
-        sell = {"symbol": "NVDA", "side": "sell", "qty": "1", "type": "market",
+        sell = {"symbol": "HIMS", "side": "sell", "qty": "1", "type": "market",
                 "time_in_force": "day", "client_order_id": "intraday-exit-2026-12-07"}
         action = {"environment": "PAPER", "kind": "close_position", "order": sell}
         approval = self.approval | {"entry_client_order_id": self.client, "action": action}
@@ -99,7 +99,7 @@ class ManualPaperRunnerTests(unittest.TestCase):
         self.ledger.claim_exit_once.assert_not_called()
         self.broker.submit_exit.assert_not_called()
         read_plan.return_value = {"reason": "verified_position_ready_for_exit_review",
-                                  "close": {"symbol": "NVDA", "side": "sell", "qty": "1"}}
+                                  "close": {"symbol": "HIMS", "side": "sell", "qty": "1"}}
         self.ledger.claim_exit_once.return_value = True
         self.broker.submit_exit.side_effect = lambda _: self.ledger.claim_exit_once.assert_called_once_with(
             self.client, action
