@@ -671,9 +671,14 @@ jobs:
                               "expires_at": expires_at}
                   fresh_now = datetime.now(timezone.utc)
                   if mode == "entry":
-                      if (proposed is None or not all(runner_permissions.values())
-                          or (not first_pilot and exit_certification != "broker_exit_verified")):
-                          raise LifecycleBlocked("entry_quote_permissions_or_broker_exit_unverified")
+                      if proposed is None:
+                          print(json.dumps({"proposal_status": proposal_status,
+                                            "quote_rejections": quote_rejections}, sort_keys=True))
+                          raise LifecycleBlocked("approved_entry_quote_unavailable")
+                      if not all(runner_permissions.values()):
+                          raise LifecycleBlocked("entry_ledger_permissions_unverified")
+                      if not first_pilot and exit_certification != "broker_exit_verified":
+                          raise LifecycleBlocked("broker_exit_unverified")
                       if first_pilot:
                           if prior_attempt != (False,):
                               raise LifecycleBlocked("first_pilot_already_attempted")
@@ -721,6 +726,9 @@ jobs:
                       "hostname", "network", "connection refused",
                   ) if label in detail), "unknown")
                   print(f"Connection failure category: {reason}")
+              reason_code = str(exc) if isinstance(exc, LifecycleBlocked) else ""
+              if re.fullmatch(r"[a-z_]{1,100}", reason_code):
+                  raise SystemExit(f"BLOCKED: {stage} ({reason_code})") from None
               raise SystemExit(f"BLOCKED: {stage} ({type(exc).__name__})") from None
           print(json.dumps({
               "paper_account_distinct_and_bound": True,
