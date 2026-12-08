@@ -73,6 +73,19 @@ jobs:
           def remaining(order):
               return Decimal(order["qty"]) - Decimal(order["filled_qty"])
 
+          # Check duplicates before constructing order-ID maps.
+          evidence_by_id = {}
+          conflicting_ids = set()
+          fields = ("symbol", "side", "type", "status", "qty", "filled_qty",
+                    "time_in_force", "stop_price", "limit_price")
+          for root in [*open_orders, *history]:
+              for order in [root, *(root.get("legs") or [])]:
+                  if order.get("symbol") != "QBTS":
+                      continue
+                  fingerprint = tuple(order.get(field) for field in fields)
+                  if evidence_by_id.setdefault(order["id"], fingerprint) != fingerprint:
+                      conflicting_ids.add(order["id"])
+
           visible = {o["id"]: o for root in open_orders for o in [root, *(root.get("legs") or [])]
                      if o.get("symbol") == "QBTS" and o.get("status") not in terminal}
           found = {}
@@ -102,11 +115,14 @@ jobs:
           entry = Decimal(again["avg_entry_price"])
           mark = Decimal(again["current_price"])
           equity = Decimal(get("/v2/account")["equity"])
-          verified = covered == qty and len(matched_ids) == len(set(matched_ids)) and visible.keys() <= set(matched_ids)
+          verified = (not conflicting_ids and covered == qty
+                      and len(matched_ids) == len(set(matched_ids))
+                      and visible.keys() <= set(matched_ids))
           print(json.dumps({"symbol": "QBTS", "paper_get_only": True, "shares": str(qty),
                             "average_entry": str(entry), "mark": str(mark), "equity": str(equity),
                             "covered_shares": str(covered), "verified": verified,
                             "unmatched_open_orders": len(visible.keys() - set(matched_ids)),
+                            "conflicting_order_records": len(conflicting_ids),
                             "pairs": [{"kind": kind, "shares": str(remaining(stop)),
                                        "stop": stop["stop_price"], "stop_type": stop["type"],
                                        "stop_limit": stop.get("limit_price"),
