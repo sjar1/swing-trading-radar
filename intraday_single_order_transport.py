@@ -15,6 +15,8 @@ class TransportBlocked(RuntimeError):
     pass
 
 PAPER="https://paper-api.alpaca.markets"
+MID_CAP_PILOT_SESSION = "2026-12-08"
+MID_CAP_PILOT_SYMBOLS = ("BOX", "CHWY", "GTLB", "HIMS", "SHAK")
 MIN_PILOT_REWARD_RISK = Decimal("1.5")
 
 def validate_order(payload):
@@ -24,7 +26,7 @@ def validate_order(payload):
               "order_class","take_profit","stop_loss","client_order_id"}
     if not required.issubset(payload) or payload.get("side")!="buy" or payload.get("type")!="limit" or payload.get("time_in_force")!="day" or payload.get("order_class")!="bracket":
         raise TransportBlocked("not_a_bounded_bracket_order")
-    if payload.get("symbol") not in {"SPY","QQQ","AAPL","MSFT","NVDA","AMD"}:
+    if payload.get("symbol") not in MID_CAP_PILOT_SYMBOLS:
         raise TransportBlocked("symbol_not_allowed")
     if payload.get("qty") not in ("1",1) or isinstance(payload.get("qty"),bool):
         raise TransportBlocked("pilot_quantity_must_be_one")
