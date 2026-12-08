@@ -54,7 +54,64 @@ jobs:
               if not bot2 or not expected or bot2 in (expected, account.get("account_number")):
                   raise RuntimeError("PAPER account separation check failed")
               print("GET-only preview uses the configured Swing keys and verifies separation from Bot 2.")
-          print(run(datetime.now(CENTRAL), False, expected, broker=read_only))
+          from decimal import Decimal
+          import json
+
+          def get(path):
+              return read_only("GET", path)
+
+          position = get("/v2/positions/QBTS")
+          open_orders = get("/v2/orders?status=open&nested=true&limit=500&symbols=QBTS")
+          history = get("/v2/orders?status=all&nested=true&limit=500&symbols=QBTS")
+          again = get("/v2/positions/QBTS")
+          if any(position[key] != again[key] for key in ("qty", "avg_entry_price", "side")):
+              raise RuntimeError("QBTS position changed during reconciliation")
+          if max(len(history), len(open_orders)) >= 500 or again.get("side") != "long":
+              raise RuntimeError("QBTS inventory incomplete or unsupported")
+          terminal = {"filled", "canceled", "expired", "rejected", "replaced"}
+          active = {"new", "accepted", "held", "partially_filled"}
+          def remaining(order):
+              return Decimal(order["qty"]) - Decimal(order["filled_qty"])
+
+          visible = {o["id"]: o for root in open_orders for o in [root, *(root.get("legs") or [])]
+                     if o.get("symbol") == "QBTS" and o.get("status") not in terminal}
+          found = {}
+          for root in [*open_orders, *history]:
+              legs = root.get("legs") or []
+              kind = root.get("order_class")
+              pair = [root, *legs] if kind == "oco" else legs if (
+                  kind == "bracket" and root.get("side") == "buy" and root.get("status") == "filled") else []
+              if len(pair) != 2 or any(o.get("symbol") != "QBTS" or o.get("side") != "sell" or
+                                       o.get("status") not in active or o.get("time_in_force") != "gtc"
+                                       for o in pair):
+                  continue
+              targets = [o for o in pair if o.get("type") == "limit"]
+              stops = [o for o in pair if o.get("type") in {"stop", "stop_limit"}]
+              if len(targets) != 1 or len(stops) != 1:
+                  continue
+              target, stop = targets[0], stops[0]
+              if target["id"] not in visible or remaining(stop) != remaining(target) or remaining(stop) <= 0:
+                  continue
+              if any(o["id"] in visible and any(o[k] != visible[o["id"]][k] for k in (
+                  "status", "qty", "filled_qty", "type", "time_in_force")) for o in pair):
+                  continue
+              found[(target["id"], stop["id"])] = (kind, target, stop)
+          covered = sum((remaining(stop) for _, _, stop in found.values()), Decimal(0))
+          matched_ids = [order_id for pair_ids in found for order_id in pair_ids]
+          qty = Decimal(again["qty"])
+          entry = Decimal(again["avg_entry_price"])
+          mark = Decimal(again["current_price"])
+          equity = Decimal(get("/v2/account")["equity"])
+          verified = covered == qty and len(matched_ids) == len(set(matched_ids)) and visible.keys() <= set(matched_ids)
+          print(json.dumps({"symbol": "QBTS", "paper_get_only": True, "shares": str(qty),
+                            "average_entry": str(entry), "mark": str(mark), "equity": str(equity),
+                            "covered_shares": str(covered), "verified": verified,
+                            "unmatched_open_orders": len(visible.keys() - set(matched_ids)),
+                            "pairs": [{"kind": kind, "shares": str(remaining(stop)),
+                                       "stop": stop["stop_price"], "stop_type": stop["type"],
+                                       "stop_limit": stop.get("limit_price"),
+                                       "target": target["limit_price"], "stop_status": stop["status"]}
+                                      for kind, target, stop in found.values()]}))
           PY
           else
             python swing_paper_daily_exit.py
