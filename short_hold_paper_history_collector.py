@@ -149,7 +149,15 @@ def advisory_stop_visibility(positions, orders):
         if not candidates:
             missing += 1
             continue
+        active_sells = [o for o in flat
+                        if o.get("symbol") == symbol and o.get("side") == "sell"
+                        and o.get("status") in ACTIVE]
+        # A visible stop alone cannot establish coverage when other active sell
+        # orders could independently consume or reserve the same shares.
         if (len(candidates) != 1
+              or len(active_sells) > 2
+              or any(o.get("type") not in ("stop", "stop_limit", "limit")
+                     for o in active_sells)
               or dec(candidates[0].get("qty")) is None
               or dec(candidates[0].get("filled_qty")) is None
               or dec(candidates[0].get("filled_qty")) < 0
