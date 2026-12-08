@@ -2,7 +2,8 @@
 import argparse, json
 import pandas as pd
 import yfinance as yf
-from trading_radar import indicators, position
+from alpaca_paper import trade_plan
+from trading_radar import evaluate_indicators, indicators, position
 
 def simulate(df, initial=5000, fee_bps=15):
     d=indicators(df).dropna().copy()
@@ -39,8 +40,81 @@ def simulate(df, initial=5000, fee_bps=15):
             "max_drawdown":round(drawdown,4),"profit_factor":round(sum(t["pnl"] for t in wins)/abs(sum(t["pnl"] for t in losses)),2) if losses else None,
             "limitations":"Momentum-only prototype; no survivorship-free universe, verified historical short interest, or partial exits. Not suitable for live deployment."}
 
-if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--ticker",default="SOFI");p.add_argument("--start",default="2020-01-01");a=p.parse_args()
-    df=yf.download(a.ticker,start=a.start,auto_adjust=True,progress=False)
-    if isinstance(df.columns,pd.MultiIndex): df.columns=df.columns.get_level_values(0)
-    print(json.dumps(simulate(df),indent=2))
+def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
+    """Compare both qualification rules using one daily-bar equity sleeve."""
+    if len(history) < 66 or not history.index.is_monotonic_increasing or not history.index.is_unique:
+        raise ValueError("At least 66 unique, chronological daily bars are required")
+    bars = indicators(history)
+
+    def replay(relaxed):
+        cash = float(initial)
+        equity = [cash]
+        held = None
+        pnls = []
+        qualified = 0
+        for i in range(65, len(bars)):
+            bar = bars.iloc[i]
+            signal = evaluate_indicators(ticker, bars.iloc[:i], relaxed_breakout=relaxed)
+            qualifies = signal and signal["qualified"] and signal["strategy"] == "momentum"
+            if qualifies:
+                qualified += 1
+            if qualifies and held is None:
+                plan = trade_plan({"price": signal["price"], "stop_reference": signal["stop_reference"]},
+                                  cash, cash)
+                entry = float(bar.Open) * (1 + fee_bps / 10000)
+                if plan and plan["stop"] < entry <= plan["limit"]:
+                    cost = plan["qty"] * entry
+                    held = {**plan, "cost": cost, "entry_index": i}
+                    cash -= cost
+
+            if held:
+                if bar.Open <= held["stop"]:
+                    exit_price = float(bar.Open)
+                elif bar.Low <= held["stop"]:
+                    exit_price = held["stop"]
+                elif bar.High >= held["target"]:
+                    exit_price = held["target"]
+                elif i - held["entry_index"] >= 4:
+                    exit_price = float(bar.Close)
+                else:
+                    exit_price = None
+                if exit_price is not None:
+                    proceeds = held["qty"] * exit_price * (1 - fee_bps / 10000)
+                    cash += proceeds
+                    pnls.append(proceeds - held["cost"])
+                    held = None
+            equity.append(cash + (held["qty"] * float(bar.Close) if held else 0))
+
+        curve = pd.Series(equity)
+        return {"qualified_signals": qualified, "closed_trades": len(pnls),
+                "win_rate": round(sum(pnl > 0 for pnl in pnls) / len(pnls), 3) if pnls else None,
+                "realized_pnl": round(sum(pnls), 2), "ending_equity_marked": round(equity[-1], 2),
+                "max_drawdown": round(float((curve / curve.cummax() - 1).min()), 4),
+                "open_position_at_end": held is not None}
+
+    return {"ticker": ticker, "first_bar": str(bars.index[0].date()),
+            "last_bar": str(bars.index[-1].date()), "signal_sessions": len(bars) - 65,
+            "original": replay(False), "relaxed": replay(True),
+            "assumptions": "Momentum only, one position, next-open limit eligibility, stop first "
+                           "when both exits touch, five-session research exit and 15 bps per side "
+                           "by default. Daily bars cannot reproduce broker fills or portfolio limits."}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--ticker", default="SOFI")
+    parser.add_argument("--start", default="2020-01-01")
+    parser.add_argument("--end", help="Exclusive end date for downloaded bars")
+    parser.add_argument("--csv", help="Local daily OHLCV CSV with a Date column")
+    parser.add_argument("--compare-breakouts", action="store_true")
+    args = parser.parse_args()
+    if args.csv:
+        df = pd.read_csv(args.csv, parse_dates=["Date"], index_col="Date").sort_index()
+    else:
+        df = yf.download(args.ticker, start=args.start, end=args.end, auto_adjust=True, progress=False)
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    if df.empty:
+        parser.error("No historical bars received")
+    report = compare_breakouts(args.ticker, df) if args.compare_breakouts else simulate(df)
+    print(json.dumps(report, indent=2))

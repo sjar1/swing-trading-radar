@@ -1,7 +1,8 @@
 import unittest
 import pandas as pd
 from unittest.mock import patch
-from trading_radar import position, indicators, evaluate
+from trading_radar import position, indicators, evaluate, evaluate_indicators
+from backtest import compare_breakouts
 
 class RadarTests(unittest.TestCase):
     def test_position_caps(self):
@@ -57,6 +58,7 @@ class RadarTests(unittest.TestCase):
             signal = evaluate("TEST", df)
         self.assertEqual(signal["strategy"], "momentum")
         self.assertEqual(signal["score"], 60)
+        self.assertFalse(evaluate_indicators("TEST", df, relaxed_breakout=False)["qualified"])
         self.assertTrue(signal["qualified"])
         self.assertLess(signal["stop_reference"], signal["price"])
 
@@ -71,13 +73,27 @@ class RadarTests(unittest.TestCase):
                     result = evaluate("TEST", variant)
                 self.assertFalse(result and result["qualified"])
 
+    def test_backtest_compares_same_bars_and_uses_next_open(self):
+        idx = pd.date_range("2025-01-01", periods=66, freq="B")
+        df = pd.DataFrame({"Open": 12.0, "High": 12.1, "Low": 11.6, "Close": 12.0,
+            "Volume": 1_000_000, "ema20": 11.5, "ema50": 10.5, "rvol": 1.4,
+            "rsi": 57.0, "macdh": 0.1, "atr": 0.4, "high10": 11.9,
+            "high20": 13.0}, index=idx)
+        df.loc[idx[-1], "Low"] = 11.0
+        with patch("backtest.indicators", return_value=df):
+            report = compare_breakouts("TEST", df)
+        self.assertEqual(report["original"]["qualified_signals"], 0)
+        self.assertEqual(report["relaxed"]["qualified_signals"], 1)
+        self.assertEqual(report["relaxed"]["closed_trades"], 1)
+        self.assertLess(report["relaxed"]["realized_pnl"], 0)
+
     def test_pullback_qualifies_with_recovery_and_3r(self):
         idx=pd.date_range("2025-01-01",periods=70,freq="B")
         df=pd.DataFrame({"Open":11.8,"High":12.1,"Low":11.6,"Close":12.0,
             "Volume":1000000,"ema20":11.5,"ema50":10.5,"rvol":1.3,
             "rsi":57.0,"macdh":0.1,"atr":0.4,"high10":12.5,
             "high20":13.0},index=idx)
-        df.loc[idx[-2],"High"]=11.9
+        df.loc[idx[-2],"Close"]=11.9
         df.loc[idx[-2],"ema20"]=11.45
         df.loc[idx[-3],"Low"]=11.48
         with patch("trading_radar.indicators",return_value=df):

@@ -44,14 +44,18 @@ def position(entry, stop, equity=5000, risk_fraction=.01):
     return {"shares":shares,"cost":round(shares*entry,2),"risk":round(shares*(entry-stop),2),"target_3r":round(entry+3*(entry-stop),2)}
 
 def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=False):
-    d=indicators(history)
+    return evaluate_indicators(ticker, indicators(history), short_interest, days_to_cover, catalyst)
+
+
+def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, catalyst=False,
+                        *, relaxed_breakout=True):
     if len(d)<65: return None
     x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
     if not (2<=price<=25 and dollar_vol>=5_000_000): return None
     trend=price>x.ema20 and price>x.ema50
     # Faster PAPER entry: moderate-volume 10-day breakout or 20-day breakout.
     breakout20 = price > x.high20
-    breakout10 = price > x.high10 and x.rvol >= 1.4
+    breakout10 = price > x.high10 and x.rvol >= (1.4 if relaxed_breakout else 1.5)
     momentum = trend and (breakout20 or breakout10) and x.rvol >= 1.2 and 52 <= x.rsi <= 76 and x.macdh > 0
     squeeze=(price>x.ema20 and price>x.high10 and x.rvol>=3 and 60<=x.rsi<=80
              and short_interest is not None and short_interest>=.15
@@ -64,7 +68,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     pullback_checks={
         "trend": bool(price>x.ema20>x.ema50 and x.ema20>prior.ema20),
         "recent_ema20_test": bool((recent.Low<=recent.ema20*1.015).any()),
-        "recovery": bool(price>float(prior.High) and price>float(x.Open)),
+        "recovery": bool(price>float(prior.Close) and price>float(x.Open)),
         "relative_volume": bool(x.rvol>=0.9),
         "rsi": bool(45<=x.rsi<=72),
         "macd": bool(x.macdh>0),
@@ -76,7 +80,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     selected=next(((name,mult) for name,ok,mult in modes if ok),None)
     # Transparent ranking heuristic; not a probability.
     volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<1.75 else 14 if x.rvol<3 else 20
-    if selected and selected[0] == "momentum" and breakout10 and not breakout20:
+    if relaxed_breakout and selected and selected[0] == "momentum" and breakout10 and not breakout20:
         volume_pts = max(8, volume_pts)
     raw={"trend":25 if trend else 8 if price>x.ema20 else 0,
          "volume":volume_pts,"short":20 if squeeze else 10 if short_interest is not None and short_interest>=.15 else 0,
@@ -91,7 +95,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     minimum_score = 68
     if selected and selected[0] == "momentum":
         # A valid 10-day setup scores 60 before volume or catalyst points.
-        minimum_score = 60 if breakout10 and not breakout20 else 62
+        minimum_score = 60 if relaxed_breakout and breakout10 and not breakout20 else 62
     momentum_checks={"trend":bool(trend), "breakout":bool(breakout20 or breakout10),
                      "relative_volume":bool(x.rvol>=1.2), "rsi":bool(52<=x.rsi<=76),
                      "macd_positive":bool(x.macdh>0)}
