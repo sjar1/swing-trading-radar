@@ -50,7 +50,9 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     if not (2<=price<=25 and dollar_vol>=5_000_000): return None
     trend=price>x.ema20 and price>x.ema50
     # Faster PAPER entry: moderate-volume 10-day breakout or 20-day breakout.
-    momentum=trend and (price>x.high20 or (price>x.high10 and x.rvol>=1.5)) and x.rvol>=1.2 and 52<=x.rsi<=76 and x.macdh>0
+    breakout20 = price > x.high20
+    breakout10 = price > x.high10 and x.rvol >= 1.4
+    momentum = trend and (breakout20 or breakout10) and x.rvol >= 1.2 and 52 <= x.rsi <= 76 and x.macdh > 0
     squeeze=(price>x.ema20 and price>x.high10 and x.rvol>=3 and 60<=x.rsi<=80
              and short_interest is not None and short_interest>=.15
              and days_to_cover is not None and days_to_cover>=3)
@@ -74,6 +76,8 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     selected=next(((name,mult) for name,ok,mult in modes if ok),None)
     # Transparent ranking heuristic; not a probability.
     volume_pts=0 if x.rvol<1.5 else 8 if x.rvol<1.75 else 14 if x.rvol<3 else 20
+    if selected and selected[0] == "momentum" and breakout10 and not breakout20:
+        volume_pts = max(8, volume_pts)
     raw={"trend":25 if trend else 8 if price>x.ema20 else 0,
          "volume":volume_pts,"short":20 if squeeze else 10 if short_interest is not None and short_interest>=.15 else 0,
          "breakout":15 if price>x.high20 else 10 if price>x.high10 else 0,
@@ -84,7 +88,11 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
     if selected and selected[0]=="momentum_pullback":
         score=round(min(100,65+min(15,max(0,(float(x.rvol)-0.9)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
     score=min(100,score)
-    momentum_checks={"trend":bool(trend), "breakout":bool(price>x.high20 or (price>x.high10 and x.rvol>=1.5)),
+    minimum_score = 68
+    if selected and selected[0] == "momentum":
+        # A valid 10-day setup scores 60 before volume or catalyst points.
+        minimum_score = 60 if breakout10 and not breakout20 else 62
+    momentum_checks={"trend":bool(trend), "breakout":bool(breakout20 or breakout10),
                      "relative_volume":bool(x.rvol>=1.2), "rsi":bool(52<=x.rsi<=76),
                      "macd_positive":bool(x.macdh>0)}
     result={"ticker":ticker,"date":str(d.index[-1].date()),"price":round(price,2),
@@ -94,7 +102,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
             "pullback_rejection_reasons":[name for name,passed in pullback_checks.items() if not passed],
             "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
             "score":score,"strategy":selected[0] if selected else "watch",
-            "qualified":bool(selected and score >= (62 if selected[0] == "momentum" else 68)),
+            "qualified":bool(selected and score >= minimum_score),
             "short_data_verified":short_interest is not None and days_to_cover is not None,
             "catalyst_verified":bool(catalyst)}
     if selected:

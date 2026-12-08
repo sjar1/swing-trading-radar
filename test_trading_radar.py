@@ -47,6 +47,30 @@ class RadarTests(unittest.TestCase):
         self.assertFalse(result["momentum_checks"]["relative_volume"])
         self.assertFalse(result["qualified"])
 
+    def test_ten_day_breakout_volume_and_core_guards(self):
+        idx = pd.date_range("2025-01-01", periods=70, freq="B")
+        df = pd.DataFrame({"Open": 11.8, "High": 12.1, "Low": 11.6, "Close": 12.0,
+            "Volume": 1_000_000, "ema20": 11.5, "ema50": 10.5, "rvol": 1.4,
+            "rsi": 57.0, "macdh": 0.1, "atr": 0.4, "high10": 11.9,
+            "high20": 13.0}, index=idx)
+        with patch("trading_radar.indicators", return_value=df):
+            signal = evaluate("TEST", df)
+        self.assertEqual(signal["strategy"], "momentum")
+        self.assertEqual(signal["score"], 60)
+        self.assertTrue(signal["qualified"])
+        self.assertLess(signal["stop_reference"], signal["price"])
+
+        for field, value in (("rvol", 1.39), ("ema50", 12.1), ("rsi", 51),
+                             ("macdh", 0), ("high10", 12), ("Volume", 1000)):
+            with self.subTest(field=field):
+                variant = df.copy()
+                variant.loc[idx[-1], field] = value
+                if field == "Volume":
+                    variant["Volume"] = value
+                with patch("trading_radar.indicators", return_value=variant):
+                    result = evaluate("TEST", variant)
+                self.assertFalse(result and result["qualified"])
+
     def test_pullback_qualifies_with_recovery_and_3r(self):
         idx=pd.date_range("2025-01-01",periods=70,freq="B")
         df=pd.DataFrame({"Open":11.8,"High":12.1,"Low":11.6,"Close":12.0,
