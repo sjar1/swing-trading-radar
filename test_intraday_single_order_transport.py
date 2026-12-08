@@ -4,7 +4,7 @@ from unittest.mock import Mock
 from intraday_single_order_transport import PaperPilotBroker, submit_once, TransportBlocked, PAPER
 
 def order():
-    return {"symbol":"AAPL","qty":"1","side":"buy","type":"limit",
+    return {"symbol":"HIMS","qty":"1","side":"buy","type":"limit",
             "time_in_force":"day","limit_price":"100.00","order_class":"bracket",
             "take_profit":{"limit_price":"103.00"},
             "stop_loss":{"stop_price":"99.00"},
@@ -90,7 +90,7 @@ class PaperPilotBrokerTests(unittest.TestCase):
         self.assertEqual(factory.call_count, 4)
 
     def test_exit_ack_is_checked_without_retry(self):
-        exit_order = {"symbol": "AAPL", "qty": "1", "side": "sell", "type": "market",
+        exit_order = {"symbol": "HIMS", "qty": "1", "side": "sell", "type": "market",
                       "time_in_force": "day", "client_order_id": "intraday-exit-test"}
         broker, factory, _ = self.make_broker((200, self.account), (200, {"id": "other"}))
         with self.assertRaisesRegex(TransportBlocked, "acknowledgment_unverified"):
