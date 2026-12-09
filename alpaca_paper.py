@@ -8,6 +8,7 @@ import math
 import os
 import sys
 from datetime import date, datetime, timezone
+from swing_split_stop_ledger import verify_split_stops, block_risk, addon_quantity
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -107,7 +108,7 @@ def current_oco_stop(parent, symbol, qty):
     return price
 
 
-def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None):
+def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None, order_history=None):
     """Reserve risk from verified open stops; unknown coverage consumes full per-trade risk budget per symbol.
 
     Never treat ATR recommendations as broker protection. Pending buys reserve the per-trade risk budget.
@@ -135,6 +136,17 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
             market = float(position["market_value"]) / qty
             if not all(map(math.isfinite, (qty, entry, market))) or min(qty, entry, market) <= 0:
                 raise ValueError("invalid position")
+            if order_history is not None:
+                blocks, status = verify_split_stops(position, open_orders, order_history)
+                if blocks:
+                    risk = block_risk(blocks, max(entry, market))
+                    detail.append({"ticker": symbol, "reserved_risk": float(risk),
+                                   "source": "broker_verified_split_stops"})
+                    continue
+                if status not in ("no_split_matches", "split_coverage_incomplete"):
+                    detail.append({"ticker": symbol, "reserved_risk": budget,
+                                   "source": "full_budget_reserved_unverified_stop"})
+                    continue
             stops = []
             for order in direct_stops:
                 if order.get("symbol") != symbol or order.get("side") != "sell":
@@ -171,7 +183,7 @@ def conservative_open_risk(positions, open_orders, equity, verified_bracket_stop
         except (KeyError, ValueError, TypeError, ZeroDivisionError, OverflowError):
             risk, source = budget, "full_budget_reserved_invalid_data"
         detail.append({"ticker": symbol, "reserved_risk": round(risk, 2), "source": source})
-    for symbol in sorted(pending - held):
+    for symbol in sorted(pending if order_history is not None else pending - held):
         detail.append({"ticker": symbol, "reserved_risk": round(budget, 2),
                        "source": "pending_buy_full_budget_reservation"})
     return {"total": sum(item["reserved_risk"] for item in detail),
@@ -781,9 +793,9 @@ def main():
     # Any API failure aborts before submitting new PAPER buys.
     order_history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
     verified_bracket_stops = verified_current_bracket_stops(positions, open_orders, order_history)
-    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops)
+    risk_ledger = conservative_open_risk(positions, open_orders, equity, verified_bracket_stops, order_history)
     existing_risk = risk_ledger["total"]
-    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop")
+    unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop", "broker_verified_split_stops")
                                 for item in risk_ledger["positions"])
     # Unknown stops and pending buys reserve a full per-trade risk budget each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
@@ -841,6 +853,24 @@ def main():
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
+    positions_by_symbol = {position["symbol"]: position for position in positions}
+    for decision, signal in zip(diagnostics["candidate_decisions"], candidates):
+        ticker = decision["ticker"]
+        if ticker not in positions_by_symbol:
+            continue
+        position = positions_by_symbol[ticker]
+        blocks, status = verify_split_stops(position, open_orders, order_history)
+        plan = trade_plan(signal, equity, buying_power)
+        available = diagnostics["available_risk_budget"]
+        shares = 0
+        if plan and blocks and not unverified_protection and ticker not in pending:
+            shares = addon_quantity(blocks, equity, position["avg_entry_price"], plan["limit"],
+                                    plan["stop"], 0, max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk),
+                                    buying_power)
+        decision["add_on_preview"] = {
+            "mode": "PAPER_READ_ONLY", "coverage": status, "eligible_shares": shares,
+            "available_portfolio_risk": available,
+        }
     print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
     for signal in candidates:
         ticker = signal.get("ticker", "")

@@ -1,0 +1,141 @@
+name: Bot 1 one-share QBTS PAPER pilot
+on:
+  push:
+    branches: [feature/swing-paper-split-stop-ledger]
+    paths: ['.github/workflows/swing-qbts-addon-pilot.yml']
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: Leave blank for read-only review, or paste the exact review approval
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  read-only-branch-check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -q test_swing_split_stop_ledger test_swing_qbts_addon_pilot
+      - run: python -m pip install -r requirements.txt
+      - name: Run the pilot preflight with broker writes denied
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime
+          from pathlib import Path
+          import time
+
+          import intraday_execute
+
+          from swing_qbts_addon_pilot import request, run
+
+          def get_only(method, path):
+              if method != "GET":
+                  raise RuntimeError("Broker writes prohibited")
+              return request(method, path)
+
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
+          if not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER account binding is missing.")
+          account = get_only("GET", "/v2/account")
+          if account.get("id") != expected:
+              raise SystemExit("Dedicated Bot 1 PAPER account binding does not match.")
+          print("Dedicated Bot 1 PAPER binding verified.")
+          intraday_execute.UNIVERSE = ["QBTS", "RGTI", "AMC", "NU"]
+          intraday_execute.OUT = Path(os.environ["RUNNER_TEMP"]) / "qbts-preview-signals.json"
+          while True:
+              now = datetime.now(intraday_execute.EASTERN)
+              if not (now.weekday() < 5 and now.hour == 9 and 30 <= now.minute < 45):
+                  break
+              if now.minute == 30:
+                  print("Waiting for the existing 9:45 a.m. Eastern signal window.", flush=True)
+              time.sleep(15)
+          intraday_execute.main()
+          if not intraday_execute.OUT.exists():
+              raise SystemExit("No fresh QBTS signal generated in the scanner window.")
+          signal = json.loads(intraday_execute.OUT.read_text())
+          from decimal import Decimal
+          from swing_risk_limit import TRADE_RISK_FRACTION
+          from alpaca_paper import conservative_open_risk, trade_plan, verified_current_bracket_stops
+          from swing_split_stop_ledger import block_risk, verify_split_stops
+
+          positions = get_only("GET", "/v2/positions")
+          orders = get_only("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = get_only("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if max(len(orders), len(history)) >= 500:
+              raise RuntimeError("Broker order inventory incomplete")
+          equity = Decimal(account["equity"])
+          ledger = conservative_open_risk(positions, orders, float(equity),
+                     verified_current_bracket_stops(positions, orders, history), history)
+          rows = {row["ticker"]: row for row in ledger["positions"]}
+          print("PORTFOLIO REVIEW", json.dumps([{"symbol": k, "source": v["source"]}
+                for k, v in rows.items()]))
+          held = {p["symbol"]: p for p in positions}
+          for item in signal["signals"]:
+              symbol = item["ticker"]
+              if not item.get("qualified") or symbol not in held:
+                  print("ADDON REVIEW", json.dumps({"symbol": symbol,
+                        "qualified": bool(item.get("qualified")), "held": symbol in held}))
+                  continue
+              position = held[symbol]
+              blocks, status = verify_split_stops(position, orders, history)
+              source = rows[symbol]["source"]
+              risk = (block_risk(blocks, position["avg_entry_price"]) if blocks
+                      else Decimal(str(rows[symbol]["reserved_risk"])))
+              plan = trade_plan(item, float(equity), float(account["buying_power"]))
+              print("ADDON REVIEW", json.dumps({"symbol": symbol, "qualified": True,
+                    "shares": position["qty"], "risk": str(risk), "source": source,
+                    "split_status": status, "ticker_cap": str(equity * TRADE_RISK_FRACTION),
+                    "risk_per_new_share": str(Decimal(str(plan["limit"])) - Decimal(str(plan["stop"]))) if plan else None}))
+          for root in history:
+              if root.get("symbol") != "F":
+                  continue
+              for leg in (root, *(root.get("legs") or [])):
+                  if leg.get("side") == "sell" and leg.get("status") in {
+                      "new", "accepted", "held", "partially_filled", "pending_replace"
+                  }:
+                      print("FORD EXIT REVIEW", json.dumps({k: leg.get(k) for k in
+                            ("type", "status", "qty", "filled_qty", "stop_price", "time_in_force")}))
+          try:
+              print(json.dumps(run(signal, expected, "", broker=get_only)))
+          except RuntimeError as error:
+              print("PILOT BLOCKED:", error)
+              raise SystemExit(2)
+          PY
+  pilot:
+    if: github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -q test_swing_split_stop_ledger test_swing_qbts_addon_pilot
+      - name: Review or submit one authorized PAPER bracket
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          QBTS_PILOT_APPROVAL: ${{ inputs.approval }}
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: python swing_qbts_addon_pilot.py
