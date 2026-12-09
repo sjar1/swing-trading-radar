@@ -842,12 +842,14 @@ jobs:
                                   raise LifecycleBlocked("prior_flat_bracket_exit_required")
                               with connect_runtime() as runtime:
                                   runtime.execute("SET TRANSACTION READ ONLY")
-                                  attempts, = runtime.execute("""
-                                      SELECT count(*) FROM bot2_paper.order_intents
+                                  attempts, latest_session, all_filled = runtime.execute("""
+                                      SELECT count(*), max(session_date), bool_and(state = 'filled')
+                                      FROM bot2_paper.order_intents
                                       WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
                                   """, (bot2["id"],)).fetchone()
-                              if attempts != 1:
-                                  raise LifecycleBlocked("supervised_close_test_already_attempted_or_missing_first_pilot")
+                              if (attempts not in {1, 2} or all_filled is not True
+                                  or latest_session != date.fromisoformat(review_date)):
+                                  raise LifecycleBlocked("supervised_close_test_not_eligible")
                               approval["manual_first_pilot_backstop"] = True
                           validate_order(request)
                           risk = Decimal(str(request["limit_price"])) - Decimal(str(request["stop_loss"]["stop_price"]))
