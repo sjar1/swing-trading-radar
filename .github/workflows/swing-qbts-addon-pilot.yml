@@ -15,68 +15,8 @@ concurrency:
   group: trading-radar-data-writes
   cancel-in-progress: false
 jobs:
-  ford-one-time-approved-paper-close:
-    if: github.event_name == 'push' && github.actor == github.repository_owner && github.run_attempt == 1
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Submit exactly one approved Ford PAPER sell
-        env:
-          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
-          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
-        run: |
-          python - <<'PY'
-          from datetime import datetime
-          from decimal import Decimal
-          import os
-          import time
-          from zoneinfo import ZoneInfo
-          from alpaca_paper import BASE, request
-
-          def require(condition, message):
-              if not condition:
-                  raise SystemExit(message)
-
-          require(BASE == "https://paper-api.alpaca.markets", "PAPER endpoint required")
-          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
-          account = request("GET", "/v2/account")
-          require(expected and account.get("id") == expected and account.get("status") == "ACTIVE"
-                  and account.get("trading_blocked") is False, "Swing PAPER account binding failed")
-          require(datetime.now(ZoneInfo("America/Chicago")).date().isoformat() == "2026-12-09",
-                  "One-time approval expired")
-          client_id = "bot1-f-one-share-close-20261209"
-          lookup = "/v2/orders:by_client_order_id?client_order_id=" + client_id
-          try:
-              request("GET", lookup)
-          except RuntimeError as exc:
-              if "returned HTTP 404" not in str(exc):
-                  raise
-          else:
-              raise SystemExit("Approved order already exists. No duplicate submitted.")
-          position = request("GET", "/v2/positions/F")
-          require(position.get("side") == "long" and Decimal(position["qty"]) == 1
-                  and Decimal(position["qty_available"]) == 1, "Exactly one available long share required")
-          require(request("GET", "/v2/orders?status=open&nested=true&limit=500&symbols=F") == [],
-                  "Ford has an open order")
-          require(request("GET", "/v2/clock").get("is_open") is True, "Regular market must be open")
-          order = request("POST", "/v2/orders", {"symbol": "F", "qty": "1", "side": "sell",
-                          "type": "market", "time_in_force": "day", "client_order_id": client_id})
-          require(order.get("client_order_id") == client_id, "Broker acknowledgment requires reconciliation")
-          for _ in range(15):
-              if order.get("status") in {"filled", "canceled", "expired", "rejected"}:
-                  break
-              time.sleep(2)
-              order = request("GET", lookup)
-          print("FORD ORDER RESULT", order.get("status"), order.get("filled_qty"), order.get("filled_avg_price"))
-          positions = request("GET", "/v2/positions")
-          print("FORD POSITION REMAINS", any(p.get("symbol") == "F" for p in positions))
-          PY
   read-only-branch-check:
-    if: false
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -117,14 +57,6 @@ jobs:
           if account.get("id") != expected:
               raise SystemExit("Dedicated Bot 1 PAPER account binding does not match.")
           print("Dedicated Bot 1 PAPER binding verified.")
-          ford = get_only("GET", "/v2/positions/F")
-          ford_orders = get_only("GET", "/v2/orders?status=open&limit=500&nested=true&symbols=F")
-          ford_clock = get_only("GET", "/v2/clock")
-          print("FORD CLOSE REVIEW", json.dumps({
-              "side": ford.get("side"), "shares": ford.get("qty"),
-              "available": ford.get("qty_available"), "mark": ford.get("current_price"),
-              "open_orders": len(ford_orders), "market_open": ford_clock.get("is_open")
-          }))
           intraday_execute.UNIVERSE = ["QBTS", "RGTI", "AMC", "NU"]
           intraday_execute.OUT = Path(os.environ["RUNNER_TEMP"]) / "qbts-preview-signals.json"
           while True:
