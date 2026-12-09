@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
-from swing_universe_limits import meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
 import yfinance as yf
 from trading_radar import indicators, UNIVERSE
 
@@ -61,7 +61,7 @@ def main():
             ema20=float(x.ema20);ema50=float(x.ema50)
             rsi=float(x.rsi);macdh=float(x.macdh)
             gap=(high20-price)/high20*100 if high20>0 else None
-            dollar_vol=float((d.Close*d.Volume).tail(20).mean())
+            dollar_vol=float((d.Close*d.Volume).tail(LIQUIDITY_SESSIONS).mean())
             trend=price>ema20 and price>ema50
             breakout=price>high20
             near=gap is not None and -1<=gap<=3

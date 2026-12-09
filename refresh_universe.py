@@ -8,7 +8,7 @@ import json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
 import yfinance as yf
 
 OUT=Path("docs/data/universe.json")
@@ -31,7 +31,7 @@ def choose(data):
         volume=pd.to_numeric(df["Volume"],errors="coerce")
         if any(x.tail(21).isna().any() for x in (close,high,low,volume)):continue
         price=float(close.iloc[-1])
-        liquidity=float((close*volume).tail(20).mean())
+        liquidity=float((close*volume).tail(LIQUIDITY_SESSIONS).mean())
         if not (meets_universe_limits(price, liquidity)):continue
         volatility=float(((high-low)/close.replace(0,float("nan"))).tail(20).mean())
         momentum=float(price/close.iloc[-21]-1)
@@ -41,7 +41,7 @@ def choose(data):
                          0.35*max(0,min((momentum+0.10)/0.30,1))+
                          0.20*min(liquidity/50_000_000,1)),2)
         ranked.append({"ticker":ticker,"price":round(price,2),
-          "avg_dollar_volume_20d":round(liquidity),
+          "avg_dollar_volume_15d":round(liquidity),
           "avg_intraday_range_pct_20d":round(volatility*100,2),
           "return_20d_pct":round(momentum*100,2),"rank_score":score})
     return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))[:MAX_SELECTED]
@@ -68,7 +68,7 @@ def main():
             return
         raise RuntimeError("Only "+str(len(selected))+" candidates validated; refusing universe rotation")
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
-      "selection_method":"Curated candidate pool; price $1.25-$35, 20d dollar volume >=$4.5m, 20d range/return/liquidity ranking",
+      "selection_method":"Curated candidate pool; price $1.25-$35, 15-session dollar volume >=$4m, range/return/liquidity ranking",
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
       "pool_size":len(set(POOL)),"errors":errors}
     OUT.parent.mkdir(parents=True,exist_ok=True)

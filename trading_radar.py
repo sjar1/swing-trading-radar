@@ -4,7 +4,7 @@ import argparse, json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
 import yfinance as yf
 
 DEFAULT_UNIVERSE = os.getenv("RADAR_TICKERS", "GME,AMC,PLTR,SOFI,HOOD,RKLB,IONQ,UPST,LCID,RIVN,ACHR,JOBY,OPEN,CHPT,QS,BLNK,EVGO,LYFT,GRAB,NU,AFRM,DKNG,HIMS,PATH,AI,SOUN,BBAI,CLSK,MARA,RIOT").split(",")
@@ -52,7 +52,7 @@ def evaluate(ticker, history, short_interest=None, days_to_cover=None, catalyst=
 def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, catalyst=False,
                         *, relaxed_breakout=True):
     if len(d)<65: return None
-    x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
+    x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(LIQUIDITY_SESSIONS).mean())
     if not (meets_universe_limits(price, dollar_vol)): return None
     trend=price>x.ema20 and price>x.ema50
     # Faster PAPER entry: moderate-volume 10-day breakout or 20-day breakout.

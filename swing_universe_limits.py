@@ -2,7 +2,8 @@
 
 MIN_PRICE = 1.25
 MAX_PRICE = 35.0
-MIN_AVERAGE_DOLLAR_VOLUME = 4_500_000
+MIN_AVERAGE_DOLLAR_VOLUME = 4_000_000
+LIQUIDITY_SESSIONS = 15
 
 
 def meets_universe_limits(price, average_dollar_volume):
