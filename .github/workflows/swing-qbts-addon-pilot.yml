@@ -18,7 +18,7 @@ jobs:
   read-only-branch-check:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,6 +27,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest -q test_swing_split_stop_ledger test_swing_qbts_addon_pilot
+      - run: python -m pip install -r requirements.txt
       - name: Run the pilot preflight with broker writes denied
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -36,7 +37,11 @@ jobs:
           python - <<'PY'
           import json
           import os
-          from urllib.request import urlopen
+          from datetime import datetime
+          from pathlib import Path
+          import time
+
+          import intraday_execute
 
           from swing_qbts_addon_pilot import request, run
 
@@ -52,8 +57,19 @@ jobs:
           if account.get("id") != expected:
               raise SystemExit("Dedicated Bot 1 PAPER account binding does not match.")
           print("Dedicated Bot 1 PAPER binding verified.")
-          with urlopen("https://raw.githubusercontent.com/sjar1/swing-trading-radar/main/docs/data/intraday_signals.json", timeout=20) as response:
-              signal = json.load(response)
+          intraday_execute.UNIVERSE = ["QBTS"]
+          intraday_execute.OUT = Path(os.environ["RUNNER_TEMP"]) / "qbts-preview-signals.json"
+          while True:
+              now = datetime.now(intraday_execute.EASTERN)
+              if not (now.weekday() < 5 and now.hour == 9 and 30 <= now.minute < 45):
+                  break
+              if now.minute == 30:
+                  print("Waiting for the existing 9:45 a.m. Eastern signal window.", flush=True)
+              time.sleep(15)
+          intraday_execute.main()
+          if not intraday_execute.OUT.exists():
+              raise SystemExit("No fresh QBTS signal generated in the scanner window.")
+          signal = json.loads(intraday_execute.OUT.read_text())
           try:
               print(json.dumps(run(signal, expected, "", broker=get_only)))
           except RuntimeError as error:
