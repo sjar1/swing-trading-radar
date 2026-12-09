@@ -57,6 +57,14 @@ jobs:
           if account.get("id") != expected:
               raise SystemExit("Dedicated Bot 1 PAPER account binding does not match.")
           print("Dedicated Bot 1 PAPER binding verified.")
+          ford = get_only("GET", "/v2/positions/F")
+          ford_orders = get_only("GET", "/v2/orders?status=open&limit=500&nested=true&symbols=F")
+          ford_clock = get_only("GET", "/v2/clock")
+          print("FORD CLOSE REVIEW", json.dumps({
+              "side": ford.get("side"), "shares": ford.get("qty"),
+              "available": ford.get("qty_available"), "mark": ford.get("current_price"),
+              "open_orders": len(ford_orders), "market_open": ford_clock.get("is_open")
+          }))
           intraday_execute.UNIVERSE = ["QBTS", "RGTI", "AMC", "NU"]
           intraday_execute.OUT = Path(os.environ["RUNNER_TEMP"]) / "qbts-preview-signals.json"
           while True:
