@@ -625,65 +625,107 @@ jobs:
                       else:
                           universe_authorizes_entry = universe_matches_ledger
                           symbols = tuple(symbol for symbol in SMALL_MID_CAP_PILOT_SYMBOLS if symbol in universe["eligible"])
+                          approved_limit = None
+                          quote_attempts = 0
+                          if authorization and authorization["mode"] != "exit":
+                              request = authorization["request"]
+                              validate_order(request)
+                              expires = datetime.fromisoformat(authorization["expires_at"])
+                              now = datetime.now(timezone.utc)
+                              if expires.utcoffset() is None or not now < expires <= now + timedelta(minutes=15):
+                                  raise ValueError("approval expiry outside permitted window")
+                              approved_limit = Decimal(str(request["limit_price"]))
+                              if not buying_power.is_finite() or approved_limit > buying_power:
+                                  raise ValueError("approved_limit_above_buying_power")
+                              symbols = tuple(symbol for symbol in symbols if symbol == request["symbol"])
+                              if not symbols:
+                                  raise ValueError("approved_symbol_outside_session_universe")
+                              from time import monotonic, sleep
+                              deadline = monotonic() + min(
+                                  45, (expires - now).total_seconds(),
+                                  (datetime.fromisoformat(window["entry_end"]) - now).total_seconds(),
+                              )
                           path = "/v2/stocks/quotes/latest?" + urlencode({
                               "symbols": ",".join(symbols), "feed": "iex",
                           })
-                          data = http.client.HTTPSConnection("data.alpaca.markets", timeout=15)
-                          try:
-                              data.request("GET", path, headers={
-                                  "APCA-API-KEY-ID": os.environ["ALPACA_INTRADAY_API_KEY"],
-                                  "APCA-API-SECRET-KEY": os.environ["ALPACA_INTRADAY_API_SECRET"],
-                              })
-                              response = data.getresponse()
-                              if response.status != 200:
-                                  raise ValueError("quote endpoint unavailable")
-                              quotes = json.load(response)["quotes"]
-                          finally:
-                              data.close()
-                          quoted_at = datetime.now(timezone.utc)
                           ranked = []
-                          for symbol in symbols:
-                              item = quotes.get(symbol)
-                              if not isinstance(item, dict):
-                                  quote_rejections[symbol] = ["quote_missing"]
-                                  continue
-                              reasons = []
+                          observed_asks = {}
+                          while True:
+                              remaining = 10 if approved_limit is None else deadline - monotonic()
+                              if remaining <= 0:
+                                  break
+                              quote_attempts += 1
+                              data = http.client.HTTPSConnection("data.alpaca.markets", timeout=min(10, max(1, remaining)))
                               try:
-                                  stamp = datetime.fromisoformat(item["t"])
-                                  age = (quoted_at - stamp).total_seconds()
-                              except (ArithmeticError, KeyError, TypeError, ValueError):
-                                  reasons.append("timestamp_missing_or_invalid")
-                              else:
-                                  if age < 0:
-                                      reasons.append("quote_timestamp_in_future")
-                                  elif age > 30:
-                                      reasons.append("quote_older_than_30_seconds")
-                              try:
-                                  bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
-                                  if not bid.is_finite() or not ask.is_finite():
-                                      raise ValueError("nonfinite price")
-                                  rounded_ask = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
-                              except (ArithmeticError, KeyError, TypeError, ValueError):
-                                  reasons.append("bid_or_ask_missing_or_invalid")
-                              else:
-                                  if bid < 5:
-                                      reasons.append("bid_below_5_dollars")
-                                  if rounded_ask > 250:
-                                      reasons.append("ask_above_250_dollar_cap")
-                                  if rounded_ask > buying_power:
-                                      reasons.append("ask_above_buying_power")
-                                  if bid > ask:
-                                      reasons.append("crossed_quote")
-                                  elif ask > 0 and (ask - bid) / ask > Decimal("0.0015"):
-                                      reasons.append("spread_above_0_15_percent")
-                              if reasons:
-                                  quote_rejections[symbol] = reasons
-                                  continue
-                              ranked.append(((ask - bid) / ask, symbol, ask, stamp))
+                                  data.request("GET", path, headers={
+                                      "APCA-API-KEY-ID": os.environ["ALPACA_INTRADAY_API_KEY"],
+                                      "APCA-API-SECRET-KEY": os.environ["ALPACA_INTRADAY_API_SECRET"],
+                                  })
+                                  response = data.getresponse()
+                                  if response.status != 200:
+                                      raise ValueError("quote endpoint unavailable")
+                                  quotes = json.load(response)["quotes"]
+                              finally:
+                                  data.close()
+                              quoted_at = datetime.now(timezone.utc)
+                              ranked = []
+                              quote_rejections = {}
+                              observed_asks = {}
+                              for symbol in symbols:
+                                  item = quotes.get(symbol)
+                                  if not isinstance(item, dict):
+                                      quote_rejections[symbol] = ["quote_missing"]
+                                      continue
+                                  reasons = []
+                                  try:
+                                      stamp = datetime.fromisoformat(item["t"])
+                                      age = (quoted_at - stamp).total_seconds()
+                                  except (ArithmeticError, KeyError, TypeError, ValueError):
+                                      reasons.append("timestamp_missing_or_invalid")
+                                  else:
+                                      if age < 0:
+                                          reasons.append("quote_timestamp_in_future")
+                                      elif age > 30:
+                                          reasons.append("quote_older_than_30_seconds")
+                                  try:
+                                      bid, ask = Decimal(str(item["bp"])), Decimal(str(item["ap"]))
+                                      if not bid.is_finite() or not ask.is_finite():
+                                          raise ValueError("nonfinite price")
+                                      rounded_ask = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
+                                  except (ArithmeticError, KeyError, TypeError, ValueError):
+                                      reasons.append("bid_or_ask_missing_or_invalid")
+                                  else:
+                                      observed_asks[symbol] = str(ask)
+                                      if bid < 5:
+                                          reasons.append("bid_below_5_dollars")
+                                      if rounded_ask > 250:
+                                          reasons.append("ask_above_250_dollar_cap")
+                                      if approved_limit is not None and ask > approved_limit:
+                                          reasons.append("ask_above_approved_limit")
+                                      if rounded_ask > buying_power:
+                                          reasons.append("ask_above_buying_power")
+                                      if bid > ask:
+                                          reasons.append("crossed_quote")
+                                      elif ask > 0 and (ask - bid) / ask > Decimal("0.0015"):
+                                          reasons.append("spread_above_0_15_percent")
+                                  if reasons:
+                                      quote_rejections[symbol] = reasons
+                                      continue
+                                  ranked.append(((ask - bid) / ask, symbol, ask, stamp))
+                              if ranked or approved_limit is None:
+                                  break
+                              sleep(max(0, min(5, deadline - monotonic())))
                           proposal_status = "no_fresh_eligible_quote"
-                          if authorization and authorization["mode"] in {"entry", "first_pilot_entry", "supervised_close_test_entry"}:
-                              requested_symbol = authorization["request"].get("symbol")
-                              ranked = [item for item in ranked if item[1] == requested_symbol]
+                          if approved_limit is not None and not ranked:
+                              print(json.dumps({
+                                  "proposal_status": "no_quote_within_approved_limit",
+                                  "approved_limit": str(approved_limit),
+                                  "quote_attempts": quote_attempts,
+                                  "last_observed_asks": observed_asks,
+                                  "quote_rejections": quote_rejections,
+                                  "orders_submitted": 0,
+                              }, sort_keys=True))
+                              raise SystemExit(0)
                           if ranked:
                               _, symbol, ask, stamp = min(ranked)
                               limit = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
@@ -762,6 +804,8 @@ jobs:
                                   "expires_at": expires_at}
                       fresh_now = datetime.now(timezone.utc)
                       if mode == "entry":
+                          if proposed is not None and fresh_now >= datetime.fromisoformat(window["entry_end"]):
+                              raise LifecycleBlocked("pilot_entry_window_closed")
                           if proposed is None:
                               print(json.dumps({"proposal_status": proposal_status,
                                                 "quote_rejections": quote_rejections}, sort_keys=True))
