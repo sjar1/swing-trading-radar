@@ -148,8 +148,8 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         for order in (a, b):
             if order.get("time_in_force") != "gtc":
                 reasons.append("overnight_exit_time_in_force_unverified")
-            ordered, filled = dec(order.get("qty")), dec(order.get("filled_qty") or 0)
-            if ordered is None or filled is None or qty is None or ordered <= 0 or filled < 0 or ordered-filled != qty:
+            ordered, filled = dec(order.get("qty")), dec(order.get("filled_qty"))
+            if ordered is None or filled is None or qty is None or ordered <= 0 or filled < 0 or filled > ordered or ordered-filled != qty:
                 reasons.append("remaining_exit_quantity_mismatch")
         stop_price = dec(a.get("stop_price"))
         limit_price = dec(b.get("limit_price"))
