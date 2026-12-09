@@ -489,6 +489,24 @@ jobs:
                                           "filled_exit_quantity": 1,
                                           "account_flat": remaining_positions == [] and remaining_orders == [],
                                       }
+                                      entry_avg = parent.get("filled_avg_price")
+                                      exit_avg = filled[0].get("filled_avg_price")
+                                      if entry_avg is not None and exit_avg is not None:
+                                          try:
+                                              entry_price = Decimal(str(entry_avg))
+                                              exit_price = Decimal(str(exit_avg))
+                                          except ArithmeticError:
+                                              pass
+                                          else:
+                                              if all(price.is_finite() and price > 0
+                                                     for price in (entry_price, exit_price)):
+                                                  exit_review.update(
+                                                      entry_avg_fill_price=str(entry_price),
+                                                      exit_avg_fill_price=str(exit_price),
+                                                      gross_realized_pnl=str(
+                                                          (exit_price - entry_price) * Decimal(filled[0]["filled_qty"])
+                                                      ),
+                                                  )
                                       if exit_review["account_flat"]:
                                           exit_status = "broker_bracket_exit_verified"
                           if exit_review is None and not digest and session_date == datetime.now(ZoneInfo("America/New_York")).date():
