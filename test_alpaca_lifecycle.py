@@ -184,7 +184,7 @@ class ConservativeRiskLedgerTests(unittest.TestCase):
         positions = [{"symbol": "GRAB", "qty": "100", "avg_entry_price": "10",
                       "market_value": "1100"}]
         ledger = conservative_open_risk(positions, [], 10000)
-        self.assertEqual(ledger["total"], 100)
+        self.assertEqual(ledger["total"], 150)
         self.assertEqual(ledger["positions"][0]["source"], "full_budget_reserved_unverified_stop")
 
     def test_fully_covered_stop_uses_conservative_downside(self):
@@ -203,12 +203,12 @@ class ConservativeRiskLedgerTests(unittest.TestCase):
                       "market_value": "110"}]
         orders = [{"symbol": "F", "side": "sell", "type": "stop",
                    "stop_price": "9", "qty": "9"}]
-        self.assertEqual(conservative_open_risk(positions, orders, 10000)["total"], 100)
+        self.assertEqual(conservative_open_risk(positions, orders, 10000)["total"], 150)
 
     def test_pending_buy_reserves_full_budget(self):
         from alpaca_paper import conservative_open_risk
         orders = [{"symbol": "ABC", "side": "buy", "type": "limit", "qty": "10"}]
-        self.assertEqual(conservative_open_risk([], orders, 10000)["total"], 100)
+        self.assertEqual(conservative_open_risk([], orders, 10000)["total"], 150)
 
 
 class IntradayReservationTests(unittest.TestCase):

@@ -1,4 +1,5 @@
 """Signals-only trading radar. Research/paper trading, not investment advice."""
+from swing_risk_limit import TRADE_RISK_FRACTION
 import argparse, json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,7 +39,7 @@ def indicators(df):
     d["macdh"]=macd-macd.ewm(span=9,adjust=False).mean()
     return d
 
-def position(entry, stop, equity=5000, risk_fraction=.01):
+def position(entry, stop, equity=5000, risk_fraction=float(TRADE_RISK_FRACTION)):
     if entry<=0 or stop<0 or stop>=entry: return {"shares":0,"risk":0}
     shares=max(0,math.floor(min(equity*risk_fraction/(entry-stop),equity*.25/entry)))
     return {"shares":shares,"cost":round(shares*entry,2),"risk":round(shares*(entry-stop),2),"target_3r":round(entry+3*(entry-stop),2)}

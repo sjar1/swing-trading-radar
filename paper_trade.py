@@ -1,4 +1,5 @@
 """Local simulated paper ledger. No brokerage access or real orders."""
+from swing_risk_limit import TRADE_RISK_FRACTION
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,7 +25,7 @@ def run():
         price=float(prices[t]["price"])
         stop=float(order["stop"])
         if price<=stop:continue
-        qty=max(0,int(min(state["cash"]*.25/price, state["cash"]/price, state["starting_cash"]*.01/(price-stop))))
+        qty=max(0,int(min(state["cash"]*.25/price, state["cash"]/price, state["starting_cash"]*float(TRADE_RISK_FRACTION)/(price-stop))))
         if qty<1:continue
         state["cash"]=round(state["cash"]-qty*price,2)
         state["positions"][t]={"shares":qty,"entry":price,"stop":stop,"target":round(price+3*(price-stop),2),"opened":day,"last_price":price}
