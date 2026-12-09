@@ -253,5 +253,20 @@ class BrokerHistoryTests(unittest.TestCase):
         self.assertIn("conflicting_order_history", result["reasons"])
         self.assertFalse(result["protective_stop_verified"])
 
+
+    def test_missing_active_stop_filled_qty_fails_closed(self):
+        self.orders[1].pop("filled_qty")
+        result = self.check()
+        self.assertIn("invalid_exit_fill_quantities", result["reasons"])
+        self.assertIn("remaining_exit_quantity_mismatch", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_missing_active_target_filled_qty_fails_closed(self):
+        self.orders[2].pop("filled_qty")
+        result = self.check()
+        self.assertIn("invalid_exit_fill_quantities", result["reasons"])
+        self.assertIn("remaining_exit_quantity_mismatch", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
 if __name__ == "__main__":
     unittest.main()
