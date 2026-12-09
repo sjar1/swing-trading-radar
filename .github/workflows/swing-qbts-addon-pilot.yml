@@ -57,6 +57,19 @@ jobs:
           if account.get("id") != expected:
               raise SystemExit("Dedicated Bot 1 PAPER account binding does not match.")
           print("Dedicated Bot 1 PAPER binding verified.")
+          from swing_qbts_addon_pilot import CLIENT_ID
+
+          order = get_only("GET", "/v2/orders:by_client_order_id?client_order_id=" + CLIENT_ID)
+          nested = get_only("GET", "/v2/orders/" + order["id"] + "?nested=true")
+          position = get_only("GET", "/v2/positions/QBTS")
+          fields = ("status", "type", "side", "qty", "filled_qty", "filled_avg_price",
+                    "limit_price", "stop_price", "time_in_force")
+          print("QBTS PILOT RECONCILIATION", json.dumps({
+              "position_shares": position["qty"],
+              "entry": {k: nested.get(k) for k in fields},
+              "legs": [{k: leg.get(k) for k in fields} for leg in nested.get("legs") or []]
+          }))
+          raise SystemExit(0)
           intraday_execute.UNIVERSE = ["QBTS", "RGTI", "AMC", "NU"]
           intraday_execute.OUT = Path(os.environ["RUNNER_TEMP"]) / "qbts-preview-signals.json"
           while True:
