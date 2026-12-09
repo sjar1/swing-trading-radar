@@ -1,6 +1,6 @@
 """Daily, rules-based universe rotation for PAPER-only Trading Radar.
 
-Selects up to 30 liquid, volatile, relatively strong stocks from a transparent
+Selects up to 45 liquid, volatile, relatively strong stocks from a transparent
 curated candidate pool. Does not place orders. Falls back to previous verified
 universe on data outages; never invents missing market data.
 """
@@ -19,7 +19,7 @@ POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BL
       "CELH CAVA TOST DUOL APP CVNA WOLF ENVX MVST KULR "
       "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
       "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR").split()
-MAX_SELECTED=30
+MAX_SELECTED=45
 def choose(data):
     ranked=[]
     for ticker,df in data.items():
@@ -68,7 +68,7 @@ def main():
             return
         raise RuntimeError("Only "+str(len(selected))+" candidates validated; refusing universe rotation")
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
-      "selection_method":"Curated candidate pool; price $1.25-$35, 15-session dollar volume >=$4m, range/return/liquidity ranking",
+      "selection_method":"Curated candidate pool; price $1-$40, 15-session dollar volume >=$4m, range/return/liquidity ranking",
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
       "pool_size":len(set(POOL)),"errors":errors}
     OUT.parent.mkdir(parents=True,exist_ok=True)

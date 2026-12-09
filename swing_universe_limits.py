@@ -1,7 +1,7 @@
 """Bot 1 price and average daily dollar-volume screening limits."""
 
-MIN_PRICE = 1.25
-MAX_PRICE = 35.0
+MIN_PRICE = 1.0
+MAX_PRICE = 40.0
 MIN_AVERAGE_DOLLAR_VOLUME = 4_000_000
 LIQUIDITY_SESSIONS = 15
 

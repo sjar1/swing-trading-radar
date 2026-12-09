@@ -7,10 +7,10 @@ from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
     def test_universe_price_and_liquidity_boundaries(self):
-        self.assertTrue(meets_universe_limits(1.25, 4_000_000))
-        self.assertTrue(meets_universe_limits(35, 4_000_000))
-        self.assertFalse(meets_universe_limits(1.24, 10_000_000))
-        self.assertFalse(meets_universe_limits(35.01, 10_000_000))
+        self.assertTrue(meets_universe_limits(1, 4_000_000))
+        self.assertTrue(meets_universe_limits(40, 4_000_000))
+        self.assertFalse(meets_universe_limits(0.99, 10_000_000))
+        self.assertFalse(meets_universe_limits(40.01, 10_000_000))
         self.assertFalse(meets_universe_limits(10, 3_999_999))
 
     def test_position_caps(self):
