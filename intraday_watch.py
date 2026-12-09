@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
+from swing_universe_limits import meets_universe_limits
 import yfinance as yf
 from trading_radar import indicators, UNIVERSE
 
@@ -68,7 +69,7 @@ def main():
             # display it separately, never use it as a qualification trigger.
             volume=finite(daily.get("v"))
             prior_rvol=finite(x.rvol)
-            warning=bool(2<=price<=25 and dollar_vol>=5_000_000 and trend and near and
+            warning=bool(meets_universe_limits(price, dollar_vol) and trend and near and
                          50<=rsi<=78 and macdh>0)
             score=sum([25 if trend else 0,25 if near else 0,20 if macdh>0 else 0,
                        15 if 50<=rsi<=78 else 0,15 if breakout else 0])

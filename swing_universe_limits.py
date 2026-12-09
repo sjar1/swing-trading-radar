@@ -1,0 +1,10 @@
+"""Bot 1 price and average daily dollar-volume screening limits."""
+
+MIN_PRICE = 1.25
+MAX_PRICE = 35.0
+MIN_AVERAGE_DOLLAR_VOLUME = 4_500_000
+
+
+def meets_universe_limits(price, average_dollar_volume):
+    return (MIN_PRICE <= price <= MAX_PRICE
+            and average_dollar_volume >= MIN_AVERAGE_DOLLAR_VOLUME)

@@ -8,6 +8,7 @@ import json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
+from swing_universe_limits import meets_universe_limits
 import yfinance as yf
 
 OUT=Path("docs/data/universe.json")
@@ -31,7 +32,7 @@ def choose(data):
         if any(x.tail(21).isna().any() for x in (close,high,low,volume)):continue
         price=float(close.iloc[-1])
         liquidity=float((close*volume).tail(20).mean())
-        if not (2<=price<=25 and liquidity>=5_000_000):continue
+        if not (meets_universe_limits(price, liquidity)):continue
         volatility=float(((high-low)/close.replace(0,float("nan"))).tail(20).mean())
         momentum=float(price/close.iloc[-21]-1)
         if not math.isfinite(volatility) or not math.isfinite(momentum):continue
@@ -67,7 +68,7 @@ def main():
             return
         raise RuntimeError("Only "+str(len(selected))+" candidates validated; refusing universe rotation")
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
-      "selection_method":"Curated candidate pool; price $2-$25, 20d dollar volume >=$5m, 20d range/return/liquidity ranking",
+      "selection_method":"Curated candidate pool; price $1.25-$35, 20d dollar volume >=$4.5m, 20d range/return/liquidity ranking",
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
       "pool_size":len(set(POOL)),"errors":errors}
     OUT.parent.mkdir(parents=True,exist_ok=True)

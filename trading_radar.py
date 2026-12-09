@@ -4,6 +4,7 @@ import argparse, json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
+from swing_universe_limits import meets_universe_limits
 import yfinance as yf
 
 DEFAULT_UNIVERSE = os.getenv("RADAR_TICKERS", "GME,AMC,PLTR,SOFI,HOOD,RKLB,IONQ,UPST,LCID,RIVN,ACHR,JOBY,OPEN,CHPT,QS,BLNK,EVGO,LYFT,GRAB,NU,AFRM,DKNG,HIMS,PATH,AI,SOUN,BBAI,CLSK,MARA,RIOT").split(",")
@@ -52,7 +53,7 @@ def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, cata
                         *, relaxed_breakout=True):
     if len(d)<65: return None
     x=d.iloc[-1]; price=float(x.Close); dollar_vol=float((d.Close*d.Volume).tail(20).mean())
-    if not (2<=price<=25 and dollar_vol>=5_000_000): return None
+    if not (meets_universe_limits(price, dollar_vol)): return None
     trend=price>x.ema20 and price>x.ema50
     # Faster PAPER entry: moderate-volume 10-day breakout or 20-day breakout.
     breakout20 = price > x.high20

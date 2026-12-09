@@ -3,8 +3,16 @@ import pandas as pd
 from unittest.mock import patch
 from trading_radar import position, indicators, evaluate, evaluate_indicators
 from backtest import compare_breakouts
+from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_universe_price_and_liquidity_boundaries(self):
+        self.assertTrue(meets_universe_limits(1.25, 4_500_000))
+        self.assertTrue(meets_universe_limits(35, 4_500_000))
+        self.assertFalse(meets_universe_limits(1.24, 10_000_000))
+        self.assertFalse(meets_universe_limits(35.01, 10_000_000))
+        self.assertFalse(meets_universe_limits(10, 4_499_999))
+
     def test_position_caps(self):
         x=position(10,9,5000)
         self.assertEqual(x["shares"],75)
