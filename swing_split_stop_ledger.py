@@ -1,6 +1,8 @@
 """Broker-linked split stop verification and read-only add-on sizing."""
 from decimal import Decimal, InvalidOperation
 
+from swing_risk_limit import TRADE_RISK_FRACTION
+
 ACTIVE = {"new", "accepted", "held", "partially_filled"}
 FINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
 FIELDS = ("symbol", "side", "type", "status", "qty", "filled_qty",
@@ -99,7 +101,7 @@ def addon_quantity(blocks, equity, average_entry, entry_limit, stop, pending_ris
         return 0
     if not 0 < stop < entry_limit or equity <= 0 or pending_risk != 0:
         return 0
-    headroom = min(equity * Decimal("0.01") - block_risk(blocks, average_entry), portfolio_headroom)
+    headroom = min(equity * TRADE_RISK_FRACTION - block_risk(blocks, average_entry), portfolio_headroom)
     allocation = min(buying_power, equity * Decimal("0.25"))
     if headroom <= 0 or allocation <= 0:
         return 0

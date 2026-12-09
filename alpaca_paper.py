@@ -14,12 +14,14 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import quote
 
+from swing_risk_limit import TRADE_RISK_FRACTION
+
 BASE = "https://paper-api.alpaca.markets"
 DATA = Path("docs/data")
 MAX_OPEN_POSITIONS = 12
 MAX_NEW_ORDERS_PER_RUN = 2
 MAX_ACCOUNT_ALLOCATION = 0.25
-MAX_TRADE_RISK = 0.01
+MAX_TRADE_RISK = float(TRADE_RISK_FRACTION)
 MAX_TOTAL_OPEN_RISK = 0.10
 MIN_EQUITY = 100.0
 NEW_ENTRY_REWARD_RISK = 3.0  # Applies only to newly submitted PAPER brackets.
@@ -107,9 +109,9 @@ def current_oco_stop(parent, symbol, qty):
 
 
 def conservative_open_risk(positions, open_orders, equity, verified_bracket_stops=None, order_history=None):
-    """Reserve risk from verified open stops; unknown coverage consumes full 1% per symbol.
+    """Reserve risk from verified open stops; unknown coverage consumes full per-trade risk budget per symbol.
 
-    Never treat ATR recommendations as broker protection. Pending buys reserve 1%.
+    Never treat ATR recommendations as broker protection. Pending buys reserve the per-trade risk budget.
     A stop must cover the entire holding, and all data must be valid.
     This remains a planning estimate: gap/slippage losses can exceed stop risk.
     """
@@ -355,7 +357,7 @@ def atr_stop_recommendation(position, equity, history, multiplier=2.0):
                 "entry_risk_dollars": round(entry_risk, 2),
                 "current_price_to_stop_dollars": round(current_downside, 2),
                 "maximum_entry_risk_dollars": round(budget, 2),
-                "note": "Stop orders can slip; 1% is a planning threshold, not guaranteed loss protection"}
+                "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"}
     except (ValueError, TypeError, KeyError, IndexError, OverflowError):
         return {**result, "status": "invalid_market_data"}
 
@@ -795,7 +797,7 @@ def main():
     existing_risk = risk_ledger["total"]
     unverified_protection = any(item["source"] not in ("broker_visible_full_quantity_stop", "broker_verified_linked_held_bracket_stop", "broker_verified_linked_oco_stop", "broker_verified_split_stops")
                                 for item in risk_ledger["positions"])
-    # Unknown stops and pending buys reserve a full 1% each; this estimate
+    # Unknown stops and pending buys reserve a full per-trade risk budget each; this estimate
     # does not substitute for broker reconciliation or guarantee stop fills.
     # Daily scheduled scans may occur after the closing bell. Never queue stale
     # day orders outside regular market hours; still publish the account snapshot.

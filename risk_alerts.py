@@ -1,4 +1,5 @@
 """Read-only risk alert summary from the latest Alpaca PAPER snapshot."""
+from swing_risk_limit import TRADE_RISK_FRACTION
 import json
 import math
 from datetime import datetime, timezone
@@ -23,7 +24,7 @@ def evaluate(snapshot, now=None):
     except (AttributeError, TypeError, ValueError):
         issues.append({"type": "invalid_timestamp", "severity": "warning", "message": "Broker snapshot timestamp missing or invalid"})
     equity = float(snapshot.get("equity") or 0)
-    budget = equity * 0.01
+    budget = equity * float(TRADE_RISK_FRACTION)
     coverage = {item["ticker"]: item for item in snapshot.get("protective_coverage", []) if item.get("ticker")}
     for position in snapshot.get("positions", []):
         ticker = position.get("ticker", "UNKNOWN")
@@ -38,7 +39,7 @@ def evaluate(snapshot, now=None):
                 raise ValueError("Invalid position or reference stop")
             entry_risk = max(0, qty * (entry - stop))
             if entry_risk > budget + 0.005:
-                issues.append({"type": "entry_risk_breach", "severity": "warning", "ticker": ticker, "entry_risk": round(entry_risk, 2), "budget": round(budget, 2), "message": "Entry-to-reference-stop estimate exceeds 1% equity"})
+                issues.append({"type": "entry_risk_breach", "severity": "warning", "ticker": ticker, "entry_risk": round(entry_risk, 2), "budget": round(budget, 2), "message": f"Entry-to-reference-stop estimate exceeds {TRADE_RISK_FRACTION:.1%} equity"})
         except (KeyError, TypeError, ValueError):
             issues.append({"type": "missing_risk_data", "severity": "warning", "ticker": ticker, "message": "Unable to evaluate entry risk"})
     return {"generated_at": now.isoformat(), "source_snapshot_at": timestamp, "mode": "PAPER_READ_ONLY", "alert_count": len(issues), "alerts": issues}

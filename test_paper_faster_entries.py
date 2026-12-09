@@ -7,7 +7,7 @@ class FasterPaperEntryTests(unittest.TestCase):
         plan = trade_plan({"price": 10.0, "stop_reference": 9.0}, 5000, 5000)
         self.assertIsNotNone(plan)
         self.assertEqual(plan["target"], round(plan["limit"] + 3 * (plan["limit"] - plan["stop"]), 2))
-        self.assertLessEqual(plan["risk"], 50)
+        self.assertLessEqual(plan["risk"], 75)
 
     def test_invalid_stop_rejected(self):
         self.assertIsNone(trade_plan({"price": 10, "stop_reference": 10}, 5000, 5000))

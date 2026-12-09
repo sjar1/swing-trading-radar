@@ -71,6 +71,7 @@ jobs:
               raise SystemExit("No fresh QBTS signal generated in the scanner window.")
           signal = json.loads(intraday_execute.OUT.read_text())
           from decimal import Decimal
+          from swing_risk_limit import TRADE_RISK_FRACTION
           from alpaca_paper import conservative_open_risk, trade_plan, verified_current_bracket_stops
           from swing_split_stop_ledger import block_risk, verify_split_stops
 
@@ -100,7 +101,7 @@ jobs:
               plan = trade_plan(item, float(equity), float(account["buying_power"]))
               print("ADDON REVIEW", json.dumps({"symbol": symbol, "qualified": True,
                     "shares": position["qty"], "risk": str(risk), "source": source,
-                    "split_status": status, "ticker_cap": str(equity * Decimal(".01")),
+                    "split_status": status, "ticker_cap": str(equity * TRADE_RISK_FRACTION),
                     "risk_per_new_share": str(Decimal(str(plan["limit"])) - Decimal(str(plan["stop"]))) if plan else None}))
           for root in history:
               if root.get("symbol") != "F":

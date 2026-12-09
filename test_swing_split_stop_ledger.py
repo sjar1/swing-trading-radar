@@ -26,7 +26,7 @@ class SplitStopLedgerTests(unittest.TestCase):
         ledger = conservative_open_risk([self.position], opened, 7181.98, order_history=[self.bracket])
         self.assertEqual(ledger["total"], 71.110017)
         self.assertEqual(ledger["positions"][0]["source"], "broker_verified_split_stops")
-        self.assertEqual(addon_quantity(blocks, "7181.98", "9.934103", "9.73", "7.76", 0, 300, 300), 0)
+        self.assertEqual(addon_quantity(blocks, "7181.98", "9.934103", "9.73", "7.76", 0, 300, 300), 18)
 
     def test_conflicting_duplicate_blocks_in_either_order(self):
         for field, value in (("qty", "39"), ("status", "canceled"), ("stop_price", "8.10")):
@@ -52,7 +52,7 @@ class SplitStopLedgerTests(unittest.TestCase):
 
     def test_addon_checks_exact_ticker_and_portfolio_risk(self):
         blocks, _ = verify_split_stops(self.position, [self.oco, self.target], [self.bracket])
-        args = (blocks, "7183.55", "9.934103", "10")
+        args = (blocks, "4789.03", "9.934103", "10")
         self.assertEqual(addon_quantity(*args, "9.64", 0, 100, 100), 2)
         self.assertEqual(addon_quantity(*args, "9.63", 0, 100, 100), 1)
         self.assertEqual(addon_quantity(*args, "9.27", 0, 100, 100), 0)

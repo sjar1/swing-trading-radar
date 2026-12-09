@@ -61,8 +61,8 @@ class QbtsPilotTests(unittest.TestCase):
         self.assertEqual(order["stop_loss"], {"stop_price": review["stop"]})
         self.assertEqual(order["take_profit"], {"limit_price": review["target"]})
 
-    def test_todays_low_headroom_blocks(self):
-        self.equity = "7184.74"
+    def test_low_headroom_blocks(self):
+        self.equity = "4789.80"
         with self.assertRaisesRegex(RuntimeError, "Zero eligible"):
             self.pilot()
         self.assertFalse(self.sent)
