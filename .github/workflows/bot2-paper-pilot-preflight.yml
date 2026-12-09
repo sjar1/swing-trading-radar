@@ -51,7 +51,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 95c21456d921539d32ccb02ecddd6b9c329a33e6
+          ref: 2458a951862e149d025529241710ae8507c86a3c
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -69,6 +69,39 @@ jobs:
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Rehearse the manual PAPER runner without credentials
         run: python -m unittest -v test_intraday_manual_paper_runner
+      - name: Refresh market caps for the current New York session
+        run: |
+          python -m pip install 'yfinance>=0.2.65,<2'
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime
+          from decimal import Decimal
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          import yfinance as yf
+          from intraday_single_order_transport import SMALL_MID_CAP_PILOT_SYMBOLS
+
+          session = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+          eligible = {}
+          unavailable = []
+          for symbol in SMALL_MID_CAP_PILOT_SYMBOLS:
+              try:
+                  cap = Decimal(str(yf.Ticker(symbol).fast_info.market_cap))
+                  if not cap.is_finite() or cap <= 0:
+                      raise ValueError("invalid market cap")
+              except Exception:
+                  unavailable.append(symbol)
+                  continue
+              if 300_000_000 <= cap < 10_000_000_000:
+                  eligible[symbol] = "small" if cap < 2_000_000_000 else "mid"
+
+          Path(os.environ["RUNNER_TEMP"], "bot2-session-universe.json").write_text(
+              json.dumps({"session": session, "eligible": eligible, "unavailable": unavailable}),
+              encoding="utf-8",
+          )
+          PY
       - name: Check PAPER preflight or execute one owner-approved action
         env:
           BOT2_INITIALIZE_BLOCKED_SESSION: ${{ inputs.initialize_blocked_session }}
@@ -104,7 +137,7 @@ jobs:
           from intraday_single_order_db_adapter import DurablePilotAdapter, DurableAdapterBlocked
           from intraday_single_order_lifecycle import execute_one, LifecycleBlocked, run_supervised_entry
           from intraday_single_order_transport import (
-              MID_CAP_PILOT_SESSION, MID_CAP_PILOT_SYMBOLS, PaperPilotBroker,
+              SMALL_MID_CAP_PILOT_SYMBOLS, PaperPilotBroker,
               TransportBlocked, validate_order,
           )
 
@@ -222,6 +255,14 @@ jobs:
                               )
                           )
                       """, (bot2["id"],)).fetchone()
+                      policy_row = runtime.execute("""
+                          SELECT with_check FROM pg_catalog.pg_policies
+                          WHERE schemaname = 'bot2_paper' AND tablename = 'order_intents'
+                            AND policyname = 'bot2_supervised_pilot_reservation' AND cmd = 'INSERT'
+                      """).fetchone()
+                      policy = policy_row[0] if policy_row else ""
+                      policy_symbols = re.search(r"symbol = ANY \(ARRAY\[(.*?)\]\)", policy or "")
+                      policy_date = re.search(r"session_date = '(\d{4}-\d{2}-\d{2})'::date", policy or "")
                       stage = "restricted runner permissions"
                       permissions = runtime.execute("""
                           SELECT
@@ -312,7 +353,7 @@ jobs:
                       validation_day = datetime.now(ZoneInfo("America/New_York")).date()
                       client = "intraday-pilot-" + validation_day.isoformat()
                       fixture = {
-                          "symbol": MID_CAP_PILOT_SYMBOLS[0], "qty": "1", "side": "buy", "type": "limit",
+                          "symbol": SMALL_MID_CAP_PILOT_SYMBOLS[0], "qty": "1", "side": "buy", "type": "limit",
                           "time_in_force": "day", "order_class": "bracket",
                           "limit_price": "100.00", "stop_loss": {"stop_price": "99.50"},
                           "take_profit": {"limit_price": "100.75"}, "client_order_id": client,
@@ -546,6 +587,16 @@ jobs:
                                  or os.environ.get("GITHUB_ACTOR") != os.environ["BOT2_REPO_OWNER"]
                                  or os.environ["BOT2_TRIGGERING_ACTOR"] != os.environ["BOT2_REPO_OWNER"]):
                       raise ValueError("owner review required")
+                  from pathlib import Path
+                  universe = json.loads(Path(os.environ["RUNNER_TEMP"], "bot2-session-universe.json").read_text(encoding="utf-8"))
+                  universe_matches_ledger = (
+                      policy_symbols is not None and policy_date is not None
+                      and universe["session"] == day.isoformat() == policy_date[1]
+                      and bool(universe["eligible"])
+                      and set(re.findall(r"'([A-Z]{1,8})'::text", policy_symbols[1]))
+                      == set(universe["eligible"])
+                  )
+                  universe_authorizes_entry = False
                   proposal_status = "market_closed"
                   if reconciliation is not None:
                       proposal_status = "entry_reconciliation_only"
@@ -559,14 +610,21 @@ jobs:
                       window = verify_clock(calendar[0], clock, datetime.now(timezone.utc))
                       if not window["entry_allowed"]:
                           proposal_status = "outside_pilot_entry_window"
-                      elif today != MID_CAP_PILOT_SESSION:
-                          proposal_status = "mid_cap_universe_needs_refresh"
+                      elif universe["session"] != today:
+                          proposal_status = "small_mid_cap_universe_session_mismatch"
+                      elif not universe["eligible"]:
+                          proposal_status = "no_verified_small_mid_cap_symbols"
+                      elif (review or (authorization and authorization["mode"] != "exit")) and (
+                          not universe_matches_ledger
+                      ):
+                          proposal_status = "pilot_universe_ledger_mismatch"
                       elif sessions != 1 or positions or orders or intents or claims:
                           proposal_status = "session_or_inventory_not_ready"
                       elif bot2.get("account_blocked") is not False or bot2.get("trading_blocked") is not False:
                           proposal_status = "broker_account_blocked"
                       else:
-                          symbols = MID_CAP_PILOT_SYMBOLS
+                          universe_authorizes_entry = universe_matches_ledger
+                          symbols = tuple(symbol for symbol in SMALL_MID_CAP_PILOT_SYMBOLS if symbol in universe["eligible"])
                           path = "/v2/stocks/quotes/latest?" + urlencode({
                               "symbols": ",".join(symbols), "feed": "iex",
                           })
@@ -648,10 +706,11 @@ jobs:
                                            "maximum_planned_loss": str(risk), "feed": "iex",
                                            "quote_timestamp": stamp.isoformat(),
                                            "purpose": "supervised_connectivity_test"}
-                              proposal_status = "review_only"
+                              candidate["market_cap_band"] = universe["eligible"][symbol]
+                              proposal_status = "review_only" if universe_authorizes_entry else "screened_execution_policy_pending"
 
                   stage = "supervised runner approval refusal"
-                  proposed = payload if candidate is not None else None
+                  proposed = payload if candidate is not None and universe_authorizes_entry else None
                   if review:
                       if proposed is None or json.loads(review) != proposed:
                           raise ValueError("review does not match fresh bracket")
@@ -793,6 +852,9 @@ jobs:
               "proposal_status": proposal_status,
               "candidate": candidate,
               "quote_rejections": quote_rejections,
+              "pilot_universe_matches_ledger": universe_matches_ledger,
+              "screening_universe": universe,
+              "screening_universe_matches_execution_session": universe_authorizes_entry,
               "supervised_runner_missing_approval_blocked": True,
               "owner_review_matches": owner_review_matches,
               "exit_certification": exit_certification,
