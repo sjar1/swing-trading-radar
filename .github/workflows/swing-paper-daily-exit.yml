@@ -26,42 +26,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest -v test_swing_paper_daily_exit.py
-      - name: Save the dedicated Swing PAPER binding
-        if: github.event_name == 'push' && github.actor == github.repository_owner
-        env:
-          GH_TOKEN: ${{ secrets.BOT1_BINDING_SETUP_TOKEN }}
-          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
-          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
-          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
-        run: |
-          python - <<'PY'
-          import os
-          import subprocess
-          from uuid import UUID
-
-          from swing_paper_daily_exit import request
-
-          if not os.environ.get("GH_TOKEN"):
-              raise SystemExit("Setup token is missing.")
-          account = request("GET", "/v2/account")
-          value = str(UUID(account["id"]))
-          bot2 = os.environ.get("ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID", "").strip()
-          if not bot2 or bot2.lower() in (value, str(account.get("account_number", "")).lower()):
-              raise SystemExit("Could not verify Swing PAPER separation from Bot 2.")
-          print("::add-mask::" + value, flush=True)
-          result = subprocess.run(
-              ["gh", "secret", "set", "BOT1_PAPER_EXPECTED_ACCOUNT_ID", "--repo",
-               "sjar1/swing-trading-radar"],
-              input=value, text=True, capture_output=True,
-              env={"GH_TOKEN": os.environ["GH_TOKEN"], "PATH": os.environ["PATH"],
-                   "HOME": os.environ["HOME"]},
-          )
-          if result.returncode:
-              raise SystemExit("GitHub declined the secret write. Check repository selection and Secrets write permission.")
-          print("BOT1 BINDING SETUP: UUID saved; verify on a fresh workflow run.")
-          PY
       - name: Evaluate the daily PAPER exit
-        if: github.event_name != 'push'
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
