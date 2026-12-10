@@ -57,8 +57,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p class="muted">Shows PAPER buy orders submitted by the latest intraday execution scan. Check Alpaca for fill status.</p></section>
 <section class="panel"><h2>Why no paper trades? — scan diagnostics</h2>
 <p id="diagnostic-status" class="muted">Loading screening diagnostics...</p>
-<table><thead><tr><th>Closest stock</th><th>Price</th><th>Projected IEX RVOL</th><th>Failed filters</th></tr></thead><tbody id="diagnostic-rows"></tbody></table>
-<p class="muted">Closest means fewest failed screening rules, not a buy recommendation. The scanner requires all filters to pass. Relative volume is projected from partial-session IEX data.</p></section>
+</section>
 <section class="panel"><h2>Automatic trading activity</h2>
 <p id="activity-status" class="muted">Loading paper trading activity...</p>
 <table><thead><tr><th>Scan time</th><th>Evaluated</th><th>Qualified</th><th>Orders submitted</th><th>Reason</th></tr></thead><tbody id="activity-rows"></tbody></table>
@@ -179,24 +178,13 @@ async function loadConfirmations(){
  }catch(error){status.textContent='Intraday PAPER execution snapshot unavailable.';}
 }
 async function loadDiagnostics(){
- const status=byId('diagnostic-status'),rows=byId('diagnostic-rows');
+ const status=byId('diagnostic-status');
  try{
-  const data=await getData('intraday_signals'),items=data.signals||[];
+  const data=await getData('intraday_signals');
+  const items=(data.signals||[]).filter(x=>inCandidatePriceRange(x.price));
   const qualified=items.filter(qualifiedCandidate);
-  const rejected=items.filter(x=>inCandidatePriceRange(x.price)&&!x.qualified).sort((a,b)=>
-    (a.rejection_reasons||[]).length-(b.rejection_reasons||[]).length).slice(0,10);
   status.textContent='Last scan: '+new Date(data.generated_at).toLocaleString()+
-   ' | '+items.length+' stocks evaluated | '+qualified.length+' qualified | '+
-   (qualified.length?'Qualified: '+qualified.map(x=>x.ticker).join(', '):
-    'No stocks passed every filter; no automatic buys from this scan.');
-  rows.replaceChildren();
-  for(const x of rejected){
-   const tr=document.createElement('tr');
-   for(const value of [x.ticker,money(x.price),x.rvol+'x',
-       (x.rejection_reasons||['Diagnostics unavailable']).join(', ')]){
-    const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
-   }rows.appendChild(tr);
-  }
+   ' | '+items.length+' in-range stocks evaluated | '+qualified.length+' passed the signal screen.';
  }catch(e){status.textContent='Diagnostics unavailable until the next intraday scan.';}
 }
 async function loadActivity(){
