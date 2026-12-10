@@ -268,5 +268,23 @@ class BrokerHistoryTests(unittest.TestCase):
         self.assertIn("remaining_exit_quantity_mismatch", result["reasons"])
         self.assertFalse(result["protective_stop_verified"])
 
+    def test_stop_limit_without_limit_price_fails_closed(self):
+        self.orders[1]["type"] = "stop_limit"
+        result = self.check()
+        self.assertIn("protective_stop_limit_price_unverified", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_stop_limit_above_trigger_fails_closed(self):
+        self.orders[1].update(type="stop_limit", limit_price="9.50")
+        self.assertIn("protective_stop_limit_price_unverified", self.check()["reasons"])
+
+    def test_stop_limit_below_trigger_can_verify(self):
+        self.orders[1].update(type="stop_limit", limit_price="8.95")
+        self.assertTrue(self.check()["protective_stop_verified"])
+
+    def test_stop_limit_non_numeric_limit_fails_closed(self):
+        self.orders[1].update(type="stop_limit", limit_price="nan")
+        self.assertIn("protective_stop_limit_price_unverified", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
