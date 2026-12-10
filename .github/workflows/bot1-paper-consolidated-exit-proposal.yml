@@ -1,0 +1,116 @@
+name: Bot 1 PAPER consolidated exit proposal
+on:
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: Ticker to review, or leave blank for all open long equities
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+      REVIEW_SYMBOL: ${{ inputs.symbol }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify PAPER account and propose exits using GET requests only
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          from pathlib import Path
+
+          from alpaca_paper import (
+              BASE, MAX_TOTAL_OPEN_RISK, conservative_open_risk, request,
+              verified_current_bracket_stops,
+          )
+          from paper_bracket_broker_probe import fill_previews
+
+          def broker_get(path):
+              return request("GET", path)
+
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          symbol = os.environ.get("REVIEW_SYMBOL", "").strip().upper()
+          if symbol and not re.fullmatch(r"[A-Z][A-Z.]{0,7}", symbol):
+              raise SystemExit("Invalid ticker")
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          account = broker_get("/v2/account")
+          if account.get("id") != expected:
+              raise SystemExit("Bot 1 PAPER account binding mismatch")
+
+          equity = Decimal(account["equity"])
+          if not equity.is_finite() or equity <= 0:
+              raise SystemExit("Invalid PAPER equity")
+          positions = broker_get("/v2/positions")
+          orders = broker_get("/v2/orders?status=open&limit=500&nested=true")
+          history = broker_get("/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if max(len(orders), len(history)) >= 500:
+              raise SystemExit("Order inventory may be incomplete")
+          brackets = verified_current_bracket_stops(positions, orders, history)
+          ledger = conservative_open_risk(positions, orders, float(equity), brackets, history)
+          reserved = Decimal(str(ledger["total"]))
+          cap = equity * Decimal(str(MAX_TOTAL_OPEN_RISK))
+          by_symbol = {row["ticker"]: row for row in ledger["positions"]}
+          rows = fill_previews(
+              [p for p in positions if not symbol or p["symbol"] == symbol],
+              orders, history, equity,
+          )
+          for row in rows:
+              if row["status"] != "review_only":
+                  continue
+              ledger_row = by_symbol.get(row["ticker"], {})
+              if ledger_row.get("source") != "broker_verified_split_stops":
+                  row["status"] = "risk_ledger_reconciliation_required"
+                  continue
+              current = Decimal(str(ledger_row["reserved_risk"]))
+              proposed_total = reserved - current + row["proposed_risk"]
+              row["portfolio_risk_after_this_replacement"] = proposed_total
+              row["portfolio_risk_cap"] = cap
+              row["within_portfolio_risk_cap"] = proposed_total <= cap
+              row["proposed_order"] = {
+                  "symbol": row["ticker"], "qty": row["quantity"], "side": "sell",
+                  "order_class": "oco", "type": "limit", "time_in_force": "gtc",
+                  "stop_loss": {"stop_price": row["stop"]},
+                  "take_profit": {"limit_price": row["take_profit"]},
+              }
+              row["status"] = (
+                  "approval_required" if row["within_ticker_risk_cap"] and row["within_portfolio_risk_cap"]
+                  else "blocked_by_risk_cap"
+              )
+          report = {
+              "checked_at": datetime.now(timezone.utc).isoformat(),
+              "mode": "PAPER_READ_ONLY",
+              "orders_changed": 0,
+              "requested_symbol": symbol or None,
+              "proposals": rows,
+          }
+          output = json.dumps(report, indent=2, default=str)
+          Path("bot1-consolidated-exit-proposal.json").write_text(output + "\n", encoding="utf-8")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Bot 1 PAPER consolidated exit proposals\n\n")
+              summary.write("Review only. Each portfolio estimate assumes only that ticker changes.\n\n")
+              summary.write("```json\n" + output + "\n```\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot1-consolidated-exit-proposal
+          path: bot1-consolidated-exit-proposal.json
+          retention-days: 3
