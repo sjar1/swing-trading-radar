@@ -1,6 +1,7 @@
-"""Scheduled Bot 1 opening exit preview. All Alpaca requests are GET."""
+"""Scheduled Bot 1 opening exit review and gated PAPER replacements."""
 import json
 import os
+import time
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_DOWN, ROUND_UP
 from pathlib import Path
@@ -13,6 +14,8 @@ from alpaca_paper import BASE, request
 CENTRAL = ZoneInfo("America/Chicago")
 ACTIVE = {"new", "accepted", "held"}
 FINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
+ORDER_FIELDS = ("id", "symbol", "side", "status", "qty", "filled_qty",
+                "type", "time_in_force", "stop_price", "limit_price")
 
 
 def number(value):
@@ -55,6 +58,13 @@ def market(path, **params):
 
 
 def linked_pair(open_orders, history, symbol, quantity):
+    evidence = {}
+    for root in (*open_orders, *history):
+        for item in (root, *(root.get("legs") or [])):
+            if item.get("symbol") == symbol:
+                fields = tuple(item.get(key) for key in ORDER_FIELDS)
+                if not item.get("id") or evidence.setdefault(item["id"], fields) != fields:
+                    return None
     working = {}
     for root in open_orders:
         for order in [root, *(root.get("legs") or [])]:
@@ -91,7 +101,7 @@ def linked_pair(open_orders, history, symbol, quantity):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
-def evaluate(position, metadata, open_orders, dates, today):
+def evaluate(position, metadata, open_orders, dates, today, *, include_pair=False):
     symbol = position["symbol"]
     quantity = number(position["qty"])
     if position.get("asset_class") != "us_equity" or position.get("side") != "long":
@@ -137,17 +147,98 @@ def evaluate(position, metadata, open_orders, dates, today):
     if (stop["type"] == "stop_limit" and result.get("rule") == "bring_target_closer"
             and number(result["proposed"]) <= number(stop["limit_price"])):
         result = {"skip": "target_below_stop_limit"}
+    if include_pair and "rule" in result:
+        result["_pair"] = (target, stop)
     return {"holding_day": day, **result}
+
+
+def within_window(now):
+    return now.weekday() < 5 and now.hour == 8 and 45 <= now.minute < 50
+
+
+def execution_enabled(env):
+    return (env.get("BOT1_OPENING_EXIT_REPLACEMENTS") == "true"
+            and env.get("GITHUB_EVENT_NAME") == "schedule"
+            and env.get("GITHUB_REF") == "refs/heads/main"
+            and env.get("GITHUB_RUN_ATTEMPT") == "1")
+
+
+def replace_one(symbol, previous, original_qty, metadata, dates, today):
+    """Re-evaluate against fresh evidence and replace only the selected leg."""
+    client_id = f"bot1-open-exit-{today:%Y%m%d}-{symbol}"
+    try:
+        broker("/v2/orders:by_client_order_id", client_order_id=client_id)
+    except RuntimeError as exc:
+        if str(exc) != "Alpaca paper API GET /v2/orders:by_client_order_id returned HTTP 404":
+            raise
+    else:
+        return {"skip": "daily_replacement_already_exists"}
+    if not within_window(datetime.now(CENTRAL)):
+        return {"skip": "execution_window_elapsed"}
+    position = broker("/v2/positions/" + quote(symbol, safe=""))
+    if position["qty"] != original_qty:
+        return {"skip": "position_quantity_changed"}
+    opened = broker("/v2/orders", status="open", nested="true", symbols=symbol, limit=500)
+    if len(opened) >= 500:
+        return {"skip": "open_order_inventory_incomplete"}
+    fresh = evaluate(position, metadata, opened, dates, today, include_pair=True)
+    pair = fresh.pop("_pair", None)
+    if not pair or fresh != previous:
+        return {"skip": "proposal_changed_on_recheck"}
+    target, stop = pair
+    # Re-read both exact legs before PATCH to catch a concurrent fill or replace.
+    for leg in pair:
+        current = broker("/v2/orders/" + quote(leg["id"], safe=""))
+        if any(current.get(key) != leg.get(key) for key in ORDER_FIELDS):
+            return {"skip": "linked_order_changed_on_recheck"}
+    clock = broker("/v2/clock")
+    checked = datetime.now(CENTRAL)
+    if (not within_window(checked) or checked.date() != today or clock.get("is_open") is not True
+            or abs((checked - datetime.fromisoformat(clock["timestamp"])).total_seconds()) > 60):
+        return {"skip": "broker_window_closed_or_stale"}
+    selected, field = ((stop, "stop_price") if fresh["rule"] == "raise_stop"
+                       else (target, "limit_price"))
+    # A write failure is ambiguous. Let it stop the job before another symbol is tried.
+    result = request("PATCH", "/v2/orders/" + quote(selected["id"], safe=""),
+                     {field: fresh["proposed"], "client_order_id": client_id})
+    if result.get("client_order_id") != client_id:
+        raise RuntimeError("PAPER replacement acknowledgment could not be reconciled")
+    for _ in range(4):
+        replacement = broker("/v2/orders:by_client_order_id", client_order_id=client_id)
+        if replacement.get("status") in ACTIVE:
+            break
+        if replacement.get("status") in FINAL:
+            raise RuntimeError("PAPER replacement ended before exit coverage could be verified")
+        time.sleep(2)
+    else:
+        raise RuntimeError("PAPER replacement is pending; reconcile before another write")
+    position_after = broker("/v2/positions/" + quote(symbol, safe=""))
+    opened = broker("/v2/orders", status="open", nested="true", symbols=symbol, limit=500)
+    history = broker("/v2/orders", status="all", nested="true", symbols=symbol, limit=500)
+    if max(len(opened), len(history)) >= 500:
+        raise RuntimeError("Post-replacement PAPER order inventory incomplete")
+    reconciled = linked_pair(opened, history, symbol, number(position_after["qty"]))
+    sibling = target if selected is stop else stop
+    if (not reconciled or {leg["id"] for leg in reconciled} != {replacement["id"], sibling["id"]}
+            or number(replacement[field]) != number(fresh["proposed"])):
+        raise RuntimeError("Replaced PAPER exit coverage could not be verified")
+    verified_sibling = next(leg for leg in reconciled if leg["id"] == sibling["id"])
+    if any(verified_sibling.get(k) != sibling.get(k) for k in ("limit_price", "stop_price")):
+        raise RuntimeError("Sibling PAPER exit price changed during replacement")
+    return {**fresh, "status": "replacement_and_coverage_verified", "broker_status": replacement["status"]}
 
 
 def main():
     now = datetime.now(CENTRAL)
-    if not (now.weekday() < 5 and now.hour == 8 and 45 <= now.minute < 50):
+    if not within_window(now):
         print("Read-only opening preview skipped: outside 8:45–8:49 a.m. Central")
         return
     if BASE != "https://paper-api.alpaca.markets":
         raise RuntimeError("PAPER endpoint required")
+    execute = execution_enabled(os.environ)
     expected = os.getenv("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
+    if execute and not expected:
+        raise RuntimeError("Dedicated Bot 1 PAPER binding is required for replacement")
     other = os.getenv("ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID")
     account = broker("/v2/account")
     if not account.get("id") or (expected and account["id"] != expected) or (
@@ -169,7 +260,8 @@ def main():
         raise RuntimeError("Open order inventory incomplete")
     metadata_path = Path("docs/data/entry_metadata.json")
     records = json.loads(metadata_path.read_text()).get("entries", {}) if metadata_path.exists() else {}
-    print(f"GET-only preview reached Alpaca PAPER at {datetime.now(CENTRAL).isoformat()}")
+    mode = "PAPER replacement" if execute else "GET-only preview"
+    print(f"{mode} reached Alpaca PAPER at {datetime.now(CENTRAL).isoformat()}")
     for position in positions:
         symbol = position["symbol"]
         if datetime.now(CENTRAL) >= now.replace(minute=50, second=0, microsecond=0):
@@ -180,6 +272,8 @@ def main():
                       else {"skip": "original_entry_metadata_missing"})
         except (ArithmeticError, KeyError, TypeError, ValueError, RuntimeError, OSError):
             result = {"skip": "broker_or_market_evidence_unavailable"}
+        if execute and "rule" in result:
+            result = replace_one(symbol, result, position["qty"], records[symbol], dates, today)
         print(json.dumps({"symbol": symbol, **result}))
 
 

@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: swing-paper-opening-exit-preview
+  group: ${{ (github.event_name == 'schedule' && vars.BOT1_OPENING_EXIT_REPLACEMENTS == 'true') && 'trading-radar-data-writes' || 'swing-paper-opening-exit-preview' }}
   cancel-in-progress: false
 jobs:
   preview:
@@ -21,8 +21,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Preview opening exits using PAPER GET requests
+      - run: python -m unittest -q test_swing_open_exit_preview
+      - name: Recalculate opening exits for the Swing PAPER account
         env:
+          BOT1_OPENING_EXIT_REPLACEMENTS: ${{ vars.BOT1_OPENING_EXIT_REPLACEMENTS }}
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
