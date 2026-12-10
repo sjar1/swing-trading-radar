@@ -174,7 +174,12 @@ async function loadConfirmations(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent+=' | No PAPER buys submitted';
+  if(!rows.children.length){
+   const tr=document.createElement('tr'),td=document.createElement('td');
+   td.colSpan=6;
+   td.textContent='No PAPER buy orders were submitted in this scan. See Signals for setups that passed the signal screen.';
+   tr.appendChild(td);rows.appendChild(tr);
+  }
  }catch(error){status.textContent='Intraday PAPER execution snapshot unavailable.';}
 }
 async function loadDiagnostics(){
