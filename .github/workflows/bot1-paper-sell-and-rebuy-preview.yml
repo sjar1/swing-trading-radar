@@ -1,0 +1,138 @@
+name: Bot 1 PAPER sell-and-rebuy preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+      BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preview existing holdings with qualifying add-ons (GET only)
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timezone
+          from decimal import Decimal
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          from alpaca_paper import (
+              BASE, MAX_ACCOUNT_ALLOCATION, MAX_TOTAL_OPEN_RISK,
+              conservative_open_risk, quote_priced_add_on, request,
+              verified_current_bracket_stops,
+          )
+          from swing_risk_limit import TRADE_RISK_FRACTION
+          from swing_split_stop_ledger import addon_quantity, verify_split_stops
+
+          def get(path):
+              return request("GET", path)
+
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          account = get("/v2/account")
+          if account.get("id") != expected or account.get("status") != "ACTIVE" or (
+                  account.get("account_blocked") or account.get("trading_blocked")):
+              raise SystemExit("Bot 1 PAPER binding or account status failed")
+          now = datetime.now(timezone.utc)
+          clock = get("/v2/clock")
+          if clock.get("is_open") is not True or abs(
+                  (now - datetime.fromisoformat(clock["timestamp"])).total_seconds()) > 120:
+              raise SystemExit("A fresh regular-session PAPER clock is required")
+          today = now.astimezone(ZoneInfo("America/Chicago")).date().isoformat()
+          data = json.loads(Path("docs/data/intraday_signals.json").read_text())
+          stamp = datetime.fromisoformat(data["generated_at"])
+          if not 0 <= (now - stamp).total_seconds() <= 20 * 60:
+              raise SystemExit("Wait for a fresh published intraday scan")
+
+          positions = get("/v2/positions")
+          opened = get("/v2/orders?status=open&limit=500&nested=true")
+          history = get("/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if max(len(opened), len(history)) >= 500:
+              raise SystemExit("Broker order inventory may be incomplete")
+          equity = float(account["equity"])
+          cash = max(0, min(float(account["cash"]), float(account["buying_power"])))
+          verified = verified_current_bracket_stops(positions, opened, history)
+          ledger = conservative_open_risk(positions, opened, equity, verified, history)
+          headroom = max(0, equity * MAX_TOTAL_OPEN_RISK - ledger["total"])
+          rows = []
+          holdings = {p["symbol"]: p for p in positions if p.get("side") == "long"
+                      and p.get("asset_class") == "us_equity"}
+          for signal in data["signals"]:
+              ticker = signal.get("ticker")
+              if ticker not in holdings or signal.get("qualified") is not True or (
+                      signal.get("date") != today or signal.get("strategy") not in ("momentum", "momentum_pullback")):
+                  continue
+              position = holdings[ticker]
+              held = Decimal(position["qty"])
+              row = {"ticker": ticker, "held": held, "status": "blocked"}
+              rows.append(row)
+              if held <= 0 or held != held.to_integral_value():
+                  row["reason"] = "unsupported_position_quantity"
+                  continue
+              client_id = f"radar-addon-{today.replace('-', '')}-{ticker}"
+              if any(o.get("symbol") == ticker and o.get("side") == "buy" for o in opened) or any(
+                      o.get("client_order_id") == client_id for o in history):
+                  row["reason"] = "pending_buy_or_daily_add_on_already_attempted"
+                  continue
+              if any(p["source"] == "full_budget_reserved_unverified_stop" for p in ledger["positions"]):
+                  row["reason"] = "portfolio_protection_unverified"
+                  continue
+              blocks, coverage = verify_split_stops(position, opened, history, allow_single=True)
+              if not blocks:
+                  row["reason"] = coverage
+                  continue
+              plan, quote = quote_priced_add_on(signal, equity, cash)
+              if not plan:
+                  row["reason"] = quote["status"]
+                  continue
+              limit = Decimal(str(plan["limit"]))
+              allocation = Decimal(str(equity)) * Decimal(str(MAX_ACCOUNT_ALLOCATION))
+              shares = addon_quantity(
+                  blocks, equity, position["avg_entry_price"], limit, plan["stop"],
+                  0, headroom, min(Decimal(str(cash)), allocation - held * limit),
+              )
+              row.update(add_on_shares=shares, add_on_fraction=Decimal(shares) / held,
+                         entry_limit=plan["limit"], stop=plan["stop"], take_profit=plan["target"])
+              if shares < 2 or Decimal(shares) < held * Decimal("0.25"):
+                  row.update(status="below_sell_and_rebuy_threshold")
+                  continue
+              quantity = held + shares
+              risk = quantity * (limit - Decimal(str(plan["stop"])))
+              released = sum(Decimal(str(p["reserved_risk"])) for p in ledger["positions"]
+                             if p["ticker"] == ticker)
+              post_sale_room = Decimal(str(equity * MAX_TOTAL_OPEN_RISK - ledger["total"])) + released
+              estimated_cash = Decimal(str(cash)) + held * Decimal(str(quote["bid"]))
+              row.update(replacement_shares=quantity, replacement_risk=risk,
+                         estimated_post_sale_cash=estimated_cash)
+              if quantity > plan["qty"] and (
+                  risk > Decimal(str(equity)) * TRADE_RISK_FRACTION or quantity * limit > allocation
+              ):
+                  row["reason"] = "full_replacement_exceeds_ticker_risk_or_allocation"
+              elif risk > post_sale_room or quantity * limit > estimated_cash:
+                  row["reason"] = "full_replacement_exceeds_estimated_portfolio_room_or_cash"
+              else:
+                  row["status"] = "supervised_review_only"
+
+          report = {"mode": "PAPER_READ_ONLY", "signal_scan": data["generated_at"],
+                    "orders_changed": 0, "candidates": rows}
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Bot 1 PAPER sell-and-rebuy preview\n\n")
+              summary.write("Estimated sale proceeds use the observed bid. No orders are submitted.\n\n")
+              summary.write("```json\n" + json.dumps(report, indent=2, default=str) + "\n```\n")
+          PY
