@@ -12,11 +12,11 @@ class FasterPaperEntryTests(unittest.TestCase):
         self.assertIsNone(trade_plan(signal, 7345.68, 9637.41, remaining_risk=6.06))
         self.assertEqual(trade_plan(signal, 7345.68, 9637.41, remaining_risk=6.07)["qty"], 1)
 
-    def test_new_entry_uses_three_to_one_reward_to_risk(self):
-        self.assertEqual(NEW_ENTRY_REWARD_RISK, 3.0)
+    def test_new_entry_uses_one_point_seven_five_reward_to_risk(self):
+        self.assertEqual(NEW_ENTRY_REWARD_RISK, 1.75)
         plan = trade_plan({"price": 10.0, "stop_reference": 9.0}, 5000, 5000)
         self.assertIsNotNone(plan)
-        self.assertEqual(plan["target"], round(plan["limit"] + 3 * (plan["limit"] - plan["stop"]), 2))
+        self.assertEqual(plan["target"], round(plan["limit"] + 1.75 * (plan["limit"] - plan["stop"]), 2))
         self.assertLessEqual(plan["risk"], 75)
 
     def test_invalid_stop_rejected(self):
