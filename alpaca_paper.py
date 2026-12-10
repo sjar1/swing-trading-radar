@@ -8,6 +8,7 @@ import math
 import os
 import sys
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from swing_split_stop_ledger import verify_split_stops, block_risk, addon_quantity
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -54,9 +55,9 @@ def fresh_signal(signal, today):
     return 0 <= age <= 4
 
 
-def trade_plan(signal, equity, buying_power):
+def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
     price = float(signal["price"])
-    stop = float(signal["stop_reference"])
+    stop = round(float(signal["stop_reference"]), 2)
     if not all(map(math.isfinite, (price, stop, equity, buying_power))):
         return None
     if price <= 0 or stop <= 0 or stop >= price:
@@ -65,19 +66,26 @@ def trade_plan(signal, equity, buying_power):
     limit = round(price * 1.01, 2)
     if limit <= stop:
         return None
-    per_share_risk = limit - stop
+    per_share_risk = Decimal(str(limit)) - Decimal(str(stop))
+    risk_budget = Decimal(str(equity)) * TRADE_RISK_FRACTION
+    if remaining_risk is not None:
+        if not math.isfinite(remaining_risk) or remaining_risk <= 0:
+            return None
+        risk_budget = min(risk_budget, Decimal(str(remaining_risk)))
+    if risk_budget < per_share_risk:
+        return None
     qty = math.floor(min(
-        equity * MAX_TRADE_RISK / per_share_risk,
+        int(risk_budget // per_share_risk),
         equity * MAX_ACCOUNT_ALLOCATION / limit,
         buying_power / limit,
     ))
     if qty < 1:
         return None
-    target = round(limit + NEW_ENTRY_REWARD_RISK * per_share_risk, 2)
+    target = float(round(Decimal(str(limit)) + Decimal(str(NEW_ENTRY_REWARD_RISK)) * per_share_risk, 2))
     if target <= limit:
         return None
     return {"qty": qty, "limit": limit, "stop": round(stop, 2), "target": target,
-            "risk": round(qty * per_share_risk, 2)}
+            "risk": float(qty * per_share_risk)}
 
 
 def current_oco_stop(parent, symbol, qty):
@@ -836,6 +844,7 @@ def main():
     }
     # Publish per-candidate decision reasons without exposing broker identifiers.
     diagnostics["candidate_decisions"] = []
+    decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     for signal in candidates:
         ticker = signal.get("ticker", "")
         if ticker in used:
@@ -885,9 +894,16 @@ def main():
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
-        plan = trade_plan(signal, equity, buying_power)
-        if plan is None or plan["risk"] > remaining_risk + 0.0001:
+        full_plan = trade_plan(signal, equity, buying_power)
+        plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk)
+        decision = decisions_by_ticker[ticker]
+        if plan is None:
+            decision.update(execution_status="BLOCKED", reason=(
+                "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
             continue
+        decision.update(planned_shares=plan["qty"], standard_shares=full_plan["qty"],
+                        planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
+                        downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
@@ -904,11 +920,13 @@ def main():
             if prior:
                 print(f"Skipping {ticker}: client order ID already exists")
                 used.add(ticker)
+                decision.update(execution_status="BLOCKED", reason="existing_client_order")
                 continue
         except RuntimeError as error:
             if "HTTP 404" not in str(error):
                 raise
         submitted = request("POST", "/v2/orders", order)
+        decision.update(execution_status="SUBMITTED", reason="paper_bracket_submitted")
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
                            "limit": plan["limit"], "stop": plan["stop"], "target": plan["target"]})
         used.add(ticker)

@@ -108,6 +108,10 @@ def evaluate(snapshot, now=None):
         original = metadata.get(ticker) or {}
         filled_at = original.get("entry_filled_at") if original.get("status") == "filled" else None
         original_stop = number(original.get("original_stop")) if filled_at else None
+        mark_return = (current / entry - 1) if current is not None else None
+        progress_r = ((current - entry) / (entry - original_stop)
+                      if current is not None and original_stop and 0 < original_stop < entry
+                      else None)
         original_target = number(original.get("original_3r_target")) if filled_at else None
         try:
             entered = datetime.fromisoformat(filled_at.replace("Z", "+00:00"))
@@ -145,6 +149,11 @@ def evaluate(snapshot, now=None):
             "original_stop": original_stop, "original_3r_target": original_target,
             "entry_filled_at": filled_at, "holding_age_days": round(age_days, 2) if age_days is not None else None,
             "holding_sessions_estimate": sessions,
+            "follow_through": {
+                "marked_return_pct": round(mark_return * 100, 2) if mark_return is not None else None,
+                "marked_r_multiple": round(progress_r, 3) if progress_r is not None else None,
+                "in_review_window": sessions is not None and 2 <= sessions <= 5,
+            },
             "short_hold_target_sessions": "2-5", "short_hold_review_after_sessions": 7,
             "data_limitations": "Weekday count excludes weekends but not exchange holidays; no automatic exit. Original broker-confirmed fill metadata required."
         })
