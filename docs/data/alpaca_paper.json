@@ -1,114 +1,96 @@
 {
-  "generated_at": "2026-12-10T15:00:59.747097+00:00",
+  "generated_at": "2026-12-10T15:30:54.456354+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7352.9,
-  "cash": 3314.24,
-  "buying_power": 9650.5,
+  "equity": 7301.28,
+  "cash": 5427.86,
+  "buying_power": 11026.62,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "167",
       "entry": 3.22,
-      "market_value": 603.705,
-      "unrealized_pl": 65.965
+      "market_value": 612.89,
+      "unrealized_pl": 75.15
     },
     {
       "ticker": "CIFR",
       "shares": "62",
       "entry": 6.99,
-      "market_value": 492.28,
-      "unrealized_pl": 58.9
-    },
-    {
-      "ticker": "NU",
-      "shares": "86",
-      "entry": 12.95,
-      "market_value": 1086.18,
-      "unrealized_pl": -27.52
-    },
-    {
-      "ticker": "PINS",
-      "shares": "31",
-      "entry": 21.004516,
-      "market_value": 621.705,
-      "unrealized_pl": -29.434996
+      "market_value": 475.23,
+      "unrealized_pl": 41.85
     },
     {
       "ticker": "QBTS",
       "shares": "40",
       "entry": 9.938,
-      "market_value": 405.2,
-      "unrealized_pl": 7.68
+      "market_value": 387.2,
+      "unrealized_pl": -10.32
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 416.34,
-      "unrealized_pl": 27.18
-    },
-    {
-      "ticker": "RIOT",
-      "shares": "22",
-      "entry": 18.941818,
-      "market_value": 412.94,
-      "unrealized_pl": -3.779996
+      "market_value": 398.0988,
+      "unrealized_pl": 8.9388
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "NU",
+      "id": "5c5a800d-c49a-4044-a8c5-218ea16d93fd",
+      "client_order_id": "radar-20261210-NU",
+      "submitted_at": "2026-12-10T15:30:54.456354+00:00",
+      "qty": 86,
+      "limit": 12.67,
+      "stop": 11.4,
+      "target": 16.48
+    }
+  ],
+  "entry_metadata_summary": {
+    "NU": {
+      "status": "new",
+      "original_stop": 11.4,
+      "original_3r_target": 16.48,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 25,
-    "qualified_momentum_signals": 3,
+    "qualified_momentum_signals": 2,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 7,
+    "occupied_position_slots": 4,
     "open_risk_ledger": {
-      "total": 708.1,
+      "total": 442.03999999999996,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 135.27,
+          "reserved_risk": 143.62,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "CIFR",
-          "reserved_risk": 163.99,
-          "source": "broker_verified_linked_held_bracket_stop"
-        },
-        {
-          "ticker": "NU",
-          "reserved_risk": 98.04,
-          "source": "broker_verified_linked_held_bracket_stop"
-        },
-        {
-          "ticker": "PINS",
-          "reserved_risk": 65.55,
+          "reserved_risk": 146.63,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 80.09,
+          "reserved_risk": 73.01,
           "source": "broker_verified_split_stops"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 97.14,
+          "reserved_risk": 78.78,
           "source": "broker_verified_linked_oco_stop"
-        },
-        {
-          "ticker": "RIOT",
-          "reserved_risk": 68.02,
-          "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 735.48
+      "budget": 730.15
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 27.38,
+    "available_risk_budget": 288.11,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -128,26 +110,31 @@
           "mode": "PAPER_READ_ONLY",
           "coverage": "split_coverage_incomplete",
           "eligible_shares": 0,
-          "available_portfolio_risk": 27.38
+          "available_portfolio_risk": 288.11,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-10T15:30:55.355572+00:00",
+            "status": "verified",
+            "bid": 3.66,
+            "ask": 3.67
+          },
+          "bracket": {
+            "limit": 3.71,
+            "stop": 3.26,
+            "target": 5.06
+          }
         }
-      },
-      {
-        "ticker": "IONQ",
-        "signal_qualified": true,
-        "execution_status": "PENDING_PREFLIGHT",
-        "reason": "eligible_for_order_planning"
       },
       {
         "ticker": "NU",
         "signal_qualified": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_position_or_pending_entry",
-        "add_on_preview": {
-          "mode": "PAPER_READ_ONLY",
-          "coverage": "split_coverage_incomplete",
-          "eligible_shares": 0,
-          "available_portfolio_risk": 27.38
-        }
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 86,
+        "standard_shares": 86,
+        "planned_risk": 109.22,
+        "portfolio_risk_available": 288.11,
+        "downsized_for_portfolio_risk": false
       }
     ]
   },
@@ -167,20 +154,6 @@
       "action": "review_only"
     },
     {
-      "ticker": "NU",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
-      "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
-    },
-    {
-      "ticker": "PINS",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
-      "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
-    },
-    {
       "ticker": "QBTS",
       "protective_sell_order_visible": true,
       "open_sell_orders": 4,
@@ -192,13 +165,6 @@
       "protective_sell_order_visible": true,
       "open_sell_orders": 2,
       "review_reason": "none",
-      "action": "review_only"
-    },
-    {
-      "ticker": "RIOT",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
-      "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     }
   ],
@@ -216,18 +182,6 @@
       "action": "READ_ONLY"
     },
     {
-      "ticker": "NU",
-      "held_bracket_stop_verified": false,
-      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
-      "action": "READ_ONLY"
-    },
-    {
-      "ticker": "PINS",
-      "held_bracket_stop_verified": false,
-      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
-      "action": "READ_ONLY"
-    },
-    {
       "ticker": "QBTS",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -235,12 +189,6 @@
     },
     {
       "ticker": "RGTI",
-      "held_bracket_stop_verified": false,
-      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
-      "action": "READ_ONLY"
-    },
-    {
-      "ticker": "RIOT",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
       "action": "READ_ONLY"
@@ -255,7 +203,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.14,
       "entry_risk_dollars": 13.36,
-      "risk_budget_dollars": 110.32,
+      "risk_budget_dollars": 109.52,
       "status": "sell_order_requires_review"
     },
     {
@@ -266,29 +214,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 5.77,
       "entry_risk_dollars": 75.64,
-      "risk_budget_dollars": 110.32,
-      "status": "sell_order_requires_review"
-    },
-    {
-      "ticker": "NU",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 11.87,
-      "entry_risk_dollars": 92.88,
-      "risk_budget_dollars": 110.32,
-      "status": "sell_order_requires_review"
-    },
-    {
-      "ticker": "PINS",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 17.98,
-      "entry_risk_dollars": 93.76,
-      "risk_budget_dollars": 110.32,
+      "risk_budget_dollars": 109.52,
       "status": "sell_order_requires_review"
     },
     {
@@ -299,7 +225,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.08,
       "entry_risk_dollars": 74.32,
-      "risk_budget_dollars": 110.32,
+      "risk_budget_dollars": 109.52,
       "status": "protected_visible"
     },
     {
@@ -310,19 +236,8 @@
       "sell_order_conflict": true,
       "suggested_stop": 9.22,
       "entry_risk_dollars": 57.24,
-      "risk_budget_dollars": 110.32,
+      "risk_budget_dollars": 109.52,
       "status": "protected_visible"
-    },
-    {
-      "ticker": "RIOT",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 15.79,
-      "entry_risk_dollars": 69.34,
-      "risk_budget_dollars": 110.32,
-      "status": "sell_order_requires_review"
     }
   ],
   "strategy_operations_audit": {
@@ -339,49 +254,28 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
+      "maximum_risk_dollars": 109.52,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CIFR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "NU",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "PINS",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
+      "maximum_risk_dollars": 109.52,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
+      "maximum_risk_dollars": 109.52,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
-      "status": "original_stop_reference_required"
-    },
-    {
-      "ticker": "RIOT",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 110.32,
+      "maximum_risk_dollars": 109.52,
       "status": "original_stop_reference_required"
     }
   ],
@@ -398,7 +292,7 @@
       "quantity": 167.0,
       "entry_risk_dollars": 13.36,
       "current_price_to_stop_dollars": 71.81,
-      "maximum_entry_risk_dollars": 110.32,
+      "maximum_entry_risk_dollars": 109.52,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -413,37 +307,7 @@
       "quantity": 62.0,
       "entry_risk_dollars": 75.64,
       "current_price_to_stop_dollars": 110.36,
-      "maximum_entry_risk_dollars": 110.32,
-      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "NU",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 13.03,
-      "atr14": 0.5784,
-      "suggested_stop": 11.87,
-      "quantity": 86.0,
-      "entry_risk_dollars": 92.88,
-      "current_price_to_stop_dollars": 99.76,
-      "maximum_entry_risk_dollars": 110.32,
-      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "PINS",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 20.16,
-      "atr14": 1.0881,
-      "suggested_stop": 17.98,
-      "quantity": 31.0,
-      "entry_risk_dollars": 93.76,
-      "current_price_to_stop_dollars": 67.58,
-      "maximum_entry_risk_dollars": 110.32,
+      "maximum_entry_risk_dollars": 109.52,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -458,7 +322,7 @@
       "quantity": 40.0,
       "entry_risk_dollars": 74.32,
       "current_price_to_stop_dollars": 75.6,
-      "maximum_entry_risk_dollars": 110.32,
+      "maximum_entry_risk_dollars": 109.52,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -473,22 +337,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 57.24,
       "current_price_to_stop_dollars": 74.88,
-      "maximum_entry_risk_dollars": 110.32,
-      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
-    },
-    {
-      "ticker": "RIOT",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 18.88,
-      "atr14": 1.5449,
-      "suggested_stop": 15.79,
-      "quantity": 22.0,
-      "entry_risk_dollars": 69.34,
-      "current_price_to_stop_dollars": 67.98,
-      "maximum_entry_risk_dollars": 110.32,
+      "maximum_entry_risk_dollars": 109.52,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -510,22 +359,6 @@
       "visible_sell_orders": 1
     },
     {
-      "ticker": "NU",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
-    },
-    {
-      "ticker": "PINS",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
-    },
-    {
       "ticker": "QBTS",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
@@ -540,14 +373,6 @@
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 2
-    },
-    {
-      "ticker": "RIOT",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
     }
   ],
   "ford_protective_execution_readiness": {
