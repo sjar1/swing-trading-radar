@@ -13,6 +13,8 @@ from alpaca_paper import BASE, request
 CENTRAL = ZoneInfo("America/Chicago")
 ACTIVE = {"new", "accepted", "held"}
 FINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
+ORDER_FIELDS = ("id", "symbol", "side", "status", "qty", "filled_qty",
+                "type", "time_in_force", "stop_price", "limit_price")
 
 
 def number(value):
@@ -55,6 +57,13 @@ def market(path, **params):
 
 
 def linked_pair(open_orders, history, symbol, quantity):
+    evidence = {}
+    for root in (*open_orders, *history):
+        for item in (root, *(root.get("legs") or [])):
+            if item.get("symbol") == symbol:
+                fields = tuple(item.get(key) for key in ORDER_FIELDS)
+                if not item.get("id") or evidence.setdefault(item["id"], fields) != fields:
+                    return None
     working = {}
     for root in open_orders:
         for order in [root, *(root.get("legs") or [])]:
@@ -91,11 +100,45 @@ def linked_pair(open_orders, history, symbol, quantity):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
+def recover_metadata(position, pair, history):
+    """Recover only an unchanged original stop on one fully matched bracket."""
+    target, stop = pair
+    ids = {target["id"], stop["id"]}
+    parents = {order["id"]: order for order in history
+               if order.get("id") and order.get("symbol") == position["symbol"]
+               and order.get("side") == "buy" and order.get("status") == "filled"
+               and order.get("order_class") == "bracket"
+               and {leg.get("id") for leg in order.get("legs") or []} == ids}
+    if len(parents) != 1:
+        return None
+    entry = next(iter(parents.values()))
+    if (not entry.get("client_order_id") or not entry.get("filled_at")
+            or number(entry["filled_qty"]) != number(position["qty"])
+            or number(entry["filled_avg_price"]) != number(position["avg_entry_price"])
+            or number(stop["stop_price"]) >= number(entry["filled_avg_price"])):
+        return None
+    current = broker("/v2/orders/" + quote(stop["id"], safe=""))
+    if (current.get("replaces") or current.get("replaced_by")
+            or any(current.get(key) != stop.get(key) for key in ORDER_FIELDS)):
+        return None
+    return {"client_order_id": entry["client_order_id"], "original_stop": stop["stop_price"]}
+
+
 def evaluate(position, metadata, open_orders, dates, today):
     symbol = position["symbol"]
     quantity = number(position["qty"])
     if position.get("asset_class") != "us_equity" or position.get("side") != "long":
         return {"skip": "unsupported_position"}
+    history = broker("/v2/orders", status="all", nested="true", symbols=symbol, limit=500)
+    if len(history) >= 500:
+        return {"skip": "order_history_incomplete"}
+    pair = linked_pair(open_orders, history, symbol, quantity)
+    if pair is None:
+        return {"skip": "linked_exit_pair_unverified"}
+    if not metadata:
+        metadata = recover_metadata(position, pair, history)
+        if metadata is None:
+            return {"skip": "original_entry_metadata_unverified"}
     entry = broker("/v2/orders:by_client_order_id", client_order_id=metadata["client_order_id"])
     if (entry.get("symbol") != symbol or entry.get("side") != "buy" or entry.get("status") != "filled"
             or number(entry["filled_qty"]) < quantity
@@ -105,12 +148,6 @@ def evaluate(position, metadata, open_orders, dates, today):
     if filled not in dates or filled >= today:
         return {"skip": "entry_session_ineligible_or_unverified"}
     day = sum(filled <= date <= today for date in dates)
-    history = broker("/v2/orders", status="all", nested="true", symbols=symbol, limit=500)
-    if len(history) >= 500:
-        return {"holding_day": day, "skip": "order_history_incomplete"}
-    pair = linked_pair(open_orders, history, symbol, quantity)
-    if pair is None:
-        return {"holding_day": day, "skip": "linked_exit_pair_unverified"}
     target, stop = pair
     if stop["type"] == "stop_limit" and number(target["limit_price"]) <= number(stop["limit_price"]):
         return {"holding_day": day, "skip": "invalid_stop_limit_relationship"}
@@ -176,8 +213,7 @@ def main():
             print(json.dumps({"symbol": symbol, "skip": "execution_window_elapsed"}))
             continue
         try:
-            result = (evaluate(position, records[symbol], orders, dates, today) if symbol in records
-                      else {"skip": "original_entry_metadata_missing"})
+            result = evaluate(position, records.get(symbol), orders, dates, today)
         except (ArithmeticError, KeyError, TypeError, ValueError, RuntimeError, OSError):
             result = {"skip": "broker_or_market_evidence_unavailable"}
         print(json.dumps({"symbol": symbol, **result}))
