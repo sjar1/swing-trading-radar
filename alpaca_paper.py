@@ -25,7 +25,8 @@ MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = float(TRADE_RISK_FRACTION)
 MAX_TOTAL_OPEN_RISK = 0.10
 MIN_EQUITY = 100.0
-NEW_ENTRY_REWARD_RISK = 1.75  # Applies only to newly submitted PAPER brackets.
+NEW_ENTRY_TARGET_MULTIPLIER = Decimal("2")
+NEW_ENTRY_STOP_MULTIPLIER = Decimal("1.25")
 
 
 def request(method, path, payload=None):
@@ -66,7 +67,12 @@ def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
     limit = round(price * 1.01, 2)
     if limit <= stop:
         return None
-    per_share_risk = Decimal(str(limit)) - Decimal(str(stop))
+    entry = Decimal(str(limit))
+    base_distance = entry - Decimal(str(stop))
+    adjusted_stop = round(entry - NEW_ENTRY_STOP_MULTIPLIER * base_distance, 2)
+    if adjusted_stop <= 0:
+        return None
+    per_share_risk = entry - adjusted_stop
     risk_budget = Decimal(str(equity)) * TRADE_RISK_FRACTION
     if remaining_risk is not None:
         if not math.isfinite(remaining_risk) or remaining_risk <= 0:
@@ -81,10 +87,10 @@ def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
     ))
     if qty < 1:
         return None
-    target = float(round(Decimal(str(limit)) + Decimal(str(NEW_ENTRY_REWARD_RISK)) * per_share_risk, 2))
+    target = float(round(entry + NEW_ENTRY_TARGET_MULTIPLIER * base_distance, 2))
     if target <= limit:
         return None
-    return {"qty": qty, "limit": limit, "stop": round(stop, 2), "target": target,
+    return {"qty": qty, "limit": limit, "stop": float(adjusted_stop), "target": target,
             "risk": float(qty * per_share_risk)}
 
 
