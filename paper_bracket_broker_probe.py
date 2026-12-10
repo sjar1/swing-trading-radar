@@ -1,9 +1,47 @@
 """Read-only Alpaca PAPER bracket evidence probe; prints no account/order identifiers."""
 import json
+from decimal import Decimal, InvalidOperation
+from swing_risk_limit import TRADE_RISK_FRACTION
+from swing_split_stop_ledger import weighted_exit_preview
 from alpaca_paper import request, bracket_stop_relationship_audit, conservative_open_risk
 
 
+def fill_previews(positions, orders, history, equity):
+    """Summarize current coverage after broker-reported buy fills."""
+    latest_fills = {}
+    for order in history:
+        symbol, filled_at = order.get("symbol"), order.get("filled_at")
+        if not symbol or not filled_at or order.get("side") != "buy":
+            continue
+        try:
+            shares = Decimal(order["filled_qty"])
+        except (KeyError, TypeError, InvalidOperation):
+            continue
+        if shares.is_finite() and shares > 0 and (
+                symbol not in latest_fills or filled_at > latest_fills[symbol]["filled_at"]):
+            latest_fills[symbol] = {"filled_at": filled_at, "filled_shares": shares}
+
+    rows = []
+    for position in positions:
+        if position.get("asset_class") != "us_equity" or position.get("side") != "long":
+            continue
+        symbol = position["symbol"]
+        preview = weighted_exit_preview(position, orders, history)
+        linked_pairs = preview.pop("exit_order_ids", ())
+        row = {"ticker": symbol, "held_shares": position["qty"],
+               "latest_buy_fill": latest_fills.get(symbol), **preview}
+        if linked_pairs:
+            cap = equity * TRADE_RISK_FRACTION
+            row.update(linked_exit_groups=len(linked_pairs), ticker_risk_cap=cap,
+                       within_ticker_risk_cap=preview["proposed_risk"] <= cap)
+        rows.append(row)
+    return rows
+
+
 def main():
+    equity = Decimal(request("GET", "/v2/account")["equity"])
+    if not equity.is_finite() or equity <= 0:
+        raise ValueError("PAPER equity unavailable for weighted exit preview")
     positions = request("GET", "/v2/positions")
     orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
     relationships = bracket_stop_relationship_audit(positions, orders)
@@ -104,10 +142,11 @@ def main():
             ],
         })
     result = {"mode": "PAPER_READ_ONLY", "orders_submitted": 0,
-              "orders_modified": 0, "positions": rows, "order_shapes": shapes, "historical_order_shapes": historical_shapes[:50], "current_bracket_matches": verified_brackets}
-    print(json.dumps(result, indent=2))
+              "orders_modified": 0, "positions": rows, "order_shapes": shapes, "historical_order_shapes": historical_shapes[:50], "current_bracket_matches": verified_brackets,
+              "weighted_exit_fill_previews": fill_previews(positions, orders, history, equity)}
+    print(json.dumps(result, indent=2, default=str))
     with open("paper-bracket-probe.json", "w", encoding="utf-8") as out:
-        json.dump(result, out, indent=2)
+        json.dump(result, out, indent=2, default=str)
 
 
 if __name__ == "__main__":
