@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '45 13 * * 1-5'
     - cron: '45 14 * * 1-5'
+  push:
+    branches: [feature/swing-paper-opening-replacements]
+    paths: ['.github/workflows/swing-paper-opening-exit-preview.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +13,80 @@ concurrency:
   group: ${{ (github.event_name == 'schedule' && vars.BOT1_OPENING_EXIT_REPLACEMENTS == 'true') && 'trading-radar-data-writes' || 'swing-paper-opening-exit-preview' }}
   cancel-in-progress: false
 jobs:
+  reconcile-existing-entries:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconcile entry and stop metadata from Alpaca PAPER
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime
+          from decimal import Decimal
+          from urllib.parse import quote
+
+          from swing_open_exit_preview import BASE, CENTRAL, broker, linked_pair, number
+          from short_hold_broker_history_reconciliation import flatten
+
+          account = broker("/v2/account")
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
+          if (BASE != "https://paper-api.alpaca.markets" or not expected or account.get("id") != expected):
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          positions = broker("/v2/positions")
+          for held in positions:
+              symbol = held["symbol"]
+              try:
+                  qty = number(held["qty"])
+                  if held.get("side") != "long" or held.get("asset_class") != "us_equity":
+                      raise ValueError("unsupported_position")
+                  opened = broker("/v2/orders", status="open", nested="true", limit=500, symbols=symbol)
+                  history = broker("/v2/orders", status="all", nested="true", limit=500, symbols=symbol)
+                  if max(len(opened), len(history)) >= 500:
+                      raise ValueError("incomplete_history")
+                  fresh = broker("/v2/positions/" + quote(symbol, safe=""))
+                  if any(fresh[k] != held[k] for k in ("qty", "side", "avg_entry_price")):
+                      raise ValueError("position_changed")
+                  rows, conflicts = flatten([*opened, *history])
+                  if conflicts:
+                      raise ValueError("conflicting_history")
+                  pair = linked_pair(opened, history, symbol, qty)
+                  buys = [o for o in rows if o.get("symbol") == symbol and o.get("side") == "buy"
+                          and o.get("status") == "filled"]
+                  matching = [o for o in buys if Decimal(o["filled_qty"]) == qty
+                              and number(o["filled_avg_price"]) == number(held["avg_entry_price"])]
+                  if not pair:
+                      raise ValueError("single_active_linked_pair_unverified")
+                  target, stop = pair
+                  parents = [o for o in matching if o.get("order_class") == "bracket"
+                             and {leg["id"] for leg in o.get("legs") or []} == {target["id"], stop["id"]}]
+                  if len(parents) != 1:
+                      raise ValueError("original_bracket_entry_unverified")
+                  entry = parents[0]
+                  verified_stop = broker("/v2/orders/" + quote(stop["id"], safe=""))
+                  if verified_stop.get("replaces") or verified_stop.get("replaced_by"):
+                      raise ValueError("original_stop_has_replacement_history")
+                  if (not entry.get("client_order_id") or not entry.get("filled_at")
+                          or not number(stop["stop_price"]) < number(entry["filled_avg_price"])):
+                      raise ValueError("original_stop_or_fill_unverified")
+                  result = {"status": "recoverable", "shares": str(qty),
+                            "entry_session": datetime.fromisoformat(entry["filled_at"]).astimezone(CENTRAL).date().isoformat(),
+                            "entry_price": entry["filled_avg_price"], "original_stop": stop["stop_price"],
+                            "current_target": target["limit_price"]}
+              except ValueError as exc:
+                  result = {"status": "unresolved", "reason": str(exc) if str(exc).isidentifier() else "invalid_evidence"}
+              except (ArithmeticError, KeyError, TypeError, RuntimeError, OSError):
+                  result = {"status": "unresolved", "reason": "broker_evidence_unavailable"}
+              print("ENTRY RECONCILIATION", json.dumps({"symbol": symbol, **result}), flush=True)
+          PY
   preview:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
