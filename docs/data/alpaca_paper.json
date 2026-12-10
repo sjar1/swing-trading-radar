@@ -1,57 +1,80 @@
 {
-  "generated_at": "2026-12-10T15:30:54.456354+00:00",
+  "generated_at": "2026-12-10T15:45:45.937915+00:00",
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "equity": 7301.28,
-  "cash": 5427.86,
-  "buying_power": 11026.62,
+  "equity": 7325.27,
+  "cash": 4350.28,
+  "buying_power": 10415.75,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "167",
       "entry": 3.22,
-      "market_value": 612.89,
-      "unrealized_pl": 75.15
+      "market_value": 626.25,
+      "unrealized_pl": 88.51
     },
     {
       "ticker": "CIFR",
       "shares": "62",
       "entry": 6.99,
-      "market_value": 475.23,
-      "unrealized_pl": 41.85
+      "market_value": 479.57,
+      "unrealized_pl": 46.19
+    },
+    {
+      "ticker": "NU",
+      "shares": "86",
+      "entry": 12.53,
+      "market_value": 1079.73,
+      "unrealized_pl": 2.15
     },
     {
       "ticker": "QBTS",
       "shares": "40",
       "entry": 9.938,
-      "market_value": 387.2,
-      "unrealized_pl": -10.32
+      "market_value": 388.76,
+      "unrealized_pl": -8.76
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 398.0988,
-      "unrealized_pl": 8.9388
+      "market_value": 400.68,
+      "unrealized_pl": 11.52
     }
   ],
   "orders_submitted_this_run": [
     {
+      "ticker": "AMC",
+      "id": "7de84201-9a44-40d3-9a94-1d52975c470a",
+      "client_order_id": "radar-addon-20261210-AMC",
+      "submitted_at": "2026-12-10T15:45:45.937915+00:00",
+      "qty": 70,
+      "limit": 3.8,
+      "stop": 3.21,
+      "target": 4.74
+    },
+    {
       "ticker": "NU",
-      "id": "5c5a800d-c49a-4044-a8c5-218ea16d93fd",
-      "client_order_id": "radar-20261210-NU",
-      "submitted_at": "2026-12-10T15:30:54.456354+00:00",
-      "qty": 86,
-      "limit": 12.67,
-      "stop": 11.4,
-      "target": 16.48
+      "id": "235f8ece-03bf-4614-a747-a51b2f9cc7f5",
+      "client_order_id": "radar-addon-20261210-NU",
+      "submitted_at": "2026-12-10T15:45:45.937915+00:00",
+      "qty": 8,
+      "limit": 12.69,
+      "stop": 11.1,
+      "target": 15.23
     }
   ],
   "entry_metadata_summary": {
+    "AMC": {
+      "status": "new",
+      "original_stop": 3.21,
+      "original_3r_target": 4.74,
+      "entry_filled_at": null
+    },
     "NU": {
       "status": "new",
-      "original_stop": 11.4,
-      "original_3r_target": 16.48,
+      "original_stop": 11.1,
+      "original_3r_target": 15.23,
       "entry_filled_at": null
     }
   },
@@ -62,18 +85,23 @@
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 4,
+    "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 442.03999999999996,
+      "total": 563.39,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 143.62,
+          "reserved_risk": 158.62,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "CIFR",
-          "reserved_risk": 146.63,
+          "reserved_risk": 150.67,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "NU",
+          "reserved_risk": 99.55,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -83,14 +111,14 @@
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 78.78,
+          "reserved_risk": 81.54,
           "source": "broker_verified_linked_oco_stop"
         }
       ],
-      "budget": 730.15
+      "budget": 732.71
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 288.11,
+    "available_risk_budget": 169.32,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -104,37 +132,48 @@
       {
         "ticker": "AMC",
         "signal_qualified": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_position_or_pending_entry",
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
         "add_on_preview": {
-          "mode": "PAPER_READ_ONLY",
-          "coverage": "split_coverage_incomplete",
-          "eligible_shares": 0,
-          "available_portfolio_risk": 288.11,
+          "coverage": "verified",
+          "eligible_shares": 70,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-10T15:30:55.355572+00:00",
+            "timestamp": "2026-12-10T15:45:46.385854+00:00",
             "status": "verified",
-            "bid": 3.66,
-            "ask": 3.67
+            "bid": 3.75,
+            "ask": 3.76
           },
-          "bracket": {
-            "limit": 3.71,
-            "stop": 3.26,
-            "target": 5.06
-          }
-        }
+          "available_portfolio_risk": 169.32
+        },
+        "planned_shares": 70,
+        "standard_shares": 186,
+        "planned_risk": 41.3,
+        "portfolio_risk_available": 169.32,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "NU",
         "signal_qualified": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 86,
-        "standard_shares": 86,
-        "planned_risk": 109.22,
-        "portfolio_risk_available": 288.11,
-        "downsized_for_portfolio_risk": false
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 8,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-10T15:45:47.309951+00:00",
+            "status": "verified",
+            "bid": 12.55,
+            "ask": 12.56
+          },
+          "available_portfolio_risk": 128.02
+        },
+        "planned_shares": 8,
+        "standard_shares": 69,
+        "planned_risk": 12.72,
+        "portfolio_risk_available": 128.02,
+        "downsized_for_portfolio_risk": true
       }
     ]
   },
@@ -148,6 +187,13 @@
     },
     {
       "ticker": "CIFR",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "NU",
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
@@ -182,6 +228,12 @@
       "action": "READ_ONLY"
     },
     {
+      "ticker": "NU",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "QBTS",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -194,52 +246,7 @@
       "action": "READ_ONLY"
     }
   ],
-  "protective_coverage": [
-    {
-      "ticker": "AMC",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 3.14,
-      "entry_risk_dollars": 13.36,
-      "risk_budget_dollars": 109.52,
-      "status": "sell_order_requires_review"
-    },
-    {
-      "ticker": "CIFR",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 5.77,
-      "entry_risk_dollars": 75.64,
-      "risk_budget_dollars": 109.52,
-      "status": "sell_order_requires_review"
-    },
-    {
-      "ticker": "QBTS",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": true,
-      "sell_order_conflict": true,
-      "suggested_stop": 8.08,
-      "entry_risk_dollars": 74.32,
-      "risk_budget_dollars": 109.52,
-      "status": "protected_visible"
-    },
-    {
-      "ticker": "RGTI",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": true,
-      "sell_order_conflict": true,
-      "suggested_stop": 9.22,
-      "entry_risk_dollars": 57.24,
-      "risk_budget_dollars": 109.52,
-      "status": "protected_visible"
-    }
-  ],
+  "protective_coverage": "verified",
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -254,28 +261,35 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 109.52,
+      "maximum_risk_dollars": 109.91,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CIFR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 109.52,
+      "maximum_risk_dollars": 109.91,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "NU",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 109.91,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 109.52,
+      "maximum_risk_dollars": 109.91,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 109.52,
+      "maximum_risk_dollars": 109.91,
       "status": "original_stop_reference_required"
     }
   ],
@@ -292,7 +306,7 @@
       "quantity": 167.0,
       "entry_risk_dollars": 13.36,
       "current_price_to_stop_dollars": 71.81,
-      "maximum_entry_risk_dollars": 109.52,
+      "maximum_entry_risk_dollars": 109.91,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -307,7 +321,22 @@
       "quantity": 62.0,
       "entry_risk_dollars": 75.64,
       "current_price_to_stop_dollars": 110.36,
-      "maximum_entry_risk_dollars": 109.52,
+      "maximum_entry_risk_dollars": 109.91,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "NU",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 13.03,
+      "atr14": 0.5784,
+      "suggested_stop": 11.87,
+      "quantity": 86.0,
+      "entry_risk_dollars": 56.76,
+      "current_price_to_stop_dollars": 99.76,
+      "maximum_entry_risk_dollars": 109.91,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -322,7 +351,7 @@
       "quantity": 40.0,
       "entry_risk_dollars": 74.32,
       "current_price_to_stop_dollars": 75.6,
-      "maximum_entry_risk_dollars": 109.52,
+      "maximum_entry_risk_dollars": 109.91,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -337,7 +366,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 57.24,
       "current_price_to_stop_dollars": 74.88,
-      "maximum_entry_risk_dollars": 109.52,
+      "maximum_entry_risk_dollars": 109.91,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -352,6 +381,14 @@
     },
     {
       "ticker": "CIFR",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "NU",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
