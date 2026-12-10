@@ -155,6 +155,10 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         limit_price = dec(b.get("limit_price"))
         if stop_price is None or stop_price <= 0:
             reasons.append("protective_stop_price_unverified")
+        if a.get("type") == "stop_limit":
+            stop_limit_price = dec(a.get("limit_price"))
+            if stop_limit_price is None or stop_limit_price <= 0 or (stop_price is not None and stop_limit_price > stop_price):
+                reasons.append("protective_stop_limit_price_unverified")
         if limit_price is None or limit_price <= 0:
             reasons.append("profit_target_price_unverified")
         entry_price = dec(entries[0].get("filled_avg_price")) if entries else None
