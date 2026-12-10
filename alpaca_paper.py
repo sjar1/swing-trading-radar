@@ -88,6 +88,33 @@ def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
             "risk": float(qty * per_share_risk)}
 
 
+def quote_priced_add_on(signal, equity, buying_power):
+    ticker = signal["ticker"]
+    if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
+        return None, {"status": "invalid_symbol"}
+    try:
+        quote = market_data_request(f"/v2/stocks/{ticker}/quotes/latest?feed=iex")["quote"]
+        timestamp = datetime.fromisoformat(quote["t"].replace("Z", "+00:00"))
+        bid, ask = float(quote["bp"]), float(quote["ap"])
+        signal_price = float(signal["price"])
+        stop_reference = float(signal["stop_reference"])
+        age = (datetime.now(timezone.utc) - timestamp).total_seconds()
+    except (AttributeError, KeyError, TypeError, ValueError, RuntimeError, OSError):
+        return None, {"status": "quote_unavailable_or_invalid"}
+
+    details = {"source": "alpaca_iex_latest", "timestamp": timestamp.isoformat()}
+    if not 0 <= age <= 120:
+        return None, {**details, "status": "quote_outside_freshness_window"}
+    if not all(map(math.isfinite, (bid, ask, signal_price, stop_reference))) or not (
+        0 < bid <= ask and 0 < stop_reference < min(bid, signal_price)
+    ):
+        return None, {**details, "status": "invalid_quote_or_stop"}
+    # Keep the signal's stop distance and never raise its original stop.
+    stop = min(stop_reference, ask - (signal_price - stop_reference))
+    plan = trade_plan({**signal, "price": ask, "stop_reference": stop}, equity, buying_power)
+    return plan, {**details, "status": "verified", "bid": bid, "ask": ask}
+
+
 def current_oco_stop(parent, symbol, qty):
     """Use a nested GTC OCO only when both exits cover the remaining position."""
     if (parent.get("symbol") != symbol or parent.get("side") != "sell"
@@ -869,16 +896,20 @@ def main():
             continue
         position = positions_by_symbol[ticker]
         blocks, status = verify_split_stops(position, open_orders, order_history)
-        plan = trade_plan(signal, equity, buying_power)
+        plan, quote_evidence = quote_priced_add_on(signal, equity, buying_power)
         available = diagnostics["available_risk_budget"]
         shares = 0
         if plan and blocks and not unverified_protection and ticker not in pending:
             shares = addon_quantity(blocks, equity, position["avg_entry_price"], plan["limit"],
                                     plan["stop"], 0, max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk),
-                                    buying_power)
+                                    max(0, min(Decimal(str(buying_power)),
+                                               Decimal(str(equity)) * Decimal(str(MAX_ACCOUNT_ALLOCATION))
+                                               - Decimal(str(position["qty"])) * Decimal(str(plan["limit"])))))
         decision["add_on_preview"] = {
             "mode": "PAPER_READ_ONLY", "coverage": status, "eligible_shares": shares,
             "available_portfolio_risk": available,
+            "quote": quote_evidence,
+            "bracket": {key: plan[key] for key in ("limit", "stop", "target")} if plan else None,
         }
     print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
     for signal in candidates:
