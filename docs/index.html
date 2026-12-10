@@ -126,17 +126,25 @@ function updateScanHealth(generatedAt){
   ?'⚠ INTRADAY SCANNER OVERDUE — last published scan '+Math.max(0,Math.round(age))+' minutes ago. Check GitHub Actions.'
   :'✓ Intraday scanner current — last published scan '+Math.max(0,Math.round(age))+' minutes ago.';
 }
+const minimumCandidatePrice=1,maximumCandidatePrice=40;
+function inCandidatePriceRange(price){
+ return Number.isFinite(price)&&price>=minimumCandidatePrice&&price<=maximumCandidatePrice;
+}
+function qualifiedCandidate(signal){
+ return signal.qualified===true&&inCandidatePriceRange(signal.price);
+}
 async function loadIntraday(){
  const status=byId('intraday-status'),rows=byId('intraday-rows');
  try{
   const data=await getData('intraday');
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
+  const warnings=(data.items||[]).filter(x=>x.early_warning===true&&inCandidatePriceRange(x.price));
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
-   ' | '+(data.items||[]).filter(x=>x.early_warning).length+' early warnings';
+   ' | '+warnings.length+' early warnings';
   rows.replaceChildren();
-  for(const x of data.items||[]){
+  for(const x of warnings){
    const tr=document.createElement('tr');
    const fields=[x.ticker,money(x.price),money(x.previous_20d_high),
     x.gap_to_breakout_pct+'%',x.readiness_score+'/100',
@@ -145,7 +153,7 @@ async function loadIntraday(){
    for(const v of fields){const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);}
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='Intraday snapshot contains no quotes.';
+  if(!rows.children.length)status.textContent='No eligible early warnings in this snapshot.';
  }catch(error){status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
@@ -174,8 +182,8 @@ async function loadDiagnostics(){
  const status=byId('diagnostic-status'),rows=byId('diagnostic-rows');
  try{
   const data=await getData('intraday_signals'),items=data.signals||[];
-  const qualified=items.filter(x=>x.qualified);
-  const rejected=items.filter(x=>!x.qualified).sort((a,b)=>
+  const qualified=items.filter(qualifiedCandidate);
+  const rejected=items.filter(x=>inCandidatePriceRange(x.price)&&!x.qualified).sort((a,b)=>
     (a.rejection_reasons||[]).length-(b.rejection_reasons||[]).length).slice(0,10);
   status.textContent='Last scan: '+new Date(data.generated_at).toLocaleString()+
    ' | '+items.length+' stocks evaluated | '+qualified.length+' qualified | '+
@@ -212,14 +220,14 @@ async function loadSignals(){
   const d=await getData('signals');
   byId('updated').textContent='Last scan: '+(d.generated_at||'Unknown');
   const rows=byId('rows');rows.replaceChildren();
-  for(const s of d.signals||[]){
+  for(const s of (d.signals||[]).filter(qualifiedCandidate)){
    const tr=document.createElement('tr');
    for(const v of [s.ticker,s.strategy,s.score,money(s.price),String(s.rvol)+'x',s.qualified?'Qualified':'Watch']){
     const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=6;td.textContent='No screened tickers available';tr.appendChild(td);rows.appendChild(tr);}
+  if(!rows.children.length){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=6;td.textContent='No qualified tickers in this scan';tr.appendChild(td);rows.appendChild(tr);}
  }catch(error){byId('updated').textContent='Signals unavailable. Check the latest Trading Radar Scan run.';}
 }
 async function loadHistory(){
@@ -267,18 +275,21 @@ async function loadAlpaca(){
 let planSignals=[],planEquity=null,planFresh=false;
 async function loadPurchasePlan(){
  try{
-  const [intraday,daily,account]=await Promise.allSettled([
-   getData('intraday_signals'),getData('signals'),getData('alpaca_paper')]);
+  const [intraday,daily,account,quotes]=await Promise.allSettled([
+   getData('intraday_signals'),getData('signals'),getData('alpaca_paper'),getData('intraday')]);
   if(account.status==='fulfilled' && account.value.mode==='ALPACA_PAPER_ONLY')
    planEquity=Number(account.value.equity);
   const i=intraday.status==='fulfilled'?intraday.value:null;
   const d=daily.status==='fulfilled'?daily.value:null;
   const age=x=>x?Date.now()-Date.parse(x.generated_at):Infinity;
+  const quoteData=quotes.status==='fulfilled'?quotes.value:null;
+  const latestPrices=new Map(age(quoteData)<=20*60000?(quoteData.items||[]).map(x=>[x.ticker,x.price]):[]);
+  const eligible=x=>qualifiedCandidate(x)&&(!latestPrices.has(x.ticker)||inCandidatePriceRange(latestPrices.get(x.ticker)));
   const candidates=[];
   if(i && age(i)<=20*60000)for(const x of i.signals||[])
-   if(x.qualified)candidates.push({...x,source:'intraday'});
+   if(eligible(x))candidates.push({...x,source:'intraday'});
   if(d && age(d)<=36*3600000)for(const x of d.signals||[])
-   if(x.qualified && !candidates.some(c=>c.ticker===x.ticker))
+   if(eligible(x) && !candidates.some(c=>c.ticker===x.ticker))
     candidates.push({...x,source:'daily'});
   planSignals=candidates.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0)).slice(0,4);
   planFresh=Boolean((i&&age(i)<=20*60000)||(d&&age(d)<=36*3600000));
