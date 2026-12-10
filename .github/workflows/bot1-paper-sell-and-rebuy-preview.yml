@@ -120,9 +120,7 @@ jobs:
               estimated_cash = Decimal(str(cash)) + held * Decimal(str(quote["bid"]))
               row.update(replacement_shares=quantity, replacement_risk=risk,
                          estimated_post_sale_cash=estimated_cash)
-              if quantity > plan["qty"] and (
-                  risk > Decimal(str(equity)) * TRADE_RISK_FRACTION or quantity * limit > allocation
-              ):
+              if risk > Decimal(str(equity)) * TRADE_RISK_FRACTION or quantity * limit > allocation:
                   row["reason"] = "full_replacement_exceeds_ticker_risk_or_allocation"
               elif risk > post_sale_room or quantity * limit > estimated_cash:
                   row["reason"] = "full_replacement_exceeds_estimated_portfolio_room_or_cash"
