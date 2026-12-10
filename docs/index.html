@@ -125,7 +125,7 @@ function updateScanHealth(generatedAt){
   ?'⚠ INTRADAY SCANNER OVERDUE — last published scan '+Math.max(0,Math.round(age))+' minutes ago. Check GitHub Actions.'
   :'✓ Intraday scanner current — last published scan '+Math.max(0,Math.round(age))+' minutes ago.';
 }
-const minimumCandidatePrice=0.85,maximumCandidatePrice=30;
+const minimumCandidatePrice=0.85,maximumCandidatePrice=55;
 function inCandidatePriceRange(price){
  return Number.isFinite(price)&&price>=minimumCandidatePrice&&price<=maximumCandidatePrice;
 }
