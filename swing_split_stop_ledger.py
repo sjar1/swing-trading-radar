@@ -16,7 +16,7 @@ def remaining(order):
     return total - filled
 
 
-def verify_split_stops(position, open_orders, history):
+def verify_split_stops(position, open_orders, history, *, allow_single=False):
     """Return stop blocks and an evidence status for multiple linked exits."""
     if len(open_orders) >= 500 or len(history) >= 500:
         return (), "inventory_incomplete"
@@ -70,7 +70,7 @@ def verify_split_stops(position, open_orders, history):
                     return (), "linked_stop_limit_invalid"
                 price = floor
             matches[(target["id"], stop["id"])] = (shares, price)
-        if len(matches) < 2:
+        if len(matches) < (1 if allow_single else 2):
             return (), "split_coverage_incomplete" if matches else "no_split_matches"
         ids = [identifier for pair in matches for identifier in pair]
         if len(ids) != len(set(ids)) or not opened.keys() <= set(ids):

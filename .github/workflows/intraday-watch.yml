@@ -36,6 +36,7 @@ jobs:
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
           RADAR_INTRADAY: "1"
         run: |
           if [ -f docs/data/intraday_signals.json ]; then python alpaca_paper.py; fi

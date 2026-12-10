@@ -890,33 +890,17 @@ def main():
         })
     decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     positions_by_symbol = {position["symbol"]: position for position in positions}
-    for decision, signal in zip(diagnostics["candidate_decisions"], candidates):
-        ticker = decision["ticker"]
-        if ticker not in positions_by_symbol:
-            continue
-        position = positions_by_symbol[ticker]
-        blocks, status = verify_split_stops(position, open_orders, order_history)
-        plan, quote_evidence = quote_priced_add_on(signal, equity, buying_power)
-        available = diagnostics["available_risk_budget"]
-        shares = 0
-        if plan and blocks and not unverified_protection and ticker not in pending:
-            shares = addon_quantity(blocks, equity, position["avg_entry_price"], plan["limit"],
-                                    plan["stop"], 0, max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk),
-                                    max(0, min(Decimal(str(buying_power)),
-                                               Decimal(str(equity)) * Decimal(str(MAX_ACCOUNT_ALLOCATION))
-                                               - Decimal(str(position["qty"])) * Decimal(str(plan["limit"])))))
-        decision["add_on_preview"] = {
-            "mode": "PAPER_READ_ONLY", "coverage": status, "eligible_shares": shares,
-            "available_portfolio_risk": available,
-            "quote": quote_evidence,
-            "bracket": {key: plan[key] for key in ("limit", "stop", "target")} if plan else None,
-        }
-    print("Paper execution diagnostics: " + json.dumps(diagnostics, sort_keys=True))
+    expected_account = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+    add_on_bound = bool(expected_account and account.get("id") == expected_account)
     for signal in candidates:
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue
-        if ticker in used or len(used) >= effective_max_positions or len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
+        decision = decisions_by_ticker[ticker]
+        position = positions_by_symbol.get(ticker)
+        if len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
+            break
+        if ticker in pending or (position is None and len(used) >= effective_max_positions):
             continue
         if unverified_protection:
             diagnostics["execution_reason"] = "unverified_existing_position_risk"
@@ -925,9 +909,36 @@ def main():
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
-        full_plan = trade_plan(signal, equity, buying_power)
-        plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk)
-        decision = decisions_by_ticker[ticker]
+        if position is None:
+            full_plan = trade_plan(signal, equity, buying_power)
+            plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk)
+        else:
+            if not intraday or not add_on_bound or signal["date"] != now.date().isoformat():
+                decision.update(reason="add_on_requires_current_intraday_signal_and_account_binding")
+                continue
+            if position.get("side") != "long":
+                decision.update(reason="add_on_requires_long_position")
+                continue
+            blocks, coverage = verify_split_stops(position, open_orders, order_history, allow_single=True)
+            full_plan, quote_evidence = quote_priced_add_on(signal, equity, buying_power)
+            shares = 0
+            if full_plan and blocks:
+                limit = Decimal(str(full_plan["limit"]))
+                allocation_left = (Decimal(str(equity)) * Decimal(str(MAX_ACCOUNT_ALLOCATION))
+                                   - Decimal(str(position["qty"])) * limit)
+                shares = addon_quantity(
+                    blocks, equity, position["avg_entry_price"], limit, full_plan["stop"],
+                    0, remaining_risk, min(Decimal(str(buying_power)), allocation_left),
+                )
+            decision["add_on_preview"] = {
+                "coverage": coverage, "eligible_shares": shares, "quote": quote_evidence,
+                "available_portfolio_risk": round(remaining_risk, 2),
+            }
+            if not shares:
+                decision.update(reason="no_eligible_add_on_shares")
+                continue
+            per_share = Decimal(str(full_plan["limit"])) - Decimal(str(full_plan["stop"]))
+            plan = {**full_plan, "qty": shares, "risk": float(shares * per_share)}
         if plan is None:
             decision.update(execution_status="BLOCKED", reason=(
                 "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
@@ -935,7 +946,8 @@ def main():
         decision.update(planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
-        client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
+        order_kind = "radar-addon" if position is not None else "radar"
+        client_id = f"{order_kind}-{signal['date'].replace('-', '')}-{ticker}"[:48]
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
             "type": "limit", "time_in_force": "gtc",
@@ -961,6 +973,7 @@ def main():
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
                            "limit": plan["limit"], "stop": plan["stop"], "target": plan["target"]})
         used.add(ticker)
+        pending.add(ticker)
         buying_power -= plan["qty"] * plan["limit"]
         existing_risk += plan["risk"]
         print(f"Submitted PAPER bracket limit order for {ticker}: {plan['qty']} shares")
