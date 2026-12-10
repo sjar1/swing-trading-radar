@@ -871,7 +871,6 @@ def main():
     }
     # Publish per-candidate decision reasons without exposing broker identifiers.
     diagnostics["candidate_decisions"] = []
-    decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     for signal in candidates:
         ticker = signal.get("ticker", "")
         if ticker in used:
@@ -889,6 +888,7 @@ def main():
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
+    decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     positions_by_symbol = {position["symbol"]: position for position in positions}
     for decision, signal in zip(diagnostics["candidate_decisions"], candidates):
         ticker = decision["ticker"]
