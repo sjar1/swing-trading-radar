@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-09T06:56:18.104684+00:00",
-  "source_snapshot_at": "2026-12-09T06:56:15.862081+00:00",
+  "generated_at": "2026-12-10T03:55:28.783599+00:00",
+  "source_snapshot_at": "2026-12-10T03:55:25.980345+00:00",
   "mode": "PAPER_READ_ONLY",
   "alert_count": 7,
   "alerts": [
@@ -13,8 +13,30 @@
     {
       "type": "missing_protection",
       "severity": "warning",
-      "ticker": "F",
+      "ticker": "CIFR",
       "message": "No verified protective sell order"
+    },
+    {
+      "type": "entry_risk_breach",
+      "severity": "warning",
+      "ticker": "CIFR",
+      "entry_risk": 134.54,
+      "budget": 109.35,
+      "message": "Entry-to-reference-stop estimate exceeds 1.5% equity"
+    },
+    {
+      "type": "missing_protection",
+      "severity": "warning",
+      "ticker": "NU",
+      "message": "No verified protective sell order"
+    },
+    {
+      "type": "entry_risk_breach",
+      "severity": "warning",
+      "ticker": "NU",
+      "entry_risk": 173.72,
+      "budget": 109.35,
+      "message": "Entry-to-reference-stop estimate exceeds 1.5% equity"
     },
     {
       "type": "missing_protection",
@@ -23,34 +45,10 @@
       "message": "No verified protective sell order"
     },
     {
-      "type": "entry_risk_breach",
-      "severity": "warning",
-      "ticker": "PINS",
-      "entry_risk": 93.45,
-      "budget": 71.63,
-      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
-    },
-    {
-      "type": "entry_risk_breach",
-      "severity": "warning",
-      "ticker": "QBTS",
-      "entry_risk": 82.84,
-      "budget": 71.63,
-      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
-    },
-    {
       "type": "missing_protection",
       "severity": "warning",
       "ticker": "RIOT",
       "message": "No verified protective sell order"
-    },
-    {
-      "type": "entry_risk_breach",
-      "severity": "warning",
-      "ticker": "RIOT",
-      "entry_risk": 106.52,
-      "budget": 71.63,
-      "message": "Entry-to-reference-stop estimate exceeds 1% equity"
     }
   ]
 }
