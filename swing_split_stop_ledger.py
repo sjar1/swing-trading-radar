@@ -1,5 +1,5 @@
 """Broker-linked split stop verification and read-only add-on sizing."""
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 from swing_risk_limit import TRADE_RISK_FRACTION
 
@@ -16,7 +16,7 @@ def remaining(order):
     return total - filled
 
 
-def verify_split_stops(position, open_orders, history, *, allow_single=False):
+def verify_split_stops(position, open_orders, history, *, allow_single=False, include_exit_details=False):
     """Return stop blocks and an evidence status for multiple linked exits."""
     if len(open_orders) >= 500 or len(history) >= 500:
         return (), "inventory_incomplete"
@@ -69,13 +69,24 @@ def verify_split_stops(position, open_orders, history, *, allow_single=False):
                 if not floor.is_finite() or not 0 < floor <= price:
                     return (), "linked_stop_limit_invalid"
                 price = floor
-            matches[(target["id"], stop["id"])] = (shares, price)
+            if include_exit_details:
+                target_price = Decimal(target["limit_price"])
+                if not target_price.is_finite() or target_price <= Decimal(stop["stop_price"]):
+                    return (), "invalid_take_profit_price"
+                if any(Decimal(order["filled_qty"]) or order["status"] == "partially_filled"
+                       for order in (target, stop)):
+                    return (), "exit_fill_requires_reconciliation"
+                matches[(target["id"], stop["id"])] = (
+                    shares, price, target_price, stop["type"], target["id"], stop["id"],
+                )
+            else:
+                matches[(target["id"], stop["id"])] = (shares, price)
         if len(matches) < (1 if allow_single else 2):
             return (), "split_coverage_incomplete" if matches else "no_split_matches"
         ids = [identifier for pair in matches for identifier in pair]
         if len(ids) != len(set(ids)) or not opened.keys() <= set(ids):
             return (), "overlapping_or_competing_orders"
-        if sum(shares for shares, _ in matches.values()) != quantity:
+        if sum(block[0] for block in matches.values()) != quantity:
             return (), "split_quantity_mismatch"
     except (KeyError, TypeError, ValueError, InvalidOperation):
         return (), "invalid_split_order_data"
@@ -106,3 +117,42 @@ def addon_quantity(blocks, equity, average_entry, entry_limit, stop, pending_ris
     if headroom <= 0 or allocation <= 0:
         return 0
     return int(min(headroom // (entry_limit - stop), allocation // entry_limit))
+
+
+def weighted_exit_preview(position, open_orders, history):
+    """Calculate a review-only quote for verified linked stop-market exits."""
+    symbol = position["symbol"]
+    if any(order.get("symbol") == symbol and order.get("side") == "buy"
+           and order.get("status") not in FINAL for order in open_orders):
+        return {"status": "pending_buy_requires_reconciliation"}
+    blocks, status = verify_split_stops(position, open_orders, history, include_exit_details=True)
+    if not blocks:
+        return {"status": status}
+    if any(block[3] != "stop" for block in blocks):
+        return {"status": "stop_limit_requires_separate_review"}
+
+    qty = sum(block[0] for block in blocks)
+    stop = sum(block[0] * block[1] for block in blocks) / qty
+    target = sum(block[0] * block[2] for block in blocks) / qty
+    stop = stop.quantize(Decimal(".01") if stop >= 1 else Decimal(".0001"), rounding=ROUND_HALF_UP)
+    target = target.quantize(Decimal(".01") if target >= 1 else Decimal(".0001"), rounding=ROUND_HALF_UP)
+    try:
+        mark = Decimal(position["current_price"])
+        entry = Decimal(position["avg_entry_price"])
+    except (KeyError, TypeError, InvalidOperation):
+        return {"status": "position_prices_unavailable"}
+    if not all(x.is_finite() and x > 0 for x in (mark, entry)):
+        return {"status": "position_prices_invalid"}
+    if not 0 < stop < mark < target:
+        return {"status": "invalid_rounded_exit_prices"}
+    reference = max(mark, entry)
+    return {
+        "status": "review_only",
+        "quantity": qty,
+        "stop": stop,
+        "take_profit": target,
+        "current_risk": block_risk(((block[0], block[1]) for block in blocks), reference),
+        "proposed_risk": block_risk(((qty, stop),), reference),
+        "lowers_existing_stop": any(stop < block[1] for block in blocks),
+        "exit_order_ids": tuple((block[4], block[5]) for block in blocks),
+    }
