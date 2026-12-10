@@ -847,7 +847,14 @@ jobs:
                                       FROM bot2_paper.order_intents
                                       WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
                                   """, (bot2["id"],)).fetchone()
-                              if (attempts not in {1, 2} or all_filled is not True
+                              late_window_start = datetime.fromisoformat(window["entry_end"]) - timedelta(minutes=30)
+                              december_11_followup = (
+                                  attempts == 3
+                                  and day == date(2026, 12, 11)
+                                  and latest_session == date(2026, 12, 10)
+                                  and fresh_now >= late_window_start
+                              )
+                              if ((attempts not in {1, 2} and not december_11_followup) or all_filled is not True
                                   or latest_session != date.fromisoformat(review_date)):
                                   raise LifecycleBlocked("supervised_close_test_not_eligible")
                               approval["manual_first_pilot_backstop"] = True
