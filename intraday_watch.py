@@ -8,7 +8,9 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
-from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
+from swing_universe_limits import (
+    LIQUIDITY_SESSIONS, MIN_AVERAGE_DOLLAR_VOLUME, MIN_PRICE, MAX_PRICE, meets_universe_limits,
+)
 import yfinance as yf
 from trading_radar import indicators, UNIVERSE
 
@@ -82,6 +84,15 @@ def main():
               "previous_close_rvol":round(prior_rvol,2) if prior_rvol is not None else None,
               "early_warning":warning,"breakout_above_prior_high":breakout,
               "readiness_score":score,
+              "readiness_checks":{
+                "trend":trend,"near_high":near,"macd":macdh>0,"rsi":50<=rsi<=78,
+                "breakout":breakout,
+                "price":MIN_PRICE<=price<=MAX_PRICE,
+                "liquidity":dollar_vol>=MIN_AVERAGE_DOLLAR_VOLUME,
+              },
+              "average_daily_dollar_volume":dollar_vol if math.isfinite(dollar_vol) else None,
+              "readiness_limits":{"min_price":MIN_PRICE,"max_price":MAX_PRICE,
+                "min_dollar_volume":MIN_AVERAGE_DOLLAR_VOLUME,"liquidity_sessions":LIQUIDITY_SESSIONS},
               "context_date":str(d.index[-1].date())})
         except Exception as exc:
             errors.append(ticker+": "+type(exc).__name__+": "+str(exc)[:160])
