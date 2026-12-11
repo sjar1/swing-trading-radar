@@ -4,6 +4,7 @@ This script NEVER submits orders. IEX data may omit non-IEX trades.
 """
 import json, os, math
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -30,9 +31,59 @@ def finite(value):
         return v if math.isfinite(v) else None
     except (ValueError,TypeError):
         return None
+EASTERN = ZoneInfo("America/New_York")
+PACE_THRESHOLD = 1.5
+
+
+def watch_volume(row, now, prior, sessions):
+    """Compare IEX cumulative volume at the same time on five observed sessions."""
+    session = now.date().isoformat()
+    minute = now.hour * 60 + now.minute
+    volume = row["iex_day_volume"]
+    stamp = row.get("trade_timestamp")
+    if not 570 <= minute < 960 or not stamp or volume is None:
+        return
+    quote_time = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(EASTERN)
+    if quote_time.date() != now.date() or not 0 <= (now - quote_time).total_seconds() <= 180:
+        return
+
+    historical = sorted(day for day in sessions if day < session)[-5:]
+    samples = []
+    for day in historical:
+        buckets = sessions[day].get(row["ticker"], {})
+        matches = [int(key) for key in buckets if 0 <= minute - int(key) <= 2]
+        if matches:
+            samples.append(buckets[str(max(matches))])
+    sessions.setdefault(session, {}).setdefault(row["ticker"], {})[str(minute)] = volume
+    elapsed = None
+    if prior and prior.get("pace_checked_at"):
+        before = datetime.fromisoformat(prior["pace_checked_at"]).astimezone(EASTERN)
+        if before.date() == now.date():
+            elapsed = (now - before).total_seconds()
+    fresh_prior = elapsed is not None and 45 <= elapsed <= 300
+    previous_volume = prior.get("iex_day_volume") if fresh_prior else None
+    delta = volume - previous_volume if previous_volume is not None and volume >= previous_volume else None
+    baseline = sum(samples) / 5 if len(samples) == 5 else None
+    pace = volume / baseline if baseline else None
+    strong = pace is not None and pace >= PACE_THRESHOLD and row["gap_to_breakout_pct"] <= 3
+    confirmed = bool(strong and fresh_prior and prior.get("pace_strong") and delta and
+                     row["price"] > prior["price"] and stamp != prior.get("trade_timestamp"))
+    row.update(pace_checked_at=now.isoformat(), pace_sessions=len(samples),
+               pace_ratio=round(pace, 2) if pace is not None else None,
+               pace_strong=strong, volume_since_prior_scan=delta, volume_watch=confirmed)
+
+
 def main():
     tickers=list(dict.fromkeys(t.strip().upper() for t in UNIVERSE if t.strip()))
+    try:
+        previous = json.loads(OUT.read_text())
+    except (OSError, ValueError):
+        previous = {}
+    prior_rows = {row["ticker"]: row for row in previous.get("items", [])}
+    cache = previous.get("volume_pace_sessions", {})
+    sessions = {day: cache[day] for day in sorted(cache)[-6:]}
     snapshots=fetch_snapshots(tickers)
+    scan_time = datetime.now(EASTERN)
     print("Alpaca IEX snapshots received:",len(snapshots),"for",len(tickers),"symbols")
     results=[]; errors=[]
     for ticker in tickers:
@@ -98,11 +149,14 @@ def main():
             errors.append(ticker+": "+type(exc).__name__+": "+str(exc)[:160])
     if not results:
         raise RuntimeError("No intraday prices available; diagnostics: "+"; ".join(errors[:8]))
-    results.sort(key=lambda x:(not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
+    for row in results:
+        watch_volume(row, scan_time, prior_rows.get(row["ticker"]), sessions)
+    sessions = {day: sessions[day] for day in sorted(sessions)[-6:]}
+    results.sort(key=lambda x:(not x.get("volume_watch"),not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps({"generated_at":datetime.now(timezone.utc).isoformat(),
       "source":"Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
       "disclaimer":"IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
-      "items":results,"errors":errors},indent=2)+"\n")
+      "items":results,"errors":errors,"volume_pace_sessions":sessions},indent=2)+"\n")
     print("Saved intraday snapshot:",len(results),"tickers;",sum(x["early_warning"] for x in results),"early warnings")
 if __name__=="__main__":main()
