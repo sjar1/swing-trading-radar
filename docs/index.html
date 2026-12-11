@@ -220,7 +220,7 @@ async function loadActivity(){
    for(const value of [new Date(x.timestamp).toLocaleString(),x.evaluated,
        tickers(passed(x.qualified_owned)),tickers(passed(x.qualified_new)),
        tickers(Array.isArray(x.orders_submitted)?x.orders_submitted.map(o=>o.qty?o.ticker+' × '+o.qty:o.ticker):null),
-       x.activity_explanation||(submitted?.length?submitted.map(o=>o.ticker+' × '+(o.qty??'?')+' ordered').join(', '):submitted?'No Automatic Trading Occurred':'Execution details unavailable for this scan')]){
+       (x.activity_explanation?.startsWith('No Automatic Trading Occurred')?'No Automatic Trading Occurred':x.activity_explanation)||(submitted?.length?submitted.map(o=>o.ticker+' × '+(o.qty??'?')+' ordered').join(', '):submitted?'No Automatic Trading Occurred':'Execution details unavailable for this scan')]){
     const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
    }rows.appendChild(tr);
   }
