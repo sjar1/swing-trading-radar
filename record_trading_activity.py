@@ -97,8 +97,6 @@ if activity and risk_after:
                     f"remaining: ${risk_after['available']:,.2f}")
 explanation = " | ".join(activity) if activity else (
     "No Automatic Trading Occurred" if same_scan else "Execution details unavailable for this scan")
-if details:
-    explanation += " | " + " | ".join(details)
 
 entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoformat()),
        "evaluated":len(rows),"qualified":qualified,
