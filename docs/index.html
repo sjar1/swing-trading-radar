@@ -142,7 +142,12 @@ function labelTableCells(){
   }
  }
 }
-const money=value=>'$'+Number(value||0).toFixed(2);
+const wholeNumberFormat=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const centsFormat=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const whole=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))
+ ?wholeNumberFormat.format(Number(value)):'—';
+const wholeDollars=value=>whole(value)==='—'?'—':'$'+whole(value);
+const money=value=>'$'+centsFormat.format(Number(value||0));
 async function getData(name){
  const response=await fetch('data/'+name+'.json?v='+Date.now(),{cache:'no-store'});
  if(!response.ok)throw new Error('HTTP '+response.status);
@@ -213,9 +218,8 @@ function showStockResearch(quote,company,volume){
  const relative=(value,reference)=>Number.isFinite(value)&&Number.isFinite(reference)&&reference>0
   ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(value/reference-1)
   :'—';
- const formatWhole=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
- const shares=value=>Number.isFinite(value)?formatWhole.format(value):'—';
- const dollars=value=>Number.isFinite(value)?'$'+shares(value):'—';
+ const shares=whole;
+ const dollars=wholeDollars;
  add('p',money(quote.price)+' · '+(company.industry||'Industry unavailable')+
    (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
  add('h3','Quarterly EPS');
@@ -349,7 +353,7 @@ async function loadConfirmations(){
    (age>35?' | STALE — over 35 minutes old':' | '+Math.max(0,Math.round(age))+' minutes old');
   for(const order of data.orders_submitted_this_run){
    const tr=document.createElement('tr');
-   for(const value of [order.ticker,order.qty,money(order.limit),money(order.stop),money(order.target),'PAPER order submitted']){
+   for(const value of [order.ticker,whole(order.qty),money(order.limit),money(order.stop),money(order.target),'PAPER order submitted']){
     const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
    }
    rows.appendChild(tr);
@@ -377,7 +381,7 @@ async function loadActivity(){
  try{
   const data=await getData('trading_activity');
   if(!Array.isArray(data))throw new Error('Invalid history');
-  status.textContent=data.length+' scan records retained; showing the most recent 20.';
+  status.textContent=whole(data.length)+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
   const tickers=items=>Array.isArray(items)&&items.length?items.join(', '):'0';
   for(const x of data.slice(-20).reverse()){
@@ -385,10 +389,10 @@ async function loadActivity(){
    const submittedTickers=new Set((submitted||[]).map(order=>order.ticker));
    const passed=items=>submitted&&Array.isArray(items)?items.filter(ticker=>submittedTickers.has(ticker)):null;
    const tr=document.createElement('tr');
-   for(const value of [new Date(x.timestamp).toLocaleString(),x.evaluated,
+   for(const value of [new Date(x.timestamp).toLocaleString(),whole(x.evaluated),
        tickers(passed(x.qualified_owned)),tickers(passed(x.qualified_new)),
-       tickers(Array.isArray(x.orders_submitted)?x.orders_submitted.map(o=>o.qty?o.ticker+' × '+o.qty:o.ticker):null),
-       (x.activity_explanation?.startsWith('No Automatic Trading Occurred')?'No Automatic Trading Occurred':x.activity_explanation)||(submitted?.length?submitted.map(o=>o.ticker+' × '+(o.qty??'?')+' ordered').join(', '):submitted?'No Automatic Trading Occurred':'Execution details unavailable for this scan')]){
+       tickers(Array.isArray(x.orders_submitted)?x.orders_submitted.map(o=>o.qty?o.ticker+' × '+whole(o.qty):o.ticker):null),
+       (x.activity_explanation?.startsWith('No Automatic Trading Occurred')?'No Automatic Trading Occurred':x.activity_explanation)||(submitted?.length?submitted.map(o=>o.ticker+' × '+whole(o.qty)+' ordered').join(', '):submitted?'No Automatic Trading Occurred':'Execution details unavailable for this scan')]){
     const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
    }rows.appendChild(tr);
   }
@@ -436,9 +440,9 @@ async function loadSignals(){
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',observed(signal.rvol)+'×'),
-   check('liquidity',Number.isFinite(signal.avg_iex_daily_dollar_volume)?'$'+observed(signal.avg_iex_daily_dollar_volume/1e6)+'M':'—'),
+   check('liquidity',Number.isFinite(signal.avg_iex_daily_dollar_volume)?wholeDollars(signal.avg_iex_daily_dollar_volume):'—'),
    [fresh&&Number.isFinite(signal.liquidity_trial?.avg_dollar_volume_10d)
-     ?'$'+observed(signal.liquidity_trial.avg_dollar_volume_10d/1e6)+'M · '+
+     ?wholeDollars(signal.liquidity_trial.avg_dollar_volume_10d)+' · '+
        (signal.liquidity_trial.avg_dollar_volume_10d>=3000000?'Pass':'Below floor'):'—'],
    check('ema20_trend',money(signal.price)+' / '+ema),
    check('rsi',observed(signal.rsi,1)),
@@ -462,7 +466,7 @@ async function loadSignals(){
  }
 }
 async function loadHistory(){
- try{const h=await getData('history');byId('history').textContent=Array.isArray(h)?h.length+' daily score snapshots saved':'History format unavailable';}
+ try{const h=await getData('history');byId('history').textContent=Array.isArray(h)?whole(h.length)+' daily score snapshots saved':'History format unavailable';}
  catch(error){byId('history').textContent='No historical snapshots available yet.';}
 }
 async function loadPaper(){
@@ -475,7 +479,7 @@ async function loadPaper(){
   showLines(el,[
    'Equity: '+money(latest?latest.equity:p.cash)+' | Cash: '+money(p.cash)+' | Positions: '+positions.length+' | Trades: '+(p.trades||[]).length,
    'Last processed: '+(p.last_processed_date||'Not started'),
-   positions.length?positions.map(([t,v])=>t+': '+v.shares+' shares @ '+money(v.entry)).join(' | '):'No open simulated positions.',
+   positions.length?positions.map(([t,v])=>t+': '+whole(v.shares)+' shares @ '+money(v.entry)).join(' | '):'No open simulated positions.',
    'Pending next-scan entries: '+((p.pending||[]).map(x=>x.ticker).join(', ')||'None'),
    'Separate research simulation; not Alpaca fills.'
   ]);
@@ -491,7 +495,7 @@ async function loadAlpaca(){
   showLines(el,[
    'Equity: '+money(a.equity)+' | Cash: '+money(a.cash)+' | Buying power: '+money(a.buying_power),
    'Last paper sync: '+(a.generated_at||'Unknown'),
-   positions.length?positions.map(x=>x.ticker+': '+x.shares+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
+   positions.length?positions.map(x=>x.ticker+': '+whole(x.shares)+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
    'Orders submitted in latest scan: '+orders.length+' (not necessarily filled)',
    'Protective coverage: '+(Array.isArray(a.protective_coverage)?a.protective_coverage:[]).map(x=>x.ticker+' '+(x.status==='protected_visible'?'protected':x.status==='blocked_risk_or_data'?'needs risk review':x.status==='eligible_for_broker_reconciliation_and_explicit_approval'?'awaiting approval':'review')).join(' | '),
    'Bot audit: Swing PAPER | Intraday dry-run (execution unverified); reserved intraday slots: '+(a.strategy_operations_audit?.intraday_reserved_slots??'unknown'),
@@ -541,7 +545,7 @@ function renderPurchasePlan(){
   if(shares<1)continue;
   const spend=shares*limit;remaining-=spend;total+=spend;plannedRisk+=shares*(limit-stop);
   const tr=document.createElement('tr');
-  for(const value of [x.ticker,shares,money(spend),money(limit),money(stop),money(target)]){
+  for(const value of [x.ticker,whole(shares),money(spend),money(limit),money(stop),money(target)]){
    const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
   }
   rows.appendChild(tr);
