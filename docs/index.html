@@ -181,7 +181,7 @@ function showStockResearch(quote,company){
     (percent>=0?'+':'')+percent.toFixed(2)+'% relative to that level');
   }
  }
- add('p','Ranges use Yahoo Finance adjusted historical bars. The 52-week range uses completed daily bars; the full-history range uses monthly bars and is limited to the history the provider returns.'+
+ add('p',(company.range_basis||'Ranges use Yahoo Finance adjusted historical bars')+'. The 52-week range uses completed daily bars. The full-history range uses monthly bars and is limited to provider coverage.'+
    (company.history_start?' Provider history starts '+company.history_start+'.':''));
  add('h3','What the scan sees');
  add('p','Readiness '+quote.readiness_score+'/100 · Prior 20-day high '+money(quote.previous_20d_high)+
