@@ -227,14 +227,20 @@ function showStockResearch(quote,company,volume){
  for(const [label,range] of [['52-week',company.range_52_week],['Full history',company.range_available_history]]){
   for(const side of ['high','low']){
    const point=range?.[side];
+   // Show a lifetime level only when the scan price is within 5% of it.
+   if(label==='Full history'&&(!Number.isFinite(point?.price)||point.price<=0||
+      !Number.isFinite(quote.price)||Math.abs(quote.price-point.price)>point.price*.05+1e-9))continue;
    const month=point?.month?new Intl.DateTimeFormat(undefined,{month:'short',year:'numeric',timeZone:'UTC'})
     .format(new Date(point.month+'-01T00:00:00Z')):'—';
    ranges.push([label+' '+side,point?money(point.price):'—',month,relative(quote.price,point?.price)]);
   }
  }
  table(['Level','Price','Date','Now vs. level'],ranges);
- add('small','Yahoo Finance · Daily 52-week bars; monthly full-history bars'+
-   (company.history_start?' since '+company.history_start:'')+'.');
+ add('small','Yahoo Finance · Daily 52-week bars. Full-history levels appear within 5% of the scan price relative to the level.'+
+   (ranges.some(row=>row[0].startsWith('Full history'))&&company.history_start
+    ?' Monthly history starts '+company.history_start+'.':''));
+ if(ranges.some(row=>row[0].startsWith('Full history')))
+  add('small',' Nearby historical levels are areas to watch for support or resistance.');
  add('h3','Volume · Alpaca IEX');
  if(volume){
   add('p','Today '+shares(volume.current)+' · Prior session '+shares(volume.previous)+
