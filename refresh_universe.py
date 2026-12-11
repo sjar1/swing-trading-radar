@@ -67,9 +67,26 @@ def main():
             print("Insufficient validated market data; retaining prior universe")
             return
         raise RuntimeError("Only "+str(len(selected))+" candidates validated; refusing universe rotation")
+    company_metadata = dict((previous or {}).get("company_metadata", {}))
+    for row in selected:
+        ticker = row["ticker"]
+        cached = company_metadata.get(ticker, {})
+        if cached.get("name") and cached.get("industry"):
+            continue
+        try:
+            profile = yf.Ticker(ticker).get_info()
+            name = profile.get("longName")
+            industry = profile.get("industry")
+            company_metadata[ticker] = {
+                "name": name or cached.get("name"),
+                "industry": industry or cached.get("industry"),
+            }
+        except Exception as exc:
+            errors.append(ticker + ": company profile " + type(exc).__name__)
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
       "selection_method":"Curated candidate pool; price $1-$40, 15-session dollar volume >=$4m, range/return/liquidity ranking",
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
+      "company_metadata":company_metadata,
       "pool_size":len(set(POOL)),"errors":errors}
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(result,indent=2)+"\n")
