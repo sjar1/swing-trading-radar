@@ -51,13 +51,15 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 .risk-alerts ul{margin:8px 0 0;padding-left:20px}
 .risk-alerts li{margin:6px 0;line-height:1.4}
 @media(max-width:450px){.lifecycle-facts{grid-template-columns:1fr}}
-#stock-research{width:min(680px,calc(100% - 32px));box-sizing:border-box;max-height:85vh;background:#17243a;color:#eef3ff;border:1px solid #64748b;border-radius:12px;padding:20px}
+#stock-research{width:min(1180px,calc(100% - 24px));box-sizing:border-box;max-height:85vh;background:#17243a;color:#eef3ff;border:1px solid #64748b;border-radius:12px;padding:20px}
 #stock-research::backdrop{background:#0b1220bb}
 .stock-research-link{color:#b5d5ff}
 #stock-research h3{margin:14px 0 5px}
 #stock-research p{margin:6px 0}
 #stock-research small{color:#a9b7cf}
-#stock-research th,#stock-research td{padding:5px 6px;white-space:normal}
+#stock-research th,#stock-research td{padding:5px 8px;white-space:nowrap;overflow-wrap:normal}
+.stock-research-table-scroll{width:100%;overflow-x:auto}
+.stock-research-table-scroll table{width:max-content;min-width:100%}
 @media(max-width:700px){
  #stock-research table{display:table}
  #stock-research thead{display:table-header-group;position:static;width:auto;height:auto;clip:auto;white-space:normal}
@@ -182,7 +184,12 @@ function showStockResearch(quote,company,volume){
    const row=section.insertRow();
    for(const value of values)row.insertCell().textContent=value;
   }
-  body.appendChild(element);
+  const scroll=document.createElement('div');
+  scroll.className='stock-research-table-scroll';
+  scroll.tabIndex=0;
+  scroll.setAttribute('aria-label',headers.join(', '));
+  scroll.appendChild(element);
+  body.appendChild(scroll);
  }
  const relative=(value,reference)=>Number.isFinite(value)&&Number.isFinite(reference)&&reference>0
   ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(value/reference-1)
