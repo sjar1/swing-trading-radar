@@ -70,7 +70,7 @@ def evaluate_bars(ticker,bars,now):
     x=indicators(df).iloc[-1]
     trend=price>float(x.ema20)
     prior_macdh=float(indicators(df.iloc[:-1]).iloc[-1].macdh)
-    checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=2_000_000,
+    checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=5_000_000,
             "ema20_trend":trend,
             "projected_rvol":rvol>=0.9,"rsi":40<=float(x.rsi)<=75,
             "macd_positive_or_improving":float(x.macdh)>0 or float(x.macdh)>prior_macdh}
