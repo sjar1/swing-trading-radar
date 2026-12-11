@@ -2,9 +2,9 @@ name: Intraday Early Warning
 on:
   workflow_dispatch:
   schedule:
-    # Every 15 minutes, offset from busy quarter-hour boundaries to reduce GitHub scheduling delays.
+    # Every 5 minutes, offset from busy quarter-hour boundaries to reduce GitHub scheduling delays.
     # UTC window covers U.S. Eastern daylight and standard time; trading logic checks market hours.
-    - cron: '7,22,37,52 13-21 * * 1-5'
+    - cron: '2-57/5 13-21 * * 1-5'
 permissions:
   contents: write
 concurrency:
