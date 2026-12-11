@@ -85,6 +85,8 @@ def evaluate_bars(ticker,bars,now):
        "score":score,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
        "filter_checks":checks,"rejection_reasons":[k for k,v in checks.items() if not v],
+       "signal_readings":{"ema20":float(x.ema20),"macd_histogram":float(x.macdh),
+                          "prior_macd_histogram":prior_macdh,"stop_reference":stop},
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
        "volume_method":"Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
