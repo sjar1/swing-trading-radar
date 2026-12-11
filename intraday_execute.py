@@ -50,6 +50,7 @@ def evaluate_bars(ticker,bars,now):
     if price is None or not MIN_PRICE<=price<=MAX_PRICE or volume<=0:return None
     avg_volume=sum(float(b["v"]) for _,b in prior[-20:])/20
     avg_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-15:])/15
+    recent_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-10:])/10
     if avg_volume<=0:return None
     # Approximate full-session IEX volume; avoids comparing a partial day to full days.
     local=now.astimezone(EASTERN)
@@ -84,6 +85,9 @@ def evaluate_bars(ticker,bars,now):
        "rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
        "score":score,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
+       "liquidity_trial":{"avg_dollar_volume_10d":round(recent_dollar_volume,2),
+                          "qualified":recent_dollar_volume>=3_000_000 and 0<stop<price and
+                          all(passed for name,passed in checks.items() if name!="liquidity")},
        "filter_checks":checks,"rejection_reasons":[k for k,v in checks.items() if not v],
        "signal_readings":{"ema20":float(x.ema20),"macd_histogram":float(x.macdh),
                           "prior_macd_histogram":prior_macdh,"stop_reference":stop},
