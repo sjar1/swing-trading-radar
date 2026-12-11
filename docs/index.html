@@ -213,7 +213,9 @@ function showStockResearch(quote,company,volume){
  const relative=(value,reference)=>Number.isFinite(value)&&Number.isFinite(reference)&&reference>0
   ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(value/reference-1)
   :'—';
- const shares=value=>Number.isFinite(value)?new Intl.NumberFormat().format(value):'—';
+ const formatWhole=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+ const shares=value=>Number.isFinite(value)?formatWhole.format(value):'—';
+ const dollars=value=>Number.isFinite(value)?'$'+shares(value):'—';
  add('p',money(quote.price)+' · '+(company.industry||'Industry unavailable')+
    (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
  add('h3','Quarterly EPS');
@@ -277,8 +279,8 @@ function showStockResearch(quote,company,volume){
  const pass=value=>value===true?'Pass':value===false?'Fail':'—';
  table(['Check','Scan reading','Required','Status'],[
   ['Price',price(quote.price),limits?price(limits.min_price)+'–'+price(limits.max_price):'Configured price range',pass(checks.price)],
-  ['Liquidity',price(quote.average_daily_dollar_volume),
-   limits?'At least '+price(limits.min_dollar_volume)+' average daily dollar volume over '+limits.liquidity_sessions+' sessions':'Configured average daily dollar volume',
+  ['Liquidity',dollars(quote.average_daily_dollar_volume),
+   limits?'At least '+dollars(limits.min_dollar_volume)+' average daily dollar volume over '+limits.liquidity_sessions+' sessions':'Configured average daily dollar volume',
    pass(checks.liquidity)],
  ]);
  add('small','An early warning requires price, liquidity, trend, near-high gap, RSI and MACD to pass. A breakout earns extra readiness points.');
