@@ -995,8 +995,22 @@ def main():
     account_after = request("GET", "/v2/account")
     positions_after = request("GET", "/v2/positions")
     entry_metadata = reconcile_entry_metadata(positions_after, new_orders)
+    filled_sells = {}
+    for root_order in order_history:
+        for item in (root_order, *(root_order.get("legs") or [])):
+            if (item.get("side") == "sell" and item.get("status") == "filled"
+                    and item.get("id") and item.get("filled_at") and item.get("filled_qty")):
+                filled_sells[item["id"]] = {
+                    "ticker": item["symbol"], "qty": item["filled_qty"], "filled_at": item["filled_at"],
+                }
     snapshot = {
         "generated_at": now.isoformat(),
+        "positions_at_scan": {p["symbol"]: p["qty"] for p in positions},
+        "recent_filled_sells": list(filled_sells.values()),
+        "projected_risk_after_orders": {
+            "total": existing_risk,
+            "available": max(0, equity * MAX_TOTAL_OPEN_RISK - existing_risk),
+        },
         "mode": "ALPACA_PAPER_ONLY",
         "scan_type": "intraday" if intraday else "daily",
         "signal_scan_at": payload["generated_at"],
