@@ -80,6 +80,8 @@ def run(now, execute, expected_account, broker=request, current_time=None):
     position = min(positions, key=lambda item: (decimal(item["unrealized_pl"]), item["symbol"]))
     symbol, qty = position["symbol"], decimal(position["qty"])
     profit = decimal(position["unrealized_pl"])
+    if profit >= 0:
+        return "No negative unrealized P&L; no PAPER exit proposed"
     if qty <= 0 or qty != qty.to_integral_value():
         return f"{symbol}: unsupported share quantity"
     orders = broker("GET", f"/v2/orders?status=open&nested=true&limit=500&symbols={quote(symbol, safe='')}")
@@ -129,6 +131,8 @@ def run(now, execute, expected_account, broker=request, current_time=None):
     fresh = broker("GET", f"/v2/positions/{quote(symbol, safe='')}")
     if fresh.get("side") != "long" or decimal(fresh["qty"]) != qty:
         raise RuntimeError("Position changed during exit preparation")
+    if decimal(fresh["unrealized_pl"]) >= 0:
+        return f"{symbol}: unrealized P&L is no longer negative; no PAPER exit submitted"
     if method == "POST" and decimal(fresh["qty_available"]) != qty:
         raise RuntimeError("Position shares were reserved during exit preparation")
     payload["client_order_id"] = client_id
