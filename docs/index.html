@@ -51,6 +51,9 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 .risk-alerts ul{margin:8px 0 0;padding-left:20px}
 .risk-alerts li{margin:6px 0;line-height:1.4}
 @media(max-width:450px){.lifecycle-facts{grid-template-columns:1fr}}
+#stock-research{width:min(680px,calc(100% - 32px));box-sizing:border-box;max-height:85vh;background:#17243a;color:#eef3ff;border:1px solid #64748b;border-radius:12px;padding:20px}
+#stock-research::backdrop{background:#0b1220bb}
+.stock-research-link{color:#b5d5ff}
 </style>
 </head>
 <body>
@@ -97,6 +100,11 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <section class="panel"><h2>Local simulated paper account</h2><div id="paper" class="muted">Loading...</div></section>
 <section class="panel"><h2>History</h2><p id="history" class="muted">Loading...</p></section>
 <p class="warn">Verified catalyst and short-interest inputs are not yet available; reversal and squeeze signals are disabled. Scores are not probabilities.</p>
+<dialog id="stock-research" aria-labelledby="stock-research-title">
+ <form method="dialog"><button>Close</button></form>
+ <h2 id="stock-research-title"></h2>
+ <div id="stock-research-body"></div>
+</dialog>
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
@@ -142,6 +150,45 @@ function inCandidatePriceRange(price){
 function qualifiedCandidate(signal){
  return signal.qualified===true&&inCandidatePriceRange(signal.price);
 }
+function showStockResearch(quote,company){
+ const modal=byId('stock-research'),body=byId('stock-research-body');
+ byId('stock-research-title').textContent=quote.ticker+(company.name?' · '+company.name:'');
+ body.replaceChildren();
+ function add(tag,value){
+  const element=document.createElement(tag);
+  element.textContent=value;
+  body.appendChild(element);
+ }
+ add('p',(company.industry||'Industry unavailable')+' · Scan price '+money(quote.price)+
+   (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleString():''));
+ add('h3','Quarterly earnings versus estimates');
+ const quarters=company.quarterly_eps||[];
+ if(!quarters.length)add('p','Quarterly EPS data is unavailable in the published profile.');
+ for(const q of quarters){
+  const delta=q.actual_eps-q.estimated_eps;
+  add('p',q.reported_on+' · Reported EPS '+money(q.actual_eps)+' vs '+money(q.estimated_eps)+
+    ' estimated · '+(delta>0.000001?'Beat':delta < -0.000001?'Miss':'Met estimate'));
+ }
+ add('h3','Historical price ranges');
+ for(const [label,range] of [['52-week',company.range_52_week],['All available history',company.range_available_history]]){
+  for(const side of ['high','low']){
+   const point=range?.[side];
+   if(!point){add('p',label+' '+side+' unavailable');continue;}
+   const month=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric',timeZone:'UTC'})
+    .format(new Date(point.month+'-01T00:00:00Z'));
+   const percent=(quote.price/point.price-1)*100;
+   add('p',label+' '+side+' '+money(point.price)+' · '+month+' · current price '+
+    (percent>=0?'+':'')+percent.toFixed(2)+'% relative to that level');
+  }
+ }
+ add('p','Ranges use Yahoo Finance adjusted historical bars. The 52-week range uses completed daily bars; the full-history range uses monthly bars and is limited to the history the provider returns.'+
+   (company.history_start?' Provider history starts '+company.history_start+'.':''));
+ add('h3','What the scan sees');
+ add('p','Readiness '+quote.readiness_score+'/100 · Prior 20-day high '+money(quote.previous_20d_high)+
+   ' · EMA20 '+money(quote.ema20)+' · EMA50 '+money(quote.ema50)+
+   ' · Previous-close RSI '+(quote.rsi_previous_close??'unavailable'));
+ modal.showModal();
+}
 async function loadIntraday(){
  const status=byId('intraday-status'),rows=byId('intraday-rows');
  try{
@@ -161,7 +208,18 @@ async function loadIntraday(){
     x.gap_to_breakout_pct+'%',x.readiness_score+'/100',
     x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
     x.trade_timestamp?new Date(x.trade_timestamp).toLocaleTimeString():'Unavailable'];
-   for(const v of fields){const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);}
+   for(const [index,value] of fields.entries()){
+    const td=document.createElement('td');
+    if(index===0){
+     const link=document.createElement('a');
+     link.href='#stock-research';
+     link.className='stock-research-link';
+     link.textContent=value;
+     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company);});
+     td.appendChild(link);
+    }else td.textContent=String(value);
+    tr.appendChild(td);
+   }
    rows.appendChild(tr);
   }
   if(!rows.children.length)status.textContent='No in-range stocks scored 10 or higher in this scan.';
