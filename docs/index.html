@@ -54,6 +54,18 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 #stock-research{width:min(680px,calc(100% - 32px));box-sizing:border-box;max-height:85vh;background:#17243a;color:#eef3ff;border:1px solid #64748b;border-radius:12px;padding:20px}
 #stock-research::backdrop{background:#0b1220bb}
 .stock-research-link{color:#b5d5ff}
+#stock-research h3{margin:14px 0 5px}
+#stock-research p{margin:6px 0}
+#stock-research small{color:#a9b7cf}
+#stock-research th,#stock-research td{padding:5px 6px;white-space:normal}
+@media(max-width:700px){
+ #stock-research table{display:table}
+ #stock-research thead{display:table-header-group;position:static;width:auto;height:auto;clip:auto;white-space:normal}
+ #stock-research tbody{display:table-row-group}
+ #stock-research tr{display:table-row}
+ #stock-research th,#stock-research td{display:table-cell;width:auto;font-size:.8rem}
+ #stock-research td::before{content:none}
+}
 </style>
 </head>
 <body>
@@ -150,7 +162,7 @@ function inCandidatePriceRange(price){
 function qualifiedCandidate(signal){
  return signal.qualified===true&&inCandidatePriceRange(signal.price);
 }
-function showStockResearch(quote,company){
+function showStockResearch(quote,company,volume){
  const modal=byId('stock-research'),body=byId('stock-research-body');
  byId('stock-research-title').textContent=quote.ticker+(company.name?' · '+company.name:'');
  body.replaceChildren();
@@ -159,40 +171,70 @@ function showStockResearch(quote,company){
   element.textContent=value;
   body.appendChild(element);
  }
- add('p',(company.industry||'Industry unavailable')+' · Scan price '+money(quote.price)+
-   (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleString():''));
- add('h3','Quarterly earnings versus estimates');
- const quarters=company.quarterly_eps||[];
- if(!quarters.length)add('p','Quarterly EPS data is unavailable in the published profile.');
- for(const q of quarters){
-  const delta=q.actual_eps-q.estimated_eps;
-  add('p',q.reported_on+' · Reported EPS '+money(q.actual_eps)+' vs '+money(q.estimated_eps)+
-    ' estimated · '+(delta>0.000001?'Beat':delta < -0.000001?'Miss':'Met estimate'));
+ function table(headers,rows){
+  const element=document.createElement('table');
+  const header=element.createTHead().insertRow();
+  for(const label of headers){
+   const th=document.createElement('th');th.scope='col';th.textContent=label;header.appendChild(th);
+  }
+  const section=element.createTBody();
+  for(const values of rows){
+   const row=section.insertRow();
+   for(const value of values)row.insertCell().textContent=value;
+  }
+  body.appendChild(element);
  }
- add('h3','Historical price ranges');
- for(const [label,range] of [['52-week',company.range_52_week],['All available history',company.range_available_history]]){
+ const relative=(value,reference)=>Number.isFinite(value)&&Number.isFinite(reference)&&reference>0
+  ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1}).format(value/reference-1)
+  :'—';
+ const shares=value=>Number.isFinite(value)?new Intl.NumberFormat().format(value):'—';
+ add('p',money(quote.price)+' · '+(company.industry||'Industry unavailable')+
+   (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
+ add('h3','Quarterly EPS');
+ const quarters=company.quarterly_eps||[];
+ if(quarters.length)table(['Reported','Actual','Estimate','Result'],quarters.map(q=>{
+  const delta=q.actual_eps-q.estimated_eps;
+  return [q.reported_on,money(q.actual_eps),money(q.estimated_eps),delta>0.000001?'Beat':delta < -0.000001?'Miss':'Met'];
+ }));
+ else add('p','Unavailable');
+ add('h3','Price ranges');
+ const ranges=[];
+ for(const [label,range] of [['52-week',company.range_52_week],['Full history',company.range_available_history]]){
   for(const side of ['high','low']){
    const point=range?.[side];
-   if(!point){add('p',label+' '+side+' unavailable');continue;}
-   const month=new Intl.DateTimeFormat(undefined,{month:'long',year:'numeric',timeZone:'UTC'})
-    .format(new Date(point.month+'-01T00:00:00Z'));
-   const percent=(quote.price/point.price-1)*100;
-   add('p',label+' '+side+' '+money(point.price)+' · '+month+' · current price '+
-    (percent>=0?'+':'')+percent.toFixed(2)+'% relative to that level');
+   const month=point?.month?new Intl.DateTimeFormat(undefined,{month:'short',year:'numeric',timeZone:'UTC'})
+    .format(new Date(point.month+'-01T00:00:00Z')):'—';
+   ranges.push([label+' '+side,point?money(point.price):'—',month,relative(quote.price,point?.price)]);
   }
  }
- add('p',(company.range_basis||'Ranges use Yahoo Finance adjusted historical bars')+'. The 52-week range uses completed daily bars. The full-history range uses monthly bars and is limited to provider coverage.'+
-   (company.history_start?' Provider history starts '+company.history_start+'.':''));
- add('h3','What the scan sees');
- add('p','Readiness '+quote.readiness_score+'/100 · Prior 20-day high '+money(quote.previous_20d_high)+
+ table(['Level','Price','Date','Now vs. level'],ranges);
+ add('small','Yahoo Finance · Daily 52-week bars; monthly full-history bars'+
+   (company.history_start?' since '+company.history_start:'')+'.');
+ add('h3','Volume · Alpaca IEX');
+ if(volume){
+  add('p','Today '+shares(volume.current)+' · Prior session '+shares(volume.previous)+
+   ' · Forecast '+shares(volume.projected)+' (+'+shares(volume.projected_remaining)+' remaining)');
+  table(['Sessions','Avg. shares','Prior vs. avg.','Forecast vs. avg.'],[30,60,90].map(n=>{
+   const average=volume.averages?.[n];
+   return [n,shares(average),relative(volume.previous,average),relative(volume.projected,average)];
+  }));
+  add('small','Forecast assumes the current pace continues through a standard session.');
+ }else add('p','Awaiting a matching intraday volume snapshot.');
+ add('h3','Scan indicators');
+ add('p','Readiness '+quote.readiness_score+'/100 · 20-day high '+money(quote.previous_20d_high)+
    ' · EMA20 '+money(quote.ema20)+' · EMA50 '+money(quote.ema50)+
-   ' · Previous-close RSI '+(quote.rsi_previous_close??'unavailable'));
+   ' · Prior RSI '+(quote.rsi_previous_close??'—'));
  modal.showModal();
 }
 async function loadIntraday(){
  const status=byId('intraday-status'),rows=byId('intraday-rows');
  try{
-  const [data,universe]=await Promise.all([getData('intraday'),getData('universe').catch(()=>null)]);
+  const [data,universe,signals]=await Promise.all([
+   getData('intraday'),getData('universe').catch(()=>null),getData('intraday_signals').catch(()=>null)]);
+  const volumeByTicker=new Map(
+   Math.abs(Date.parse(data.generated_at)-Date.parse(signals?.generated_at))<=180000
+   ?(signals.signals||[]).map(item=>[item.ticker,item.volume_comparison]):[]
+  );
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
   const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=10);
@@ -215,7 +257,7 @@ async function loadIntraday(){
      link.href='#stock-research';
      link.className='stock-research-link';
      link.textContent=value;
-     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company);});
+     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,volumeByTicker.get(x.ticker));});
      td.appendChild(link);
     }else td.textContent=String(value);
     tr.appendChild(td);
