@@ -1,6 +1,7 @@
 """Publish bounded, credential-free Trading Radar scan and order activity history."""
 import json
 from pathlib import Path
+from math import isfinite
 from datetime import datetime,timezone
 p=Path("docs/data")
 def read(name,default):
@@ -22,6 +23,48 @@ decisions = {row["ticker"]: row.get("held_at_scan")
 owned = [ticker for ticker in qualified if decisions.get(ticker) is True]
 new = [ticker for ticker in qualified if decisions.get(ticker) is False]
 ownership_known = len(owned) + len(new) == len(qualified)
+REASON_LABELS = {
+    "remaining_risk_below_one_share": "Portfolio risk room is too low for one share",
+    "aggregate_risk_budget_exhausted": "Portfolio risk budget is exhausted",
+    "no_eligible_add_on_shares": "No additional shares fit the add-on checks",
+    "existing_client_order": "An order with the same daily identifier already exists",
+    "existing_position_or_pending_entry": "Existing holding or pending entry blocked this order",
+    "position_capacity_reached": "All position slots are in use",
+    "unverified_existing_position_risk": "Existing position risk could not be verified",
+    "invalid_or_unaffordable_trade_plan": "No valid, affordable order size",
+    "add_on_requires_current_intraday_signal_and_account_binding": "Add-on requires a current signal and verified PAPER account",
+    "add_on_requires_long_position": "Add-on requires a long position",
+    "market_closed": "Market closed",
+}
+diagnostics = paper.get("execution_diagnostics", {}) if same_scan else {}
+details = []
+for row in diagnostics.get("candidate_decisions", []):
+    ticker = row["ticker"]
+    if ticker not in qualified or row.get("execution_status") == "SUBMITTED":
+        continue
+    reason = row.get("reason")
+    preview = row.get("add_on_preview", {})
+    label = REASON_LABELS.get(reason)
+    if reason == "no_eligible_add_on_shares" and preview.get("coverage") not in (None, "verified"):
+        label = "Existing linked exit coverage could not be verified"
+    elif reason == "no_eligible_add_on_shares" and preview.get("quote", {}).get("status") not in (None, "verified"):
+        label = "A usable fresh quote was unavailable"
+    if not label:
+        label = REASON_LABELS.get(diagnostics.get("execution_reason"), "No order submitted for this ticker")
+    risk = row.get("portfolio_risk_available", preview.get("available_portfolio_risk",
+                   diagnostics.get("available_risk_budget")))
+    if isinstance(risk, (int, float)) and isfinite(risk):
+        label += f" (${risk:,.2f} portfolio risk available)"
+    details.append(f"{ticker}: {label}")
+
+reason = "No stocks passed all entry filters"
+if qualified:
+    if not same_scan:
+        reason = "Execution details unavailable for this scan"
+    else:
+        reason = " | ".join((["PAPER orders submitted"] if orders else []) + details)
+        reason = reason or "No PAPER orders submitted"
+
 entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoformat()),
        "evaluated":len(rows),"qualified":qualified,
        "closest":[{"ticker":x.get("ticker"),"price":x.get("price"),"rvol":x.get("rvol"),
@@ -29,8 +72,7 @@ entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoform
        "orders_submitted":orders,
        "qualified_owned": owned if ownership_known else None,
        "qualified_new": new if ownership_known else None,
-       "reason":"No stocks passed all entry filters" if not qualified else
-                ("Qualified stocks found; check execution and risk controls" if not orders else "Paper orders submitted")}
+       "reason":reason}
 if not history or history[-1].get("timestamp")!=entry["timestamp"]:
     history.append(entry)
 (p/"trading_activity.json").write_text(json.dumps(history[-500:],indent=2)+"\n")
