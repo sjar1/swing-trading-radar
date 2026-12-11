@@ -391,15 +391,23 @@ async function loadSignals(){
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
-  (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks?.projected_rvol===true));
+  (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
+ const missing=signal=>signal.rejection_reasons?.length||(!signal.qualified?1:0);
  signalRows.sort((a,b)=>Number(qualifiedCandidate(b))-Number(qualifiedCandidate(a))||
-  (Number(b.rvol)||0)-(Number(a.rvol)||0));
- const failedLabels={liquidity:'average dollar volume below minimum',ema20_trend:'price below or at EMA20',
-  rsi:'RSI outside 40–75',macd_positive_or_improving:'MACD neither positive nor improving'};
+  missing(a)-missing(b)||(Number(b.rvol)||0)-(Number(a.rvol)||0));
+ const observed=(value,digits=2)=>Number.isFinite(value)?value.toFixed(digits):'—';
  for(const signal of signalRows){
-  const failed=(signal.rejection_reasons||[]).map(reason=>failedLabels[reason]||reason.replaceAll('_',' '));
-  const result=qualifiedCandidate(signal)?'Signal qualified':
-   'Passed volume · '+(failed.length?failed.join(', '):'other signal requirements unmet');
+  const reading=signal.signal_readings||{};
+  const checks={
+   liquidity:'Avg. daily IEX dollar volume $'+observed(signal.avg_iex_daily_dollar_volume/1e6)+'M → at least $2M',
+   ema20_trend:'Price '+money(signal.price)+' → above EMA20'+(Number.isFinite(reading.ema20)?' ($'+observed(reading.ema20,4)+')':''),
+   projected_rvol:'Relative volume '+observed(signal.rvol)+'× → at least 0.90×',
+   rsi:'RSI '+observed(signal.rsi,1)+' → 40–75',
+   macd_positive_or_improving:'MACD '+observed(reading.macd_histogram,4)+' → positive or above prior '+observed(reading.prior_macd_histogram,4),
+  };
+  const failed=(signal.rejection_reasons||[]).map(reason=>checks[reason]||reason.replaceAll('_',' '));
+  if(!failed.length&&!signal.qualified)failed.push('Stop reference must be above $0 and below the scan price');
+  const result=qualifiedCandidate(signal)?'Signal qualified':missing(signal)+' check'+(missing(signal)===1?'':'s')+' left · '+failed.join(' | ');
   const tr=document.createElement('tr');
   for(const value of [signal.ticker,signal.strategy,signal.score,money(signal.price),String(signal.rvol)+'x',result]){
    const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
@@ -408,7 +416,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=6;td.textContent='No qualifying signals or volume watch candidates in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=6;td.textContent='No qualifying signals or in-range watch candidates in this scan';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
