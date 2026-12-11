@@ -1,0 +1,117 @@
+name: Bot 1 PAPER daily exit
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/swing-paper-daily-exit]
+    paths: ['.github/workflows/swing-paper-daily-exit.yml']
+  schedule:
+    # The script checks Chicago time and Alpaca's regular-session clock.
+    - cron: '45 19 * * 1-5'
+    - cron: '45 20 * * 1-5'
+permissions:
+  contents: read
+concurrency:
+  group: trading-radar-data-writes
+  cancel-in-progress: false
+jobs:
+  daily-exit:
+    if: github.event_name != 'schedule' || vars.BOT1_DAILY_EXIT_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -v test_swing_paper_daily_exit.py
+      - name: Evaluate the daily PAPER exit
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID: ${{ secrets.ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID }}
+          BOT1_DAILY_EXIT_ENABLED: ${{ vars.BOT1_DAILY_EXIT_ENABLED }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python - <<'PY'
+          import os
+          from datetime import datetime
+          from swing_paper_daily_exit import CENTRAL, request, run
+
+          def read_only(method, path):
+              if method != "GET":
+                  raise RuntimeError("Preview permits only broker GET requests")
+              return request(method, path)
+
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")
+          if not expected:
+              # Compare with the existing Bot 2 binding for this GET-only run.
+              bot2 = os.environ.get("ALPACA_INTRADAY_EXPECTED_ACCOUNT_ID")
+              account = read_only("GET", "/v2/account")
+              expected = account.get("id")
+              if not bot2 or not expected or bot2 in (expected, account.get("account_number")):
+                  raise RuntimeError("PAPER account separation check failed")
+              print("GET-only preview uses the configured Swing keys and verifies separation from Bot 2.")
+          from uuid import UUID
+
+          account = read_only("GET", "/v2/account")
+          account_uuid = UUID(account["id"])
+          if str(account_uuid) != expected:
+              try:
+                  saved = UUID(expected.strip().strip('"').strip("'"))
+              except ValueError:
+                  raise RuntimeError("Saved Bot 1 binding is not a UUID. Copy only the account id field.") from None
+              if saved == account_uuid:
+                  raise RuntimeError("Saved Bot 1 UUID matches after normalization. Save it as lowercase with hyphens, no quotes or spaces.")
+              raise RuntimeError("Saved Bot 1 binding is a UUID for a different account.")
+          print("SWING UUID CHECK: valid account UUID retrieved from Alpaca PAPER.")
+          print("SWING UUID CHECK: dedicated secret " +
+                ("verified." if os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID") else "missing."))
+
+          import json
+          from decimal import Decimal
+          from swing_paper_daily_exit import matching_exit_pair
+
+          captured = {}
+          def tracked_get(method, path):
+              response = read_only(method, path)
+              captured[path] = response
+              return response
+
+          review = run(datetime.now(CENTRAL), False, expected, broker=tracked_get)
+          print(review)
+          positions = [p for p in captured.get("/v2/positions", [])
+                       if p.get("side") == "long" and p.get("asset_class") == "us_equity"]
+          if positions:
+              p = min(positions, key=lambda v: (Decimal(v["unrealized_pl"]), v["symbol"]))
+              qty = Decimal(p["qty"])
+              opened = next((v for k, v in captured.items() if k.startswith("/v2/orders?status=open")), [])
+              history = next((v for k, v in captured.items() if k.startswith("/v2/orders?status=all")), [])
+              pair = matching_exit_pair(opened, p["symbol"], qty)
+              if not pair:
+                  ids = {o["id"] for o in opened}
+                  candidates = [matching_exit_pair([parent], p["symbol"], qty) for parent in history
+                                if parent.get("order_class") == "bracket"]
+                  matches = [legs for legs in candidates if legs and legs[0]["id"] in ids
+                             and ids <= {o["id"] for o in legs}]
+                  if len(matches) == 1:
+                      pair = matches[0]
+              result = {"symbol": p["symbol"], "shares": p["qty"], "unrealized_pl": p["unrealized_pl"],
+                        "mark": p["current_price"], "strict_binding_configured": bool(os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID")),
+                        "market_open": captured.get("/v2/clock", {}).get("is_open")}
+              if pair:
+                  target, stop = pair
+                  result.update(target=target["limit_price"], stop=stop["stop_price"], stop_status=stop["status"],
+                                target_status=target["status"], tif=stop["time_in_force"])
+                  if review.startswith("Preview:") and review.endswith("PATCH"):
+                      discounted = Decimal(p["current_price"]) * Decimal("0.995")
+                      result["proposed_target"] = str(discounted.quantize(Decimal(".01") if discounted >= 1 else Decimal(".0001")))
+              elif review.startswith("Preview:") and review.endswith("POST"):
+                  result["proposed_order"] = "day market sell"
+              print("CLOSE REVIEW", json.dumps(result))
+          PY
+          else
+            python swing_paper_daily_exit.py
+          fi
