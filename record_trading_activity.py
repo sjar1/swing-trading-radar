@@ -55,6 +55,14 @@ for row in diagnostics.get("candidate_decisions", []):
                    diagnostics.get("available_risk_budget")))
     if isinstance(risk, (int, float)) and isfinite(risk):
         label += f" (${risk:,.2f} portfolio risk available)"
+    if reason == "remaining_risk_below_one_share" and "max_entry_at_fixed_stop" in row:
+        ceiling = row["max_entry_at_fixed_stop"]
+        stop = row["planned_stop"]
+        if ceiling is None:
+            label += f"; no cent-priced entry above the ${stop:.2f} stop fits"
+        else:
+            label += (f"; scanned limit ${row['scanned_entry_limit']:.2f}; "
+                      f"one-share limit up to ${ceiling:.2f} if stop stays at ${stop:.2f}")
     details.append(f"{ticker}: {label}")
 
 reason = "No stocks passed all entry filters"
