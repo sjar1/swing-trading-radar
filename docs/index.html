@@ -204,7 +204,7 @@ async function loadActivity(){
   if(!Array.isArray(data))throw new Error('Invalid history');
   status.textContent=data.length+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
-  const tickers=items=>Array.isArray(items)?(items.join(', ')||'None'):'Unavailable';
+  const tickers=items=>Array.isArray(items)&&items.length?items.join(', '):'0';
   for(const x of data.slice(-20).reverse()){
    const submitted=Array.isArray(x.orders_submitted)?x.orders_submitted:null;
    const submittedTickers=new Set((submitted||[]).map(order=>order.ticker));
