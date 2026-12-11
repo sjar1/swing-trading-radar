@@ -60,7 +60,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 </section>
 <section class="panel"><h2>Automatic trading activity</h2>
 <p id="activity-status" class="muted">Loading paper trading activity...</p>
-<table><thead><tr><th>Scan time</th><th>Evaluated</th><th>Qualified</th><th>Orders submitted</th><th>Reason</th></tr></thead><tbody id="activity-rows"></tbody></table>
+<table><thead><tr><th>Scan time</th><th>Evaluated</th><th>Qualified · held at scan</th><th>Qualified · new</th><th>PAPER orders submitted</th><th>Reason</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2>Signals</h2><p id="updated" class="muted">Loading...</p>
 <table><thead><tr><th>Ticker</th><th>Strategy</th><th>Score</th><th>Price</th><th>Relative volume</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
@@ -199,10 +199,13 @@ async function loadActivity(){
   if(!Array.isArray(data))throw new Error('Invalid history');
   status.textContent=data.length+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
+  const tickers=items=>Array.isArray(items)?(items.join(', ')||'None'):'Unavailable';
   for(const x of data.slice(-20).reverse()){
    const tr=document.createElement('tr');
    for(const value of [new Date(x.timestamp).toLocaleString(),x.evaluated,
-       (x.qualified||[]).length,(x.orders_submitted||[]).length,x.reason||'']){
+       tickers(x.qualified_owned),tickers(x.qualified_new),
+       tickers(Array.isArray(x.orders_submitted)?x.orders_submitted.map(o=>o.qty?o.ticker+' × '+o.qty:o.ticker):null),
+       Array.isArray(x.qualified_owned)?x.reason||'':(x.qualified||[]).length+' qualified · '+(x.reason||'')]){
     const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
    }rows.appendChild(tr);
   }
