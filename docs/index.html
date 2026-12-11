@@ -148,7 +148,7 @@ async function loadIntraday(){
   const [data,universe]=await Promise.all([getData('intraday'),getData('universe').catch(()=>null)]);
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
-  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price));
+  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=10);
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
@@ -164,7 +164,7 @@ async function loadIntraday(){
    for(const v of fields){const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);}
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No in-range stocks in this watch snapshot.';
+  if(!rows.children.length)status.textContent='No in-range stocks scored 10 or higher in this scan.';
  }catch(error){status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
