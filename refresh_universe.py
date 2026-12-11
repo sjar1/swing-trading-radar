@@ -107,7 +107,7 @@ def main():
     data={};errors=[]
     for ticker in dict.fromkeys(POOL):
         try:
-            df=yf.download(ticker,period="6mo",interval="1d",auto_adjust=True,progress=False,threads=False)
+            df=yf.download(ticker,period="1y",interval="1d",auto_adjust=True,progress=False,threads=False)
             if isinstance(df.columns,pd.MultiIndex):df.columns=df.columns.get_level_values(0)
             if df.empty:raise ValueError("empty history")
             # Drop current unfinished session to avoid ranking from partial data.
