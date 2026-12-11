@@ -411,8 +411,7 @@ async function loadSignals(){
   const reading=signal.signal_readings||{},checks=fresh?signal.filter_checks||{}:{};
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
-  const status=qualifiedCandidate(signal)?'Qualified':
-   signal.rejection_reasons?.length?missing(signal)+' left':'Stop check';
+  const status=qualifiedCandidate(signal)?'Qualified':missing(signal)+' left';
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',observed(signal.rvol)+'×'),
