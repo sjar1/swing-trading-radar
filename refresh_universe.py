@@ -6,6 +6,7 @@ universe on data outages; never invents missing market data.
 """
 import json, math, os
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
 from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
@@ -45,6 +46,59 @@ def choose(data):
           "avg_intraday_range_pct_20d":round(volatility*100,2),
           "return_20d_pct":round(momentum*100,2),"rank_score":score})
     return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))[:MAX_SELECTED]
+def historical_extremes(frame):
+    highs = pd.to_numeric(frame["High"], errors="coerce").dropna()
+    lows = pd.to_numeric(frame["Low"], errors="coerce").dropna()
+    result = {}
+    for label, values, index_method in (("high", highs, "idxmax"), ("low", lows, "idxmin")):
+        values = values[values.map(math.isfinite) & (values > 0)]
+        if not values.empty:
+            date = getattr(values, index_method)()
+            result[label] = {"price": float(values.loc[date]), "month": date.strftime("%Y-%m")}
+    return result
+
+
+def research_profile(ticker, daily, cached, today):
+    profile = dict(cached)
+    if profile.get("research_as_of") == today:
+        return profile
+    stock = yf.Ticker(ticker)
+    try:
+        if not profile.get("name") or not profile.get("industry"):
+            info = stock.get_info()
+            profile["name"] = info.get("longName") or profile.get("name")
+            profile["industry"] = info.get("industry") or profile.get("industry")
+    except Exception:
+        pass
+    try:
+        cutoff = pd.Timestamp(daily.index.max()) - pd.Timedelta(weeks=52)
+        profile["range_52_week"] = historical_extremes(daily.loc[daily.index >= cutoff])
+        lifetime = stock.history(period="max", interval="1mo", auto_adjust=True, timeout=8)
+        if not lifetime.empty:
+            profile["range_available_history"] = historical_extremes(lifetime)
+            profile["history_start"] = lifetime.index.min().strftime("%Y-%m")
+            profile["history_as_of"] = today
+    except Exception:
+        pass
+    try:
+        # Use completed earnings announcements with actual and estimated EPS.
+        earnings = stock.get_earnings_dates(limit=12)
+        quarters = []
+        for date, row in earnings.sort_index(ascending=False).iterrows():
+            actual, estimate = float(row["Reported EPS"]), float(row["EPS Estimate"])
+            if math.isfinite(actual) and math.isfinite(estimate):
+                quarters.append({"reported_on": date.strftime("%Y-%m-%d"),
+                                 "actual_eps": actual, "estimated_eps": estimate})
+            if len(quarters) == 4:
+                break
+        if quarters:
+            profile["quarterly_eps"] = quarters
+    except Exception:
+        pass
+    profile["research_as_of"] = today
+    return profile
+
+
 def main():
     previous=None
     if OUT.exists():
@@ -68,21 +122,12 @@ def main():
             return
         raise RuntimeError("Only "+str(len(selected))+" candidates validated; refusing universe rotation")
     company_metadata = dict((previous or {}).get("company_metadata", {}))
-    for row in selected:
-        ticker = row["ticker"]
-        cached = company_metadata.get(ticker, {})
-        if cached.get("name") and cached.get("industry"):
-            continue
-        try:
-            profile = yf.Ticker(ticker).get_info()
-            name = profile.get("longName")
-            industry = profile.get("industry")
-            company_metadata[ticker] = {
-                "name": name or cached.get("name"),
-                "industry": industry or cached.get("industry"),
-            }
-        except Exception as exc:
-            errors.append(ticker + ": company profile " + type(exc).__name__)
+    today = datetime.now(timezone.utc).date().isoformat()
+    tickers = [row["ticker"] for row in selected]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        profiles = pool.map(lambda ticker: research_profile(
+            ticker, data[ticker], company_metadata.get(ticker, {}), today), tickers)
+        company_metadata.update(zip(tickers, profiles))
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
       "selection_method":"Curated candidate pool; price $1-$40, 15-session dollar volume >=$4m, range/return/liquidity ranking",
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
