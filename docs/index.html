@@ -192,9 +192,13 @@ function showStockResearch(quote,company,volume){
    (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
  add('h3','Quarterly EPS');
  const quarters=company.quarterly_eps||[];
- if(quarters.length)table(['Reported','Actual','Estimate','Result'],quarters.map(q=>{
+ if(quarters.length)table(['Reported','Actual','Estimate','Result','Surprise %'],quarters.map(q=>{
   const delta=q.actual_eps-q.estimated_eps;
-  return [q.reported_on,money(q.actual_eps),money(q.estimated_eps),delta>0.000001?'Beat':delta < -0.000001?'Miss':'Met'];
+  const surprise=Number.isFinite(delta)&&Number.isFinite(q.estimated_eps)&&q.estimated_eps!==0
+   ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1})
+    .format(delta/Math.abs(q.estimated_eps))
+   :'—';
+  return [q.reported_on,money(q.actual_eps),money(q.estimated_eps),delta>0.000001?'Beat':delta < -0.000001?'Miss':'Met',surprise];
  }));
  else add('p','Unavailable');
  add('h3','Price ranges');
