@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T18:05:48.765077+00:00",
+  "generated_at": "2026-12-11T18:10:51.861601+00:00",
   "positions_at_scan": {
     "AMC": "239",
     "CIFR": "62",
@@ -105,50 +105,50 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 567.1800000000001,
-    "available": 156.548
+    "total": 572.4300000000001,
+    "available": 152.082
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-11T18:05:32.248578+00:00",
-  "equity": 7238.86,
+  "signal_scan_at": "2026-12-11T18:10:32.539418+00:00",
+  "equity": 7244.34,
   "cash": 3979.02,
-  "buying_power": 10325.21,
+  "buying_power": 10327.11,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "239",
       "entry": 3.382678,
-      "market_value": 892.665,
-      "unrealized_pl": 84.204958
+      "market_value": 896.25,
+      "unrealized_pl": 87.789958
     },
     {
       "ticker": "CIFR",
       "shares": "62",
       "entry": 6.99,
-      "market_value": 427.49,
-      "unrealized_pl": -5.89
+      "market_value": 427.8,
+      "unrealized_pl": -5.58
     },
     {
       "ticker": "NU",
       "shares": "94",
       "entry": 12.532553,
-      "market_value": 1197.5036,
-      "unrealized_pl": 19.443618
+      "market_value": 1198.03,
+      "unrealized_pl": 19.970018
     },
     {
       "ticker": "QBTS",
       "shares": "40",
       "entry": 9.938,
-      "market_value": 359.8,
-      "unrealized_pl": -37.72
+      "market_value": 360.2,
+      "unrealized_pl": -37.32
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 382.32,
-      "unrealized_pl": -6.84
+      "market_value": 383.04,
+      "unrealized_pl": -6.12
     }
   ],
   "orders_submitted_this_run": [],
@@ -162,11 +162,11 @@
     "qualified_strategy_counts": {},
     "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 567.1800000000001,
+      "total": 572.4300000000001,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 191.08,
+          "reserved_risk": 195.86,
           "source": "broker_verified_split_stops"
         },
         {
@@ -176,7 +176,7 @@
         },
         {
           "ticker": "NU",
-          "reserved_risk": 128.36,
+          "reserved_risk": 128.83,
           "source": "broker_verified_split_stops"
         },
         {
@@ -190,10 +190,10 @@
           "source": "broker_verified_linked_oco_stop"
         }
       ],
-      "budget": 723.73
+      "budget": 724.51
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 156.55,
+    "available_risk_budget": 152.08,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -209,19 +209,24 @@
         "signal_qualified": true,
         "held_at_scan": true,
         "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
+        "reason": "existing_client_order",
         "add_on_preview": {
           "coverage": "verified",
-          "eligible_shares": 0,
+          "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-11T18:05:50.625974+00:00",
+            "timestamp": "2026-12-11T18:10:54.479810+00:00",
             "status": "verified",
-            "bid": 3.73,
-            "ask": 3.74
+            "bid": 3.74,
+            "ask": 3.75
           },
-          "available_portfolio_risk": 156.55
-        }
+          "available_portfolio_risk": 152.08
+        },
+        "planned_shares": 1,
+        "standard_shares": 184,
+        "planned_risk": 0.59,
+        "portfolio_risk_available": 152.08,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "NU",
@@ -234,12 +239,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-11T18:05:51.867897+00:00",
+            "timestamp": "2026-12-11T18:10:53.694396+00:00",
             "status": "verified",
-            "bid": 12.73,
-            "ask": 12.74
+            "bid": 12.74,
+            "ask": 12.75
           },
-          "available_portfolio_risk": 156.55
+          "available_portfolio_risk": 152.08
         }
       }
     ]
@@ -322,7 +327,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.33,
       "entry_risk_dollars": 12.59,
-      "risk_budget_dollars": 108.56,
+      "risk_budget_dollars": 108.68,
       "status": "sell_order_requires_review"
     },
     {
@@ -333,7 +338,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 5.6,
       "entry_risk_dollars": 86.18,
-      "risk_budget_dollars": 108.56,
+      "risk_budget_dollars": 108.68,
       "status": "sell_order_requires_review"
     },
     {
@@ -344,7 +349,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.04,
       "entry_risk_dollars": 140.3,
-      "risk_budget_dollars": 108.56,
+      "risk_budget_dollars": 108.68,
       "status": "sell_order_requires_review"
     },
     {
@@ -355,7 +360,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 7.34,
       "entry_risk_dollars": 103.92,
-      "risk_budget_dollars": 108.56,
+      "risk_budget_dollars": 108.68,
       "status": "protected_visible"
     },
     {
@@ -366,7 +371,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.58,
       "entry_risk_dollars": 80.28,
-      "risk_budget_dollars": 108.56,
+      "risk_budget_dollars": 108.68,
       "status": "protected_visible"
     }
   ],
@@ -384,35 +389,35 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.56,
+      "maximum_risk_dollars": 108.68,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CIFR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.56,
+      "maximum_risk_dollars": 108.68,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.56,
+      "maximum_risk_dollars": 108.68,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.56,
+      "maximum_risk_dollars": 108.68,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.56,
+      "maximum_risk_dollars": 108.68,
       "status": "original_stop_reference_required"
     }
   ],
@@ -429,7 +434,7 @@
       "quantity": 239.0,
       "entry_risk_dollars": 12.59,
       "current_price_to_stop_dollars": 107.55,
-      "maximum_entry_risk_dollars": 108.56,
+      "maximum_entry_risk_dollars": 108.68,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -444,7 +449,7 @@
       "quantity": 62.0,
       "entry_risk_dollars": 86.18,
       "current_price_to_stop_dollars": 110.36,
-      "maximum_entry_risk_dollars": 108.56,
+      "maximum_entry_risk_dollars": 108.68,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -459,7 +464,7 @@
       "quantity": 94.0,
       "entry_risk_dollars": 140.3,
       "current_price_to_stop_dollars": 111.86,
-      "maximum_entry_risk_dollars": 108.56,
+      "maximum_entry_risk_dollars": 108.68,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -474,7 +479,7 @@
       "quantity": 40.0,
       "entry_risk_dollars": 103.92,
       "current_price_to_stop_dollars": 76.0,
-      "maximum_entry_risk_dollars": 108.56,
+      "maximum_entry_risk_dollars": 108.68,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -489,7 +494,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 80.28,
       "current_price_to_stop_dollars": 74.88,
-      "maximum_entry_risk_dollars": 108.56,
+      "maximum_entry_risk_dollars": 108.68,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
