@@ -286,24 +286,27 @@ async function loadIntraday(){
  try{
   const [data,universe,signals]=await Promise.all([
    getData('intraday'),getData('universe').catch(()=>null),getData('intraday_signals').catch(()=>null)]);
-  const volumeByTicker=new Map(
-   Math.abs(Date.parse(data.generated_at)-Date.parse(signals?.generated_at))<=180000
-   ?(signals.signals||[]).map(item=>[item.ticker,item.volume_comparison]):[]
-  );
+  const matchingSignals=Math.abs(Date.parse(data.generated_at)-Date.parse(signals?.generated_at))<=180000
+   ?signals.signals||[]:[];
+  const signalsByTicker=new Map(matchingSignals.map(item=>[item.ticker,item]));
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
-  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=10);
+  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&(x.volume_watch===true||(Number.isFinite(x.readiness_score)&&x.readiness_score>=10)));
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
-   ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings';
+   ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
+   ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches';
   rows.replaceChildren();
   for(const x of watchRows){
    const tr=document.createElement('tr');
    const company=companies[x.ticker]||{};
+   const signal=signalsByTicker.get(x.ticker);
    const fields=[x.ticker,company.name||'Unavailable',company.industry||'Unavailable',money(x.price),money(x.previous_20d_high),
     x.gap_to_breakout_pct+'%',x.readiness_score+'/100',
-    x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
+    x.volume_watch?'VOLUME WATCH · '+x.pace_ratio.toFixed(2)+'×'+
+     (signal?.filter_checks?.liquidity===false?' · Below $2M liquidity floor':''):
+     x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
     x.trade_timestamp?new Date(x.trade_timestamp).toLocaleTimeString():'Unavailable'];
    for(const [index,value] of fields.entries()){
     const td=document.createElement('td');
@@ -312,7 +315,7 @@ async function loadIntraday(){
      link.href='#stock-research';
      link.className='stock-research-link';
      link.textContent=value;
-     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,volumeByTicker.get(x.ticker));});
+     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,signal?.volume_comparison);});
      td.appendChild(link);
     }else td.textContent=String(value);
     tr.appendChild(td);
@@ -391,6 +394,14 @@ async function loadSignals(){
  const snapshot=fresh?live:close;
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
+ if(fresh&&(snapshot.signals||[]).some(signal=>signal.liquidity_trial)){
+  const measured=snapshot.signals.filter(signal=>signal.liquidity_trial);
+  const names=rows=>rows.map(x=>x.ticker).join(', ')||'0';
+  const added=measured.filter(x=>x.liquidity_trial.qualified&&!x.qualified);
+  const removed=measured.filter(x=>x.qualified&&!x.liquidity_trial.qualified);
+  byId('updated').textContent+=' | 10-session $3M trial: '+measured.filter(x=>x.liquidity_trial.qualified).length+
+   ' qualified vs. '+measured.filter(x=>x.qualified).length+' current | Added: '+names(added)+' | Removed: '+names(removed);
+ }
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const missing=signal=>signal.rejection_reasons?.length||(!signal.qualified?1:0);
