@@ -49,7 +49,7 @@ def evaluate_bars(ticker,bars,now):
     price=num(today["c"]);volume=num(today["v"])
     if price is None or not MIN_PRICE<=price<=MAX_PRICE or volume<=0:return None
     avg_volume=sum(float(b["v"]) for _,b in prior[-20:])/20
-    avg_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-20:])/20
+    avg_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-15:])/15
     if avg_volume<=0:return None
     # Approximate full-session IEX volume; avoids comparing a partial day to full days.
     local=now.astimezone(EASTERN)
@@ -70,7 +70,7 @@ def evaluate_bars(ticker,bars,now):
     x=indicators(df).iloc[-1]
     trend=price>float(x.ema20)
     prior_macdh=float(indicators(df.iloc[:-1]).iloc[-1].macdh)
-    checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=5_000_000,
+    checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=2_000_000,
             "ema20_trend":trend,
             "projected_rvol":rvol>=0.9,"rsi":40<=float(x.rsi)<=75,
             "macd_positive_or_improving":float(x.macdh)>0 or float(x.macdh)>prior_macdh}
