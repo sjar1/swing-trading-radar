@@ -286,5 +286,28 @@ class BrokerHistoryTests(unittest.TestCase):
         self.orders[1].update(type="stop_limit", limit_price="nan")
         self.assertIn("protective_stop_limit_price_unverified", self.check()["reasons"])
 
+    def test_entry_overfill_fails_closed_even_if_position_matches(self):
+        self.orders[0]["filled_qty"] = "11"
+        self.position["qty"] = "11"
+        for order in self.orders[1:]:
+            order["qty"] = "11"
+        result = self.check()
+        self.assertIn("entry_filled_quantity_unverified", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_entry_missing_ordered_quantity_fails_closed(self):
+        self.orders[0].pop("qty")
+        result = self.check()
+        self.assertIn("entry_filled_quantity_unverified", result["reasons"])
+        self.assertFalse(result["reconciled"])
+
+    def test_entry_negative_ordered_quantity_fails_closed(self):
+        self.orders[0]["qty"] = "-10"
+        self.assertIn("entry_filled_quantity_unverified", self.check()["reasons"])
+
+    def test_entry_non_numeric_ordered_quantity_fails_closed(self):
+        self.orders[0]["qty"] = "unknown"
+        self.assertIn("entry_filled_quantity_unverified", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
