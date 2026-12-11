@@ -150,7 +150,12 @@ def main():
     if not results:
         raise RuntimeError("No intraday prices available; diagnostics: "+"; ".join(errors[:8]))
     for row in results:
-        watch_volume(row, scan_time, prior_rows.get(row["ticker"]), sessions)
+        prior = prior_rows.get(row["ticker"])
+        prior_score = prior.get("readiness_score") if prior else None
+        row["readiness_delta"] = (
+            row["readiness_score"] - prior_score if type(prior_score) is int else None
+        )
+        watch_volume(row, scan_time, prior, sessions)
     sessions = {day: sessions[day] for day in sorted(sessions)[-6:]}
     results.sort(key=lambda x:(not x.get("volume_watch"),not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
     OUT.parent.mkdir(parents=True,exist_ok=True)
