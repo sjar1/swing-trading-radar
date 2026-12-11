@@ -18,6 +18,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:12px;text-align:left;bor
  .activity-table th:nth-child(2){width:7%}
  .activity-table th:nth-child(3),.activity-table th:nth-child(4),.activity-table th:nth-child(5){width:11%}
 }
+@media(min-width:701px){.signals-table th,.signals-table td{white-space:nowrap;padding:9px 8px}}
 @media(max-width:700px){
  body{padding:12px;font-size:15px}
  .panel{padding:14px;margin:12px 0;overflow:visible}
@@ -97,7 +98,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2>Signals</h2><p id="updated" class="muted">Loading...</p>
-<table><thead><tr><th>Ticker</th><th>Strategy</th><th>Score</th><th>Price</th><th>Relative volume</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
+<table class="signals-table"><thead><tr><th>Ticker</th><th>Strategy</th><th>Score</th><th>Price</th><th title="Projected relative volume, minimum 0.90×">RVOL ≥0.90×</th><th title="Average daily IEX dollar volume, minimum $2 million">Liquidity ≥$2M</th><th title="Price must be above the 20-day EMA">Price vs. EMA20</th><th>RSI 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD vs. prior</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a total budget. The planner spreads it across up to four currently qualified stocks, with a proposed buy-limit price and stop-loss. Watch-only stocks are never presented as buys.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -397,26 +398,34 @@ async function loadSignals(){
   missing(a)-missing(b)||(Number(b.rvol)||0)-(Number(a.rvol)||0));
  const observed=(value,digits=2)=>Number.isFinite(value)?value.toFixed(digits):'—';
  for(const signal of signalRows){
-  const reading=signal.signal_readings||{};
-  const checks={
-   liquidity:'Avg. daily IEX dollar volume $'+observed(signal.avg_iex_daily_dollar_volume/1e6)+'M → at least $2M',
-   ema20_trend:'Price '+money(signal.price)+' → above EMA20'+(Number.isFinite(reading.ema20)?' ($'+observed(reading.ema20,4)+')':''),
-   projected_rvol:'Relative volume '+observed(signal.rvol)+'× → at least 0.90×',
-   rsi:'RSI '+observed(signal.rsi,1)+' → 40–75',
-   macd_positive_or_improving:'MACD '+observed(reading.macd_histogram,4)+' → positive or above prior '+observed(reading.prior_macd_histogram,4),
-  };
-  const failed=(signal.rejection_reasons||[]).map(reason=>checks[reason]||reason.replaceAll('_',' '));
-  if(!failed.length&&!signal.qualified)failed.push('Stop reference must be above $0 and below the scan price');
-  const result=qualifiedCandidate(signal)?'Signal qualified':missing(signal)+' check'+(missing(signal)===1?'':'s')+' left · '+failed.join(' | ');
+  const reading=signal.signal_readings||{},checks=fresh?signal.filter_checks||{}:{};
+  const check=(key,value)=>[value,checks[key]];
+  const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
+  const status=qualifiedCandidate(signal)?'Qualified':
+   signal.rejection_reasons?.length?missing(signal)+' left':'Stop check';
+  const fields=[
+   [signal.ticker],[signal.strategy],[signal.score],[money(signal.price)],
+   check('projected_rvol',observed(signal.rvol)+'×'),
+   check('liquidity',Number.isFinite(signal.avg_iex_daily_dollar_volume)?'$'+observed(signal.avg_iex_daily_dollar_volume/1e6)+'M':'—'),
+   check('ema20_trend',money(signal.price)+' / '+ema),
+   check('rsi',observed(signal.rsi,1)),
+   check('macd_positive_or_improving',observed(reading.macd_histogram,4)+' / '+observed(reading.prior_macd_histogram,4)),
+   [status],
+  ];
   const tr=document.createElement('tr');
-  for(const value of [signal.ticker,signal.strategy,signal.score,money(signal.price),String(signal.rvol)+'x',result]){
-   const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
+  for(const [value,passed] of fields){
+   const td=document.createElement('td');
+   const mark=passed===true?' ✓':passed===false?' ✕':'';
+   td.textContent=String(value)+mark;
+   if(typeof passed==='boolean')td.title=passed?'Pass':'Needs improvement';
+   if(passed===false)td.classList.add('warn');
+   tr.appendChild(td);
   }
   rows.appendChild(tr);
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=6;td.textContent='No qualifying signals or in-range watch candidates in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=10;td.textContent='No qualifying signals or in-range watch candidates in this scan';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
