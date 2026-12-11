@@ -85,7 +85,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <section class="panel"><h2>Intraday early warnings <span class="muted" style="font-size:13px">(informational only)</span></h2>
 <p id="intraday-status" class="muted">Waiting for first intraday scan.</p>
 <p class="muted">CronJob requests a scan every two minutes on weekdays. This page checks for new snapshots every two minutes. IEX-only prices can differ from consolidated quotes; EMA, RSI and MACD use previous daily close.</p>
-<table><thead><tr><th>Ticker</th><th>Company name</th><th>Industry</th><th>Latest price</th><th>Prior 20-day high</th><th>Gap</th><th>Readiness</th><th>Signal</th><th>Quote time</th></tr></thead><tbody id="intraday-rows"></tbody></table>
+<table><thead><tr><th>Ticker</th><th>Company name</th><th>Industry</th><th>Latest price</th><th>Prior 20-day high</th><th>Gap</th><th>Readiness</th><th>Signal</th><th>5-session volume pace</th><th>Volume watch</th><th>Quote time</th></tr></thead><tbody id="intraday-rows"></tbody></table>
 </section>
 <section class="panel"><h2>Intraday paper-trade confirmations</h2><p id="confirm-status" class="muted">Waiting for intraday execution scan.</p>
 <table><thead><tr><th>Ticker</th><th>Shares</th><th>Entry limit</th><th>Stop</th><th>Target</th><th>Decision</th></tr></thead><tbody id="confirm-rows"></tbody></table>
@@ -98,7 +98,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2>Signals</h2><p id="updated" class="muted">Loading...</p>
-<table class="signals-table"><thead><tr><th>Ticker</th><th>Strategy</th><th title="Rank within this scan: full qualification, then fewer missing checks, then higher relative volume">Percentile</th><th>Price</th><th title="Projected relative volume, minimum 0.90×">RVOL ≥0.90×</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">Liquidity ≥$2M</th><th title="Price must be above the 20-day EMA">Price vs. EMA20</th><th>RSI 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD vs. prior</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
+<table class="signals-table"><thead><tr><th>Ticker</th><th>Strategy</th><th title="Rank within this scan: full qualification, then fewer missing checks, then higher relative volume">Percentile</th><th>Price</th><th title="Projected relative volume, minimum 0.90×">RVOL ≥0.90×</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-session liquidity ≥$2M</th><th>10-session trial ≥$3M</th><th title="Price must be above the 20-day EMA">Price vs. EMA20</th><th>RSI 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD vs. prior</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -304,9 +304,11 @@ async function loadIntraday(){
    const signal=signalsByTicker.get(x.ticker);
    const fields=[x.ticker,company.name||'Unavailable',company.industry||'Unavailable',money(x.price),money(x.previous_20d_high),
     x.gap_to_breakout_pct+'%',x.readiness_score+'/100',
-    x.volume_watch?'VOLUME WATCH · '+x.pace_ratio.toFixed(2)+'×'+
-     (signal?.filter_checks?.liquidity===false?' · Below $2M liquidity floor':''):
-     x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
+    x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
+    Number.isFinite(x.pace_ratio)?x.pace_ratio.toFixed(2)+'×':
+      Number.isInteger(x.pace_sessions)?x.pace_sessions+'/5 sessions':'—',
+    x.volume_watch?(signal?.filter_checks?.liquidity===false?'Confirmed · below $2M floor':'Confirmed'):
+      x.pace_strong?'Awaiting next scan':'—',
     x.trade_timestamp?new Date(x.trade_timestamp).toLocaleTimeString():'Unavailable'];
    for(const [index,value] of fields.entries()){
     const td=document.createElement('td');
@@ -427,6 +429,9 @@ async function loadSignals(){
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',observed(signal.rvol)+'×'),
    check('liquidity',Number.isFinite(signal.avg_iex_daily_dollar_volume)?'$'+observed(signal.avg_iex_daily_dollar_volume/1e6)+'M':'—'),
+   [fresh&&Number.isFinite(signal.liquidity_trial?.avg_dollar_volume_10d)
+     ?'$'+observed(signal.liquidity_trial.avg_dollar_volume_10d/1e6)+'M · '+
+       (signal.liquidity_trial.avg_dollar_volume_10d>=3000000?'Pass':'Below floor'):'—'],
    check('ema20_trend',money(signal.price)+' / '+ema),
    check('rsi',observed(signal.rsi,1)),
    check('macd_positive_or_improving',observed(reading.macd_histogram,4)+' / '+observed(reading.prior_macd_histogram,4)),
@@ -445,7 +450,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=10;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=11;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
