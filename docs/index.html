@@ -385,10 +385,11 @@ async function loadSignals(){
  const [intraday,daily]=await Promise.allSettled([getData('intraday_signals'),getData('signals')]);
  const live=intraday.status==='fulfilled'?intraday.value:null;
  const close=daily.status==='fulfilled'?daily.value:null;
- const fresh=live&&Date.now()-Date.parse(live.generated_at)<=20*60000;
+ const age=live?Date.now()-Date.parse(live.generated_at):NaN;
+ const fresh=Number.isFinite(age)&&age>=0&&age<=20*60000;
  const snapshot=fresh?live:close;
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
- byId('updated').textContent=(fresh?'Intraday scan: ':'Daily scan: ')+(snapshot.generated_at||'Unknown');
+ byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  for(const signal of (snapshot.signals||[]).filter(qualifiedCandidate)){
   const tr=document.createElement('tr');
   for(const value of [signal.ticker,signal.strategy,signal.score,money(signal.price),String(signal.rvol)+'x','Signal qualified']){
@@ -502,7 +503,7 @@ const tableObserver=new MutationObserver(labelTableCells);
 for(const tbody of document.querySelectorAll('table tbody'))tableObserver.observe(tbody,{childList:true,subtree:false});
 labelTableCells();
 Promise.allSettled([loadIntraday(),loadConfirmations(),loadSignals(),loadHistory(),loadPaper(),loadAlpaca(),loadPurchasePlan(),loadDiagnostics(),loadActivity()]);
-setInterval(()=>{loadIntraday();loadConfirmations();loadAlpaca();loadPurchasePlan();loadDiagnostics();loadActivity();},60000);
+setInterval(()=>{loadIntraday();loadConfirmations();loadSignals();loadAlpaca();loadPurchasePlan();loadDiagnostics();loadActivity();},60000);
 async function loadLifecycle(){
  const status=byId('lifecycle-status'),rows=byId('lifecycle-rows'),capacity=byId('lifecycle-capacity'),alerts=byId('lifecycle-alerts');
  try{
