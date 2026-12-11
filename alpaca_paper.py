@@ -925,7 +925,7 @@ def main():
             if position.get("side") != "long":
                 decision.update(reason="add_on_requires_long_position")
                 continue
-            blocks, coverage = verify_split_stops(position, open_orders, order_history, allow_single=True)
+            blocks, add_on_coverage = verify_split_stops(position, open_orders, order_history, allow_single=True)
             full_plan, quote_evidence = quote_priced_add_on(signal, equity, buying_power)
             shares = 0
             if full_plan and blocks:
@@ -937,7 +937,7 @@ def main():
                     0, remaining_risk, min(Decimal(str(buying_power)), allocation_left),
                 )
             decision["add_on_preview"] = {
-                "coverage": coverage, "eligible_shares": shares, "quote": quote_evidence,
+                "coverage": add_on_coverage, "eligible_shares": shares, "quote": quote_evidence,
                 "available_portfolio_risk": round(remaining_risk, 2),
             }
             if not shares:
