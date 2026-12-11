@@ -54,7 +54,14 @@ def evaluate_bars(ticker,bars,now):
     # Approximate full-session IEX volume; avoids comparing a partial day to full days.
     local=now.astimezone(EASTERN)
     elapsed=max(1,min(390,local.hour*60+local.minute-570))
-    rvol=(volume*390/elapsed)/avg_volume
+    projected_volume = volume * 390 / elapsed
+    rvol = projected_volume / avg_volume
+    volume_history = [num(bar.get("v")) for _, bar in prior]
+    volume_averages = {}
+    for sessions in (30, 60, 90):
+        window = volume_history[-sessions:]
+        if len(window) == sessions and all(value is not None and value >= 0 for value in window):
+            volume_averages[str(sessions)] = round(sum(window) / sessions)
     prior_high=max(float(b["h"]) for _,b in prior[-20:])
     rows=prior[-100:]+[(local_date,today)]
     df=pd.DataFrame([{"Open":float(b["o"]),"High":float(b["h"]),
@@ -81,14 +88,19 @@ def evaluate_bars(ticker,bars,now):
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
        "volume_method":"Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
-       "avg_iex_daily_dollar_volume":round(avg_dollar_volume,2)}
+       "avg_iex_daily_dollar_volume":round(avg_dollar_volume,2),
+       "volume_comparison": {
+           "current": round(volume), "previous": volume_history[-1],
+           "projected": round(projected_volume), "projected_remaining": round(projected_volume - volume),
+           "averages": volume_averages,
+       }}
 def main():
     now=datetime.now(timezone.utc)
     if not market_hours(now):
         print("Outside regular-session execution window; no intraday orders")
         return
     tickers=list(dict.fromkeys(t.strip().upper() for t in UNIVERSE if t.strip()))
-    start=(now-timedelta(days=190)).date().isoformat()
+    start=(now-timedelta(days=205)).date().isoformat()
     results=[];errors=[]
     started=time.monotonic()
     snapshot_payload=api("/v2/stocks/snapshots",{"symbols":",".join(tickers),"feed":"iex"})
