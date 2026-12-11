@@ -8,7 +8,7 @@ import math
 import os
 import sys
 from datetime import date, datetime, timezone
-from decimal import Decimal
+from decimal import Decimal, ROUND_FLOOR
 from swing_split_stop_ledger import verify_split_stops, block_risk, addon_quantity
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -948,6 +948,13 @@ def main():
         if plan is None:
             decision.update(execution_status="BLOCKED", reason=(
                 "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
+            if full_plan:
+                stop = Decimal(str(full_plan["stop"]))
+                risk_room = min(Decimal(str(remaining_risk)), Decimal(str(equity)) * TRADE_RISK_FRACTION)
+                max_entry = (stop + risk_room).quantize(Decimal(".01"), rounding=ROUND_FLOOR)
+                decision.update(portfolio_risk_available=round(remaining_risk, 2),
+                                scanned_entry_limit=full_plan["limit"], planned_stop=full_plan["stop"],
+                                max_entry_at_fixed_stop=float(max_entry) if max_entry > stop else None)
             continue
         decision.update(planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
