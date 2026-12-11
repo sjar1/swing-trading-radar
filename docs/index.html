@@ -224,10 +224,33 @@ function showStockResearch(quote,company,volume){
   }));
   add('small','Forecast assumes the current pace continues through a standard session.');
  }else add('p','Awaiting a matching intraday volume snapshot.');
- add('h3','Scan indicators');
- add('p','Readiness '+quote.readiness_score+'/100 · 20-day high '+money(quote.previous_20d_high)+
-   ' · EMA20 '+money(quote.ema20)+' · EMA50 '+money(quote.ema50)+
-   ' · Prior RSI '+(quote.rsi_previous_close??'—'));
+ add('h3','Scan indicators · '+quote.readiness_score+'/100');
+ const high=quote.previous_20d_high, ema20=quote.ema20, ema50=quote.ema50;
+ const gap=quote.gap_to_breakout_pct, rsi=quote.rsi_previous_close, macd=quote.macd_hist_previous_close;
+ const checks=quote.readiness_checks||{}, limits=quote.readiness_limits;
+ const read=value=>Number.isFinite(value)?String(value):'—';
+ const price=value=>Number.isFinite(value)?money(value):'—';
+ const points=(key,max)=>typeof checks[key]==='boolean'?(checks[key]?max:0)+' / '+max:'— / '+max;
+ const band=Number.isFinite(high)?' (≈ '+price(high*.97)+'–'+price(high*1.01)+')':'';
+ table(['Indicator','Scan reading','To earn points','Points'],[
+  ['Trend',price(quote.price)+' vs. EMA20 '+price(ema20)+' and EMA50 '+price(ema50),
+   'Price above both averages'+(Number.isFinite(ema20)&&Number.isFinite(ema50)?' (above '+price(Math.max(ema20,ema50))+')':''),points('trend',25)],
+  ['Near prior high',read(gap)+'% gap to '+price(high),'Gap from −1% to +3%, inclusive'+band,points('near_high',25)],
+  ['MACD histogram',read(macd),'Above 0',points('macd',20)],
+  ['RSI',read(rsi),'50–78, inclusive',points('rsi',15)],
+  ['Breakout',price(quote.price)+' vs. '+price(high),'Price strictly above the prior 20-day high',points('breakout',15)],
+ ]);
+ add('small','EMA, RSI and MACD use the previous completed session. A negative gap means price is above the prior high. Displayed figures are rounded.');
+ add('h3','Early-warning requirements');
+ const pass=value=>value===true?'Pass':value===false?'Fail':'—';
+ table(['Check','Scan reading','Required','Status'],[
+  ['Price',price(quote.price),limits?price(limits.min_price)+'–'+price(limits.max_price):'Configured price range',pass(checks.price)],
+  ['Liquidity',price(quote.average_daily_dollar_volume),
+   limits?'At least '+price(limits.min_dollar_volume)+' average daily dollar volume over '+limits.liquidity_sessions+' sessions':'Configured average daily dollar volume',
+   pass(checks.liquidity)],
+ ]);
+ add('small','An early warning requires price, liquidity, trend, near-high gap, RSI and MACD to pass. A breakout earns extra readiness points.');
+ if(!quote.readiness_checks)add('p','Exact pass/fail details will appear after a new watch scan publishes.');
  modal.showModal();
 }
 async function loadIntraday(){
