@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 from math import isfinite
+from decimal import Decimal
 from datetime import datetime,timezone
 p=Path("docs/data")
 def read(name,default):
@@ -73,6 +74,32 @@ if qualified:
         reason = " | ".join((["PAPER orders submitted"] if orders else []) + details)
         reason = reason or "No PAPER orders submitted"
 
+previous = next((row for row in reversed(history)
+                 if row.get("broker_snapshot_at") and row["broker_snapshot_at"] != paper.get("generated_at")), {})
+held_now = paper.get("positions_at_scan")
+closed = []
+if same_scan and isinstance(held_now, dict) and previous:
+    cutoff = datetime.fromisoformat(previous["broker_snapshot_at"])
+    fills_by_ticker = {}
+    for fill in paper.get("recent_filled_sells", []):
+        if datetime.fromisoformat(fill["filled_at"]) > cutoff:
+            ticker = fill["ticker"]
+            fills_by_ticker[ticker] = fills_by_ticker.get(ticker, Decimal(0)) + Decimal(fill["qty"])
+    for ticker, qty in previous.get("held_shares", {}).items():
+        if ticker not in held_now and fills_by_ticker.get(ticker, 0) == Decimal(qty):
+            closed.append({"ticker": ticker, "qty": qty})
+
+activity = [f"{order['ticker']}: {order['qty']} PAPER buy shares ordered" for order in orders or []]
+activity += [f"{sale['ticker']}: position closed, {sale['qty']} shares sold" for sale in closed]
+risk_after = paper.get("projected_risk_after_orders", {}) if same_scan else {}
+if activity and risk_after:
+    activity.append(f"Estimated portfolio risk after this scan: ${risk_after['total']:,.2f}; "
+                    f"remaining: ${risk_after['available']:,.2f}")
+explanation = " | ".join(activity) if activity else (
+    "No Automatic Trading Occurred" if same_scan else "Execution details unavailable for this scan")
+if details:
+    explanation += " | " + " | ".join(details)
+
 entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoformat()),
        "evaluated":len(rows),"qualified":qualified,
        "closest":[{"ticker":x.get("ticker"),"price":x.get("price"),"rvol":x.get("rvol"),
@@ -80,7 +107,10 @@ entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoform
        "orders_submitted":orders,
        "qualified_owned": owned if ownership_known else None,
        "qualified_new": new if ownership_known else None,
-       "reason":reason}
+       "reason":reason, "activity_explanation":explanation,
+       "closed_positions":closed,
+       "broker_snapshot_at":paper["generated_at"] if same_scan else None,
+       "held_shares":{row["ticker"]: row["shares"] for row in paper.get("positions", [])} if same_scan else {}}
 if not history or history[-1].get("timestamp")!=entry["timestamp"]:
     history.append(entry)
 (p/"trading_activity.json").write_text(json.dumps(history[-500:],indent=2)+"\n")
