@@ -261,7 +261,7 @@ async function loadAlpaca(){
    'Last paper sync: '+(a.generated_at||'Unknown'),
    positions.length?positions.map(x=>x.ticker+': '+x.shares+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
    'Orders submitted in latest scan: '+orders.length+' (not necessarily filled)',
-   'Protective coverage: '+(a.protective_coverage||[]).map(x=>x.ticker+' '+(x.status==='protected_visible'?'protected':x.status==='blocked_risk_or_data'?'needs risk review':x.status==='eligible_for_broker_reconciliation_and_explicit_approval'?'awaiting approval':'review')).join(' | '),
+   'Protective coverage: '+(Array.isArray(a.protective_coverage)?a.protective_coverage:[]).map(x=>x.ticker+' '+(x.status==='protected_visible'?'protected':x.status==='blocked_risk_or_data'?'needs risk review':x.status==='eligible_for_broker_reconciliation_and_explicit_approval'?'awaiting approval':'review')).join(' | '),
    'Bot audit: Swing PAPER | Intraday dry-run (execution unverified); reserved intraday slots: '+(a.strategy_operations_audit?.intraday_reserved_slots??'unknown'),
    'Ford PAPER protective stop: '+(a.ford_protective_order_status?.status||'Not yet monitored')+
    ' | Stop: '+(a.ford_protective_order_status?.stop_price||'—')+
@@ -335,7 +335,7 @@ async function loadLifecycle(){
  const status=byId('lifecycle-status'),rows=byId('lifecycle-rows'),capacity=byId('lifecycle-capacity'),alerts=byId('lifecycle-alerts');
  try{
   const data=await getData('alpaca_paper');
-  const positions=data.positions||[],coverage=new Map((data.protective_coverage||[]).map(x=>[x.ticker,x]));
+  const positions=data.positions||[],coverage=new Map((Array.isArray(data.protective_coverage)?data.protective_coverage:[]).map(x=>[x.ticker,x]));
   const diag=data.execution_diagnostics||{},equity=Number(data.equity||0);
   const occupied=Number(diag.occupied_position_slots),limit=Number(diag.swing_position_capacity);
   const free=Number.isFinite(limit)&&Number.isFinite(occupied)?Math.max(0,limit-occupied):null;
