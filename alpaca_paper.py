@@ -890,7 +890,7 @@ def main():
         else:
             reason = "eligible_for_order_planning"
         diagnostics["candidate_decisions"].append({
-            "ticker": ticker, "signal_qualified": True,
+            "ticker": ticker, "signal_qualified": True, "held_at_scan": ticker in held,
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
@@ -992,6 +992,7 @@ def main():
         "generated_at": now.isoformat(),
         "mode": "ALPACA_PAPER_ONLY",
         "scan_type": "intraday" if intraday else "daily",
+        "signal_scan_at": payload["generated_at"],
         "equity": float(account_after["equity"]),
         "cash": float(account_after["cash"]),
         "buying_power": float(account_after["buying_power"]),
