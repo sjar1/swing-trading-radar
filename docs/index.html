@@ -407,7 +407,7 @@ async function loadSignals(){
   start=end;
  }
  const observed=(value,digits=2)=>Number.isFinite(value)?value.toFixed(digits):'—';
- for(const signal of signalRows){
+ for(const signal of signalRows.filter(item=>qualifiedCandidate(item)||missing(item)<=2)){
   const reading=signal.signal_readings||{},checks=fresh?signal.filter_checks||{}:{};
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
@@ -435,7 +435,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=10;td.textContent='No qualifying signals or in-range watch candidates in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=10;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
