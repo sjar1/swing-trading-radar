@@ -71,6 +71,21 @@ class DailyExitTests(unittest.TestCase):
         self.assertIn("blocks", run(self.now, True, "swing-paper", self.broker))
         self.assertFalse(self.mutations())
 
+    def test_nonnegative_portfolio_does_not_propose_or_submit_exit(self):
+        for pnl in ("0", "0.01"):
+            self.position["unrealized_pl"] = pnl
+            for execute in (False, True):
+                self.assertIn("No negative", run(self.now, execute, "swing-paper", self.broker))
+        self.assertFalse(self.mutations())
+
+    def test_candidate_turns_nonnegative_before_submission(self):
+        self.broker.side_effect = lambda method, path, payload=None: (
+            {**self.position, "unrealized_pl": "0"} if path == "/v2/positions/LOSER"
+            else self.reply(method, path, payload)
+        )
+        self.assertIn("no longer negative", run(self.now, True, "swing-paper", self.broker))
+        self.assertFalse(self.mutations())
+
     def test_closed_or_late_runs_do_not_write(self):
         self.market_open = False
         self.assertIn("closed", run(self.now, True, "swing-paper", self.broker))
