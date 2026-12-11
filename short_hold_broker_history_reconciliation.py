@@ -107,7 +107,9 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         reasons.append("entry_order_not_broker_verified")
     else:
         filled = dec(entries[0].get("filled_qty"))
-        if filled is None or filled <= 0:
+        ordered = dec(entries[0].get("qty"))
+        if (filled is None or filled <= 0 or ordered is None or ordered <= 0
+                or filled > ordered):
             reasons.append("entry_filled_quantity_unverified")
     if any(o.get("id") == entry_id and o.get("symbol") != symbol for o in rows):
         reasons.append("entry_symbol_mismatch")
