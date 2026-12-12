@@ -1,9 +1,14 @@
 {
-  "generated_at": "2026-12-10T10:36:54.808487+00:00",
-  "source_snapshot_at": "2026-12-10T10:36:51.566825+00:00",
+  "generated_at": "2026-12-12T06:20:00.708966+00:00",
+  "source_snapshot_at": "2026-12-11T20:44:44.114181+00:00",
   "mode": "PAPER_READ_ONLY",
-  "alert_count": 5,
+  "alert_count": 7,
   "alerts": [
+    {
+      "type": "stale_snapshot",
+      "severity": "warning",
+      "message": "Broker snapshot outside freshness window"
+    },
     {
       "type": "missing_protection",
       "severity": "warning",
@@ -23,16 +28,26 @@
       "message": "No verified protective sell order"
     },
     {
-      "type": "missing_protection",
+      "type": "entry_risk_breach",
       "severity": "warning",
-      "ticker": "PINS",
-      "message": "No verified protective sell order"
+      "ticker": "NU",
+      "entry_risk": 140.3,
+      "budget": 107.9,
+      "message": "Entry-to-reference-stop estimate exceeds 1.5% equity"
     },
     {
       "type": "missing_protection",
       "severity": "warning",
-      "ticker": "RIOT",
+      "ticker": "RIVN",
       "message": "No verified protective sell order"
+    },
+    {
+      "type": "entry_risk_breach",
+      "severity": "warning",
+      "ticker": "RIVN",
+      "entry_risk": 132.75,
+      "budget": 107.9,
+      "message": "Entry-to-reference-stop estimate exceeds 1.5% equity"
     }
   ]
 }
