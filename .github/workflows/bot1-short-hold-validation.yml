@@ -175,7 +175,7 @@ jobs:
                           INSERT INTO bot1_test_exit_intent
                               (session, symbol, action, client_id, quantity)
                           VALUES (%s, %s, %s, %s, %s)
-                          ON CONFLICT (session, symbol, action) DO NOTHING
+                          ON CONFLICT DO NOTHING
                           RETURNING client_id
                       """, (SESSION, SYMBOL, action, client_id, quantity))
                       inserted = cursor.fetchone()
@@ -183,7 +183,10 @@ jobs:
                           SELECT client_id, quantity FROM bot1_test_exit_intent
                           WHERE session = %s AND symbol = %s AND action = %s
                       """, (SESSION, SYMBOL, action))
-                      saved_id, saved_qty = cursor.fetchone()
+                      saved = cursor.fetchone()
+                  if saved is None or saved[0] != client_id:
+                      raise RuntimeError('Exit journal client ID collision')
+                  saved_id, saved_qty = saved
               return bool(inserted), saved_id, saved_qty
           
           
