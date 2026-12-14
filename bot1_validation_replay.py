@@ -1,6 +1,7 @@
 """Validation-only historical replay. Alpaca market-data GET requests only."""
 from collections import Counter
 from datetime import datetime, time
+from decimal import Decimal, ROUND_CEILING
 import json
 from zoneinfo import ZoneInfo
 
@@ -11,6 +12,36 @@ from intraday_execute import api, evaluate_bars
 
 SYMBOLS = ["AMC", "CIFR", "IONQ", "NU", "RGTI", "RIVN", "SOFI", "LCID", "DKNG", "UPST"]
 EASTERN = ZoneInfo("America/New_York")
+
+
+VARIANTS = {
+    "old": (None, None),
+    "pr19": (None, None),
+    "stop100_rr100": (1.00, 1.00),
+    "stop75_rr125": (0.75, 1.25),
+    "stop65_rr125": (0.65, 1.25),
+    "stop50_rr125": (0.50, 1.25),
+    "stop50_rr160": (0.50, 1.60),
+}
+FEE = 0.0015
+
+
+def alternative(signal, baseline, stop_factor, ratio):
+    if not baseline or not signal.get("five_session_upside"):
+        return None
+    entry = Decimal(str(baseline["limit"]))
+    distance = entry - Decimal(str(baseline["stop"]))
+    stop = (entry - distance * Decimal(str(stop_factor))).quantize(Decimal(".01"))
+    if not 0 < stop < entry:
+        return None
+    target = (entry + (entry - stop) * Decimal(str(ratio))).quantize(
+        Decimal(".01"), rounding=ROUND_CEILING)
+    ceiling = float(entry) * (1 + signal["five_session_upside"])
+    if signal.get("prior_20d_high", 0) > float(entry):
+        ceiling = min(ceiling, signal["prior_20d_high"])
+    if float(target) > ceiling:
+        return None
+    return {"limit": float(entry), "stop": float(stop), "target": float(target)}
 
 
 def replay(symbol):
@@ -39,24 +70,39 @@ def replay(symbol):
         if not signal or not signal["qualified"]:
             continue
         counts["qualified"] += 1
-        for name, enabled in (("old", False), ("new", True)):
-            plan = trade_plan(signal, 10000, 10000, enforce_short_hold=enabled)
+        baseline = trade_plan(signal, 10000, 10000)
+        window = bars[index + 1:index + 6]
+        for name, (stop_factor, ratio) in VARIANTS.items():
+            if name == "old":
+                plan = baseline
+            elif name == "pr19":
+                plan = trade_plan(signal, 10000, 10000, enforce_short_hold=True)
+            else:
+                plan = alternative(signal, baseline, stop_factor, ratio)
             if plan is None:
                 continue
             counts[f"{name}_plans"] += 1
-            window = bars[index + 1:index + 6]
-            if not plan["stop"] < window[0]["o"] <= plan["limit"]:
+            entry = window[0]["o"]
+            if not plan["stop"] < entry <= plan["limit"]:
                 continue
-            counts[f"{name}_next_open_fills"] += 1
-            for bar in window:
+            counts[f"{name}_fills"] += 1
+            for session, bar in enumerate(window, start=1):
                 if bar["l"] <= plan["stop"]:
-                    counts[f"{name}_stop_first"] += 1
+                    exit_price = min(plan["stop"], bar["o"])
+                    reason = "stop"
                     break
                 if bar["h"] >= plan["target"]:
-                    counts[f"{name}_target_hits"] += 1
+                    exit_price = plan["target"]
+                    reason = "target"
                     break
             else:
-                counts[f"{name}_neither"] += 1
+                exit_price = window[-1]["c"]
+                reason = "day5"
+            counts[f"{name}_{reason}"] += 1
+            counts[f"{name}_sessions"] += session
+            pnl = exit_price * (1 - FEE) - entry * (1 + FEE)
+            counts[f"{name}_r_sum"] += pnl / (plan["limit"] - plan["stop"])
+            counts[f"{name}_positive"] += int(pnl > 0)
     return {"ticker": symbol, "bars": len(bars), "from": str(days[0]),
             "to": str(days[-1]), **counts}
 
