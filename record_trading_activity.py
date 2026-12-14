@@ -106,6 +106,7 @@ entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoform
        "qualified_owned": owned if ownership_known else None,
        "qualified_new": new if ownership_known else None,
        "reason":reason, "activity_explanation":explanation,
+       "portfolio_risk_remaining":risk_after.get("available"),
        "closed_positions":closed,
        "broker_snapshot_at":paper["generated_at"] if same_scan else None,
        "held_shares":{row["ticker"]: row["shares"] for row in paper.get("positions", [])} if same_scan else {}}
