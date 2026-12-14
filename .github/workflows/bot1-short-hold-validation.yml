@@ -142,6 +142,9 @@ jobs:
           --health-cmd "pg_isready -U bot1_test -d bot1_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -216,3 +219,79 @@ jobs:
               main()
           PY
           python /tmp/bot1_journal_rehearsal.py
+
+      - name: Reconcile a disposable restart intent against Alpaca PAPER
+        env:
+          BOT1_TEST_JOURNAL_DSN: postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+          import hashlib
+          import json
+          import os
+          from urllib.parse import quote
+          
+          import psycopg
+          from alpaca_paper import BASE, request
+          from swing_split_stop_ledger import verify_split_stops
+          
+          dsn = os.environ["BOT1_TEST_JOURNAL_DSN"]
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          if request("GET", "/v2/account").get("id") != expected:
+              raise SystemExit("Bot 1 PAPER account mismatch")
+          positions = request("GET", "/v2/positions")
+          orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if not isinstance(positions, list) or any(not isinstance(x, list) or len(x) >= 500
+                                                   for x in (orders, history)):
+              raise SystemExit("Incomplete broker snapshot")
+          chosen = None
+          for position in sorted(positions, key=lambda p: p["symbol"]):
+              if position.get("asset_class") != "us_equity" or position.get("side") != "long":
+                  continue
+              blocks, coverage = verify_split_stops(position, orders, history, allow_single=True)
+              if blocks and position["qty"].isdigit() and int(position["qty"]) > 0:
+                  chosen = position
+                  break
+          if chosen is None:
+              raise SystemExit("No verified PAPER position for recovery rehearsal")
+          symbol = chosen["symbol"]
+          quantity = int(chosen["qty"])
+          session = datetime.now(timezone.utc).date()
+          client_id = "bot1-validation-" + hashlib.sha256(
+              f"{os.environ['GITHUB_RUN_ID']}/{symbol}".encode()).hexdigest()[:20]
+          with psycopg.connect(dsn) as db:
+              db.execute("""INSERT INTO bot1_test_exit_intent
+                            (session, symbol, action, client_id, quantity)
+                            VALUES (%s, %s, 'preview_unknown_close', %s, %s)""",
+                         (session, symbol, client_id, quantity))
+          
+          # Open an independent connection as the recovering worker.
+          with psycopg.connect(dsn) as db:
+              stored_id, stored_qty = db.execute(
+                  """SELECT client_id, quantity FROM bot1_test_exit_intent
+                     WHERE session = %s AND symbol = %s AND action = 'preview_unknown_close'""",
+                  (session, symbol)).fetchone()
+          if (stored_id, stored_qty) != (client_id, quantity):
+              raise SystemExit("Recovery failed to reload the original intent")
+          try:
+              request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote(stored_id, safe=""))
+          except RuntimeError as error:
+              if not str(error).endswith("HTTP 404"):
+                  raise
+              lookup = "no_matching_order_received"
+          else:
+              raise SystemExit("Unexpected PAPER order matches the validation-only identifier")
+          fresh = request("GET", "/v2/positions")
+          matches = [position for position in fresh if position.get("symbol") == symbol]
+          if len(matches) != 1 or int(matches[0]["qty"]) != stored_qty:
+              raise SystemExit("PAPER quantity changed during reconciliation")
+          print("PAPER JOURNAL RECOVERY", json.dumps({"ticker": symbol, "shares": stored_qty,
+                "broker_lookup": lookup, "intent_recovered": True,
+                "decision": "hold_and_reconcile_without_resubmitting", "broker_writes": 0}))
+          PY
