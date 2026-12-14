@@ -162,7 +162,12 @@ jobs:
                   "checked_at": now.isoformat(), "market_open": clock.get("is_open"),
                   "session_close": close.isoformat() if close else None,
                   "broker_gets": reads, "broker_writes": 0, "journal_writes": 0,
-                  "journal_intents_checked": len(intents), "positions": output}))
+                  "journal_intents_checked": len(intents), "positions": output,
+                  "position_count": len(positions),
+                  "working_order_count": len(working),
+                  "working_orders": [{"symbol": o.get("symbol"), "side": o.get("side"),
+                                      "status": o.get("status"), "qty": o.get("qty")}
+                                     for o in working]}))
           
           
           if __name__ == "__main__":
