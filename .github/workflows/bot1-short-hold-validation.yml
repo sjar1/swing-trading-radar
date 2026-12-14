@@ -433,8 +433,8 @@ jobs:
           SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
         run: |
           if [ -z "$BOT1_PAPER_EXIT_JOURNAL_DSN" ]; then
-            echo "Bot 1 PAPER journal connection pending repository secret"
-            exit 0
+            echo "Bot 1 PAPER journal connection secret is required"
+            exit 1
           fi
           test -n "$SUPABASE_CA_PEM"
           umask 077
