@@ -384,15 +384,28 @@ async function loadActivity(){
   status.textContent=whole(data.length)+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
   const tickers=items=>Array.isArray(items)&&items.length?items.join(', '):'0';
+  const remainingRisk=scan=>{
+   if(Number.isFinite(scan.portfolio_risk_remaining))return scan.portfolio_risk_remaining;
+   // Older rows recorded the same-scan estimate in the per-candidate reason.
+   const values=new Set([...String(scan.reason||'').matchAll(/\(\$([\d,]+\.\d{2}) portfolio risk available\)/g)]
+    .map(match=>Number(match[1].replaceAll(',',''))));
+   return values.size===1?[...values][0]:null;
+  };
   for(const x of data.slice(-20).reverse()){
    const submitted=Array.isArray(x.orders_submitted)?x.orders_submitted:null;
    const submittedTickers=new Set((submitted||[]).map(order=>order.ticker));
    const passed=items=>submitted&&Array.isArray(items)?items.filter(ticker=>submittedTickers.has(ticker)):null;
    const tr=document.createElement('tr');
+   const noTrades='No Automatic Trading Occurred';
+   let explanation=x.activity_explanation||(submitted?.length?submitted.map(o=>o.ticker+' × '+whole(o.qty)+' ordered').join(', '):submitted?noTrades:'Execution details unavailable for this scan');
+   if(explanation.startsWith(noTrades)){
+    const remaining=remainingRisk(x);
+    explanation=remaining===null?noTrades:noTrades+' | Remaining portfolio risk: '+remaining.toLocaleString('en-US',{style:'currency',currency:'USD'});
+   }
    for(const value of [new Date(x.timestamp).toLocaleString(),whole(x.evaluated),
        tickers(passed(x.qualified_owned)),tickers(passed(x.qualified_new)),
        tickers(Array.isArray(x.orders_submitted)?x.orders_submitted.map(o=>o.qty?o.ticker+' × '+whole(o.qty):o.ticker):null),
-       (x.activity_explanation?.startsWith('No Automatic Trading Occurred')?'No Automatic Trading Occurred':x.activity_explanation)||(submitted?.length?submitted.map(o=>o.ticker+' × '+whole(o.qty)+' ordered').join(', '):submitted?'No Automatic Trading Occurred':'Execution details unavailable for this scan')]){
+       explanation]){
     const td=document.createElement('td');td.textContent=String(value);tr.appendChild(td);
    }rows.appendChild(tr);
   }
