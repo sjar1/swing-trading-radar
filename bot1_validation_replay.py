@@ -1,7 +1,6 @@
 """Validation-only historical replay. Alpaca market-data GET requests only."""
 from collections import Counter
 from datetime import datetime, time
-from decimal import Decimal, ROUND_CEILING
 import json
 from zoneinfo import ZoneInfo
 
@@ -14,41 +13,7 @@ SYMBOLS = ["AMC", "CIFR", "IONQ", "NU", "RGTI", "RIVN", "SOFI", "LCID", "DKNG", 
 EASTERN = ZoneInfo("America/New_York")
 
 
-VARIANTS = {
-    "old": (None, None),
-    "pr19": (None, None),
-    "stop100_rr100": (1.00, 1.00),
-    "stop75_rr125": (0.75, 1.25),
-    "stop65_rr125": (0.65, 1.25),
-    "stop50_rr125": (0.50, 1.25),
-    "stop50_rr160": (0.50, 1.60),
-    "stop50_rr125_upside_only": (0.50, 1.25),
-    "stop50_rr125_resistance_only": (0.50, 1.25),
-    "stop50_rr125_no_ceiling": (0.50, 1.25),
-    "stop75_rr125_no_ceiling": (0.75, 1.25),
-}
 FEE = 0.0015
-
-
-def alternative(signal, baseline, stop_factor, ratio, variant):
-    if not baseline or not signal.get("five_session_upside"):
-        return None
-    entry = Decimal(str(baseline["limit"]))
-    distance = entry - Decimal(str(baseline["stop"]))
-    stop = (entry - distance * Decimal(str(stop_factor))).quantize(Decimal(".01"))
-    if not 0 < stop < entry:
-        return None
-    target = (entry + (entry - stop) * Decimal(str(ratio))).quantize(
-        Decimal(".01"), rounding=ROUND_CEILING)
-    ceiling = float("inf")
-    if not variant.endswith(("resistance_only", "no_ceiling")):
-        ceiling = float(entry) * (1 + signal["five_session_upside"])
-    if (not variant.endswith(("upside_only", "no_ceiling"))
-            and signal.get("prior_20d_high", 0) > float(entry)):
-        ceiling = min(ceiling, signal["prior_20d_high"])
-    if float(target) > ceiling:
-        return None
-    return {"limit": float(entry), "stop": float(stop), "target": float(target)}
 
 
 def replay(symbol):
@@ -69,7 +34,7 @@ def replay(symbol):
     if days != sorted(set(days)):
         raise RuntimeError(f"{symbol}: duplicate or unordered daily bars")
     counts = Counter()
-    for index in range(65, len(bars) - 5):
+    for index in range(65, len(bars) - 20):
         counts["evaluated"] += 1
         # Replay the actual intraday signal evaluator at the completed-session close.
         now = datetime.combine(days[index], time(16), EASTERN)
@@ -77,22 +42,16 @@ def replay(symbol):
         if not signal or not signal["qualified"]:
             continue
         counts["qualified"] += 1
-        baseline = trade_plan(signal, 10000, 10000)
-        window = bars[index + 1:index + 6]
-        for name, (stop_factor, ratio) in VARIANTS.items():
-            if name == "old":
-                plan = baseline
-            elif name == "pr19":
-                plan = trade_plan(signal, 10000, 10000, enforce_short_hold=True)
-            else:
-                plan = alternative(signal, baseline, stop_factor, ratio, name)
-            if plan is None:
-                continue
-            counts[f"{name}_plans"] += 1
-            entry = window[0]["o"]
-            if not plan["stop"] < entry <= plan["limit"]:
-                continue
-            counts[f"{name}_fills"] += 1
+        plan = trade_plan(signal, 10000, 10000)
+        if plan is None:
+            continue
+        counts["entry_plans"] += 1
+        entry = bars[index + 1]["o"]
+        if not plan["stop"] < entry <= plan["limit"]:
+            continue
+        counts["fills"] += 1
+        for horizon in (3, 5, 10, 20):
+            window = bars[index + 1:index + 1 + horizon]
             for session, bar in enumerate(window, start=1):
                 if bar["l"] <= plan["stop"]:
                     exit_price = min(plan["stop"], bar["o"])
@@ -104,12 +63,12 @@ def replay(symbol):
                     break
             else:
                 exit_price = window[-1]["c"]
-                reason = "day5"
-            counts[f"{name}_{reason}"] += 1
-            counts[f"{name}_sessions"] += session
+                reason = "time"
             pnl = exit_price * (1 - FEE) - entry * (1 + FEE)
-            counts[f"{name}_r_sum"] += pnl / (plan["limit"] - plan["stop"])
-            counts[f"{name}_positive"] += int(pnl > 0)
+            counts[f"d{horizon}_{reason}"] += 1
+            counts[f"d{horizon}_sessions"] += session
+            counts[f"d{horizon}_positive"] += int(pnl > 0)
+            counts[f"d{horizon}_r_sum"] += pnl / (plan["limit"] - plan["stop"])
     return {"ticker": symbol, "bars": len(bars), "from": str(days[0]),
             "to": str(days[-1]), **counts}
 
@@ -122,7 +81,7 @@ def main():
                        if k not in {"ticker", "bars", "from", "to"}})
         print("REPLAY", json.dumps(row), flush=True)
     print("REPLAY TOTALS", json.dumps(totals), flush=True)
-    if not totals["old_plans"]:
+    if not totals["entry_plans"]:
         raise RuntimeError("No baseline plans evaluated")
 
 
