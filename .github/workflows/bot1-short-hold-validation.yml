@@ -414,3 +414,15 @@ jobs:
                   raise RuntimeError(f"Runner unexpectedly permitted: {statement}")
           print("PASS journal adapter: 24 claims, one intent, restart recovery, and immutable runner access")
           PY
+
+      - name: Validate journal connection preflight and reject privileged role
+        env:
+          BOT1_PAPER_EXIT_JOURNAL_DSN: postgresql://bot1_disposable_runner:runner_ci_only@127.0.0.1:5432/bot1_test
+        run: |
+          python bot1_paper_exit_journal_preflight.py
+          export BOT1_PAPER_EXIT_JOURNAL_DSN=postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          if python bot1_paper_exit_journal_preflight.py; then
+            echo "Privileged role was unexpectedly accepted"
+            exit 1
+          fi
+          echo "Privileged journal role correctly rejected"
