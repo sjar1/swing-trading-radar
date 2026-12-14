@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T14:50:45.317768+00:00",
+  "generated_at": "2026-12-14T14:52:49.363419+00:00",
   "positions_at_scan": {
     "AMC": "240",
     "CIFR": "62",
@@ -111,61 +111,79 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 718.25,
-    "available": 6.696000000000026
+    "total": 723.6200000000002,
+    "available": 1.31799999999987
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T14:50:29.915132+00:00",
-  "equity": 7249.46,
+  "signal_scan_at": "2026-12-14T14:52:33.266526+00:00",
+  "equity": 7248.79,
   "cash": 3215.02,
-  "buying_power": 8770.83,
+  "buying_power": 8741.74,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "240",
       "entry": 3.384459,
-      "market_value": 915.6,
-      "unrealized_pl": 103.32984
+      "market_value": 912.432,
+      "unrealized_pl": 100.16184
     },
     {
       "ticker": "CIFR",
       "shares": "62",
       "entry": 6.99,
-      "market_value": 420.36,
-      "unrealized_pl": -13.02
+      "market_value": 424.08,
+      "unrealized_pl": -9.3
     },
     {
       "ticker": "IONQ",
       "shares": "12",
       "entry": 29.829167,
-      "market_value": 356.64,
-      "unrealized_pl": -1.310004
+      "market_value": 356.4,
+      "unrealized_pl": -1.550004
     },
     {
       "ticker": "NU",
       "shares": "94",
       "entry": 12.532553,
-      "market_value": 1181.11,
-      "unrealized_pl": 3.050018
+      "market_value": 1180.17,
+      "unrealized_pl": 2.110018
     },
     {
       "ticker": "RGTI",
       "shares": "36",
       "entry": 10.81,
-      "market_value": 382.68,
-      "unrealized_pl": -6.48
+      "market_value": 381.06,
+      "unrealized_pl": -8.1
     },
     {
       "ticker": "RIVN",
       "shares": "63",
       "entry": 11.94,
-      "market_value": 778.05,
-      "unrealized_pl": 25.83
+      "market_value": 779.625,
+      "unrealized_pl": 27.405
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "IONQ",
+      "id": "2d7ac246-2079-48b6-96fe-5d184dd5b716",
+      "client_order_id": "radar-addon-20261214-IONQ",
+      "submitted_at": "2026-12-14T14:52:49.363419+00:00",
+      "qty": 1,
+      "limit": 30.0,
+      "stop": 22.55,
+      "target": 41.92
+    }
+  ],
+  "entry_metadata_summary": {
+    "IONQ": {
+      "status": "new",
+      "original_stop": 22.55,
+      "original_3r_target": 41.92,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 26,
@@ -175,11 +193,11 @@
     "qualified_strategy_counts": {},
     "occupied_position_slots": 6,
     "open_risk_ledger": {
-      "total": 718.25,
+      "total": 716.1700000000002,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 211.96,
+          "reserved_risk": 209.56,
           "source": "broker_verified_split_stops"
         },
         {
@@ -194,7 +212,7 @@
         },
         {
           "ticker": "NU",
-          "reserved_risk": 111.91,
+          "reserved_risk": 110.9700000000001,
           "source": "broker_verified_split_stops"
         },
         {
@@ -204,14 +222,14 @@
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 133.01,
+          "reserved_risk": 134.27,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 724.95
+      "budget": 724.94
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 6.7,
+    "available_risk_budget": 8.77,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -233,32 +251,37 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T14:50:46.673541+00:00",
+            "timestamp": "2026-12-14T14:52:52.586979+00:00",
             "status": "verified",
-            "bid": 3.81,
-            "ask": 3.82
+            "bid": 3.8,
+            "ask": 3.81
           },
-          "available_portfolio_risk": 6.7
+          "available_portfolio_risk": 8.77
         }
       },
       {
         "ticker": "IONQ",
         "signal_qualified": true,
         "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
         "add_on_preview": {
           "coverage": "verified",
-          "eligible_shares": 0,
+          "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T14:50:48.234174+00:00",
+            "timestamp": "2026-12-14T14:52:52.529473+00:00",
             "status": "verified",
-            "bid": 29.71,
-            "ask": 29.75
+            "bid": 28.73,
+            "ask": 29.7
           },
-          "available_portfolio_risk": 6.7
-        }
+          "available_portfolio_risk": 8.77
+        },
+        "planned_shares": 1,
+        "standard_shares": 14,
+        "planned_risk": 7.45,
+        "portfolio_risk_available": 8.77,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "RIVN",
@@ -271,12 +294,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T14:50:48.170639+00:00",
+            "timestamp": "2026-12-14T14:52:53.162297+00:00",
             "status": "verified",
-            "bid": 12.35,
-            "ask": 12.36
+            "bid": 12.37,
+            "ask": 12.38
           },
-          "available_portfolio_risk": 6.7
+          "available_portfolio_risk": 1.32
         }
       }
     ]
