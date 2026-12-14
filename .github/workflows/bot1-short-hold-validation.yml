@@ -426,3 +426,98 @@ jobs:
             exit 1
           fi
           echo "Privileged journal role correctly rejected"
+
+  provision-bot1-journal-once:
+    if: github.event.pull_request.number == 20 && github.event.pull_request.head.ref == 'validation/bot1-short-hold-pr19' && github.event.action == 'synchronize'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - name: Provision and verify the restricted Bot 1 journal login
+        env:
+          GH_TOKEN: ${{ secrets.BOT1_BINDING_SETUP_TOKEN }}
+          EXISTING_SECRET: ${{ secrets.BOT1_PAPER_EXIT_JOURNAL_DSN }}
+          ADMIN_DSN: ${{ secrets.INTRADAY_DATABASE_URL }}
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import secrets
+          import subprocess
+          import tempfile
+          from urllib.parse import quote, unquote, urlsplit, urlunsplit
+          
+          import psycopg
+          from psycopg import sql
+          from bot1_paper_exit_journal_preflight import verify
+          
+          repo = os.environ["GITHUB_REPOSITORY"]
+          role = "bot1_paper_exit_actions"
+          name = "BOT1_PAPER_EXIT_JOURNAL_DSN"
+          if os.environ.get("EXISTING_SECRET"):
+              raise SystemExit("Journal secret already exists. Run read-only verification instead.")
+          if not os.environ.get("GH_TOKEN"):
+              raise SystemExit("Repository secret setup token is unavailable")
+          key_status = subprocess.run(
+              ["gh", "api", f"repos/{repo}/actions/secrets/public-key"],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+          if key_status.returncode:
+              raise SystemExit("Repository setup token cannot access the Actions secrets public key")
+          existing = subprocess.run(
+              ["gh", "api", f"repos/{repo}/actions/secrets/{name}"],
+              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+          if not existing.returncode:
+              raise SystemExit("Journal secret already exists")
+          admin_dsn = os.environ["ADMIN_DSN"]
+          parsed = urlsplit(admin_dsn)
+          if not parsed.hostname or not parsed.hostname.endswith(".pooler.supabase.com"):
+              raise SystemExit("Expected the approved Supabase pooler connection")
+          admin_name = unquote(parsed.username or "")
+          if "." not in admin_name:
+              raise SystemExit("Expected a project-qualified Supabase pooler role")
+          project_suffix = admin_name.split(".", 1)[1]
+          ca = os.environ["SUPABASE_CA_PEM"]
+          if not ca.strip():
+              raise SystemExit("Supabase CA certificate unavailable")
+          password = secrets.token_urlsafe(40)
+          user = quote(role + "." + project_suffix, safe="")
+          dsn = urlunsplit(("postgresql", f"{user}:{quote(password,safe='')}@{parsed.hostname}:5432",
+                            parsed.path or "/postgres", "sslmode=verify-full", ""))
+          with tempfile.TemporaryDirectory() as tmp:
+              certificate = Path(tmp) / "supabase-ca.pem"
+              certificate.write_text(ca)
+              tls = {"sslmode": "verify-full", "sslrootcert": str(certificate), "connect_timeout": 10}
+              created = False
+              try:
+                  with psycopg.connect(admin_dsn, **tls) as db:
+                      if db.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (role,)).fetchone():
+                          raise RuntimeError("Journal login already exists")
+                      db.execute(sql.SQL(
+                          "CREATE ROLE {} LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE "
+                          "NOREPLICATION NOBYPASSRLS PASSWORD {}"
+                      ).format(sql.Identifier(role), sql.Literal(password)))
+                      db.execute(sql.SQL("GRANT bot1_paper_exit_runner TO {}").format(sql.Identifier(role)))
+                  created = True
+                  verify(lambda: psycopg.connect(dsn, **tls))
+                  saved = subprocess.run(["gh", "secret", "set", name, "--repo", repo],
+                                         input=dsn, text=True, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL, check=False)
+                  if saved.returncode:
+                      raise RuntimeError("GitHub rejected the repository secret write")
+              except (psycopg.Error, RuntimeError, ValueError):
+                  if created:
+                      try:
+                          with psycopg.connect(admin_dsn, **tls) as db:
+                              db.execute(sql.SQL("ALTER ROLE {} NOLOGIN PASSWORD NULL").format(sql.Identifier(role)))
+                      except psycopg.Error:
+                          raise SystemExit("Provisioning stopped and login disable could not be verified") from None
+                  raise SystemExit("Provisioning stopped: check role creation, grants, restricted connection, and secret write permissions") from None
+          print("Bot 1 journal login verified with restricted read-only preflight; Actions secret saved.")
+          PY
