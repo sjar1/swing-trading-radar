@@ -1,7 +1,8 @@
 {
-  "generated_at": "2026-12-14T17:00:57.848354+00:00",
+  "generated_at": "2026-12-14T17:02:48.626687+00:00",
   "positions_at_scan": {
-    "AMC": "181"
+    "AMC": "181",
+    "RIVN": "58"
   },
   "recent_filled_sells": [
     {
@@ -141,65 +142,59 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 206.01,
-    "available": 507.90700000000004
+    "total": 198.14999999999998,
+    "available": 515.6010000000001
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T17:00:41.758072+00:00",
-  "equity": 7139.17,
-  "cash": 6466.75,
-  "buying_power": 11534.52,
+  "signal_scan_at": "2026-12-14T17:02:37.173997+00:00",
+  "equity": 7137.26,
+  "cash": 5774.23,
+  "buying_power": 11548.46,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "181",
       "entry": 3.71,
-      "market_value": 672.415,
-      "unrealized_pl": 0.905
-    }
-  ],
-  "orders_submitted_this_run": [
+      "market_value": 670.8041,
+      "unrealized_pl": -0.7059
+    },
     {
       "ticker": "RIVN",
-      "id": "845cee3f-ab57-4f9f-b698-b652721d2761",
-      "client_order_id": "radar-20261214-RIVN",
-      "submitted_at": "2026-12-14T17:00:57.848354+00:00",
-      "qty": 58,
-      "limit": 12.06,
-      "stop": 10.24,
-      "target": 14.98
+      "shares": "58",
+      "entry": 11.94,
+      "market_value": 692.23,
+      "unrealized_pl": -0.29
     }
   ],
-  "entry_metadata_summary": {
-    "RIVN": {
-      "status": "new",
-      "original_stop": 10.24,
-      "original_3r_target": 14.98,
-      "entry_filled_at": null
-    }
-  },
+  "orders_submitted_this_run": [],
+  "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 25,
-    "qualified_momentum_signals": 2,
+    "qualified_momentum_signals": 1,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 1,
+    "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 100.45,
+      "total": 198.14999999999998,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 100.45,
+          "reserved_risk": 99.55,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "RIVN",
+          "reserved_risk": 98.6,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 713.92
+      "budget": 713.75
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 613.47,
+    "available_risk_budget": 515.6,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -221,30 +216,18 @@
           "eligible_shares": 12,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T17:00:50.219480+00:00",
+            "timestamp": "2026-12-14T17:02:44.595283+00:00",
             "status": "verified",
-            "bid": 3.71,
-            "ask": 3.72
+            "bid": 3.7,
+            "ask": 3.71
           },
-          "available_portfolio_risk": 613.47
+          "available_portfolio_risk": 515.6
         },
         "planned_shares": 12,
-        "standard_shares": 178,
-        "planned_risk": 7.2,
-        "portfolio_risk_available": 613.47,
+        "standard_shares": 181,
+        "planned_risk": 7.08,
+        "portfolio_risk_available": 515.6,
         "downsized_for_portfolio_risk": true
-      },
-      {
-        "ticker": "RIVN",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 58,
-        "standard_shares": 58,
-        "planned_risk": 105.56,
-        "portfolio_risk_available": 613.47,
-        "downsized_for_portfolio_risk": false
       }
     ]
   },
@@ -255,11 +238,24 @@
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
+    },
+    {
+      "ticker": "RIVN",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
     }
   ],
   "bracket_relationship_audit": [
     {
       "ticker": "AMC",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "RIVN",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
       "action": "READ_ONLY"
@@ -274,7 +270,18 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.24,
       "entry_risk_dollars": 85.07,
-      "risk_budget_dollars": 107.09,
+      "risk_budget_dollars": 107.06,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "RIVN",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 10.61,
+      "entry_risk_dollars": 77.14,
+      "risk_budget_dollars": 107.06,
       "status": "sell_order_requires_review"
     }
   ],
@@ -292,7 +299,14 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.09,
+      "maximum_risk_dollars": 107.06,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "RIVN",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 107.06,
       "status": "original_stop_reference_required"
     }
   ],
@@ -309,13 +323,36 @@
       "quantity": 181.0,
       "entry_risk_dollars": 85.07,
       "current_price_to_stop_dollars": 79.64,
-      "maximum_entry_risk_dollars": 107.09,
+      "maximum_entry_risk_dollars": 107.06,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "RIVN",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 11.98,
+      "atr14": 0.6854,
+      "suggested_stop": 10.61,
+      "quantity": 58.0,
+      "entry_risk_dollars": 77.14,
+      "current_price_to_stop_dollars": 79.46,
+      "maximum_entry_risk_dollars": 107.06,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
     {
       "ticker": "AMC",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "RIVN",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
