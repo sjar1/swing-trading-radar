@@ -22,11 +22,15 @@ VARIANTS = {
     "stop65_rr125": (0.65, 1.25),
     "stop50_rr125": (0.50, 1.25),
     "stop50_rr160": (0.50, 1.60),
+    "stop50_rr125_upside_only": (0.50, 1.25),
+    "stop50_rr125_resistance_only": (0.50, 1.25),
+    "stop50_rr125_no_ceiling": (0.50, 1.25),
+    "stop75_rr125_no_ceiling": (0.75, 1.25),
 }
 FEE = 0.0015
 
 
-def alternative(signal, baseline, stop_factor, ratio):
+def alternative(signal, baseline, stop_factor, ratio, variant):
     if not baseline or not signal.get("five_session_upside"):
         return None
     entry = Decimal(str(baseline["limit"]))
@@ -36,8 +40,11 @@ def alternative(signal, baseline, stop_factor, ratio):
         return None
     target = (entry + (entry - stop) * Decimal(str(ratio))).quantize(
         Decimal(".01"), rounding=ROUND_CEILING)
-    ceiling = float(entry) * (1 + signal["five_session_upside"])
-    if signal.get("prior_20d_high", 0) > float(entry):
+    ceiling = float("inf")
+    if not variant.endswith(("resistance_only", "no_ceiling")):
+        ceiling = float(entry) * (1 + signal["five_session_upside"])
+    if (not variant.endswith(("upside_only", "no_ceiling"))
+            and signal.get("prior_20d_high", 0) > float(entry)):
         ceiling = min(ceiling, signal["prior_20d_high"])
     if float(target) > ceiling:
         return None
@@ -78,7 +85,7 @@ def replay(symbol):
             elif name == "pr19":
                 plan = trade_plan(signal, 10000, 10000, enforce_short_hold=True)
             else:
-                plan = alternative(signal, baseline, stop_factor, ratio)
+                plan = alternative(signal, baseline, stop_factor, ratio, name)
             if plan is None:
                 continue
             counts[f"{name}_plans"] += 1
