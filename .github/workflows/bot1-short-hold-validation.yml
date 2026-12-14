@@ -119,3 +119,6 @@ jobs:
           if __name__ == "__main__":
               main()
           PY
+
+      - name: Rehearse time-exit cancellation and recovery offline
+        run: python bot1_time_exit_lifecycle_simulation.py
