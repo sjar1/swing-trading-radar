@@ -1,8 +1,9 @@
 {
-  "generated_at": "2026-12-14T15:44:44.503908+00:00",
+  "generated_at": "2026-12-14T15:46:55.324964+00:00",
   "positions_at_scan": {
     "AMC": "240",
     "CIFR": "62",
+    "GRAB": "8",
     "IONQ": "13",
     "NU": "94",
     "RGTI": "36",
@@ -111,50 +112,50 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 723.16501,
-    "available": 0.1359899999999925
+    "total": 722.7993099999999,
+    "available": 0.04669000000012602
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T15:44:26.356047+00:00",
-  "equity": 7233.01,
-  "cash": 3185.3,
-  "buying_power": 8707.98,
+  "signal_scan_at": "2026-12-14T15:46:36.399492+00:00",
+  "equity": 7226.72,
+  "cash": 3162.26,
+  "buying_power": 8684.34,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "240",
       "entry": 3.384459,
-      "market_value": 915.6,
-      "unrealized_pl": 103.32984
+      "market_value": 909.6,
+      "unrealized_pl": 97.32984
     },
     {
       "ticker": "CIFR",
       "shares": "62",
       "entry": 6.99,
-      "market_value": 411.99,
-      "unrealized_pl": -21.39
+      "market_value": 410.75,
+      "unrealized_pl": -22.63
     },
     {
       "ticker": "GRAB",
-      "shares": "4",
+      "shares": "8",
       "entry": 2.88,
-      "market_value": 11.5,
-      "unrealized_pl": -0.02
+      "market_value": 23.0,
+      "unrealized_pl": -0.04
     },
     {
       "ticker": "IONQ",
       "shares": "13",
       "entry": 29.82077,
-      "market_value": 385.71,
-      "unrealized_pl": -1.96001
+      "market_value": 385.45,
+      "unrealized_pl": -2.22001
     },
     {
       "ticker": "NU",
       "shares": "94",
       "entry": 12.532553,
-      "market_value": 1182.99,
-      "unrealized_pl": 4.930018
+      "market_value": 1183.93,
+      "unrealized_pl": 5.870018
     },
     {
       "ticker": "RGTI",
@@ -167,16 +168,16 @@
       "ticker": "RIVN",
       "shares": "63",
       "entry": 11.94,
-      "market_value": 771.435,
-      "unrealized_pl": 19.215
+      "market_value": 771.75,
+      "unrealized_pl": 19.53
     }
   ],
   "orders_submitted_this_run": [
     {
       "ticker": "GRAB",
-      "id": "7974871b-062f-4c21-9b3e-de960e1864da",
-      "client_order_id": "radar-20261214-GRAB",
-      "submitted_at": "2026-12-14T15:44:44.503908+00:00",
+      "id": "ae5c8285-bd2f-47a7-bd84-e7d928e042c3",
+      "client_order_id": "radar-addon-20261214-GRAB",
+      "submitted_at": "2026-12-14T15:46:55.324964+00:00",
       "qty": 8,
       "limit": 2.91,
       "stop": 2.6,
@@ -185,7 +186,7 @@
   ],
   "entry_metadata_summary": {
     "GRAB": {
-      "status": "partially_filled",
+      "status": "new",
       "original_stop": 2.6,
       "original_3r_target": 3.41,
       "entry_filled_at": null
@@ -193,23 +194,28 @@
   },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 25,
+    "signals_seen": 26,
     "qualified_momentum_signals": 3,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 6,
+    "occupied_position_slots": 7,
     "open_risk_ledger": {
-      "total": 720.68501,
+      "total": 720.3193099999999,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 211.96,
+          "reserved_risk": 208.408,
           "source": "broker_verified_split_stops"
         },
         {
           "ticker": "CIFR",
           "reserved_risk": 104.78,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "GRAB",
+          "reserved_risk": 2.24,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -219,7 +225,7 @@
         },
         {
           "ticker": "NU",
-          "reserved_risk": 113.79,
+          "reserved_risk": 114.73,
           "source": "broker_verified_split_stops"
         },
         {
@@ -229,14 +235,14 @@
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 126.395,
+          "reserved_risk": 126.40129999999994,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 723.3
+      "budget": 722.85
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 2.62,
+    "available_risk_budget": 2.53,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -258,12 +264,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T15:44:47.282195+00:00",
+            "timestamp": "2026-12-14T15:46:55.633029+00:00",
             "status": "verified",
-            "bid": 3.81,
-            "ask": 3.82
+            "bid": 3.8,
+            "ask": 3.81
           },
-          "available_portfolio_risk": 2.62
+          "available_portfolio_risk": 2.53
         }
       },
       {
@@ -277,24 +283,36 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T15:44:46.765180+00:00",
+            "timestamp": "2026-12-14T15:46:57.608347+00:00",
             "status": "verified",
             "bid": 12.24,
             "ask": 12.25
           },
-          "available_portfolio_risk": 2.62
+          "available_portfolio_risk": 2.53
         }
       },
       {
         "ticker": "GRAB",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 8,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-14T15:46:58.208109+00:00",
+            "status": "verified",
+            "bid": 2.87,
+            "ask": 2.88
+          },
+          "available_portfolio_risk": 2.53
+        },
         "planned_shares": 8,
         "standard_shares": 349,
         "planned_risk": 2.48,
-        "portfolio_risk_available": 2.62,
+        "portfolio_risk_available": 2.53,
         "downsized_for_portfolio_risk": true
       }
     ]
@@ -309,6 +327,13 @@
     },
     {
       "ticker": "CIFR",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "GRAB",
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
@@ -357,6 +382,12 @@
       "action": "READ_ONLY"
     },
     {
+      "ticker": "GRAB",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "IONQ",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -390,7 +421,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.24,
       "entry_risk_dollars": 34.67,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
       "status": "sell_order_requires_review"
     },
     {
@@ -401,7 +432,18 @@
       "sell_order_conflict": true,
       "suggested_stop": 4.79,
       "entry_risk_dollars": 136.4,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "GRAB",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 2.56,
+      "entry_risk_dollars": 2.56,
+      "risk_budget_dollars": 108.43,
       "status": "sell_order_requires_review"
     },
     {
@@ -412,7 +454,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 23.08,
       "entry_risk_dollars": 87.63,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
       "status": "sell_order_requires_review"
     },
     {
@@ -423,7 +465,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.42,
       "entry_risk_dollars": 104.58,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
       "status": "sell_order_requires_review"
     },
     {
@@ -434,7 +476,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.24,
       "entry_risk_dollars": 92.52,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
       "status": "protected_visible"
     },
     {
@@ -445,7 +487,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.61,
       "entry_risk_dollars": 83.79,
-      "risk_budget_dollars": 108.5,
+      "risk_budget_dollars": 108.43,
       "status": "sell_order_requires_review"
     }
   ],
@@ -463,42 +505,49 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CIFR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "GRAB",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "IONQ",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 108.5,
+      "maximum_risk_dollars": 108.43,
       "status": "original_stop_reference_required"
     }
   ],
@@ -515,7 +564,7 @@
       "quantity": 240.0,
       "entry_risk_dollars": 34.67,
       "current_price_to_stop_dollars": 105.6,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -530,7 +579,22 @@
       "quantity": 62.0,
       "entry_risk_dollars": 136.4,
       "current_price_to_stop_dollars": 113.46,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "GRAB",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 2.79,
+      "atr14": 0.1158,
+      "suggested_stop": 2.56,
+      "quantity": 8.0,
+      "entry_risk_dollars": 2.56,
+      "current_price_to_stop_dollars": 1.84,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -545,7 +609,7 @@
       "quantity": 13.0,
       "entry_risk_dollars": 87.63,
       "current_price_to_stop_dollars": 76.96,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -560,7 +624,7 @@
       "quantity": 94.0,
       "entry_risk_dollars": 104.58,
       "current_price_to_stop_dollars": 112.8,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -575,7 +639,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 92.52,
       "current_price_to_stop_dollars": 73.08,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -590,7 +654,7 @@
       "quantity": 63.0,
       "entry_risk_dollars": 83.79,
       "current_price_to_stop_dollars": 86.31,
-      "maximum_entry_risk_dollars": 108.5,
+      "maximum_entry_risk_dollars": 108.43,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -605,6 +669,14 @@
     },
     {
       "ticker": "CIFR",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "GRAB",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
