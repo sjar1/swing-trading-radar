@@ -295,3 +295,68 @@ jobs:
                 "broker_lookup": lookup, "intent_recovered": True,
                 "decision": "hold_and_reconcile_without_resubmitting", "broker_writes": 0}))
           PY
+
+      - name: Verify acknowledged and partial PAPER order recovery evidence
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from urllib.parse import quote
+          
+          from alpaca_paper import BASE, request
+          from short_hold_broker_history_reconciliation import dec, flatten
+          
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          if request("GET", "/v2/account").get("id") != expected:
+              raise SystemExit("Bot 1 PAPER account mismatch")
+          inventory = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if any(not isinstance(rows, list) or len(rows) >= 500 for rows in (inventory, history)):
+              raise SystemExit("Incomplete broker snapshot")
+          working, conflicts = flatten(inventory)
+          historical, history_conflicts = flatten(history)
+          if conflicts or history_conflicts:
+              raise SystemExit("Conflicting broker order records")
+          
+          
+          def result(label, rows, statuses):
+              for order in rows:
+                  if (order.get("side") != "sell" or order.get("status") not in statuses
+                          or not order.get("client_order_id") or not order.get("id")
+                          or not order.get("symbol")):
+                      continue
+                  fresh = request("GET", "/v2/orders:by_client_order_id?client_order_id="
+                                  + quote(order["client_order_id"], safe=""))
+                  qty = dec(fresh.get("qty"))
+                  filled = dec(fresh.get("filled_qty"))
+                  if (fresh.get("id") != order["id"] or fresh.get("symbol") != order["symbol"]
+                          or fresh.get("side") != "sell"):
+                      raise SystemExit("Client order identity mismatch")
+                  if (fresh.get("status") not in statuses or qty is None or filled is None
+                          or not 0 <= filled < qty or ("partial" in label and filled <= 0)):
+                      continue
+                  return {"case": label, "ticker": fresh["symbol"], "type": fresh.get("type"),
+                          "status": fresh.get("status"), "qty": str(qty),
+                          "filled_qty": str(filled), "remaining_qty": str(qty - filled),
+                          "decision": "reconcile_no_resubmit"}
+              return {"case": label, "status": "no_representative_record"}
+          
+          
+          results = [
+              result("working_market_sell", working, {"accepted", "new", "pending_new"}),
+              result("working_any_sell", working, {"accepted", "new", "pending_new"}),
+              result("working_partial_sell", working, {"partially_filled"}),
+              result("terminal_partial_sell", historical, {"canceled", "expired"}),
+          ]
+          # A limit/stop is evidence for client-ID lookup, not a market close test.
+          if results[0].get("type") != "market":
+              market_rows = [order for order in working if order.get("type") == "market"]
+              results[0] = result("working_market_sell", market_rows, {"accepted", "new", "pending_new"})
+          print("PAPER ACK RECOVERY", json.dumps({"cases": results, "broker_writes": 0}))
+          PY
