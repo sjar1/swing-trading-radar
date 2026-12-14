@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T18:42:49.672206+00:00",
+  "generated_at": "2026-12-14T18:44:45.875431+00:00",
   "positions_at_scan": {
     "AMC": "181",
     "RIVN": "62"
@@ -142,13 +142,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 224.05000000000007,
-    "available": 491.674
+    "total": 223.72,
+    "available": 491.971
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T18:42:33.852956+00:00",
-  "equity": 7157.24,
+  "signal_scan_at": "2026-12-14T18:44:30.249652+00:00",
+  "equity": 7156.91,
   "cash": 5726.35,
   "buying_power": 11452.7,
   "positions": [
@@ -156,15 +156,15 @@
       "ticker": "AMC",
       "shares": "181",
       "entry": 3.71,
-      "market_value": 687.8181,
-      "unrealized_pl": 16.3081
+      "market_value": 687.8,
+      "unrealized_pl": 16.29
     },
     {
       "ticker": "RIVN",
       "shares": "62",
       "entry": 11.941935,
-      "market_value": 743.07,
-      "unrealized_pl": 2.67003
+      "market_value": 742.76,
+      "unrealized_pl": 2.36003
     }
   ],
   "orders_submitted_this_run": [],
@@ -178,23 +178,23 @@
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 224.05000000000007,
+      "total": 223.72,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 115.86,
+          "reserved_risk": 115.84,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 108.19000000000007,
+          "reserved_risk": 107.88,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 715.72
+      "budget": 715.69
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 491.67,
+    "available_risk_budget": 491.97,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -216,17 +216,17 @@
           "eligible_shares": 13,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T18:42:45.289335+00:00",
+            "timestamp": "2026-12-14T18:44:47.738454+00:00",
             "status": "verified",
             "bid": 3.8,
             "ask": 3.81
           },
-          "available_portfolio_risk": 491.67
+          "available_portfolio_risk": 491.97
         },
         "planned_shares": 13,
-        "standard_shares": 178,
-        "planned_risk": 7.8,
-        "portfolio_risk_available": 491.67,
+        "standard_shares": 181,
+        "planned_risk": 7.67,
+        "portfolio_risk_available": 491.97,
         "downsized_for_portfolio_risk": true
       },
       {
@@ -234,19 +234,24 @@
         "signal_qualified": true,
         "held_at_scan": true,
         "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
+        "reason": "existing_client_order",
         "add_on_preview": {
           "coverage": "verified",
-          "eligible_shares": 0,
+          "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T18:42:52.048952+00:00",
+            "timestamp": "2026-12-14T18:44:48.016395+00:00",
             "status": "verified",
             "bid": 11.98,
             "ask": 11.99
           },
-          "available_portfolio_risk": 491.67
-        }
+          "available_portfolio_risk": 491.97
+        },
+        "planned_shares": 1,
+        "standard_shares": 58,
+        "planned_risk": 1.83,
+        "portfolio_risk_available": 491.97,
+        "downsized_for_portfolio_risk": true
       }
     ]
   },
@@ -289,7 +294,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.24,
       "entry_risk_dollars": 85.07,
-      "risk_budget_dollars": 107.36,
+      "risk_budget_dollars": 107.35,
       "status": "sell_order_requires_review"
     },
     {
@@ -300,7 +305,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.61,
       "entry_risk_dollars": 82.58,
-      "risk_budget_dollars": 107.36,
+      "risk_budget_dollars": 107.35,
       "status": "sell_order_requires_review"
     }
   ],
@@ -318,14 +323,14 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.36,
+      "maximum_risk_dollars": 107.35,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.36,
+      "maximum_risk_dollars": 107.35,
       "status": "original_stop_reference_required"
     }
   ],
@@ -342,7 +347,7 @@
       "quantity": 181.0,
       "entry_risk_dollars": 85.07,
       "current_price_to_stop_dollars": 79.64,
-      "maximum_entry_risk_dollars": 107.36,
+      "maximum_entry_risk_dollars": 107.35,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -357,7 +362,7 @@
       "quantity": 62.0,
       "entry_risk_dollars": 82.58,
       "current_price_to_stop_dollars": 84.94,
-      "maximum_entry_risk_dollars": 107.36,
+      "maximum_entry_risk_dollars": 107.35,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
