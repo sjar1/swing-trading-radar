@@ -1,7 +1,7 @@
 name: Bot 1 short-hold validation
 on:
-  push:
-    branches: [validation/bot1-short-hold-pr19]
+  pull_request:
+    branches: [bot1/short-hold-targets]
 permissions:
   contents: read
 jobs:
