@@ -363,3 +363,54 @@ jobs:
               results[0] = result("working_market_sell", market_rows, {"accepted", "new", "pending_new"})
           print("PAPER ACK RECOVERY", json.dumps({"cases": results, "broker_writes": 0}))
           PY
+
+      - name: Verify durable journal adapter and least-privilege runner
+        env:
+          BOT1_TEST_JOURNAL_ADMIN_DSN: postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          BOT1_TEST_JOURNAL_RUNNER_DSN: postgresql://bot1_disposable_runner:runner_ci_only@127.0.0.1:5432/bot1_test
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from datetime import date
+          import os
+          from pathlib import Path
+
+          import psycopg
+          from bot1_paper_exit_journal import ExitJournal
+
+          admin = os.environ["BOT1_TEST_JOURNAL_ADMIN_DSN"]
+          runner = os.environ["BOT1_TEST_JOURNAL_RUNNER_DSN"]
+          with psycopg.connect(admin, autocommit=True) as db:
+              db.execute(Path("scripts/sql/bot1_paper_exit_journal.sql").read_text())
+              db.execute("CREATE ROLE bot1_disposable_runner LOGIN PASSWORD 'runner_ci_only'")
+              db.execute("GRANT USAGE ON SCHEMA bot1_paper_exit TO bot1_disposable_runner")
+              db.execute("GRANT SELECT, INSERT ON bot1_paper_exit.intent TO bot1_disposable_runner")
+
+          session = date(2026, 12, 14)
+          journal = ExitJournal(lambda: psycopg.connect(runner))
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              claims = list(pool.map(lambda _: journal.claim(session, "TEST", "close", 40),
+                                     range(24)))
+          assert sum(claim.claimed for claim in claims) == 1
+          assert len({claim.client_id for claim in claims}) == 1
+          fresh = ExitJournal(lambda: psycopg.connect(runner))
+          recovered = fresh.claim(session, "TEST", "close", 12)
+          assert not recovered.claimed and recovered.quantity == 40
+          assert recovered.client_id == claims[0].client_id
+          restored = fresh.claim(session, "TEST", "restore_protection", 12)
+          assert restored.claimed and restored.quantity == 12
+          assert restored.client_id != recovered.client_id
+          for statement in (
+              "UPDATE bot1_paper_exit.intent SET quantity = 1",
+              "DELETE FROM bot1_paper_exit.intent",
+              "TRUNCATE bot1_paper_exit.intent",
+          ):
+              try:
+                  with psycopg.connect(runner) as db:
+                      db.execute(statement)
+              except psycopg.errors.InsufficientPrivilege:
+                  pass
+              else:
+                  raise RuntimeError(f"Runner unexpectedly permitted: {statement}")
+          print("PASS journal adapter: 24 claims, one intent, restart recovery, and immutable runner access")
+          PY
