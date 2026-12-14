@@ -122,3 +122,6 @@ jobs:
 
       - name: Rehearse time-exit cancellation and recovery offline
         run: python bot1_time_exit_lifecycle_simulation.py
+
+      - name: Rehearse restart and duplicate-order protection
+        run: python test_bot1_time_exit_restart.py
