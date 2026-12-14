@@ -1,6 +1,8 @@
 {
-  "generated_at": "2026-12-14T16:50:54.778491+00:00",
-  "positions_at_scan": {},
+  "generated_at": "2026-12-14T16:52:39.552290+00:00",
+  "positions_at_scan": {
+    "AMC": "181"
+  },
   "recent_filled_sells": [
     {
       "ticker": "RGTI",
@@ -139,51 +141,47 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 106.79,
-    "available": 607.0360000000001
+    "total": 99.6,
+    "available": 614.2310000000001
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T16:50:36.404683+00:00",
-  "equity": 7138.26,
-  "cash": 7138.26,
-  "buying_power": 12919.0,
-  "positions": [],
-  "orders_submitted_this_run": [
+  "signal_scan_at": "2026-12-14T16:52:27.516960+00:00",
+  "equity": 7138.31,
+  "cash": 6466.75,
+  "buying_power": 12933.5,
+  "positions": [
     {
       "ticker": "AMC",
-      "id": "2049e2b9-eec9-4aa8-89e9-c0f1c1bfc301",
-      "client_order_id": "radar-20261214-AMC",
-      "submitted_at": "2026-12-14T16:50:54.778491+00:00",
-      "qty": 181,
-      "limit": 3.75,
-      "stop": 3.16,
-      "target": 4.69
+      "shares": "181",
+      "entry": 3.71,
+      "market_value": 671.5643,
+      "unrealized_pl": 0.0543
     }
   ],
-  "entry_metadata_summary": {
-    "AMC": {
-      "status": "new",
-      "original_stop": 3.16,
-      "original_3r_target": 4.69,
-      "entry_filled_at": null
-    }
-  },
+  "orders_submitted_this_run": [],
+  "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 24,
+    "signals_seen": 25,
     "qualified_momentum_signals": 1,
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 0,
+    "occupied_position_slots": 1,
     "open_risk_ledger": {
-      "total": 0,
-      "positions": [],
+      "total": 99.6,
+      "positions": [
+        {
+          "ticker": "AMC",
+          "reserved_risk": 99.6,
+          "source": "broker_verified_linked_held_bracket_stop"
+        }
+      ],
       "budget": 713.83
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 713.83,
+    "available_risk_budget": 614.23,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -197,20 +195,59 @@
       {
         "ticker": "AMC",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 181,
-        "standard_shares": 181,
-        "planned_risk": 106.79,
-        "portfolio_risk_available": 713.83,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_client_order",
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 12,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-14T16:52:40.570646+00:00",
+            "status": "verified",
+            "bid": 3.71,
+            "ask": 3.72
+          },
+          "available_portfolio_risk": 614.23
+        },
+        "planned_shares": 12,
+        "standard_shares": 178,
+        "planned_risk": 7.2,
+        "portfolio_risk_available": 614.23,
+        "downsized_for_portfolio_risk": true
       }
     ]
   },
-  "position_lifecycle_audit": [],
-  "bracket_relationship_audit": [],
-  "protective_coverage": [],
+  "position_lifecycle_audit": [
+    {
+      "ticker": "AMC",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    }
+  ],
+  "bracket_relationship_audit": [
+    {
+      "ticker": "AMC",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    }
+  ],
+  "protective_coverage": [
+    {
+      "ticker": "AMC",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 3.24,
+      "entry_risk_dollars": 85.07,
+      "risk_budget_dollars": 107.07,
+      "status": "sell_order_requires_review"
+    }
+  ],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -220,9 +257,42 @@
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
-  "legacy_stop_plans": [],
-  "atr_stop_recommendations": [],
-  "protective_stop_dry_run": [],
+  "legacy_stop_plans": [
+    {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 107.07,
+      "status": "original_stop_reference_required"
+    }
+  ],
+  "atr_stop_recommendations": [
+    {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 3.68,
+      "atr14": 0.2209,
+      "suggested_stop": 3.24,
+      "quantity": 181.0,
+      "entry_risk_dollars": 85.07,
+      "current_price_to_stop_dollars": 79.64,
+      "maximum_entry_risk_dollars": 107.07,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    }
+  ],
+  "protective_stop_dry_run": [
+    {
+      "ticker": "AMC",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    }
+  ],
   "ford_protective_execution_readiness": {
     "ticker": "F",
     "mode": "PAPER_PREPARATION_ONLY",
