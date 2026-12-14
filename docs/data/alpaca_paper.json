@@ -1,9 +1,12 @@
 {
-  "generated_at": "2026-12-14T16:48:41.145694+00:00",
-  "positions_at_scan": {
-    "RGTI": "3"
-  },
+  "generated_at": "2026-12-14T16:50:54.778491+00:00",
+  "positions_at_scan": {},
   "recent_filled_sells": [
+    {
+      "ticker": "RGTI",
+      "qty": "36",
+      "filled_at": "2026-12-14T16:48:43.39062Z"
+    },
     {
       "ticker": "GRAB",
       "qty": "4",
@@ -136,26 +139,36 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 107.0739,
-    "available": 606.7521
+    "total": 106.79,
+    "available": 607.0360000000001
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T16:48:26.362190+00:00",
+  "signal_scan_at": "2026-12-14T16:50:36.404683+00:00",
   "equity": 7138.26,
-  "cash": 7128.05,
-  "buying_power": 14266.31,
-  "positions": [
+  "cash": 7138.26,
+  "buying_power": 12919.0,
+  "positions": [],
+  "orders_submitted_this_run": [
     {
-      "ticker": "RGTI",
-      "shares": "1",
-      "entry": 10.81,
-      "market_value": 10.21,
-      "unrealized_pl": -0.6
+      "ticker": "AMC",
+      "id": "2049e2b9-eec9-4aa8-89e9-c0f1c1bfc301",
+      "client_order_id": "radar-20261214-AMC",
+      "submitted_at": "2026-12-14T16:50:54.778491+00:00",
+      "qty": 181,
+      "limit": 3.75,
+      "stop": 3.16,
+      "target": 4.69
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "entry_metadata_summary": {
+    "AMC": {
+      "status": "new",
+      "original_stop": 3.16,
+      "original_3r_target": 4.69,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 24,
@@ -163,20 +176,14 @@
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 1,
+    "occupied_position_slots": 0,
     "open_risk_ledger": {
-      "total": 107.0739,
-      "positions": [
-        {
-          "ticker": "RGTI",
-          "reserved_risk": 107.0739,
-          "source": "full_budget_reserved_unverified_stop"
-        }
-      ],
+      "total": 0,
+      "positions": [],
       "budget": 713.83
     },
-    "unverified_risk_coverage": true,
-    "available_risk_budget": 606.75,
+    "unverified_risk_coverage": false,
+    "available_risk_budget": 713.83,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -185,47 +192,25 @@
       "account_separation_verified": false,
       "reason": "account_audit_stale"
     },
-    "execution_reason": "unverified_existing_position_risk",
+    "execution_reason": "evaluating_candidates",
     "candidate_decisions": [
       {
         "ticker": "AMC",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "unverified_existing_position_risk"
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 181,
+        "standard_shares": 181,
+        "planned_risk": 106.79,
+        "portfolio_risk_available": 713.83,
+        "downsized_for_portfolio_risk": false
       }
     ]
   },
-  "position_lifecycle_audit": [
-    {
-      "ticker": "RGTI",
-      "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
-      "review_reason": "no_visible_protective_stop",
-      "action": "review_only"
-    }
-  ],
-  "bracket_relationship_audit": [
-    {
-      "ticker": "RGTI",
-      "held_bracket_stop_verified": false,
-      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
-      "action": "READ_ONLY"
-    }
-  ],
-  "protective_coverage": [
-    {
-      "ticker": "RGTI",
-      "mode": "READ_ONLY",
-      "order_submitted": false,
-      "protective_order_visible": false,
-      "sell_order_conflict": true,
-      "suggested_stop": 8.24,
-      "entry_risk_dollars": 7.71,
-      "risk_budget_dollars": 107.07,
-      "status": "sell_order_requires_review"
-    }
-  ],
+  "position_lifecycle_audit": [],
+  "bracket_relationship_audit": [],
+  "protective_coverage": [],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -235,42 +220,9 @@
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
-  "legacy_stop_plans": [
-    {
-      "ticker": "RGTI",
-      "action": "review_only",
-      "order_submitted": false,
-      "maximum_risk_dollars": 107.07,
-      "status": "original_stop_reference_required"
-    }
-  ],
-  "atr_stop_recommendations": [
-    {
-      "ticker": "RGTI",
-      "action": "review_only",
-      "order_submitted": false,
-      "method": "2x_ATR14",
-      "status": "within_entry_risk_budget",
-      "reference_price": 10.27,
-      "atr14": 1.0128,
-      "suggested_stop": 8.24,
-      "quantity": 3.0,
-      "entry_risk_dollars": 7.71,
-      "current_price_to_stop_dollars": 6.09,
-      "maximum_entry_risk_dollars": 107.07,
-      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
-    }
-  ],
-  "protective_stop_dry_run": [
-    {
-      "ticker": "RGTI",
-      "mode": "DRY_RUN_ONLY",
-      "order_submitted": false,
-      "order_canceled": false,
-      "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
-    }
-  ],
+  "legacy_stop_plans": [],
+  "atr_stop_recommendations": [],
+  "protective_stop_dry_run": [],
   "ford_protective_execution_readiness": {
     "ticker": "F",
     "mode": "PAPER_PREPARATION_ONLY",
