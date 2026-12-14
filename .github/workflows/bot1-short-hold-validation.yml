@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt 'psycopg[binary]>=3.2,<4'
       - name: Compare old and new plans using completed IEX sessions
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -27,14 +27,25 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
           BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          BOT1_PAPER_EXIT_JOURNAL_DSN: ${{ secrets.BOT1_PAPER_EXIT_JOURNAL_DSN }}
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
         run: |
+          test -n "$BOT1_PAPER_EXIT_JOURNAL_DSN"
+          test -n "$SUPABASE_CA_PEM"
+          umask 077
+          export PGSSLROOTCERT="$(mktemp)"
+          trap 'rm -f "$PGSSLROOTCERT"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$PGSSLROOTCERT"
+          export PGSSLMODE=verify-full
           python - <<'PY'
           import json
           import os
           from datetime import datetime, timedelta, timezone
-          from urllib.parse import urlencode
+          from urllib.parse import quote, urlencode
           from zoneinfo import ZoneInfo
           
+          import psycopg
+          from bot1_paper_exit_journal_preflight import verify
           from alpaca_paper import BASE, request
           from short_hold_broker_history_reconciliation import dec, flatten
           from swing_split_stop_ledger import verify_split_stops
@@ -55,6 +66,40 @@ jobs:
               expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
               if BASE != PAPER or not expected or get("/v2/account").get("id") != expected:
                   raise SystemExit("Dedicated Bot 1 PAPER account binding required")
+              def connect():
+                  return psycopg.connect(os.environ["BOT1_PAPER_EXIT_JOURNAL_DSN"],
+                                         connect_timeout=10)
+
+              try:
+                  verify(connect)
+                  with connect() as db, db.transaction(), db.cursor() as cursor:
+                      cursor.execute("SET TRANSACTION READ ONLY")
+                      cursor.execute("""
+                          SELECT symbol, action, client_id FROM bot1_paper_exit.intent
+                          ORDER BY created_at DESC LIMIT 501
+                      """)
+                      intents = cursor.fetchall()
+              except (psycopg.Error, RuntimeError, ValueError):
+                  raise SystemExit("Bot 1 journal read-only check failed") from None
+              if len(intents) > 500:
+                  raise SystemExit("Bot 1 journal reconciliation window incomplete")
+              by_symbol = {}
+              for symbol, action, client_id in intents:
+                  status = "cancel_intent_requires_order_reconciliation"
+                  if action != "cancel_exits":
+                      try:
+                          prior = get("/v2/orders:by_client_order_id?client_order_id="
+                                      + quote(client_id, safe=""))
+                      except RuntimeError as error:
+                          if not str(error).endswith("HTTP 404"):
+                              raise SystemExit("Bot 1 journal broker lookup failed") from None
+                          status = "intent_not_found_at_broker"
+                      else:
+                          if prior.get("symbol") != symbol or prior.get("side") != "sell":
+                              raise SystemExit("Journal and broker order identity mismatch")
+                          status = prior.get("status", "unknown_broker_status")
+                  by_symbol.setdefault(symbol, []).append({"action": action, "state": status})
+
               now = datetime.now(timezone.utc)
               today = now.astimezone(EASTERN).date()
               clock = get("/v2/clock")
@@ -109,11 +154,15 @@ jobs:
                                      status=("below_age_threshold" if age < 3 else
                                              "blocked_pending_order_change" if pending else
                                              "blocked_exit_coverage" if not blocks else "review_only"))
+                  row["journal_intents"] = by_symbol.get(symbol, [])
+                  if row["journal_intents"]:
+                      row["status"] = "blocked_prior_intent_requires_reconciliation"
                   output.append(row)
               print("PAPER TIME EXIT PREVIEW", json.dumps({
                   "checked_at": now.isoformat(), "market_open": clock.get("is_open"),
                   "session_close": close.isoformat() if close else None,
-                  "broker_gets": reads, "broker_writes": 0, "positions": output}))
+                  "broker_gets": reads, "broker_writes": 0, "journal_writes": 0,
+                  "journal_intents_checked": len(intents), "positions": output}))
           
           
           if __name__ == "__main__":
