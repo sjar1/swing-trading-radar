@@ -8,7 +8,7 @@ import math
 import os
 import sys
 from datetime import date, datetime, timezone
-from decimal import Decimal, ROUND_FLOOR
+from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
 from swing_split_stop_ledger import verify_split_stops, block_risk, addon_quantity
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -56,7 +56,23 @@ def fresh_signal(signal, today):
     return 0 <= age <= 4
 
 
-def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
+def short_hold_target(signal, entry, stop):
+    """Minimum acceptable target, subject to observed five-session upside."""
+    upside = signal.get("five_session_upside")
+    if not isinstance(upside, (int, float)) or not math.isfinite(upside) or upside <= 0:
+        return None
+    tick = Decimal(".01")
+    minimum = (entry + Decimal("1.60") * (entry - stop)).quantize(tick, rounding=ROUND_CEILING)
+    ceiling = entry * (1 + Decimal(str(upside)))
+    resistance = signal.get("prior_20d_high")
+    if isinstance(resistance, (int, float)) and math.isfinite(resistance):
+        level = Decimal(str(resistance))
+        if level > entry:
+            ceiling = min(ceiling, level)
+    return minimum if minimum <= ceiling else None
+
+
+def trade_plan(signal, equity, buying_power, *, remaining_risk=None, enforce_short_hold=False):
     price = float(signal["price"])
     stop = round(float(signal["stop_reference"]), 2)
     if not all(map(math.isfinite, (price, stop, equity, buying_power))):
@@ -88,6 +104,11 @@ def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
     if qty < 1:
         return None
     target = float(round(entry + NEW_ENTRY_TARGET_MULTIPLIER * base_distance, 2))
+    if enforce_short_hold:
+        feasible_target = short_hold_target(signal, entry, adjusted_stop)
+        if feasible_target is None:
+            return None
+        target = float(feasible_target)
     if target <= limit:
         return None
     return {"qty": qty, "limit": limit, "stop": float(adjusted_stop), "target": target,
@@ -117,7 +138,7 @@ def quote_priced_add_on(signal, equity, buying_power):
         return None, {**details, "status": "invalid_quote_or_stop"}
     # Keep the signal's stop distance and never raise its original stop.
     stop = min(stop_reference, ask - (signal_price - stop_reference))
-    plan = trade_plan({**signal, "price": ask, "stop_reference": stop}, equity, buying_power)
+    plan = trade_plan({**signal, "price": ask, "stop_reference": stop}, equity, buying_power, enforce_short_hold=True)
     return plan, {**details, "status": "verified", "bid": bid, "ask": ask}
 
 
@@ -916,8 +937,8 @@ def main():
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
         if position is None:
-            full_plan = trade_plan(signal, equity, buying_power)
-            plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk)
+            full_plan = trade_plan(signal, equity, buying_power, enforce_short_hold=True)
+            plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk, enforce_short_hold=True)
         else:
             if not intraday or not add_on_bound or signal["date"] != now.date().isoformat():
                 decision.update(reason="add_on_requires_current_intraday_signal_and_account_binding")
@@ -947,7 +968,7 @@ def main():
             plan = {**full_plan, "qty": shares, "risk": float(shares * per_share)}
         if plan is None:
             decision.update(execution_status="BLOCKED", reason=(
-                "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
+                "remaining_risk_below_one_share" if full_plan else "short_hold_target_unreachable_or_trade_plan_invalid"))
             if full_plan:
                 stop = Decimal(str(full_plan["stop"]))
                 risk_room = min(Decimal(str(remaining_risk)), Decimal(str(equity)) * TRADE_RISK_FRACTION)

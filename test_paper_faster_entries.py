@@ -2,6 +2,19 @@ import unittest
 from alpaca_paper import trade_plan
 
 class FasterPaperEntryTests(unittest.TestCase):
+    def test_short_hold_preserves_stop_and_requires_reachable_target(self):
+        signal = {"price": 9.90, "stop_reference": 9.00, "five_session_upside": 0.20}
+        legacy = trade_plan(signal, 5000, 5000)
+        plan = trade_plan(signal, 5000, 5000, enforce_short_hold=True)
+        self.assertEqual((plan["stop"], plan["qty"], plan["risk"]),
+                         (legacy["stop"], legacy["qty"], legacy["risk"]))
+        self.assertEqual(plan["target"], 12.00)
+        for inputs in ({"five_session_upside": None}, {"five_session_upside": 0.15},
+                       {"prior_20d_high": 11.50}):
+            with self.subTest(inputs=inputs):
+                self.assertIsNone(trade_plan({**signal, **inputs}, 5000, 5000,
+                                             enforce_short_hold=True))
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)

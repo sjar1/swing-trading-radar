@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
 from swing_universe_limits import MIN_PRICE, MAX_PRICE
-from trading_radar import indicators, UNIVERSE
+from trading_radar import indicators, five_session_upside, UNIVERSE
 
 OUT=Path("docs/data/intraday_signals.json")
 EASTERN=ZoneInfo("America/New_York")
@@ -85,6 +85,7 @@ def evaluate_bars(ticker,bars,now):
        "rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
        "score":score,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
+       "five_session_upside":five_session_upside(df.iloc[:-1]),
        "liquidity_trial":{"avg_dollar_volume_10d":round(recent_dollar_volume,2),
                           "qualified":recent_dollar_volume>=3_000_000 and 0<stop<price and
                           all(passed for name,passed in checks.items() if name!="liquidity")},

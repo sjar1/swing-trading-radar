@@ -40,7 +40,7 @@ def simulate(df, initial=5000, fee_bps=15):
             "max_drawdown":round(drawdown,4),"profit_factor":round(sum(t["pnl"] for t in wins)/abs(sum(t["pnl"] for t in losses)),2) if losses else None,
             "limitations":"Momentum-only prototype; no survivorship-free universe, verified historical short interest, or partial exits. Not suitable for live deployment."}
 
-def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
+def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, enforce_short_hold=False):
     """Compare both qualification rules using one daily-bar equity sleeve."""
     if len(history) < 66 or not history.index.is_monotonic_increasing or not history.index.is_unique:
         raise ValueError("At least 66 unique, chronological daily bars are required")
@@ -59,8 +59,7 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
             if qualifies:
                 qualified += 1
             if qualifies and held is None:
-                plan = trade_plan({"price": signal["price"], "stop_reference": signal["stop_reference"]},
-                                  cash, cash)
+                plan = trade_plan(signal, cash, cash, enforce_short_hold=enforce_short_hold)
                 entry = float(bar.Open) * (1 + fee_bps / 10000)
                 if plan and plan["stop"] < entry <= plan["limit"]:
                     cost = plan["qty"] * entry
@@ -107,7 +106,11 @@ if __name__ == "__main__":
     parser.add_argument("--end", help="Exclusive end date for downloaded bars")
     parser.add_argument("--csv", help="Local daily OHLCV CSV with a Date column")
     parser.add_argument("--compare-breakouts", action="store_true")
+    parser.add_argument("--short-hold-targets", action="store_true",
+                        help="Apply Bot 1 five-session target feasibility in the breakout replay")
     args = parser.parse_args()
+    if args.short_hold_targets and not args.compare_breakouts:
+        parser.error("--short-hold-targets requires --compare-breakouts")
     if args.csv:
         df = pd.read_csv(args.csv, parse_dates=["Date"], index_col="Date").sort_index()
     else:
@@ -116,5 +119,6 @@ if __name__ == "__main__":
         df.columns = df.columns.get_level_values(0)
     if df.empty:
         parser.error("No historical bars received")
-    report = compare_breakouts(args.ticker, df) if args.compare_breakouts else simulate(df)
+    report = (compare_breakouts(args.ticker, df, enforce_short_hold=args.short_hold_targets)
+              if args.compare_breakouts else simulate(df))
     print(json.dumps(report, indent=2))
