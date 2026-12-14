@@ -40,6 +40,23 @@ def indicators(df):
     d["macdh"]=macd-macd.ewm(span=9,adjust=False).mean()
     return d
 
+def five_session_upside(bars):
+    """Median upside to the highest high in the next five completed sessions."""
+    closes = list(bars.Close.tail(65))
+    highs = list(bars.High.tail(65))
+    moves = []
+    for index in range(len(closes) - 5):
+        close = float(closes[index])
+        future = [float(high) for high in highs[index + 1:index + 6]]
+        if close > 0 and all(math.isfinite(value) and value > 0 for value in [close, *future]):
+            moves.append(max(0.0, max(future) / close - 1))
+    if len(moves) < 30:
+        return None
+    moves.sort()
+    middle = len(moves) // 2
+    return moves[middle] if len(moves) % 2 else (moves[middle - 1] + moves[middle]) / 2
+
+
 def position(entry, stop, equity=5000, risk_fraction=float(TRADE_RISK_FRACTION)):
     if entry<=0 or stop<0 or stop>=entry: return {"shares":0,"risk":0}
     shares=max(0,math.floor(min(equity*risk_fraction/(entry-stop),equity*.25/entry)))
@@ -107,6 +124,8 @@ def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, cata
             "pullback_checks":pullback_checks,
             "pullback_rejection_reasons":[name for name,passed in pullback_checks.items() if not passed],
             "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
+            "five_session_upside":five_session_upside(d),
+            "prior_20d_high":round(float(x.high20),2),
             "score":score,"strategy":selected[0] if selected else "watch",
             "qualified":bool(selected and score >= minimum_score),
             "short_data_verified":short_interest is not None and days_to_cover is not None,

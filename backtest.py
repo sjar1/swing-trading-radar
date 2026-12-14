@@ -59,8 +59,7 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
             if qualifies:
                 qualified += 1
             if qualifies and held is None:
-                plan = trade_plan({"price": signal["price"], "stop_reference": signal["stop_reference"]},
-                                  cash, cash)
+                plan = trade_plan(signal, cash, cash, enforce_short_hold=True)
                 entry = float(bar.Open) * (1 + fee_bps / 10000)
                 if plan and plan["stop"] < entry <= plan["limit"]:
                     cost = plan["qty"] * entry
