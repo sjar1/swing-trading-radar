@@ -309,5 +309,32 @@ class BrokerHistoryTests(unittest.TestCase):
         self.orders[0]["qty"] = "unknown"
         self.assertIn("entry_filled_quantity_unverified", self.check()["reasons"])
 
+    def test_pending_add_on_buy_blocks_protective_verification(self):
+        self.orders.append({"id": "addon", "symbol": "TEST", "side": "buy",
+                            "type": "limit", "status": "new", "qty": "2",
+                            "filled_qty": "0", "limit_price": "10"})
+        result = self.check()
+        self.assertIn("pending_entry_changes_position_exposure", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+        self.assertEqual(result["orders_submitted"], 0)
+
+    def test_pending_buy_other_symbol_does_not_block(self):
+        self.orders.append({"id": "other", "symbol": "OTHER", "side": "buy",
+                            "type": "limit", "status": "accepted", "qty": "2",
+                            "filled_qty": "0", "limit_price": "10"})
+        self.assertTrue(self.check()["protective_stop_verified"])
+
+    def test_canceled_add_on_does_not_block(self):
+        self.orders.append({"id": "addon", "symbol": "TEST", "side": "buy",
+                            "type": "limit", "status": "canceled", "qty": "2",
+                            "filled_qty": "0", "limit_price": "10"})
+        self.assertTrue(self.check()["protective_stop_verified"])
+
+    def test_partially_filled_add_on_blocks(self):
+        self.orders.append({"id": "addon", "symbol": "TEST", "side": "buy",
+                            "type": "limit", "status": "partially_filled", "qty": "2",
+                            "filled_qty": "1", "limit_price": "10"})
+        self.assertIn("pending_entry_changes_position_exposure", self.check()["reasons"])
+
 if __name__ == "__main__":
     unittest.main()
