@@ -113,6 +113,11 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
             reasons.append("entry_filled_quantity_unverified")
     if any(o.get("id") == entry_id and o.get("symbol") != symbol for o in rows):
         reasons.append("entry_symbol_mismatch")
+    # Pending add-on buys can change the position after this snapshot, leaving
+    # currently matched exits undersized. Never certify coverage while pending.
+    if any(o.get("symbol") == symbol and o.get("side") == "buy"
+           and o.get("status") in ACTIVE for o in rows):
+        reasons.append("pending_entry_changes_position_exposure")
     exits = [o for o in rows if o.get("symbol") == symbol and o.get("side") == "sell"]
     if any(o.get("symbol") == symbol and o.get("side") not in ("buy", "sell") for o in rows):
         reasons.append("unknown_order_side")
