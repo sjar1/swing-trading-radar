@@ -21,3 +21,101 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
         run: python bot1_validation_replay.py
+
+      - name: Preview three-session exits with GET-only PAPER access
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import urlencode
+          from zoneinfo import ZoneInfo
+          
+          from alpaca_paper import BASE, request
+          from short_hold_broker_history_reconciliation import dec, flatten
+          from swing_split_stop_ledger import verify_split_stops
+          
+          PAPER = "https://paper-api.alpaca.markets"
+          EASTERN = ZoneInfo("America/New_York")
+          FINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
+          reads = 0
+          
+          
+          def get(path):
+              global reads
+              reads += 1
+              return request("GET", path)
+          
+          
+          def main():
+              expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+              if BASE != PAPER or not expected or get("/v2/account").get("id") != expected:
+                  raise SystemExit("Dedicated Bot 1 PAPER account binding required")
+              now = datetime.now(timezone.utc)
+              today = now.astimezone(EASTERN).date()
+              clock = get("/v2/clock")
+              positions = get("/v2/positions")
+              open_orders = get("/v2/orders?status=open&limit=500&nested=true")
+              history = get("/v2/orders?status=all&limit=500&nested=true&direction=desc")
+              if any(not isinstance(rows, list) for rows in (positions, open_orders, history)):
+                  raise SystemExit("Incomplete broker snapshot")
+              if max(len(open_orders), len(history)) >= 500:
+                  raise SystemExit("Broker order inventory may be truncated")
+              calendar = get("/v2/calendar?" + urlencode({
+                  "start": str(today - timedelta(days=30)), "end": str(today)}))
+              sessions = {row["date"]: row["close"] for row in calendar}
+              date_key = today.isoformat()
+              close = datetime.fromisoformat(f"{date_key}T{sessions[date_key]}").replace(
+                  tzinfo=EASTERN) if date_key in sessions else None
+              if not sessions:
+                  raise SystemExit("Broker calendar unavailable")
+              rows, conflicts = flatten(history)
+              working, working_conflicts = flatten(open_orders)
+              output = []
+              for position in positions:
+                  if position.get("asset_class") != "us_equity" or position.get("side") != "long":
+                      continue
+                  symbol = position["symbol"]
+                  buys = [order for order in rows if order.get("symbol") == symbol
+                          and order.get("side") == "buy"
+                          and (dec(order.get("filled_qty")) or 0) > 0]
+                  row = {"ticker": symbol, "shares": position["qty"],
+                         "unrealized_pl": position.get("unrealized_pl")}
+                  if conflicts or working_conflicts:
+                      row["status"] = "blocked_conflicting_order_records"
+                  elif not buys or any(not order.get("filled_at") for order in buys):
+                      row["status"] = "blocked_missing_fill_timestamp"
+                  else:
+                      latest = max(datetime.fromisoformat(order["filled_at"].replace("Z", "+00:00"))
+                                   for order in buys)
+                      fill_date = latest.astimezone(EASTERN).date().isoformat()
+                      if latest > now or fill_date not in sessions:
+                          row["status"] = "blocked_fill_outside_verified_calendar"
+                      else:
+                          age = sum(fill_date <= key <= date_key for key in sessions)
+                          pending = any(o.get("symbol") == symbol and (
+                              (o.get("side") == "buy" and o.get("status") not in FINAL)
+                              or o.get("status") in {"pending_cancel", "pending_replace", "partially_filled"})
+                              for o in working)
+                          blocks, coverage = verify_split_stops(position, open_orders, history,
+                                                                include_exit_details=True, allow_single=True)
+                          row.update(latest_buy_date=fill_date, sessions_including_today=age,
+                                     due_by_close=age >= 3, pending_order_change=pending,
+                                     protective_coverage=coverage,
+                                     status=("below_age_threshold" if age < 3 else
+                                             "blocked_pending_order_change" if pending else
+                                             "blocked_exit_coverage" if not blocks else "review_only"))
+                  output.append(row)
+              print("PAPER TIME EXIT PREVIEW", json.dumps({
+                  "checked_at": now.isoformat(), "market_open": clock.get("is_open"),
+                  "session_close": close.isoformat() if close else None,
+                  "broker_gets": reads, "broker_writes": 0, "positions": output}))
+          
+          
+          if __name__ == "__main__":
+              main()
+          PY
