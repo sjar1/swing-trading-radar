@@ -1,0 +1,47 @@
+name: Bot 1 PAPER Time Exit Preview
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/bot1-paper-time-exit-preview.yml'
+      - 'bot1_paper_time_exit_preview.py'
+      - 'bot1_paper_exit_journal_preflight.py'
+  schedule:
+    - cron: '45 19 * * 1-5'
+    - cron: '45 20 * * 1-5'
+permissions:
+  contents: read
+concurrency:
+  group: bot1-paper-time-exit-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ALPACA_PAPER_ORDERS: '0'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - name: Preview three-session PAPER exits with zero writes
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          BOT1_PAPER_EXIT_JOURNAL_DSN: ${{ secrets.BOT1_PAPER_EXIT_JOURNAL_DSN }}
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+        run: |
+          test -n "$SUPABASE_CA_PEM"
+          umask 077
+          export PGSSLROOTCERT="$(mktemp)"
+          trap 'rm -f "$PGSSLROOTCERT"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$PGSSLROOTCERT"
+          export PGSSLMODE=verify-full
+          python bot1_paper_time_exit_preview.py
