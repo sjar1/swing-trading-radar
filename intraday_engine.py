@@ -129,6 +129,7 @@ def main():
         available=max(0,min(MAX_EXPOSURE-exposure,finite(account.get("cash")) or 0))
         remaining_slots = MAX_POSITIONS - len(positions) - sum(o.get("side") == "buy" for o in orders)
         result["starting_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
+                                       "open_positions": len(positions), "open_orders": len(orders),
                                        "daily_entries_remaining": MAX_ENTRIES - day_entries}
         # Data source: Alpaca IEX, 1-minute bars, session-only. Deliberately exclude
         # the current potentially incomplete bar and never infer missing bars.
