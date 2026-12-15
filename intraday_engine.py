@@ -3,6 +3,7 @@ import json, math, os, urllib.request
 from datetime import datetime, timezone, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from urllib.error import HTTPError
 from intraday_calendar import verify_clock, CalendarBlocked
 
 PAPER="https://paper-api.alpaca.markets"
@@ -31,6 +32,39 @@ def finite(value):
         return n if math.isfinite(n) else None
     except (TypeError,ValueError):
         return None
+
+def completed_session_bars(payload, start, end):
+    """Accept only ordered, fresh, completed bars beginning at the real open."""
+    if not isinstance(payload, dict) or payload.get("next_page_token"):
+        return [], "bar_payload_incomplete"
+    bars = payload.get("bars")
+    if bars is None or bars == []:
+        return [], "insufficient_completed_bars"
+    if not isinstance(bars, list):
+        return [], "invalid_bar_payload"
+
+    completed, times = [], []
+    try:
+        for bar in bars:
+            stamp = datetime.fromisoformat(bar["t"])
+            if stamp.utcoffset() is None or stamp < start or stamp > end:
+                return [], "bar_outside_session"
+            if stamp < end:
+                completed.append(bar)
+                times.append(stamp)
+    except (TypeError, KeyError, ValueError):
+        return [], "invalid_bar_timestamp"
+
+    if len(times) < 22:
+        return [], "insufficient_completed_bars"
+    if (end - times[-1]).total_seconds() > 180:
+        return [], "stale_completed_bars"
+    if times[0] != start:
+        return [], "opening_minute_missing"
+    if any((b - a).total_seconds() != 60 for a, b in zip(times, times[1:])):
+        return [], "gapped_or_unordered_bars"
+    return completed, "usable"
+
 
 def evaluate(bars):
     """Use completed 1-minute bars only; first 15 minutes define opening range."""
@@ -140,16 +174,28 @@ def main():
             if day_entries >= MAX_ENTRIES or remaining_slots <= 0: break
             start_time=now.replace(hour=9,minute=30,second=0,microsecond=0).astimezone(timezone.utc)
             end_time=now.replace(second=0,microsecond=0).astimezone(timezone.utc)
-            params=urlencode({"timeframe":"1Min","start":start_time.isoformat(),"end":end_time.isoformat(),"limit":400,"feed":"iex"})
-            payload=api(DATA,"/v2/stocks/"+symbol+"/bars?"+params)
-            bars=payload.get("bars",[])
-            # Enforce continuity and current-session freshness; no gaps or stale signals.
-            times=[datetime.fromisoformat(b["t"].replace("Z","+00:00")) for b in bars]
-            if not times or len(times)<22 or (end_time-times[-1]).total_seconds()>180 or any(
-                (b-a).total_seconds()!=60 for a,b in zip(times,times[1:])):
-                result["diagnostics"].append({"symbol":symbol,"reason":"stale_or_gapped_bars"}); continue
-            signal,reason=evaluate(bars)
-            result["diagnostics"].append({"symbol":symbol,"reason":reason})
+            attempts = {}
+            for feed in ("iex", "sip"):
+                params = urlencode({"timeframe": "1Min", "start": start_time.isoformat(),
+                                    "end": end_time.isoformat(), "limit": 400, "feed": feed})
+                try:
+                    payload = api(DATA, "/v2/stocks/" + symbol + "/bars?" + params)
+                except HTTPError as exc:
+                    if exc.code not in (401, 403, 429) and not 500 <= exc.code <= 599:
+                        raise
+                    attempts[feed] = f"feed_http_{exc.code}"
+                    continue
+                bars, reason = completed_session_bars(payload, start_time, end_time)
+                attempts[feed] = reason
+                if reason == "usable":
+                    break
+            else:
+                result["diagnostics"].append({"symbol": symbol, "reason": "no_usable_bar_feed",
+                                              "bar_feed_checks": attempts})
+                continue
+            signal, reason = evaluate(bars)
+            result["diagnostics"].append({"symbol": symbol, "reason": reason,
+                                          "bar_feed": feed, "bar_feed_checks": attempts})
             if not signal: continue
             trade=plan(signal,finite(account.get("equity")),available)
             if not trade: continue
@@ -157,7 +203,7 @@ def main():
             available = max(0, available - planned_exposure)
             remaining_slots -= 1
             day_entries += 1
-            result["signals"].append({"symbol": symbol, **signal, **trade,
+            result["signals"].append({"symbol": symbol, **signal, **trade, "bar_feed": feed,
                                       "planned_exposure": round(planned_exposure, 2)})
         result["remaining_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
                                         "daily_entries_remaining": MAX_ENTRIES - day_entries}
