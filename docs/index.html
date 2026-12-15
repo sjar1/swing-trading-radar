@@ -268,7 +268,20 @@ function showStockResearch(quote,company,volume){
  const checks=quote.readiness_checks||{}, limits=quote.readiness_limits;
  const read=value=>Number.isFinite(value)?String(value):'—';
  const price=value=>Number.isFinite(value)?money(value):'—';
- const points=(key,max)=>typeof checks[key]==='boolean'?(checks[key]?max:0)+' / '+max:'— / '+max;
+ const points=(key,legacyMax)=>{
+  const max=quote.readiness_weights?.[key]??legacyMax;
+  return typeof checks[key]==='boolean'?(checks[key]?max:0)+' / '+max:'— / '+max;
+ };
+ const extraReadiness=quote.readiness_version===2?[
+  ['Volume pace',Number.isFinite(quote.pace_ratio)?quote.pace_ratio.toFixed(2)+'×':'—',
+   'At least '+limits.volume_pace_min.toFixed(2)+'× same-time IEX volume over 5 sessions',points('volume_pace',15)],
+  ['Prior session volume',Number.isFinite(quote.previous_close_rvol)?quote.previous_close_rvol.toFixed(2)+'×':'—',
+   'At least '+limits.prior_rvol_min.toFixed(2)+'× average share volume',points('prior_volume',10)],
+  ['ATR as % of price',Number.isFinite(quote.atr_pct_previous_close)?quote.atr_pct_previous_close.toFixed(2)+'%':'—',
+   limits.atr_pct_min+'%–'+limits.atr_pct_max+'% of the previous close',points('atr_range',8)],
+  ['EMA20 direction',Number.isFinite(quote.ema20_change_5_sessions_pct)?quote.ema20_change_5_sessions_pct.toFixed(2)+'%':'—',
+   'EMA20 above its level five sessions earlier',points('ema_slope',7)],
+ ]:[];
  const band=Number.isFinite(high)?' (≈ '+price(high*.97)+'–'+price(high*1.01)+')':'';
  table(['Indicator','Scan reading','To earn points','Points'],[
   ['Trend',price(quote.price)+' vs. EMA20 '+price(ema20)+' and EMA50 '+price(ema50),
@@ -277,6 +290,7 @@ function showStockResearch(quote,company,volume){
   ['MACD histogram',read(macd),'Above 0',points('macd',20)],
   ['RSI',read(rsi),'50–78, inclusive',points('rsi',15)],
   ['Breakout',price(quote.price)+' vs. '+price(high),'Price strictly above the prior 20-day high',points('breakout',15)],
+  ...extraReadiness,
  ]);
  add('small','EMA, RSI and MACD use the previous completed session. A negative gap means price is above the prior high. Displayed figures are rounded.');
  add('h3','Early-warning requirements');
@@ -287,7 +301,7 @@ function showStockResearch(quote,company,volume){
    limits?'At least '+dollars(limits.min_dollar_volume)+' average daily dollar volume over '+limits.liquidity_sessions+' sessions':'Configured average daily dollar volume',
    pass(checks.liquidity)],
  ]);
- add('small','An early warning requires price, liquidity, trend, near-high gap, RSI and MACD to pass. A breakout earns extra readiness points.');
+ add('small','An early warning requires price, liquidity, trend, near-high gap, RSI and MACD to pass. Readiness points are informational. Missing readings earn zero points.');
  if(!quote.readiness_checks)add('p','Exact pass/fail details will appear after a new watch scan publishes.');
  modal.showModal();
 }
