@@ -191,6 +191,7 @@ def main():
             start_time=now.replace(hour=9,minute=30,second=0,microsecond=0).astimezone(timezone.utc)
             end_time=now.replace(second=0,microsecond=0).astimezone(timezone.utc)
             attempts = {}
+            feed_observations = {}
             for feed in ("iex", "sip"):
                 params = urlencode({"timeframe": "1Min", "start": start_time.isoformat(),
                                     "end": end_time.isoformat(), "limit": 400, "feed": feed})
@@ -203,11 +204,17 @@ def main():
                     continue
                 bars, reason = completed_session_bars(payload, start_time, end_time)
                 attempts[feed] = reason
+                raw_bars = payload.get("bars") if isinstance(payload, dict) else None
+                if isinstance(raw_bars, list):
+                    feed_observations[feed] = {"bars_returned": len(raw_bars)}
+                    if raw_bars and isinstance(raw_bars[-1], dict):
+                        feed_observations[feed]["latest_bar_time"] = raw_bars[-1].get("t")
                 if reason == "usable":
                     break
             else:
                 result["diagnostics"].append({"symbol": symbol, "reason": "no_usable_bar_feed",
-                                              "bar_feed_checks": attempts})
+                                              "bar_feed_checks": attempts,
+                                              "feed_observations": feed_observations})
                 continue
             opening_end = start_time + timedelta(minutes=15)
             opening_count = sum(datetime.fromisoformat(bar["t"]) < opening_end for bar in bars)
