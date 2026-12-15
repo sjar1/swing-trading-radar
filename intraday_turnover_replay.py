@@ -1,0 +1,133 @@
+"""Compare Bot 2 strategies on completed SIP sessions. Market data GETs only."""
+
+from collections import Counter
+from datetime import date, datetime, time, timedelta
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+
+from intraday_engine import (
+    DAILY_LOSS, DATA, MAX_ENTRIES, MAX_EXPOSURE, MAX_POSITIONS, NY, SYMBOLS,
+    api, completed_session_bars, evaluate, plan,
+)
+
+STARTING_EQUITY = 5000
+SESSIONS = ("2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14")
+
+
+def pullback(prefix, opening_count):
+    signal, reason = evaluate(prefix, opening_count=opening_count)
+    if reason != "no_setup":
+        return signal
+    close = [float(bar["c"]) for bar in prefix]
+    anchor = sum(close[-21:-1]) / 20
+    recent = close[-6:-1]
+    stop = min(float(bar["l"]) for bar in prefix[-6:-1])
+    price = close[-1]
+    if (close[-6] > anchor and min(recent) < close[-6]
+            and price > max(recent[-2:]) and price > anchor
+            and 0 < price - stop <= price * 0.025):
+        return {"price": price, "stop": stop, "strategy": "trend_pullback"}
+    return None
+
+
+def collect(day):
+    start = datetime.combine(day, time(9, 30), NY)
+    end = datetime.combine(day, time(16), NY)
+    query = urlencode(dict(timeframe="1Min", start=start.isoformat(),
+                           end=end.isoformat(), limit=500, feed="sip"))
+    market, coverage = {}, {}
+    for symbol in SYMBOLS:
+        try:
+            payload = api(DATA, f"/v2/stocks/{symbol}/bars?{query}")
+        except HTTPError as exc:
+            coverage[symbol] = f"http_{exc.code}"
+            continue
+        bars, status = completed_session_bars(payload, start, end)
+        coverage[symbol] = status
+        if bars:
+            market[symbol] = {datetime.fromisoformat(bar["t"]).astimezone(NY): bar for bar in bars}
+    return start, market, coverage
+
+
+def simulate(start, market, use_pullback):
+    positions, pending = {}, {}
+    signals, rejections, fills, exits = Counter(), Counter(), Counter(), Counter()
+    pnl = peak = drawdown = 0.0
+    entries = recycled = closed = 0
+    history = {symbol: [] for symbol in market}
+    for minute in range(390):
+        stamp = start + timedelta(minutes=minute)
+        hour = (stamp - timedelta(hours=1)).strftime("%H:00")
+        for symbol, bars in market.items():
+            bar = bars.get(stamp)
+            if bar is None:
+                pending.pop(symbol, None)
+                continue
+            low, high, opened = (float(bar[key]) for key in ("l", "h", "o"))
+            if symbol in pending:
+                limit, stop, target, qty = pending.pop(symbol)
+                if opened <= limit:
+                    positions[symbol] = (limit, stop, target, qty)
+                    entries += 1
+                    recycled += int(closed > 0)
+                    fills[hour] += 1
+            if symbol in positions:
+                entry, stop, target, qty = positions[symbol]
+                # A bar touching both exits is scored at the stop.
+                exit_price = min(opened, stop) if low <= stop else target if high >= target else None
+                if exit_price is None and stamp.time() >= time(15, 30):
+                    exit_price = opened
+                if exit_price is not None:
+                    pnl += (exit_price - entry) * qty
+                    peak = max(peak, pnl)
+                    drawdown = max(drawdown, peak - pnl)
+                    closed += 1
+                    exits[hour] += 1
+                    del positions[symbol]
+            history[symbol].append(bar)
+        if not time(9, 45) <= stamp.time() < time(15, 14):
+            continue
+        for symbol, bars in market.items():
+            if stamp not in bars:
+                continue
+            prefix, quality = completed_session_bars(
+                {"bars": history[symbol]}, start, stamp + timedelta(minutes=1))
+            if quality != "usable":
+                continue
+            opening_count = sum(datetime.fromisoformat(bar["t"]) < start + timedelta(minutes=15)
+                                for bar in prefix)
+            signal = pullback(prefix, opening_count) if use_pullback else evaluate(prefix, opening_count)[0]
+            if not signal:
+                continue
+            signals[hour] += 1
+            if (symbol in positions or symbol in pending or pnl <= -DAILY_LOSS
+                    or len(positions) + len(pending) >= MAX_POSITIONS
+                    or entries + len(pending) >= MAX_ENTRIES):
+                rejections[hour] += 1
+                continue
+            committed = sum(entry * qty for entry, _, _, qty in (*positions.values(), *pending.values()))
+            order = plan(signal, STARTING_EQUITY + pnl, MAX_EXPOSURE - committed)
+            if order is None:
+                rejections[hour] += 1
+                continue
+            pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
+                               float(order["take_profit"]["limit_price"]), order["qty"])
+    return dict(signals_central=dict(signals), risk_rejections_central=dict(rejections),
+                fills_central=dict(fills), exits_central=dict(exits), entries=entries,
+                entries_after_an_exit=recycled, closed=closed, unclosed=sorted(positions),
+                realized_pnl=round(pnl, 2), realized_drawdown=round(drawdown, 2),
+                return_pct=round(100 * pnl / STARTING_EQUITY, 3))
+
+
+def compare_sessions():
+    results = {}
+    for session in SESSIONS:
+        start, market, coverage = collect(date.fromisoformat(session))
+        results[session] = {"coverage": coverage, "baseline": simulate(start, market, False),
+                            "plus_pullback": simulate(start, market, True)}
+    return {"orders_submitted": 0, "sessions": results}
+
+
+if __name__ == "__main__":
+    import json
+    print(json.dumps(compare_sessions(), sort_keys=True))
