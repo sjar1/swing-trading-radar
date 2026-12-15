@@ -102,7 +102,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2>Signals</h2><p id="updated" class="muted">Loading...</p>
-<table class="signals-table"><thead><tr><th>Ticker</th><th>Strategy</th><th title="Rank within this scan: full qualification, then fewer missing checks, then higher relative volume">Percentile</th><th>Price</th><th title="Projected relative volume, minimum 0.90×">RVOL ≥0.90×</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-session liquidity ≥$2M</th><th>10-session trial ≥$3M</th><th title="Price must be above the 20-day EMA">Price vs. EMA20</th><th>RSI 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD vs. prior</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></section>
+<table class="signals-table"><thead><tr><th>Ticker</th><th>Strategy</th><th title="Rank within this scan: full qualification, then fewer missing checks, then higher relative volume">Percentile</th><th>Price</th><th title="Projected relative volume, minimum 0.90×">RVOL ≥0.90×</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-session liquidity ≥$2M</th><th>10-session trial ≥$3M</th><th title="Price must be above the 20-day EMA">Price vs. EMA20</th><th>RSI 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD vs. prior</th><th>Status</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">EMA20 Δ 5d</th><th title="Context · positive below the 20-session high, negative above it">Gap to 20d high</th><th title="Context · completed-session ATR as a percentage of price">ATR %</th></tr></thead><tbody id="rows"></tbody></table></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -435,6 +435,7 @@ async function loadSignals(){
  const snapshot=fresh?live:close;
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
+ if(fresh)byId('updated').textContent+=' | Columns after Status provide entry context.';
  if(fresh&&(snapshot.signals||[]).some(signal=>signal.liquidity_trial)){
   const measured=snapshot.signals.filter(signal=>signal.liquidity_trial);
   const names=rows=>rows.map(x=>x.ticker).join(', ')||'0';
@@ -459,6 +460,7 @@ async function loadSignals(){
   start=end;
  }
  const observed=(value,digits=2)=>Number.isFinite(value)?value.toFixed(digits):'—';
+ const contextPct=value=>fresh&&Number.isFinite(value)?observed(value)+'%':'—';
  for(const signal of signalRows.filter(item=>qualifiedCandidate(item)||missing(item)<=2)){
   const reading=signal.signal_readings||{},checks=fresh?signal.filter_checks||{}:{};
   const check=(key,value)=>[value,checks[key]];
@@ -475,6 +477,10 @@ async function loadSignals(){
    check('rsi',observed(signal.rsi,1)),
    check('macd_positive_or_improving',observed(reading.macd_histogram,4)+' / '+observed(reading.prior_macd_histogram,4)),
    [status],
+   [fresh&&Number.isFinite(reading.ema50)?money(signal.price)+' / '+money(reading.ema50):'—'],
+   [contextPct(reading.ema20_change_5_sessions_pct)],
+   [contextPct(reading.gap_to_prior_high_pct)],
+   [contextPct(reading.atr_pct_previous_close)],
   ];
   const tr=document.createElement('tr');
   for(const [value,passed] of fields){
@@ -489,7 +495,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=11;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
