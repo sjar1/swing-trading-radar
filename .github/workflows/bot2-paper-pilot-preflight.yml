@@ -55,7 +55,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 2016aa34b9f687b92316b7a54ccfca59f10ce138
+          ref: d13c013f97edca5a8bb73582e0a3ae20b6cded96
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -655,6 +655,34 @@ jobs:
                               )
                               if not isinstance(recent_box_orders, list):
                                   raise ValueError("BOX closed-order inventory unavailable")
+                              if (
+                                  not digest and not positions and not orders and not box_orders
+                                  and parent.get("id") == parent_id and parent.get("client_order_id") == entry_client
+                                  and parent.get("symbol") == "BOX" and parent.get("side") == "buy"
+                                  and parent.get("order_class") == "bracket" and parent.get("status") == "filled"
+                                  and Decimal(parent["filled_qty"]) == 1 and isinstance(legs, list) and len(legs) == 2
+                                  and {leg.get("type") for leg in legs} == {"limit", "stop"}
+                                  and all(leg.get("status") in {"canceled", "expired"}
+                                          and Decimal(leg["filled_qty"]) == 0 for leg in legs)
+                              ):
+                                  completed_box_sells = [
+                                      item for item in recent_box_orders
+                                      if item.get("symbol") == "BOX" and item.get("side") == "sell"
+                                      and item.get("type") == "limit" and item.get("time_in_force") == "gtc"
+                                      and item.get("order_class") in ("", "simple")
+                                      and item.get("status") == "filled"
+                                      and Decimal(item["filled_qty"]) == 1
+                                      and Decimal(item["limit_price"]) == Decimal("45.90")
+                                      and Decimal(item["filled_avg_price"]) >= Decimal("45.90")
+                                      and datetime.fromisoformat(item["filled_at"]).astimezone(
+                                          ZoneInfo("America/New_York")
+                                      ).date() == date(2026, 12, 15)
+                                  ]
+                                  if len(completed_box_sells) == 1:
+                                      exit_status = "broker_box_standalone_exit_verified"
+                                      exit_review = {"session_date": review_date, "symbol": "BOX",
+                                                     "filled_exit_quantity": 1, "account_flat": True}
+
                               print(json.dumps({
                                   "box_protection_review": {
                                       "recent_sell_orders": [
@@ -676,6 +704,7 @@ jobs:
                               preview = read_pilot_exit_plan(
                                   connection_factory=connect_runtime, paper_get=broker.get,
                                   client_order_id=entry_client, now=datetime.now(timezone.utc),
+                                  supervised_early_exit=True,
                               )
                               exit_review = {"session_date": review_date, "symbol": symbol,
                                              "reason": preview["reason"],
@@ -1000,7 +1029,7 @@ jobs:
                                   raise LifecycleBlocked("first_pilot_already_attempted")
                               approval["manual_first_pilot_backstop"] = True
                           if close_test:
-                              if (exit_certification != "broker_bracket_exit_verified"
+                              if (exit_certification not in {"broker_bracket_exit_verified", "broker_box_standalone_exit_verified"}
                                   or review_date >= day.isoformat()):
                                   raise LifecycleBlocked("prior_flat_bracket_exit_required")
                               with connect_runtime() as runtime:
@@ -1010,14 +1039,13 @@ jobs:
                                       FROM bot2_paper.order_intents
                                       WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
                                   """, (bot2["id"],)).fetchone()
-                              late_window_start = datetime.fromisoformat(window["entry_end"]) - timedelta(minutes=30)
-                              december_14_followup = (
-                                  attempts == 4
-                                  and day == date(2026, 12, 14)
-                                  and latest_session == date(2026, 12, 11)
-                                  and fresh_now >= late_window_start
+                              early_followup = (
+                                  attempts == 5 and day in {date(2026, 12, 16), date(2026, 12, 17)}
+                                  and latest_session == date(2026, 12, 14)
+                                  and exit_certification == "broker_box_standalone_exit_verified"
                               )
-                              if ((attempts not in {1, 2} and not december_14_followup) or all_filled is not True
+                              legacy_followup = attempts in {1, 2} and exit_certification == "broker_bracket_exit_verified"
+                              if (not (early_followup or legacy_followup) or all_filled is not True
                                   or latest_session != date.fromisoformat(review_date)):
                                   raise LifecycleBlocked("supervised_close_test_not_eligible")
                               approval["manual_first_pilot_backstop"] = True
@@ -1051,6 +1079,7 @@ jobs:
                           connection_factory=connect_runtime, now=fresh_now,
                           request=request, approval=approval, preflight=manual_preflight,
                           broker_writes_enabled=True,
+                          supervised_early_exit=mode == "exit",
                       )
                       executed_action = mode if mode == "entry" else request["action"]["kind"]
                       submitted_count = int(executed_action in {"entry", "close_position"})
