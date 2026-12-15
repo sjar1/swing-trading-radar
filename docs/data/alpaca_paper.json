@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T16:08:39.219353+00:00",
+  "generated_at": "2026-12-15T16:09:26.807365+00:00",
   "positions_at_scan": {
     "AMC": "194",
     "NU": "77",
@@ -143,13 +143,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 340.7099999999999,
-    "available": 375.13300000000015
+    "total": 343.53119999999996,
+    "available": 372.59380000000004
   },
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "intraday",
-  "signal_scan_at": "2026-12-15T16:08:27.310486+00:00",
-  "equity": 7158.43,
+  "scan_type": "daily",
+  "signal_scan_at": "2026-12-15T16:09:26.297603+00:00",
+  "equity": 7161.25,
   "cash": 4687.06,
   "buying_power": 10351.64,
   "positions": [
@@ -157,8 +157,8 @@
       "ticker": "AMC",
       "shares": "194",
       "entry": 3.720051,
-      "market_value": 738.17,
-      "unrealized_pl": 16.480106
+      "market_value": 739.1012,
+      "unrealized_pl": 17.411306
     },
     {
       "ticker": "NU",
@@ -171,8 +171,8 @@
       "ticker": "RIVN",
       "shares": "63",
       "entry": 11.944285,
-      "market_value": 755.685,
-      "unrealized_pl": 3.195045
+      "market_value": 757.575,
+      "unrealized_pl": 5.085045
     }
   ],
   "orders_submitted_this_run": [],
@@ -180,17 +180,31 @@
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 25,
-    "qualified_momentum_signals": 3,
-    "momentum_rejection_counts": {},
-    "pullback_rejection_counts": {},
+    "qualified_momentum_signals": 0,
+    "momentum_rejection_counts": {
+      "breakout": 25,
+      "relative_volume": 19,
+      "trend": 24,
+      "rsi": 24,
+      "macd_positive": 11
+    },
+    "pullback_rejection_counts": {
+      "recent_ema20_test": 1,
+      "recovery": 24,
+      "trend": 24,
+      "rsi": 19,
+      "atr": 15,
+      "macd": 11,
+      "relative_volume": 9
+    },
     "qualified_strategy_counts": {},
     "occupied_position_slots": 3,
     "open_risk_ledger": {
-      "total": 340.7099999999999,
+      "total": 343.53119999999996,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 123.30999999999995,
+          "reserved_risk": 124.24119999999992,
           "source": "broker_verified_split_stops"
         },
         {
@@ -200,14 +214,14 @@
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 110.405,
+          "reserved_risk": 112.295,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 715.84
+      "budget": 716.12
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 375.13,
+    "available_risk_budget": 372.59,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -216,66 +230,8 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "evaluating_candidates",
-    "candidate_decisions": [
-      {
-        "ticker": "AMC",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
-        "add_on_preview": {
-          "coverage": "verified",
-          "eligible_shares": 0,
-          "quote": {
-            "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-15T16:08:39.169481+00:00",
-            "status": "verified",
-            "bid": 3.8,
-            "ask": 3.81
-          },
-          "available_portfolio_risk": 375.13
-        }
-      },
-      {
-        "ticker": "RIVN",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
-        "add_on_preview": {
-          "coverage": "verified",
-          "eligible_shares": 0,
-          "quote": {
-            "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-15T16:08:40.341212+00:00",
-            "status": "verified",
-            "bid": 11.99,
-            "ask": 12.0
-          },
-          "available_portfolio_risk": 375.13
-        }
-      },
-      {
-        "ticker": "NU",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "no_eligible_add_on_shares",
-        "add_on_preview": {
-          "coverage": "verified",
-          "eligible_shares": 0,
-          "quote": {
-            "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-15T16:08:40.318859+00:00",
-            "status": "verified",
-            "bid": 12.69,
-            "ask": 12.7
-          },
-          "available_portfolio_risk": 375.13
-        }
-      }
-    ]
+    "execution_reason": "no_qualified_momentum_signals",
+    "candidate_decisions": []
   },
   "position_lifecycle_audit": [
     {
@@ -329,7 +285,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.3,
       "entry_risk_dollars": 81.49,
-      "risk_budget_dollars": 107.38,
+      "risk_budget_dollars": 107.42,
       "status": "sell_order_requires_review"
     },
     {
@@ -340,7 +296,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.4,
       "entry_risk_dollars": 99.12,
-      "risk_budget_dollars": 107.38,
+      "risk_budget_dollars": 107.42,
       "status": "sell_order_requires_review"
     },
     {
@@ -351,7 +307,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.56,
       "entry_risk_dollars": 87.21,
-      "risk_budget_dollars": 107.38,
+      "risk_budget_dollars": 107.42,
       "status": "sell_order_requires_review"
     }
   ],
@@ -369,21 +325,21 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.38,
+      "maximum_risk_dollars": 107.42,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.38,
+      "maximum_risk_dollars": 107.42,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.38,
+      "maximum_risk_dollars": 107.42,
       "status": "original_stop_reference_required"
     }
   ],
@@ -400,7 +356,7 @@
       "quantity": 194.0,
       "entry_risk_dollars": 81.49,
       "current_price_to_stop_dollars": 85.36,
-      "maximum_entry_risk_dollars": 107.38,
+      "maximum_entry_risk_dollars": 107.42,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -415,7 +371,7 @@
       "quantity": 77.0,
       "entry_risk_dollars": 99.12,
       "current_price_to_stop_dollars": 87.78,
-      "maximum_entry_risk_dollars": 107.38,
+      "maximum_entry_risk_dollars": 107.42,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -430,7 +386,7 @@
       "quantity": 63.0,
       "entry_risk_dollars": 87.21,
       "current_price_to_stop_dollars": 85.68,
-      "maximum_entry_risk_dollars": 107.38,
+      "maximum_entry_risk_dollars": 107.42,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -475,11 +431,23 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "status": "intraday_execution_excluded",
-    "order_submitted": false
+    "execution_enabled": false,
+    "order_submitted": false,
+    "status": "authorization_not_enabled"
   },
   "ford_protective_order_status": {
     "ticker": "F",
-    "status": "not_checked_intraday"
+    "source": "alpaca_paper",
+    "status": "filled",
+    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
+    "client_order_id": "radar-protect-f-20261130",
+    "quantity": "14",
+    "filled_quantity": "14",
+    "stop_price": "11.62",
+    "submitted_at": "2026-11-30T15:22:28.203151Z",
+    "filled_at": "2026-12-02T17:09:05.911095Z",
+    "canceled_at": null,
+    "rejected_at": null,
+    "checked_at": "2026-12-15T16:09:28.450830+00:00"
   }
 }
