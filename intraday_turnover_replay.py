@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 from intraday_engine import (
-    DAILY_LOSS, DATA, MAX_ENTRIES, MAX_EXPOSURE, MAX_POSITIONS, NY, SYMBOLS,
+    DAILY_LOSS, DATA, MAX_EXPOSURE, NY, SYMBOLS,
     api, completed_session_bars, evaluate, plan,
 )
 
@@ -50,7 +50,7 @@ def collect(day):
 
 
 def simulate(start, market, use_pullback, staggered=False,
-             max_positions=MAX_POSITIONS, max_entries=MAX_ENTRIES, position_budget=MAX_EXPOSURE):
+             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE):
     positions, pending, entered_at = {}, {}, {}
     signals, rejections, fills, exits = Counter(), Counter(), Counter(), Counter()
     pnl = peak = drawdown = 0.0
@@ -106,10 +106,11 @@ def simulate(start, market, use_pullback, staggered=False,
                 continue
             signals[hour] += 1
             # Keep one entry available for the afternoon in the staggered scenario.
-            entry_cap = max_entries - int(staggered and stamp.time() < time(13))
+            entry_cap = (None if max_entries is None else
+                         max_entries - int(staggered and stamp.time() < time(13)))
             if (symbol in positions or symbol in pending or pnl <= -DAILY_LOSS
                     or len(positions) + len(pending) >= max_positions
-                    or entries + len(pending) >= entry_cap):
+                    or (entry_cap is not None and entries + len(pending) >= entry_cap)):
                 rejections[hour] += 1
                 continue
             committed = sum(entry * qty for entry, _, _, qty in (*positions.values(), *pending.values()))
@@ -139,7 +140,10 @@ def compare_sessions():
                                 position_budget=MAX_EXPOSURE / 5),
                             "five_slots_25_entries_30min": simulate(
                                 start, market, True, staggered=True, max_positions=5,
-                                max_entries=25, position_budget=MAX_EXPOSURE / 5)}
+                                max_entries=25, position_budget=MAX_EXPOSURE / 5),
+                            "five_slots_unlimited": simulate(
+                                start, market, True, max_positions=5, max_entries=None,
+                                position_budget=MAX_EXPOSURE / 5)}
     return {"orders_submitted": 0, "sessions": results}
 
 
