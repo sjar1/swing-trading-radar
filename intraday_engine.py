@@ -8,7 +8,7 @@ from intraday_calendar import verify_clock, CalendarBlocked
 PAPER="https://paper-api.alpaca.markets"
 DATA="https://data.alpaca.markets"
 OUT=Path("docs/data/intraday_engine.json")
-SYMBOLS=("SPY","QQQ","AAPL","MSFT","NVDA","AMD")
+SYMBOLS=("BOX","GTLB","HIMS","PUBM","SHAK","UPST")
 NY=ZoneInfo("America/New_York")
 RISK=25.0
 DAILY_LOSS=100.0
@@ -16,14 +16,12 @@ MAX_EXPOSURE=2000.0
 MAX_POSITIONS=2
 MAX_ENTRIES=5
 
-def api(base,path,method="GET",payload=None):
+def api(base,path):
     if base not in (PAPER,DATA) or not path.startswith("/") or "://" in path:
         raise ValueError("Invalid API endpoint")
     headers={"APCA-API-KEY-ID":os.environ["ALPACA_INTRADAY_API_KEY"],
              "APCA-API-SECRET-KEY":os.environ["ALPACA_INTRADAY_API_SECRET"]}
-    data=None if payload is None else json.dumps(payload).encode()
-    if data: headers["Content-Type"]="application/json"
-    req=urllib.request.Request(base+path,headers=headers,data=data,method=method)
+    req=urllib.request.Request(base+path,headers=headers,method="GET")
     with urllib.request.urlopen(req,timeout=15) as response:
         return json.loads(response.read())
 
@@ -115,6 +113,9 @@ def main():
         from urllib.parse import quote
         start=now.replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc).isoformat()
         history=api(PAPER,"/v2/orders?status=all&limit=500&after="+quote(start))
+        if any(not isinstance(items, list) for items in (positions, orders, history)) or len(orders) >= 500 or len(history) >= 500:
+            result["status"] = "inventory_incomplete"
+            return
         day_entries=sum(1 for o in history if o.get("side")=="buy" and o.get("status") not in ("rejected","canceled","expired"))
         blocked=gate(account,positions,orders,day_entries,now)
         if not clock.get("is_open"): blocked="market_closed"
@@ -126,13 +127,16 @@ def main():
         exposure+=sum((finite(o.get("qty")) or 0)*(finite(o.get("limit_price")) or 0)
                       for o in orders if o.get("side")=="buy")
         available=max(0,min(MAX_EXPOSURE-exposure,finite(account.get("cash")) or 0))
+        remaining_slots = MAX_POSITIONS - len(positions) - sum(o.get("side") == "buy" for o in orders)
+        result["starting_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
+                                       "daily_entries_remaining": MAX_ENTRIES - day_entries}
         # Data source: Alpaca IEX, 1-minute bars, session-only. Deliberately exclude
         # the current potentially incomplete bar and never infer missing bars.
         from urllib.parse import urlencode
         for symbol in SYMBOLS:
             if symbol in held:
                 result["diagnostics"].append({"symbol":symbol,"reason":"already_held_or_pending"}); continue
-            if day_entries>=MAX_ENTRIES or len(held)>=MAX_POSITIONS: break
+            if day_entries >= MAX_ENTRIES or remaining_slots <= 0: break
             start_time=now.replace(hour=9,minute=30,second=0,microsecond=0).astimezone(timezone.utc)
             end_time=now.replace(second=0,microsecond=0).astimezone(timezone.utc)
             params=urlencode({"timeframe":"1Min","start":start_time.isoformat(),"end":end_time.isoformat(),"limit":400,"feed":"iex"})
@@ -148,9 +152,14 @@ def main():
             if not signal: continue
             trade=plan(signal,finite(account.get("equity")),available)
             if not trade: continue
-            result["signals"].append({"symbol":symbol,**signal,**trade})
-            # Execution is intentionally disabled until flattening and reconciliation are certified.
-            continue
+            planned_exposure = trade["qty"] * float(trade["limit_price"])
+            available = max(0, available - planned_exposure)
+            remaining_slots -= 1
+            day_entries += 1
+            result["signals"].append({"symbol": symbol, **signal, **trade,
+                                      "planned_exposure": round(planned_exposure, 2)})
+        result["remaining_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
+                                        "daily_entries_remaining": MAX_ENTRIES - day_entries}
         result["status"]="scanned"
 
     except Exception as exc:
