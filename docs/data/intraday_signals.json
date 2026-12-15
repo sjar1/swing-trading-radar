@@ -1,19 +1,70 @@
 {
-  "generated_at": "2026-12-15T19:05:27.115239+00:00",
+  "generated_at": "2026-12-15T19:10:28.569283+00:00",
   "mode": "intraday_iex",
   "symbols_requested": 45,
-  "symbols_evaluated": 42,
+  "symbols_evaluated": 41,
   "signals": [
     {
-      "ticker": "LI",
+      "ticker": "AMC",
       "date": "2026-12-15",
-      "price": 11.75,
-      "rvol": 1.32,
-      "rsi": 53.3,
+      "price": 3.88,
+      "rvol": 0.99,
+      "rsi": 68.2,
       "score": 81,
       "strategy": "momentum",
       "qualified": true,
-      "stop_reference": 10.79,
+      "stop_reference": 3.46,
+      "liquidity_trial": {
+        "avg_dollar_volume_10d": 2982987.45,
+        "qualified": false
+      },
+      "filter_checks": {
+        "price": true,
+        "liquidity": true,
+        "ema20_trend": true,
+        "projected_rvol": true,
+        "rsi": true,
+        "macd_positive_or_improving": true
+      },
+      "rejection_reasons": [],
+      "signal_readings": {
+        "ema20": 3.361179302073637,
+        "macd_histogram": 0.08154044011456779,
+        "prior_macd_histogram": 0.07516402149329254,
+        "stop_reference": 3.46,
+        "ema50": 3.1259637297991993,
+        "ema20_change_5_sessions_pct": 6.77821877833944,
+        "atr_pct_previous_close": 5.689179016948516,
+        "gap_to_prior_high_pct": 0.12853470437018863
+      },
+      "prior_20d_high": 3.89,
+      "data_source": "Alpaca IEX daily bars; partial current session",
+      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
+      "avg_iex_daily_dollar_volume": 2725531.77,
+      "volume_comparison": {
+        "current": 619506,
+        "previous": 826135.0,
+        "projected": 862883,
+        "projected_remaining": 243377,
+        "averages": {
+          "30": 1002007,
+          "60": 1055876,
+          "90": 949689
+        }
+      },
+      "signal_trade_at": "2026-12-15T19:10:28.206986+00:00",
+      "entry_confirmation": "awaiting_second_scan"
+    },
+    {
+      "ticker": "LI",
+      "date": "2026-12-15",
+      "price": 11.76,
+      "rvol": 1.3,
+      "rsi": 53.4,
+      "score": 81,
+      "strategy": "momentum",
+      "qualified": true,
+      "stop_reference": 10.8,
       "liquidity_trial": {
         "avg_dollar_volume_10d": 4140367.67,
         "qualified": true
@@ -28,38 +79,38 @@
       },
       "rejection_reasons": [],
       "signal_readings": {
-        "ema20": 11.45614688079338,
-        "macd_histogram": 0.020393589447450775,
+        "ema20": 11.45662307126957,
+        "macd_histogram": 0.020712677766538998,
         "prior_macd_histogram": -0.010115822001120892,
-        "stop_reference": 10.79,
+        "stop_reference": 10.8,
         "ema50": 11.537986145838742,
         "ema20_change_5_sessions_pct": -1.702913160444186,
         "atr_pct_previous_close": 4.1056078060137615,
-        "gap_to_prior_high_pct": 6.893819334389851
+        "gap_to_prior_high_pct": 6.854199683042777
       },
       "prior_20d_high": 12.62,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 4511918.11,
       "volume_comparison": {
-        "current": 324266,
+        "current": 324956,
         "previous": 556417.0,
-        "projected": 459868,
-        "projected_remaining": 135602,
+        "projected": 452617,
+        "projected_remaining": 127661,
         "averages": {
           "30": 309002,
           "60": 279706,
           "90": 254513
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:21.489770+00:00",
+      "signal_trade_at": "2026-12-15T19:07:37.627413+00:00",
       "entry_confirmation": "confirmed"
     },
     {
       "ticker": "XPEV",
       "date": "2026-12-15",
       "price": 8.91,
-      "rvol": 1.04,
+      "rvol": 1.02,
       "rsi": 50.2,
       "score": 81,
       "strategy": "momentum",
@@ -93,78 +144,25 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 5653331.88,
       "volume_comparison": {
-        "current": 509470,
+        "current": 510019,
         "previous": 869705.0,
-        "projected": 722521,
-        "projected_remaining": 213051,
+        "projected": 710384,
+        "projected_remaining": 200365,
         "averages": {
           "30": 708521,
           "60": 580786,
           "90": 524925
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:07.813799+00:00",
+      "signal_trade_at": "2026-12-15T19:09:00.705989+00:00",
       "entry_confirmation": "confirmed"
-    },
-    {
-      "ticker": "AMC",
-      "date": "2026-12-15",
-      "price": 3.83,
-      "rvol": 0.8,
-      "rsi": 67.2,
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "stop_reference": null,
-      "liquidity_trial": {
-        "avg_dollar_volume_10d": 2982987.45,
-        "qualified": false
-      },
-      "filter_checks": {
-        "price": true,
-        "liquidity": true,
-        "ema20_trend": true,
-        "projected_rvol": false,
-        "rsi": true,
-        "macd_positive_or_improving": true
-      },
-      "rejection_reasons": [
-        "projected_rvol"
-      ],
-      "signal_readings": {
-        "ema20": 3.3559412068355416,
-        "macd_histogram": 0.07803046860459592,
-        "prior_macd_histogram": 0.07516402149329254,
-        "stop_reference": 3.41,
-        "ema50": 3.1259637297991993,
-        "ema20_change_5_sessions_pct": 6.77821877833944,
-        "atr_pct_previous_close": 5.689179016948516,
-        "gap_to_prior_high_pct": 1.5424164524421606
-      },
-      "prior_20d_high": 3.89,
-      "data_source": "Alpaca IEX daily bars; partial current session",
-      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
-      "avg_iex_daily_dollar_volume": 2725531.77,
-      "volume_comparison": {
-        "current": 494366,
-        "previous": 826135.0,
-        "projected": 701101,
-        "projected_remaining": 206735,
-        "averages": {
-          "30": 1002007,
-          "60": 1055876,
-          "90": 949689
-        }
-      },
-      "signal_trade_at": "2026-12-15T19:03:26.314713+00:00",
-      "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "CHWY",
       "date": "2026-12-15",
-      "price": 26.98,
+      "price": 26.93,
       "rvol": 0.57,
-      "rsi": 71.5,
+      "rsi": 71.2,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -185,39 +183,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 22.9939190109692,
-        "macd_histogram": 0.8378481249306824,
+        "ema20": 22.989633296683486,
+        "macd_histogram": 0.8349763300588855,
         "prior_macd_histogram": 0.8551721142522527,
-        "stop_reference": 24.39,
+        "stop_reference": 24.34,
         "ema50": 21.712489849034725,
         "ema20_change_5_sessions_pct": 9.783172701887977,
         "atr_pct_previous_close": 4.759717952620789,
-        "gap_to_prior_high_pct": 3.780988050650967
+        "gap_to_prior_high_pct": 3.9415016943106846
       },
       "prior_20d_high": 28.04,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 22206429.24,
       "volume_comparison": {
-        "current": 338903,
+        "current": 344443,
         "previous": 1382525.0,
-        "projected": 480626,
-        "projected_remaining": 141723,
+        "projected": 479760,
+        "projected_remaining": 135317,
         "averages": {
           "30": 742189,
           "60": 672105,
           "90": 634233
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:24.979079+00:00",
+      "signal_trade_at": "2026-12-15T19:10:08.499112+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "RGTI",
       "date": "2026-12-15",
-      "price": 10.44,
-      "rvol": 0.74,
-      "rsi": 50.5,
+      "price": 10.46,
+      "rvol": 0.73,
+      "rsi": 50.7,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -238,39 +236,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 10.23729312943379,
-        "macd_histogram": 0.1937469667612738,
+        "ema20": 10.23967408181474,
+        "macd_histogram": 0.19534240835671632,
         "prior_macd_histogram": 0.22459236899038337,
-        "stop_reference": 8.5,
+        "stop_reference": 8.52,
         "ema50": 11.165464695933533,
         "ema20_change_5_sessions_pct": 2.285378728638099,
         "atr_pct_previous_close": 9.936688061624542,
-        "gap_to_prior_high_pct": 15.50607287449392
+        "gap_to_prior_high_pct": 15.303643724696348
       },
       "prior_20d_high": 12.35,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 11112113.78,
       "volume_comparison": {
-        "current": 548944,
+        "current": 552699,
         "previous": 716774.0,
-        "projected": 778502,
-        "projected_remaining": 229558,
+        "projected": 769831,
+        "projected_remaining": 217132,
         "averages": {
           "30": 998720,
           "60": 855258,
           "90": 782261
         }
       },
-      "signal_trade_at": "2026-12-15T19:03:53.307989+00:00",
+      "signal_trade_at": "2026-12-15T19:10:19.067558+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "IONQ",
       "date": "2026-12-15",
-      "price": 29.73,
+      "price": 29.8,
       "rvol": 0.52,
-      "rsi": 50.9,
+      "rsi": 51.0,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -291,39 +289,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 29.152181743812143,
-        "macd_histogram": 0.4192374683961611,
+        "ema20": 29.15884841047881,
+        "macd_histogram": 0.42370470486339906,
         "prior_macd_histogram": 0.48833912681944286,
-        "stop_reference": 24.12,
+        "stop_reference": 24.19,
         "ema50": 30.924233247791758,
         "ema20_change_5_sessions_pct": 1.9602742278432839,
         "atr_pct_previous_close": 10.052621203602486,
-        "gap_to_prior_high_pct": 17.895608947804472
+        "gap_to_prior_high_pct": 17.702292184479425
       },
       "prior_20d_high": 36.21,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 26138922.14,
       "volume_comparison": {
-        "current": 320029,
+        "current": 322219,
         "previous": 423388.0,
-        "projected": 453859,
-        "projected_remaining": 133830,
+        "projected": 448805,
+        "projected_remaining": 126586,
         "averages": {
           "30": 819148,
           "60": 747017,
           "90": 713792
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:00.588579+00:00",
+      "signal_trade_at": "2026-12-15T19:10:26.151599+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "CELH",
       "date": "2026-12-15",
-      "price": 34.55,
+      "price": 34.61,
       "rvol": 0.51,
-      "rsi": 58.2,
+      "rsi": 58.4,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -344,39 +342,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 33.150995546954256,
-        "macd_histogram": 0.185466961845419,
+        "ema20": 33.15670983266854,
+        "macd_histogram": 0.18929602167447768,
         "prior_macd_histogram": 0.2787783951211804,
-        "stop_reference": 30.85,
+        "stop_reference": 30.91,
         "ema50": 31.31507283547438,
         "ema20_change_5_sessions_pct": 4.386710544218109,
         "atr_pct_previous_close": 5.535294878504016,
-        "gap_to_prior_high_pct": 6.923491379310345
+        "gap_to_prior_high_pct": 6.761853448275857
       },
       "prior_20d_high": 37.12,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 12235810.67,
       "volume_comparison": {
-        "current": 128470,
+        "current": 130894,
         "previous": 263419.0,
-        "projected": 182194,
-        "projected_remaining": 53724,
+        "projected": 182317,
+        "projected_remaining": 51423,
         "averages": {
           "30": 371286,
           "60": 340781,
           "90": 395032
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:11.548371+00:00",
+      "signal_trade_at": "2026-12-15T19:09:14.751322+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "SNAP",
       "date": "2026-12-15",
       "price": 5.28,
-      "rvol": 0.78,
-      "rsi": 47.6,
+      "rvol": 0.77,
+      "rsi": 47.7,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -398,38 +396,38 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 5.355626347732717,
-        "macd_histogram": 0.01316632966144371,
+        "ema20": 5.356102538208908,
+        "macd_histogram": 0.01348541798053264,
         "prior_macd_histogram": 0.021076786028453247,
-        "stop_reference": 4.64,
+        "stop_reference": 4.65,
         "ema50": 5.434165506290099,
         "ema20_change_5_sessions_pct": -0.3824107534048715,
         "atr_pct_previous_close": 6.065708317780257,
-        "gap_to_prior_high_pct": 12.156536219816813
+        "gap_to_prior_high_pct": 12.07327227310574
       },
       "prior_20d_high": 6.0,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 12822962.88,
       "volume_comparison": {
-        "current": 1702219,
+        "current": 1714720,
         "previous": 2377553.0,
-        "projected": 2414056,
-        "projected_remaining": 711837,
+        "projected": 2388360,
+        "projected_remaining": 673640,
         "averages": {
           "30": 2931922,
           "60": 2716588,
           "90": 2580469
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:40.005624+00:00",
+      "signal_trade_at": "2026-12-15T19:10:11.300013+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "CIFR",
       "date": "2026-12-15",
       "price": 6.26,
-      "rvol": 0.72,
+      "rvol": 0.71,
       "rsi": 42.5,
       "score": 0,
       "strategy": "watch",
@@ -452,39 +450,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 6.815910875848928,
-        "macd_histogram": 0.14699199342779629,
+        "ema20": 6.8163870663251185,
+        "macd_histogram": 0.1473110817468845,
         "prior_macd_histogram": 0.20011033952730295,
         "stop_reference": 4.51,
         "ema50": 8.7085995741336,
         "ema20_change_5_sessions_pct": 0.10062594451587525,
         "atr_pct_previous_close": 13.857807360914391,
-        "gap_to_prior_high_pct": 22.42874845105329
+        "gap_to_prior_high_pct": 22.366790582403972
       },
       "prior_20d_high": 8.07,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 18279705.19,
       "volume_comparison": {
-        "current": 1378669,
+        "current": 1389565,
         "previous": 3231342.0,
-        "projected": 1955203,
-        "projected_remaining": 576534,
+        "projected": 1935466,
+        "projected_remaining": 545901,
         "averages": {
           "30": 2857754,
           "60": 2504528,
           "90": 2312144
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:14.103694+00:00",
+      "signal_trade_at": "2026-12-15T19:09:50.132938+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "RIOT",
       "date": "2026-12-15",
-      "price": 16.21,
+      "price": 16.25,
       "rvol": 0.37,
-      "rsi": 44.5,
+      "rsi": 44.7,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -507,39 +505,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 17.45848456044202,
-        "macd_histogram": -0.33027494410409974,
+        "ema20": 17.462294084251543,
+        "macd_histogram": -0.3277222375513911,
         "prior_macd_histogram": -0.28605416748372775,
-        "stop_reference": 13.27,
+        "stop_reference": 13.31,
         "ema50": 17.593576237721795,
         "ema20_change_5_sessions_pct": -1.4358125527365484,
         "atr_pct_previous_close": 9.373450315495601,
-        "gap_to_prior_high_pct": 23.029439696106355
+        "gap_to_prior_high_pct": 22.839506172839503
       },
       "prior_20d_high": 21.06,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 23154996.85,
       "volume_comparison": {
-        "current": 357575,
+        "current": 361027,
         "previous": 985131.0,
-        "projected": 507106,
-        "projected_remaining": 149531,
+        "projected": 502859,
+        "projected_remaining": 141832,
         "averages": {
           "30": 1661388,
           "60": 1358015,
           "90": 1247666
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:17.900015+00:00",
+      "signal_trade_at": "2026-12-15T19:10:22.536720+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "PINS",
       "date": "2026-12-15",
-      "price": 19.33,
-      "rvol": 0.93,
-      "rsi": 45.6,
+      "price": 19.38,
+      "rvol": 0.92,
+      "rsi": 45.9,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -561,39 +559,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 19.910416202262397,
-        "macd_histogram": -0.012899829357895312,
+        "ema20": 19.91470191654811,
+        "macd_histogram": -0.010028034486098458,
         "prior_macd_histogram": 0.05939061783008884,
-        "stop_reference": 17.17,
+        "stop_reference": 17.22,
         "ema50": 20.082609305129402,
         "ema20_change_5_sessions_pct": 0.5801536773527571,
         "atr_pct_previous_close": 5.5502795666121365,
-        "gap_to_prior_high_pct": 13.396057347670261
+        "gap_to_prior_high_pct": 13.194444444444445
       },
       "prior_20d_high": 22.32,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 22342116.67,
       "volume_comparison": {
-        "current": 644812,
+        "current": 648666,
         "previous": 614218.0,
-        "projected": 914461,
-        "projected_remaining": 269649,
+        "projected": 903499,
+        "projected_remaining": 254833,
         "averages": {
           "30": 913155,
           "60": 915037,
           "90": 888457
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:22.536126+00:00",
+      "signal_trade_at": "2026-12-15T19:10:15.026778+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "QBTS",
       "date": "2026-12-15",
-      "price": 8.68,
+      "price": 8.7,
       "rvol": 0.57,
-      "rsi": 45.0,
+      "rsi": 45.1,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -615,39 +613,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 9.11823382421652,
-        "macd_histogram": 0.16102356185493205,
+        "ema20": 9.119662395645094,
+        "macd_histogram": 0.16198082681219672,
         "prior_macd_histogram": 0.20684187145754096,
-        "stop_reference": 6.93,
+        "stop_reference": 6.94,
         "ema50": 10.699715832891107,
         "ema20_change_5_sessions_pct": 0.020668502619480833,
         "atr_pct_previous_close": 10.403520333469606,
-        "gap_to_prior_high_pct": 21.625282167042887
+        "gap_to_prior_high_pct": 21.48984198645597
       },
       "prior_20d_high": 11.07,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 9023233.58,
       "volume_comparison": {
-        "current": 386138,
+        "current": 389282,
         "previous": 690226.0,
-        "projected": 547614,
-        "projected_remaining": 161476,
+        "projected": 542214,
+        "projected_remaining": 152932,
         "averages": {
           "30": 876381,
           "60": 830509,
           "90": 771992
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:40.222060+00:00",
+      "signal_trade_at": "2026-12-15T19:10:11.281932+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "ASTS",
       "date": "2026-12-15",
-      "price": 22.96,
+      "price": 22.94,
       "rvol": 0.56,
-      "rsi": 33.1,
+      "rsi": 33.0,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -670,38 +668,38 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 27.550296837197276,
-        "macd_histogram": 0.17244925318173232,
+        "ema20": 27.548392075292515,
+        "macd_histogram": 0.17117289990537943,
         "prior_macd_histogram": 0.2679113266528237,
-        "stop_reference": 17.58,
+        "stop_reference": 17.56,
         "ema50": 35.44207108503824,
         "ema20_change_5_sessions_pct": -6.446996114288572,
         "atr_pct_previous_close": 11.944629704855995,
-        "gap_to_prior_high_pct": 28.27241487035301
+        "gap_to_prior_high_pct": 28.334895345204615
       },
       "prior_20d_high": 32.01,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 15150978.8,
       "volume_comparison": {
-        "current": 255591,
+        "current": 260917,
         "previous": 392632.0,
-        "projected": 362475,
-        "projected_remaining": 106884,
+        "projected": 363420,
+        "projected_remaining": 102503,
         "averages": {
           "30": 643955,
           "60": 517204,
           "90": 429764
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:02.439933+00:00",
+      "signal_trade_at": "2026-12-15T19:10:27.238321+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "CLSK",
       "date": "2026-12-15",
       "price": 4.29,
-      "rvol": 0.63,
+      "rvol": 0.62,
       "rsi": 33.9,
       "score": 0,
       "strategy": "watch",
@@ -739,25 +737,25 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 6525940.16,
       "volume_comparison": {
-        "current": 546949,
+        "current": 550735,
         "previous": 824089.0,
-        "projected": 775673,
-        "projected_remaining": 228724,
+        "projected": 767095,
+        "projected_remaining": 216360,
         "averages": {
           "30": 1251323,
           "60": 1037199,
           "90": 1009661
         }
       },
-      "signal_trade_at": "2026-12-15T19:02:45.809913+00:00",
+      "signal_trade_at": "2026-12-15T19:10:12.266732+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "IREN",
       "date": "2026-12-15",
-      "price": 11.86,
-      "rvol": 0.86,
-      "rsi": 34.3,
+      "price": 11.88,
+      "rvol": 0.85,
+      "rsi": 34.4,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -780,38 +778,38 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 14.870523119917948,
-        "macd_histogram": 0.2808239584248544,
+        "ema20": 14.872904072298901,
+        "macd_histogram": 0.2824194000202942,
         "prior_macd_histogram": 0.3151344602523256,
-        "stop_reference": 8.18,
+        "stop_reference": 8.2,
         "ema50": 21.33721703894316,
         "ema20_change_5_sessions_pct": -9.01124624689017,
         "atr_pct_previous_close": 16.618372635469676,
-        "gap_to_prior_high_pct": 30.894782862139323
+        "gap_to_prior_high_pct": 30.749052754299036
       },
       "prior_20d_high": 17.16,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 35794273.15,
       "volume_comparison": {
-        "current": 1821260,
+        "current": 1832957,
         "previous": 3752014.0,
-        "projected": 2582878,
-        "projected_remaining": 761618,
+        "projected": 2553047,
+        "projected_remaining": 720090,
         "averages": {
           "30": 2969941,
           "60": 2261358,
           "90": 1898332
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:19.824963+00:00",
+      "signal_trade_at": "2026-12-15T19:10:12.734141+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "LUNR",
       "date": "2026-12-15",
       "price": 8.76,
-      "rvol": 1.31,
+      "rvol": 1.29,
       "rsi": 38.2,
       "score": 0,
       "strategy": "watch",
@@ -849,24 +847,24 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 4367683.25,
       "volume_comparison": {
-        "current": 399014,
+        "current": 400910,
         "previous": 427924.0,
-        "projected": 565874,
-        "projected_remaining": 166860,
+        "projected": 558410,
+        "projected_remaining": 157500,
         "averages": {
           "30": 433452,
           "60": 417765,
           "90": 386029
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:59.286542+00:00",
+      "signal_trade_at": "2026-12-15T19:10:15.100742+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "MARA",
       "date": "2026-12-15",
       "price": 4.29,
-      "rvol": 0.76,
+      "rvol": 0.75,
       "rsi": 34.1,
       "score": 0,
       "strategy": "watch",
@@ -905,25 +903,25 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 9352009.69,
       "volume_comparison": {
-        "current": 870320,
+        "current": 873827,
         "previous": 1926883.0,
-        "projected": 1234272,
-        "projected_remaining": 363952,
+        "projected": 1217116,
+        "projected_remaining": 343289,
         "averages": {
           "30": 1538533,
           "60": 1383570,
           "90": 1441288
         }
       },
-      "signal_trade_at": "2026-12-15T19:03:30.929611+00:00",
+      "signal_trade_at": "2026-12-15T19:09:54.636494+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "SMR",
       "date": "2026-12-15",
-      "price": 2.62,
-      "rvol": 0.81,
-      "rsi": 26.1,
+      "price": 2.69,
+      "rvol": 0.82,
+      "rsi": 26.8,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -938,48 +936,47 @@
         "ema20_trend": false,
         "projected_rvol": false,
         "rsi": false,
-        "macd_positive_or_improving": false
+        "macd_positive_or_improving": true
       },
       "rejection_reasons": [
         "ema20_trend",
         "projected_rvol",
-        "rsi",
-        "macd_positive_or_improving"
+        "rsi"
       ],
       "signal_readings": {
-        "ema20": 3.497415868622817,
-        "macd_histogram": -0.004117701894647663,
+        "ema20": 3.5040825352894838,
+        "macd_histogram": 0.0003495345725889054,
         "prior_macd_histogram": 0.00032992803225007084,
-        "stop_reference": 1.94,
+        "stop_reference": 2.01,
         "ema50": 4.815072758246075,
         "ema20_change_5_sessions_pct": -11.188667708847944,
         "atr_pct_previous_close": 12.776959865639535,
-        "gap_to_prior_high_pct": 42.74809160305344
+        "gap_to_prior_high_pct": 41.221374045801525
       },
       "prior_20d_high": 4.58,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 5160920.53,
       "volume_comparison": {
-        "current": 893280,
+        "current": 921859,
         "previous": 1939965.0,
-        "projected": 1266833,
-        "projected_remaining": 373553,
+        "projected": 1284018,
+        "projected_remaining": 362159,
         "averages": {
           "30": 1560698,
           "60": 1497071,
           "90": 1427660
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:03.378519+00:00",
+      "signal_trade_at": "2026-12-15T19:10:23.092845+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "WULF",
       "date": "2026-12-15",
-      "price": 9.13,
+      "price": 9.18,
       "rvol": 0.87,
-      "rsi": 39.1,
+      "rsi": 39.4,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1003,39 +1000,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 10.79972959729169,
-        "macd_histogram": -0.2283245341589687,
+        "ema20": 10.803539121101213,
+        "macd_histogram": -0.22577182760626435,
         "prior_macd_histogram": -0.21981527261151568,
-        "stop_reference": 6.74,
+        "stop_reference": 6.78,
         "ema50": 12.13771400896985,
         "ema20_change_5_sessions_pct": -6.159345314185327,
         "atr_pct_previous_close": 14.24344654899063,
-        "gap_to_prior_high_pct": 32.157445228369845
+        "gap_to_prior_high_pct": 31.860378759747487
       },
       "prior_20d_high": 13.46,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 34182847.35,
       "volume_comparison": {
-        "current": 1956545,
+        "current": 1984233,
         "previous": 4231365.0,
-        "projected": 2774737,
-        "projected_remaining": 818192,
+        "projected": 2763753,
+        "projected_remaining": 779520,
         "averages": {
           "30": 3216483,
           "60": 2825265,
           "90": 2460019
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:19.078765+00:00",
+      "signal_trade_at": "2026-12-15T19:10:26.898083+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "AI",
       "date": "2026-12-15",
-      "price": 4.51,
+      "price": 4.49,
       "rvol": 0.79,
-      "rsi": 19.0,
+      "rsi": 18.9,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1058,93 +1055,39 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 7.585097953926174,
-        "macd_histogram": -0.42354235013220976,
+        "ema20": 7.583193192021412,
+        "macd_histogram": -0.4248187034085642,
         "prior_macd_histogram": -0.46603049659228146,
-        "stop_reference": 3.19,
+        "stop_reference": 3.17,
         "ema50": 9.4860818488847,
         "ema20_change_5_sessions_pct": -18.2009436419988,
         "atr_pct_previous_close": 15.147562479860747,
-        "gap_to_prior_high_pct": 61.32075471698113
+        "gap_to_prior_high_pct": 61.492281303602056
       },
       "prior_20d_high": 11.66,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 3311971.67,
       "volume_comparison": {
-        "current": 232740,
+        "current": 235842,
         "previous": 798145.0,
-        "projected": 330068,
-        "projected_remaining": 97328,
+        "projected": 328494,
+        "projected_remaining": 92652,
         "averages": {
           "30": 364813,
           "60": 375522,
           "90": 365695
         }
       },
-      "signal_trade_at": "2026-12-15T19:03:57.174307+00:00",
-      "entry_confirmation": "not_qualified"
-    },
-    {
-      "ticker": "WOLF",
-      "date": "2026-12-15",
-      "price": 19.73,
-      "rvol": 1.24,
-      "rsi": 46.5,
-      "score": 0,
-      "strategy": "watch",
-      "qualified": false,
-      "stop_reference": null,
-      "liquidity_trial": {
-        "avg_dollar_volume_10d": 1671832.04,
-        "qualified": false
-      },
-      "filter_checks": {
-        "price": true,
-        "liquidity": false,
-        "ema20_trend": false,
-        "projected_rvol": true,
-        "rsi": true,
-        "macd_positive_or_improving": true
-      },
-      "rejection_reasons": [
-        "liquidity",
-        "ema20_trend"
-      ],
-      "signal_readings": {
-        "ema20": 20.230790199819285,
-        "macd_histogram": 0.02034537322339003,
-        "prior_macd_histogram": -0.10401723991355238,
-        "stop_reference": 15.81,
-        "ema50": 22.482133723773764,
-        "ema20_change_5_sessions_pct": -5.618997494238953,
-        "atr_pct_previous_close": 10.607394267406384,
-        "gap_to_prior_high_pct": 20.29892950919006
-      },
-      "prior_20d_high": 24.75,
-      "data_source": "Alpaca IEX daily bars; partial current session",
-      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
-      "avg_iex_daily_dollar_volume": 1913214.49,
-      "volume_comparison": {
-        "current": 84992,
-        "previous": 104698.0,
-        "projected": 120534,
-        "projected_remaining": 35542,
-        "averages": {
-          "30": 103877,
-          "60": 129833,
-          "90": 120960
-        }
-      },
-      "signal_trade_at": "2026-12-15T19:05:21.744668+00:00",
+      "signal_trade_at": "2026-12-15T19:10:18.808067+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "OKLO",
       "date": "2026-12-15",
-      "price": 18.15,
-      "rvol": 0.8,
-      "rsi": 36.5,
+      "price": 18.23,
+      "rvol": 0.79,
+      "rsi": 36.8,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1167,38 +1110,38 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 20.51222584035656,
-        "macd_histogram": 0.017459262620854288,
+        "ema20": 20.51984488797561,
+        "macd_histogram": 0.022564675726268746,
         "prior_macd_histogram": 0.015279589963429485,
-        "stop_reference": 14.77,
+        "stop_reference": 14.85,
         "ema50": 24.91145626185373,
         "ema20_change_5_sessions_pct": -6.081357888256078,
         "atr_pct_previous_close": 9.42471189987407,
-        "gap_to_prior_high_pct": 24.798011187072728
+        "gap_to_prior_high_pct": 24.466542365858714
       },
       "prior_20d_high": 24.14,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 7590273.96,
       "volume_comparison": {
-        "current": 211687,
+        "current": 212716,
         "previous": 330202.0,
-        "projected": 300211,
-        "projected_remaining": 88524,
+        "projected": 296283,
+        "projected_remaining": 83567,
         "averages": {
           "30": 432629,
           "60": 373701,
           "90": 342837
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:29.909728+00:00",
+      "signal_trade_at": "2026-12-15T19:08:01.152555+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "OPEN",
       "date": "2026-12-15",
       "price": 0.93,
-      "rvol": 0.62,
+      "rvol": 0.61,
       "rsi": 31.1,
       "score": 0,
       "strategy": "watch",
@@ -1223,39 +1166,39 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 1.1716540218634859,
-        "macd_histogram": 0.005990160042974396,
+        "ema20": 1.1717683075777716,
+        "macd_histogram": 0.006066741239555529,
         "prior_macd_histogram": 0.009099394348002748,
         "stop_reference": 0.68,
         "ema50": 1.606505283688985,
         "ema20_change_5_sessions_pct": -8.1502082661715,
         "atr_pct_previous_close": 13.949581983347356,
-        "gap_to_prior_high_pct": 43.46341463414634
+        "gap_to_prior_high_pct": 43.390243902439025
       },
       "prior_20d_high": 1.64,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 1601008.62,
       "volume_comparison": {
-        "current": 734145,
+        "current": 736879,
         "previous": 1394469.0,
-        "projected": 1041151,
-        "projected_remaining": 307006,
+        "projected": 1026367,
+        "projected_remaining": 289488,
         "averages": {
           "30": 1578297,
           "60": 1603956,
           "90": 1589279
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:25.781982+00:00",
+      "signal_trade_at": "2026-12-15T19:09:26.989446+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "LCID",
       "date": "2026-12-15",
-      "price": 2.71,
+      "price": 2.72,
       "rvol": 0.29,
-      "rsi": 45.9,
+      "rsi": 46.2,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1278,38 +1221,38 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 2.792170683024266,
-        "macd_histogram": 0.047313429895262715,
+        "ema20": 2.7935992544528374,
+        "macd_histogram": 0.048270694852527746,
         "prior_macd_histogram": 0.05302046968225993,
-        "stop_reference": 2.14,
+        "stop_reference": 2.15,
         "ema50": 3.2229065109183033,
         "ema20_change_5_sessions_pct": -1.348030306602288,
         "atr_pct_previous_close": 10.75855556989249,
-        "gap_to_prior_high_pct": 13.439999999999998
+        "gap_to_prior_high_pct": 12.959999999999994
       },
       "prior_20d_high": 3.12,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 1554568.06,
       "volume_comparison": {
-        "current": 115518,
+        "current": 117318,
         "previous": 543656.0,
-        "projected": 163826,
-        "projected_remaining": 48308,
+        "projected": 163407,
+        "projected_remaining": 46089,
         "averages": {
           "30": 586900,
           "60": 527365,
           "90": 503633
         }
       },
-      "signal_trade_at": "2026-12-15T19:03:45.094660+00:00",
+      "signal_trade_at": "2026-12-15T19:08:32.136114+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "QS",
       "date": "2026-12-15",
       "price": 2.62,
-      "rvol": 1.2,
+      "rvol": 1.19,
       "rsi": 33.3,
       "score": 0,
       "strategy": "watch",
@@ -1333,39 +1276,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 3.0698390677924654,
-        "macd_histogram": -0.0036325539147895602,
+        "ema20": 3.070315258268656,
+        "macd_histogram": -0.003313465595701337,
         "prior_macd_histogram": 0.0010204484464368946,
-        "stop_reference": 2.14,
+        "stop_reference": 2.15,
         "ema50": 3.656220440847153,
         "ema20_change_5_sessions_pct": -6.526428984469701,
         "atr_pct_previous_close": 9.143555675727592,
-        "gap_to_prior_high_pct": 27.260083449235047
+        "gap_to_prior_high_pct": 27.121001390820588
       },
       "prior_20d_high": 3.6,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 2378195.89,
       "volume_comparison": {
-        "current": 713547,
+        "current": 716247,
         "previous": 759951.0,
-        "projected": 1011939,
-        "projected_remaining": 298392,
+        "projected": 997630,
+        "projected_remaining": 281383,
         "averages": {
           "30": 873554,
           "60": 743932,
           "90": 702988
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:54.244281+00:00",
+      "signal_trade_at": "2026-12-15T19:10:09.998704+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "JOBY",
       "date": "2026-12-15",
-      "price": 3.43,
-      "rvol": 0.89,
-      "rsi": 34.5,
+      "price": 3.44,
+      "rvol": 0.88,
+      "rsi": 34.6,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1388,39 +1331,39 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 3.9422465291714115,
-        "macd_histogram": 0.009954048607179078,
+        "ema20": 3.942722719647602,
+        "macd_histogram": 0.01027313692626769,
         "prior_macd_histogram": 0.01625178270071259,
-        "stop_reference": 2.85,
+        "stop_reference": 2.86,
         "ema50": 4.65650623640594,
         "ema20_change_5_sessions_pct": -5.333872611045177,
         "atr_pct_previous_close": 7.9778374021858705,
-        "gap_to_prior_high_pct": 30.425963488843802
+        "gap_to_prior_high_pct": 30.324543610547664
       },
       "prior_20d_high": 4.93,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 4045745.55,
       "volume_comparison": {
-        "current": 702397,
+        "current": 702995,
         "previous": 1636302.0,
-        "projected": 996127,
-        "projected_remaining": 293730,
+        "projected": 979172,
+        "projected_remaining": 276177,
         "averages": {
           "30": 1113944,
           "60": 1056240,
           "90": 1048238
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:00.456047+00:00",
+      "signal_trade_at": "2026-12-15T19:10:03.901927+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "JBLU",
       "date": "2026-12-15",
-      "price": 3.39,
-      "rvol": 0.66,
-      "rsi": 45.2,
+      "price": 3.38,
+      "rvol": 0.65,
+      "rsi": 45.1,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1443,39 +1386,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 3.5668924737032763,
-        "macd_histogram": -0.04348094151631798,
+        "ema20": 3.5664162832270856,
+        "macd_histogram": -0.0438000298354062,
         "prior_macd_histogram": -0.04240091509036591,
-        "stop_reference": 2.88,
+        "stop_reference": 2.87,
         "ema50": 3.6965158670976965,
         "ema20_change_5_sessions_pct": -3.183617204713718,
         "atr_pct_previous_close": 7.523823993688627,
-        "gap_to_prior_high_pct": 16.91176470588235
+        "gap_to_prior_high_pct": 17.034313725490204
       },
       "prior_20d_high": 4.08,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 4384707.63,
       "volume_comparison": {
-        "current": 562445,
+        "current": 563375,
         "previous": 1052562.0,
-        "projected": 797649,
-        "projected_remaining": 235204,
+        "projected": 784701,
+        "projected_remaining": 221326,
         "averages": {
           "30": 1324126,
           "60": 1408149,
           "90": 1300373
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:09.470911+00:00",
+      "signal_trade_at": "2026-12-15T19:10:05.057751+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "RIVN",
       "date": "2026-12-15",
-      "price": 11.8,
+      "price": 11.81,
       "rvol": 1.3,
-      "rsi": 47.2,
+      "rsi": 47.3,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1496,38 +1439,38 @@
         "ema20_trend"
       ],
       "signal_readings": {
-        "ema20": 11.91648691937475,
-        "macd_histogram": 0.04423018961684466,
+        "ema20": 11.917439300327132,
+        "macd_histogram": 0.044868366255019665,
         "prior_macd_histogram": 0.03378008798071286,
-        "stop_reference": 10.5,
+        "stop_reference": 10.51,
         "ema50": 12.642294144622369,
         "ema20_change_5_sessions_pct": -2.052624327959429,
         "atr_pct_previous_close": 5.635498429426988,
-        "gap_to_prior_high_pct": 7.884465261514439
+        "gap_to_prior_high_pct": 7.8064012490242
       },
       "prior_20d_high": 12.81,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 16526345.18,
       "volume_comparison": {
-        "current": 1328496,
+        "current": 1347694,
         "previous": 1773026.0,
-        "projected": 1884049,
-        "projected_remaining": 555553,
+        "projected": 1877145,
+        "projected_remaining": 529451,
         "averages": {
           "30": 1474299,
           "60": 1311736,
           "90": 1162736
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:25.137976+00:00",
+      "signal_trade_at": "2026-12-15T19:10:20.876289+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "SOUN",
       "date": "2026-12-15",
       "price": 2.38,
-      "rvol": 1.6,
+      "rvol": 1.66,
       "rsi": 28.0,
       "score": 0,
       "strategy": "watch",
@@ -1564,24 +1507,24 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 2116767.98,
       "volume_comparison": {
-        "current": 884063,
+        "current": 930768,
         "previous": 792417.0,
-        "projected": 1253762,
-        "projected_remaining": 369699,
+        "projected": 1296427,
+        "projected_remaining": 365659,
         "averages": {
           "30": 852517,
           "60": 776052,
           "90": 804141
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:25.223479+00:00",
+      "signal_trade_at": "2026-12-15T19:10:11.679572+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "BBAI",
       "date": "2026-12-15",
       "price": 1.53,
-      "rvol": 1.65,
+      "rvol": 1.62,
       "rsi": 33.6,
       "score": 0,
       "strategy": "watch",
@@ -1620,25 +1563,25 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 1978046.18,
       "volume_comparison": {
-        "current": 1173945,
+        "current": 1174345,
         "previous": 945457.0,
-        "projected": 1664867,
-        "projected_remaining": 490922,
+        "projected": 1635695,
+        "projected_remaining": 461350,
         "averages": {
           "30": 1030376,
           "60": 930084,
           "90": 883272
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:18.990692+00:00",
+      "signal_trade_at": "2026-12-15T19:10:21.327432+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "NCLH",
       "date": "2026-12-15",
-      "price": 17.85,
-      "rvol": 0.78,
-      "rsi": 49.3,
+      "price": 17.9,
+      "rvol": 0.77,
+      "rsi": 49.7,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1661,39 +1604,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 18.129864667703252,
-        "macd_histogram": -0.06388533661431628,
+        "ema20": 18.13462657246516,
+        "macd_histogram": -0.06069445342343405,
         "prior_macd_histogram": -0.0016816808097419034,
-        "stop_reference": 16.32,
+        "stop_reference": 16.37,
         "ema50": 17.471006190980198,
         "ema20_change_5_sessions_pct": 1.774946075289252,
         "atr_pct_previous_close": 4.287729469137412,
-        "gap_to_prior_high_pct": 8.928571428571427
+        "gap_to_prior_high_pct": 8.673469387755116
       },
       "prior_20d_high": 19.6,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 16389898.33,
       "volume_comparison": {
-        "current": 515475,
+        "current": 515692,
         "previous": 907243.0,
-        "projected": 731037,
-        "projected_remaining": 215562,
+        "projected": 718285,
+        "projected_remaining": 202593,
         "averages": {
           "30": 1023107,
           "60": 1189131,
           "90": 1063080
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:43.350222+00:00",
+      "signal_trade_at": "2026-12-15T19:10:24.238778+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "U",
       "date": "2026-12-15",
-      "price": 48.61,
+      "price": 48.42,
       "rvol": 0.8,
-      "rsi": 47.7,
+      "rsi": 47.2,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1716,39 +1659,39 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 50.1815988890196,
-        "macd_histogram": -0.4125322383092014,
+        "ema20": 50.163503650924355,
+        "macd_histogram": -0.42465759443455386,
         "prior_macd_histogram": -0.19642131081099934,
-        "stop_reference": 42.98,
+        "stop_reference": 42.79,
         "ema50": 47.400457545231056,
         "ema20_change_5_sessions_pct": 2.3113353758176913,
         "atr_pct_previous_close": 5.655736287919641,
-        "gap_to_prior_high_pct": 13.351158645276296
+        "gap_to_prior_high_pct": 13.689839572192513
       },
       "prior_20d_high": 56.1,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 22537235.66,
       "volume_comparison": {
-        "current": 279123,
+        "current": 281695,
         "previous": 469034.0,
-        "projected": 395847,
-        "projected_remaining": 116724,
+        "projected": 392361,
+        "projected_remaining": 110666,
         "averages": {
           "30": 663243,
           "60": 611688,
           "90": 596382
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:06.293008+00:00",
+      "signal_trade_at": "2026-12-15T19:10:15.421353+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "NIO",
       "date": "2026-12-15",
       "price": 2.58,
-      "rvol": 1.17,
-      "rsi": 44.7,
+      "rvol": 1.16,
+      "rsi": 44.5,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1769,31 +1712,31 @@
         "ema20_trend"
       ],
       "signal_readings": {
-        "ema20": 2.6528497355466434,
-        "macd_histogram": 0.039376015631705424,
+        "ema20": 2.6523735450704526,
+        "macd_histogram": 0.03905692731261684,
         "prior_macd_histogram": 0.03754630435300138,
-        "stop_reference": 2.26,
+        "stop_reference": 2.25,
         "ema50": 2.9954661653411145,
         "ema20_change_5_sessions_pct": -3.0175583687235608,
         "atr_pct_previous_close": 5.875073416406422,
-        "gap_to_prior_high_pct": 11.320754716981135
+        "gap_to_prior_high_pct": 11.492281303602057
       },
       "prior_20d_high": 2.92,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 7719225.62,
       "volume_comparison": {
-        "current": 2427881,
+        "current": 2459121,
         "previous": 5123800.0,
-        "projected": 3443177,
-        "projected_remaining": 1015296,
+        "projected": 3425204,
+        "projected_remaining": 966083,
         "averages": {
           "30": 2772086,
           "60": 2079484,
           "90": 1987894
         }
       },
-      "signal_trade_at": "2026-12-15T19:01:48.407276+00:00",
+      "signal_trade_at": "2026-12-15T19:10:23.725449+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
@@ -1840,25 +1783,25 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 868962.81,
       "volume_comparison": {
-        "current": 29731,
+        "current": 30258,
         "previous": 74662.0,
-        "projected": 42164,
-        "projected_remaining": 12433,
+        "projected": 42145,
+        "projected_remaining": 11887,
         "averages": {
           "30": 95318,
           "60": 80925,
           "90": 70926
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:42.696087+00:00",
+      "signal_trade_at": "2026-12-15T19:07:48.135218+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "HIMS",
       "date": "2026-12-15",
-      "price": 11.91,
-      "rvol": 1.38,
-      "rsi": 21.9,
+      "price": 11.96,
+      "rvol": 1.37,
+      "rsi": 22.0,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1880,38 +1823,38 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 15.390368636863595,
-        "macd_histogram": 0.1024658039564037,
+        "ema20": 15.39465435114931,
+        "macd_histogram": 0.10533759882819771,
         "prior_macd_histogram": 0.13178291475490278,
-        "stop_reference": 9.71,
+        "stop_reference": 9.75,
         "ema50": 20.19778714613023,
         "ema20_change_5_sessions_pct": -9.431420464521112,
         "atr_pct_previous_close": 9.539063507302297,
-        "gap_to_prior_high_pct": 37.79054583442152
+        "gap_to_prior_high_pct": 37.55549751893445
       },
       "prior_20d_high": 19.14,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 6733190.06,
       "volume_comparison": {
-        "current": 454839,
+        "current": 459106,
         "previous": 1009640.0,
-        "projected": 645044,
-        "projected_remaining": 190205,
+        "projected": 639469,
+        "projected_remaining": 180363,
         "averages": {
           "30": 519463,
           "60": 446320,
           "90": 424973
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:00.800762+00:00",
+      "signal_trade_at": "2026-12-15T19:10:27.559097+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "PATH",
       "date": "2026-12-15",
       "price": 8.99,
-      "rvol": 1.83,
+      "rvol": 1.82,
       "rsi": 24.7,
       "score": 0,
       "strategy": "watch",
@@ -1934,39 +1877,39 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 10.813496962652021,
-        "macd_histogram": -0.22477961936784552,
+        "ema20": 10.813973153128211,
+        "macd_histogram": -0.2244605310487573,
         "prior_macd_histogram": -0.2391531972794605,
         "stop_reference": 7.82,
         "ema50": 12.128258561505948,
         "ema20_change_5_sessions_pct": -8.197418780515541,
         "atr_pct_previous_close": 6.560707778719995,
-        "gap_to_prior_high_pct": 33.110119047619044
+        "gap_to_prior_high_pct": 33.07291666666667
       },
       "prior_20d_high": 13.44,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 17172930.81,
       "volume_comparison": {
-        "current": 2016401,
+        "current": 2050592,
         "previous": 1543946.0,
-        "projected": 2859623,
-        "projected_remaining": 843222,
+        "projected": 2856182,
+        "projected_remaining": 805590,
         "averages": {
           "30": 1316135,
           "60": 1313482,
           "90": 1478708
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:18.593644+00:00",
+      "signal_trade_at": "2026-12-15T19:10:15.196754+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "CHPT",
       "date": "2026-12-15",
-      "price": 8.69,
-      "rvol": 0.91,
-      "rsi": 47.9,
+      "price": 8.72,
+      "rvol": 0.9,
+      "rsi": 48.2,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -1988,39 +1931,39 @@
         "ema20_trend"
       ],
       "signal_readings": {
-        "ema20": 8.799697265661688,
-        "macd_histogram": -0.0377846547833709,
+        "ema20": 8.802554408518832,
+        "macd_histogram": -0.03587012486884156,
         "prior_macd_histogram": -0.09365568248230849,
-        "stop_reference": 6.87,
+        "stop_reference": 6.9,
         "ema50": 8.926369995200487,
         "ema20_change_5_sessions_pct": -4.996503368258454,
         "atr_pct_previous_close": 11.17322641421157,
-        "gap_to_prior_high_pct": 33.076626877165964
+        "gap_to_prior_high_pct": 32.84559106661532
       },
       "prior_20d_high": 12.98,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 494596.02,
       "volume_comparison": {
-        "current": 33610,
+        "current": 33876,
         "previous": 47384.0,
-        "projected": 47665,
-        "projected_remaining": 14055,
+        "projected": 47184,
+        "projected_remaining": 13308,
         "averages": {
           "30": 46560,
           "60": 45741,
           "90": 49657
         }
       },
-      "signal_trade_at": "2026-12-15T19:01:18.026098+00:00",
+      "signal_trade_at": "2026-12-15T19:10:10.006451+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "AAL",
       "date": "2026-12-15",
-      "price": 12.56,
+      "price": 12.54,
       "rvol": 0.52,
-      "rsi": 50.0,
+      "rsi": 49.8,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -2041,39 +1984,39 @@
         "projected_rvol"
       ],
       "signal_readings": {
-        "ema20": 12.498927029976546,
-        "macd_histogram": 0.036150271714565224,
+        "ema20": 12.497498458547973,
+        "macd_histogram": 0.035193006757300554,
         "prior_macd_histogram": 0.019710624710146313,
-        "stop_reference": 11.44,
+        "stop_reference": 11.42,
         "ema50": 12.76758688162518,
         "ema20_change_5_sessions_pct": -1.1165819347615513,
         "atr_pct_previous_close": 4.509346303232254,
-        "gap_to_prior_high_pct": 7.031828275351586
+        "gap_to_prior_high_pct": 7.142857142857142
       },
       "prior_20d_high": 13.51,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 32379304.81,
       "volume_comparison": {
-        "current": 936434,
+        "current": 954113,
         "previous": 2268999.0,
-        "projected": 1328034,
-        "projected_remaining": 391600,
+        "projected": 1328943,
+        "projected_remaining": 374830,
         "averages": {
           "30": 2507681,
           "60": 2439421,
           "90": 2198750
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:33.707799+00:00",
+      "signal_trade_at": "2026-12-15T19:10:01.279038+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "DKNG",
       "date": "2026-12-15",
-      "price": 15.97,
-      "rvol": 2.86,
-      "rsi": 34.7,
+      "price": 16.0,
+      "rvol": 2.82,
+      "rsi": 34.8,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -2096,31 +2039,31 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 17.41732707635619,
-        "macd_histogram": -0.04035456770859014,
+        "ema20": 17.420184219213333,
+        "macd_histogram": -0.0384400377940608,
         "prior_macd_histogram": -0.007418971456736867,
-        "stop_reference": 14.12,
+        "stop_reference": 14.15,
         "ema50": 18.92184603038108,
         "ema20_change_5_sessions_pct": -2.615846078692541,
         "atr_pct_previous_close": 5.899769097079646,
-        "gap_to_prior_high_pct": 15.543219666931005
+        "gap_to_prior_high_pct": 15.384615384615385
       },
       "prior_20d_high": 18.91,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 14438476.11,
       "volume_comparison": {
-        "current": 1618361,
+        "current": 1625207,
         "previous": 3580320.0,
-        "projected": 2295130,
-        "projected_remaining": 676769,
+        "projected": 2263681,
+        "projected_remaining": 638474,
         "averages": {
           "30": 970816,
           "60": 942315,
           "90": 849728
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:25.473210+00:00",
+      "signal_trade_at": "2026-12-15T19:10:22.689965+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
@@ -2167,23 +2110,23 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 459397.51,
       "volume_comparison": {
-        "current": 29216,
+        "current": 29675,
         "previous": 46073.0,
-        "projected": 41434,
-        "projected_remaining": 12218,
+        "projected": 41333,
+        "projected_remaining": 11658,
         "averages": {
           "30": 81423,
           "60": 62706,
           "90": 60664
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:41.281556+00:00",
+      "signal_trade_at": "2026-12-15T19:06:33.478263+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "UPST",
       "date": "2026-12-15",
-      "price": 15.57,
+      "price": 15.59,
       "rvol": 0.65,
       "rsi": 30.4,
       "score": 0,
@@ -2208,39 +2151,39 @@
         "rsi"
       ],
       "signal_readings": {
-        "ema20": 17.438555085673237,
-        "macd_histogram": 0.08022048668309711,
+        "ema20": 17.439983657101806,
+        "macd_histogram": 0.08117775164036178,
         "prior_macd_histogram": 0.12745359655399757,
-        "stop_reference": 13.66,
+        "stop_reference": 13.67,
         "ema50": 20.036792403610953,
         "ema20_change_5_sessions_pct": -3.4526178321905965,
         "atr_pct_previous_close": 6.036120487511995,
-        "gap_to_prior_high_pct": 19.98972250770812
+        "gap_to_prior_high_pct": 19.91264131551901
       },
       "prior_20d_high": 19.46,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 2986565.5,
       "volume_comparison": {
-        "current": 80561,
+        "current": 81849,
         "previous": 195802.0,
-        "projected": 114250,
-        "projected_remaining": 33689,
+        "projected": 114004,
+        "projected_remaining": 32155,
         "averages": {
           "30": 231009,
           "60": 232145,
           "90": 202417
         }
       },
-      "signal_trade_at": "2026-12-15T19:04:46.200043+00:00",
+      "signal_trade_at": "2026-12-15T19:09:58.649598+00:00",
       "entry_confirmation": "not_qualified"
     },
     {
       "ticker": "TOST",
       "date": "2026-12-15",
-      "price": 31.06,
+      "price": 31.02,
       "rvol": 1.05,
-      "rsi": 37.8,
+      "rsi": 37.7,
       "score": 0,
       "strategy": "watch",
       "qualified": false,
@@ -2263,31 +2206,31 @@
         "macd_positive_or_improving"
       ],
       "signal_readings": {
-        "ema20": 33.593842192835105,
-        "macd_histogram": -0.40638794596063177,
+        "ema20": 33.59003266902558,
+        "macd_histogram": -0.4089406525133319,
         "prior_macd_histogram": -0.27951906731010534,
-        "stop_reference": 28.13,
+        "stop_reference": 28.08,
         "ema50": 33.32376374293786,
         "ema20_change_5_sessions_pct": -0.7918315105074014,
         "atr_pct_previous_close": 4.509143780782976,
-        "gap_to_prior_high_pct": 14.717188358045039
+        "gap_to_prior_high_pct": 14.827018121911044
       },
       "prior_20d_high": 36.42,
       "data_source": "Alpaca IEX daily bars; partial current session",
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 16084462.65,
       "volume_comparison": {
-        "current": 341254,
+        "current": 346605,
         "previous": 351511.0,
-        "projected": 483960,
-        "projected_remaining": 142706,
+        "projected": 482771,
+        "projected_remaining": 136166,
         "averages": {
           "30": 589436,
           "60": 612062,
           "90": 608870
         }
       },
-      "signal_trade_at": "2026-12-15T19:05:23.442077+00:00",
+      "signal_trade_at": "2026-12-15T19:10:27.294045+00:00",
       "entry_confirmation": "not_qualified"
     }
   ],
