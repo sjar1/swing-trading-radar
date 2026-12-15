@@ -68,9 +68,18 @@ def evaluate_bars(ticker,bars,now):
     df=pd.DataFrame([{"Open":float(b["o"]),"High":float(b["h"]),
       "Low":float(b["l"]),"Close":float(b["c"]),"Volume":float(b["v"])}
       for _,b in rows],index=pd.DatetimeIndex([str(d) for d,_ in rows]))
-    x=indicators(df).iloc[-1]
+    readings=indicators(df)
+    x=readings.iloc[-1]
     trend=price>float(x.ema20)
     prior_macdh=float(indicators(df.iloc[:-1]).iloc[-1].macdh)
+    last_closed=readings.iloc[-2]
+    previous_ema=num(readings.iloc[-7].ema20)
+    closed_ema=num(last_closed.ema20)
+    ema_change=(100*(closed_ema/previous_ema-1)
+                if closed_ema is not None and previous_ema and previous_ema>0 else None)
+    atr=num(last_closed.atr)
+    close=num(last_closed.Close)
+    atr_pct=100*atr/close if atr is not None and close and close>0 else None
     checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=2_000_000,
             "ema20_trend":trend,
             "projected_rvol":rvol>=0.9,"rsi":40<=float(x.rsi)<=75,
@@ -90,7 +99,10 @@ def evaluate_bars(ticker,bars,now):
                           all(passed for name,passed in checks.items() if name!="liquidity")},
        "filter_checks":checks,"rejection_reasons":[k for k,v in checks.items() if not v],
        "signal_readings":{"ema20":float(x.ema20),"macd_histogram":float(x.macdh),
-                          "prior_macd_histogram":prior_macdh,"stop_reference":stop},
+                          "prior_macd_histogram":prior_macdh,"stop_reference":stop,
+                          "ema50":num(last_closed.ema50),"ema20_change_5_sessions_pct":ema_change,
+                          "atr_pct_previous_close":atr_pct,
+                          "gap_to_prior_high_pct":100*(prior_high-price)/prior_high if prior_high>0 else None},
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
        "volume_method":"Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
