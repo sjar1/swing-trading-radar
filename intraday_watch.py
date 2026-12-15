@@ -33,6 +33,17 @@ def finite(value):
         return None
 EASTERN = ZoneInfo("America/New_York")
 PACE_THRESHOLD = 1.5
+READINESS_VERSION = 2
+READINESS_WEIGHTS = {
+    "trend": 18, "near_high": 10, "macd": 12, "rsi": 10, "breakout": 10,
+    "volume_pace": 15, "prior_volume": 10, "atr_range": 8, "ema_slope": 7,
+}
+PRIOR_RVOL_MIN = 1.2
+ATR_PCT_MIN, ATR_PCT_MAX = 2.0, 8.0
+
+
+def score_readiness(checks):
+    return sum(weight for name, weight in READINESS_WEIGHTS.items() if checks.get(name) is True)
 
 
 def watch_volume(row, now, prior, sessions):
@@ -68,6 +79,7 @@ def watch_volume(row, now, prior, sessions):
     strong = pace is not None and pace >= PACE_THRESHOLD and row["gap_to_breakout_pct"] <= 3
     confirmed = bool(strong and fresh_prior and prior.get("pace_strong") and delta and
                      row["price"] > prior["price"] and stamp != prior.get("trade_timestamp"))
+    row.setdefault("readiness_checks", {})["volume_pace"] = pace >= PACE_THRESHOLD if pace is not None else None
     row.update(pace_checked_at=now.isoformat(), pace_sessions=len(samples),
                pace_ratio=round(pace, 2) if pace is not None else None,
                pace_strong=strong, volume_since_prior_scan=delta, volume_watch=confirmed)
@@ -124,8 +136,11 @@ def main():
             prior_rvol=finite(x.rvol)
             warning=bool(meets_universe_limits(price, dollar_vol) and trend and near and
                          50<=rsi<=78 and macdh>0)
-            score=sum([25 if trend else 0,25 if near else 0,20 if macdh>0 else 0,
-                       15 if 50<=rsi<=78 else 0,15 if breakout else 0])
+            atr = finite(x.atr)
+            close = finite(x.Close)
+            atr_pct = 100 * atr / close if atr is not None and close and close > 0 else None
+            earlier_ema = finite(d.iloc[-6].ema20)
+            ema_slope = 100 * (ema20 / earlier_ema - 1) if earlier_ema and earlier_ema > 0 else None
             results.append({"ticker":ticker,"price":round(price,2),
               "trade_timestamp":trade.get("t") or minute.get("t"),
               "previous_20d_high":round(high20,2),"gap_to_breakout_pct":round(gap,2),
@@ -134,16 +149,25 @@ def main():
               "iex_day_volume":int(volume) if volume is not None else None,
               "previous_close_rvol":round(prior_rvol,2) if prior_rvol is not None else None,
               "early_warning":warning,"breakout_above_prior_high":breakout,
-              "readiness_score":score,
+              "readiness_version":READINESS_VERSION,
+              "readiness_weights":READINESS_WEIGHTS,
+              "atr_pct_previous_close":round(atr_pct, 2) if atr_pct is not None else None,
+              "ema20_change_5_sessions_pct":round(ema_slope, 2) if ema_slope is not None else None,
               "readiness_checks":{
                 "trend":trend,"near_high":near,"macd":macdh>0,"rsi":50<=rsi<=78,
                 "breakout":breakout,
+                "volume_pace":None,
+                "prior_volume":prior_rvol>=PRIOR_RVOL_MIN if prior_rvol is not None else None,
+                "atr_range":ATR_PCT_MIN<=atr_pct<=ATR_PCT_MAX if atr_pct is not None else None,
+                "ema_slope":ema_slope>0 if ema_slope is not None else None,
                 "price":MIN_PRICE<=price<=MAX_PRICE,
                 "liquidity":dollar_vol>=MIN_AVERAGE_DOLLAR_VOLUME,
               },
               "average_daily_dollar_volume":dollar_vol if math.isfinite(dollar_vol) else None,
               "readiness_limits":{"min_price":MIN_PRICE,"max_price":MAX_PRICE,
-                "min_dollar_volume":MIN_AVERAGE_DOLLAR_VOLUME,"liquidity_sessions":LIQUIDITY_SESSIONS},
+                "min_dollar_volume":MIN_AVERAGE_DOLLAR_VOLUME,"liquidity_sessions":LIQUIDITY_SESSIONS,
+              "volume_pace_min":PACE_THRESHOLD,"prior_rvol_min":PRIOR_RVOL_MIN,
+              "atr_pct_min":ATR_PCT_MIN,"atr_pct_max":ATR_PCT_MAX},
               "context_date":str(d.index[-1].date())})
         except Exception as exc:
             errors.append(ticker+": "+type(exc).__name__+": "+str(exc)[:160])
@@ -151,11 +175,13 @@ def main():
         raise RuntimeError("No intraday prices available; diagnostics: "+"; ".join(errors[:8]))
     for row in results:
         prior = prior_rows.get(row["ticker"])
-        prior_score = prior.get("readiness_score") if prior else None
+        watch_volume(row, scan_time, prior, sessions)
+        row["readiness_score"] = score_readiness(row["readiness_checks"])
+        prior_score = (prior.get("readiness_score")
+                       if prior and prior.get("readiness_version") == READINESS_VERSION else None)
         row["readiness_delta"] = (
             row["readiness_score"] - prior_score if type(prior_score) is int else None
         )
-        watch_volume(row, scan_time, prior, sessions)
     sessions = {day: sessions[day] for day in sorted(sessions)[-6:]}
     results.sort(key=lambda x:(not x.get("volume_watch"),not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
     OUT.parent.mkdir(parents=True,exist_ok=True)
