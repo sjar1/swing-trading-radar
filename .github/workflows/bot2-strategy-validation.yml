@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: ae0b44d0efb31b4e33e10d0beb200c4664821a76
+          ref: c817d58e92721a854ec54a6dfcbd65724d847d17
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -42,6 +42,7 @@ jobs:
             intraday_durable_ack.py
             intraday_strategy_handoff.py
             intraday_delayed_replay.py
+            intraday_turnover_replay.py
             test_intraday_delayed_replay.py
             test_intraday_strategy_handoff.py
             test_intraday_engine.py
@@ -130,10 +131,20 @@ jobs:
           report_path.write_text(json.dumps(result, indent=2) + "\n")
           print(json.dumps(result, sort_keys=True))
           PY
+      - name: Compare intraday turnover across completed sessions
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -o pipefail
+          python intraday_turnover_replay.py | tee docs/data/bot2_turnover_replay.json
       - uses: actions/upload-artifact@v4
         if: always() && steps.window.outputs.scan == 'true'
         with:
           name: bot2-read-only-scan
-          path: docs/data/intraday_engine.json
+          path: |
+            docs/data/intraday_engine.json
+            docs/data/bot2_turnover_replay.json
           if-no-files-found: ignore
           retention-days: 7
