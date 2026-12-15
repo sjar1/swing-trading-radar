@@ -10,6 +10,10 @@ on:
         description: 'Optional pilot session date (YYYY-MM-DD) for read-only exit review'
         required: false
         type: string
+      review_december_15_retest:
+        description: 'Review the separately keyed December 15 retest instead of the original entry'
+        type: boolean
+        default: false
       validate_reservation:
         description: 'Exercise the reservation adapter and roll back the database transaction'
         required: false
@@ -55,7 +59,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: 2a2483d0a57ab9b4d4f1ae3a9f71114e89462aa4
+          ref: 1ff23994f86492d055e1056a9bfa89e59e2629da
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -115,6 +119,7 @@ jobs:
           BOT2_RECOVER_BOX_CLOSE: ${{ inputs.recover_box_close }}
           BOT2_INITIALIZE_BLOCKED_SESSION: ${{ inputs.initialize_blocked_session }}
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
+          BOT2_REVIEW_DECEMBER_15_RETEST: ${{ inputs.review_december_15_retest }}
           BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
           BOT2_RECONCILE_ENTRY: ${{ inputs.reconcile_entry }}
           BOT2_APPROVE_PAPER_ACTION: ${{ inputs.approve_paper_action }}
@@ -530,6 +535,11 @@ jobs:
                           raise ValueError("invalid pilot date")
                       entry_client = "intraday-pilot-" + review_date
                       exit_client = "intraday-exit-" + review_date
+                      if os.environ.get("BOT2_REVIEW_DECEMBER_15_RETEST") == "true":
+                          if review_date != "2026-12-15":
+                              raise ValueError("retest review requires the December 15 session")
+                          entry_client += "-retest"
+                          exit_client += "-retest"
                       with connect_runtime() as runtime:
                           runtime.execute("SET TRANSACTION READ ONLY")
                           evidence = runtime.execute("""
@@ -809,6 +819,17 @@ jobs:
                       and set(re.findall(r"'([A-Z]{1,8})'::text", policy_symbols[1]))
                       == set(universe["eligible"])
                   )
+                  same_day_retest = (
+                      day.isoformat() == "2026-12-15" and review_date == day.isoformat()
+                      and os.environ.get("BOT2_REVIEW_DECEMBER_15_RETEST") != "true"
+                      and exit_certification == "broker_bracket_exit_verified"
+                      and isinstance(exit_review, dict) and exit_review.get("symbol") == "HIMS"
+                      and exit_review.get("exit_method") == "target"
+                  )
+                  if same_day_retest:
+                      universe_matches_ledger = (
+                          universe_matches_ledger and "intraday-pilot-2026-12-15-retest" in policy
+                      )
                   universe_authorizes_entry = False
                   proposal_status = "market_closed"
                   if reconciliation is not None:
@@ -953,7 +974,7 @@ jobs:
                                   "time_in_force": "day", "order_class": "bracket",
                                   "limit_price": str(limit), "stop_loss": {"stop_price": str(stop)},
                                   "take_profit": {"limit_price": str(target)},
-                                  "client_order_id": "intraday-pilot-" + today,
+                                  "client_order_id": "intraday-pilot-" + today + ("-retest" if same_day_retest else ""),
                               }
                               validate_order(payload)
                               candidate = {"symbol": symbol, "qty": 1, "entry_limit": str(limit),
@@ -1033,7 +1054,7 @@ jobs:
                               approval["manual_first_pilot_backstop"] = True
                           if close_test:
                               if (exit_certification not in {"broker_bracket_exit_verified", "broker_box_standalone_exit_verified"}
-                                  or review_date >= day.isoformat()):
+                                  or (review_date >= day.isoformat() and not same_day_retest)):
                                   raise LifecycleBlocked("prior_flat_bracket_exit_required")
                               with connect_runtime() as runtime:
                                   runtime.execute("SET TRANSACTION READ ONLY")
@@ -1049,8 +1070,12 @@ jobs:
                                   and isinstance(exit_review, dict) and exit_review.get("symbol") == "HIMS"
                                   and exit_review.get("exit_method") == "target"
                               )
+                              today_followup = (
+                                  same_day_retest and attempts == 6 and latest_session == day
+                                  and request.get("client_order_id") == "intraday-pilot-2026-12-15-retest"
+                              )
                               legacy_followup = attempts in {1, 2} and exit_certification == "broker_bracket_exit_verified"
-                              if (not (early_followup or legacy_followup) or all_filled is not True
+                              if (not (early_followup or today_followup or legacy_followup) or all_filled is not True
                                   or latest_session != date.fromisoformat(review_date)):
                                   raise LifecycleBlocked("supervised_close_test_not_eligible")
                               approval["manual_first_pilot_backstop"] = True
