@@ -79,7 +79,11 @@ class DurablePilotAdapter:
         client = payload["client_order_id"]
         original_client = "intraday-pilot-" + self.day.isoformat()
         second_attempt = self.day.isoformat() == "2026-12-15" and client == original_client + "-retest"
-        if client != original_client and not second_attempt:
+        wide_attempt = self.day.isoformat() == "2026-12-15" and client == original_client + "-wide"
+        prior_clients = [original_client, original_client + "-retest"] if wide_attempt else (
+            [original_client] if second_attempt else []
+        )
+        if client != original_client and not (second_attempt or wide_attempt):
             raise DurableAdapterBlocked("entry_reservation_client_id_mismatch")
         risk = Decimal(str(payload["limit_price"])) - Decimal(str(payload["stop_loss"]["stop_price"]))
         account_id = self._account_id(client)
@@ -97,14 +101,14 @@ class DurablePilotAdapter:
                         SELECT 1 FROM bot2_paper.order_intents AS i
                         WHERE i.account_id = s.account_id AND (
                             (i.session_date = s.session_date AND NOT (
-                                %s AND i.client_order_id = %s AND i.state = 'filled'
+                                i.client_order_id = ANY(%s::text[]) AND i.state = 'filled'
                             )) OR
                             i.state IN ('reserved', 'unknown', 'submitted', 'accepted', 'partially_filled')
                         )
                     )
                 ON CONFLICT DO NOTHING
                 RETURNING client_order_id""",
-                (client, payload["symbol"], "supervised_paper_pilot", risk, account_id, self.day, second_attempt, original_client))
+                (client, payload["symbol"], "supervised_paper_pilot", risk, account_id, self.day, prior_clients))
             reserved = cur.fetchone() == (client,)
         return reserved
 
