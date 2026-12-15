@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 from urllib.parse import urlencode
 
 from intraday_engine import (
-    DAILY_LOSS, DATA, MAX_EXPOSURE, NY, SYMBOLS,
+    DAILY_LOSS, DATA, MAX_EXPOSURE, NY, scan_symbols,
     api, completed_session_bars, evaluate, plan,
 )
 
@@ -36,7 +36,7 @@ def collect(day):
     query = urlencode(dict(timeframe="1Min", start=start.isoformat(),
                            end=end.isoformat(), limit=500, feed="sip"))
     market, coverage = {}, {}
-    for symbol in SYMBOLS:
+    for symbol in scan_symbols():
         try:
             payload = api(DATA, f"/v2/stocks/{symbol}/bars?{query}")
         except HTTPError as exc:
