@@ -116,6 +116,25 @@ def execute_exit_step(*, approved_action, read_exit_plan, claim_once,
             "automatic_trading_enabled": False}
 
 
+def validate_supervised_entry_quote(payload, preflight, now):
+    """Validate the entry terms against a fresh quote and available buying power."""
+    observed = preflight.get("quote_timestamp")
+    if (not isinstance(payload, dict) or preflight.get("quote_symbol") != payload.get("symbol")
+            or not isinstance(observed, datetime) or observed.utcoffset() is None
+            or not timedelta(0) <= now - observed <= timedelta(seconds=30)):
+        raise LifecycleBlocked("fresh_pilot_quote_required")
+    try:
+        validate_order(payload)
+        ask = Decimal(str(preflight.get("quote_ask")))
+        limit = Decimal(str(payload["limit_price"]))
+        buying_power = Decimal(str(preflight.get("buying_power")))
+    except (TransportBlocked, InvalidOperation, TypeError, ValueError) as exc:
+        raise LifecycleBlocked("invalid_supervised_pilot_order") from exc
+    if (not ask.is_finite() or not buying_power.is_finite()
+            or not 0 < ask <= limit <= buying_power):
+        raise LifecycleBlocked("approved_limit_or_buying_power_no_longer_valid")
+
+
 def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
     """Connect verified, single-order approval evidence to Bot 2's adapters.
 
@@ -147,21 +166,7 @@ def run_supervised_entry(*, payload, approval, preflight, now, ledger, broker):
                    for field in ("open_positions", "open_orders", "unresolved_intents", "exit_claims"))):
         raise LifecycleBlocked("supervised_paper_preflight_blocked")
 
-    observed = preflight.get("quote_timestamp")
-    if (not isinstance(payload, dict) or preflight.get("quote_symbol") != payload.get("symbol")
-            or not isinstance(observed, datetime) or observed.utcoffset() is None
-            or not timedelta(0) <= now - observed <= timedelta(seconds=30)):
-        raise LifecycleBlocked("fresh_pilot_quote_required")
-    try:
-        validate_order(payload)
-        ask = Decimal(str(preflight.get("quote_ask")))
-        limit = Decimal(str(payload["limit_price"]))
-        buying_power = Decimal(str(preflight.get("buying_power")))
-    except (TransportBlocked, InvalidOperation, TypeError, ValueError) as exc:
-        raise LifecycleBlocked("invalid_supervised_pilot_order") from exc
-    if (not ask.is_finite() or not buying_power.is_finite()
-            or not 0 < ask <= limit <= buying_power):
-        raise LifecycleBlocked("approved_limit_or_buying_power_no_longer_valid")
+    validate_supervised_entry_quote(payload, preflight, now)
 
     verify_supervised_account(broker, approval["account_id"])
     try:
