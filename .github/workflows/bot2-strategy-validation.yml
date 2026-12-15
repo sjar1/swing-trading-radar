@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 14ae6c0dbae6e08de927bfd1bdad4d7cdc5773bd
+          ref: ae0b44d0efb31b4e33e10d0beb200c4664821a76
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -97,17 +97,6 @@ jobs:
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
           INTRADAY_PAPER_ORDERS: '0'
         run: |
-          python - <<'PY'
-          from pathlib import Path
-
-          engine = Path("intraday_engine.py")
-          source = engine.read_text()
-          original = "last[4]<1.5*prior_volume"
-          if source.count(original) != 1:
-              raise ValueError("Unexpected volume filter in pinned scanner")
-          engine.write_text(source.replace(original, "last[4]<1.15*prior_volume"))
-          print("Read-only validation volume threshold: 1.15x")
-          PY
           python intraday_engine.py
           python - <<'PY'
           import json
