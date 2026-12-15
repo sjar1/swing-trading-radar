@@ -1,0 +1,109 @@
+name: Bot 2 Strategy Validation (read-only PAPER)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 14-21 * * 1-5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bot2-read-only-strategy-validation
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check scheduled validation dates
+        id: window
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          day="$(TZ=America/New_York date +%F)"
+          case "$EVENT_NAME:$day" in
+            schedule:2026-12-15|schedule:2026-12-16|schedule:2026-12-17|workflow_dispatch:*)
+              echo 'scan=true' >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo 'scan=false' >> "$GITHUB_OUTPUT" ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.window.outputs.scan == 'true'
+        with:
+          ref: bb41b91a25a8edf7e19c90c8aacb273b9fc93f1d
+          persist-credentials: false
+          sparse-checkout: |
+            intraday_engine.py
+            intraday_calendar.py
+            test_intraday_engine.py
+            test_intraday_scanner_calendar.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        if: steps.window.outputs.scan == 'true'
+        with:
+          python-version: '3.11'
+      - name: Run scanner and calendar tests
+        if: steps.window.outputs.scan == 'true'
+        run: python -m unittest -v test_intraday_engine test_intraday_scanner_calendar
+      - name: Verify separate PAPER accounts
+        if: steps.window.outputs.scan == 'true'
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          python - <<'PY'
+          import http.client
+          import json
+          import os
+
+          def paper_account(prefix):
+              key = os.environ.get(prefix + "_KEY")
+              secret = os.environ.get(prefix + "_SECRET")
+              if not key or not secret:
+                  raise ValueError("PAPER credential is missing")
+              connection = http.client.HTTPSConnection("paper-api.alpaca.markets", timeout=15)
+              try:
+                  connection.request("GET", "/v2/account", headers={
+                      "APCA-API-KEY-ID": key, "APCA-API-SECRET-KEY": secret,
+                  })
+                  response = connection.getresponse()
+                  if response.status != 200:
+                      raise ValueError("PAPER account lookup failed")
+                  return json.load(response)
+              finally:
+                  connection.close()
+
+          swing = paper_account("ALPACA_API")
+          intraday = paper_account("ALPACA_INTRADAY_API")
+          if not swing.get("id") or not intraday.get("id") or swing["id"] == intraday["id"]:
+              raise ValueError("PAPER account separation unverified")
+          print("Verified separate PAPER accounts")
+          PY
+      - name: Scan strategy without submitting orders
+        if: steps.window.outputs.scan == 'true'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+          INTRADAY_PAPER_ORDERS: '0'
+        run: |
+          python intraday_engine.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          result = json.loads(Path("docs/data/intraday_engine.json").read_text())
+          if result["orders_submitted"] != 0 or result["mode"] != "PAPER_DRY_RUN":
+              raise ValueError("Unexpected scanner execution mode")
+          print(json.dumps(result, sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.window.outputs.scan == 'true'
+        with:
+          name: bot2-read-only-scan
+          path: docs/data/intraday_engine.json
+          if-no-files-found: ignore
+          retention-days: 7
