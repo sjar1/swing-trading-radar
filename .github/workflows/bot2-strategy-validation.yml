@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: b6ccbaa41e396f6c735cd92b7fc97ce26cd4bcfd
+          ref: 0fb72382beed8850f0ed3985c25bc0ecedd0841a
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
