@@ -32,12 +32,14 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: bdda2c4cdabe1f9314a9a5f5a3139ea23eebed44
+          ref: b6ccbaa41e396f6c735cd92b7fc97ce26cd4bcfd
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
             intraday_calendar.py
             intraday_single_order_transport.py
+            intraday_single_order_lifecycle.py
+            intraday_durable_ack.py
             intraday_strategy_handoff.py
             test_intraday_strategy_handoff.py
             test_intraday_engine.py
@@ -98,13 +100,28 @@ jobs:
           import json
           from pathlib import Path
 
-          from intraday_strategy_handoff import preview_handoff
+          from datetime import datetime, timezone
+          from urllib.parse import urlencode
+
+          from intraday_engine import DATA, PAPER, api
+          from intraday_strategy_handoff import preview_handoff, rehearse_handoff
 
           report_path = Path("docs/data/intraday_engine.json")
           result = json.loads(report_path.read_text())
           if result["orders_submitted"] != 0 or result["mode"] != "PAPER_DRY_RUN":
               raise ValueError("Unexpected scanner execution mode")
-          result["strategy_handoff"] = preview_handoff(result)
+          handoff = preview_handoff(result)
+          result["strategy_handoff"] = handoff
+          quote = None
+          account = None
+          if handoff["status"] == "preview_ready":
+              symbol = handoff["preview"]["order"]["symbol"]
+              query = urlencode({"symbols": symbol, "feed": "iex"})
+              quote = api(DATA, "/v2/stocks/quotes/latest?" + query).get("quotes", {}).get(symbol)
+              account = api(PAPER, "/v2/account")
+          result["guarded_runner_rehearsal"] = rehearse_handoff(
+              handoff, quote=quote, account=account, now=datetime.now(timezone.utc),
+          )
           report_path.write_text(json.dumps(result, indent=2) + "\n")
           print(json.dumps(result, sort_keys=True))
           PY
