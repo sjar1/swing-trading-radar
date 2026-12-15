@@ -14,8 +14,7 @@ NY=ZoneInfo("America/New_York")
 RISK=25.0
 DAILY_LOSS=100.0
 MAX_EXPOSURE=2000.0
-MAX_POSITIONS=2
-MAX_ENTRIES=5
+MAX_POSITIONS=5
 
 def api(base,path):
     if base not in (PAPER,DATA) or not path.startswith("/") or "://" in path:
@@ -117,7 +116,7 @@ def plan(signal,equity,remaining_exposure):
     return {"qty":qty,"limit_price":f"{limit:.2f}","stop_loss":{"stop_price":f"{stop:.2f}"},
             "take_profit":{"limit_price":f"{target:.2f}"}}
 
-def gate(account,positions,orders,day_entries,now):
+def gate(account,positions,orders,now):
     if now.weekday()>4 or not time(9,45)<=now.time()<time(15,15): return "outside_entry_window"
     if account.get("status")!="ACTIVE" or account.get("trading_blocked") or account.get("account_blocked"): return "account_blocked"
     equity=finite(account.get("equity")); last=finite(account.get("last_equity"))
@@ -125,7 +124,6 @@ def gate(account,positions,orders,day_entries,now):
     if equity-last<=-DAILY_LOSS: return "daily_loss_limit"
     if finite(account.get("cash")) is None: return "invalid_cash"
     if len(positions)+len([o for o in orders if o.get("side")=="buy"])>=MAX_POSITIONS: return "position_limit"
-    if day_entries>=MAX_ENTRIES: return "entry_limit"
     return None
 
 def main():
@@ -152,15 +150,10 @@ def main():
         account=api(PAPER,"/v2/account")
         positions=api(PAPER,"/v2/positions")
         orders=api(PAPER,"/v2/orders?status=open&limit=500")
-        # Include every entry submitted today, even if already closed.
-        from urllib.parse import quote
-        start=now.replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc).isoformat()
-        history=api(PAPER,"/v2/orders?status=all&limit=500&after="+quote(start))
-        if any(not isinstance(items, list) for items in (positions, orders, history)) or len(orders) >= 500 or len(history) >= 500:
+        if any(not isinstance(items, list) for items in (positions, orders)) or len(orders) >= 500:
             result["status"] = "inventory_incomplete"
             return
-        day_entries=sum(1 for o in history if o.get("side")=="buy" and o.get("status") not in ("rejected","canceled","expired"))
-        blocked=gate(account,positions,orders,day_entries,now)
+        blocked=gate(account,positions,orders,now)
         if not clock.get("is_open"): blocked="market_closed"
         if os.getenv("INTRADAY_PAPER_ORDERS")=="1": blocked="execution_not_certified"
         result["status"]=blocked or "scanning"
@@ -172,15 +165,14 @@ def main():
         available=max(0,min(MAX_EXPOSURE-exposure,finite(account.get("cash")) or 0))
         remaining_slots = MAX_POSITIONS - len(positions) - sum(o.get("side") == "buy" for o in orders)
         result["starting_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
-                                       "open_positions": len(positions), "open_orders": len(orders),
-                                       "daily_entries_remaining": MAX_ENTRIES - day_entries}
+                                       "open_positions": len(positions), "open_orders": len(orders)}
         # Data source: Alpaca IEX, 1-minute bars, session-only. Deliberately exclude
         # the current potentially incomplete bar and never infer missing bars.
         from urllib.parse import urlencode
         for symbol in SYMBOLS:
             if symbol in held:
                 result["diagnostics"].append({"symbol":symbol,"reason":"already_held_or_pending"}); continue
-            if day_entries >= MAX_ENTRIES or remaining_slots <= 0: break
+            if remaining_slots <= 0: break
             start_time=now.replace(hour=9,minute=30,second=0,microsecond=0).astimezone(timezone.utc)
             end_time=now.replace(second=0,microsecond=0).astimezone(timezone.utc)
             attempts = {}
@@ -208,16 +200,14 @@ def main():
             result["diagnostics"].append({"symbol": symbol, "reason": reason,
                                           "bar_feed": feed, "bar_feed_checks": attempts})
             if not signal: continue
-            trade=plan(signal,finite(account.get("equity")),available)
+            trade=plan(signal,finite(account.get("equity")),min(available, MAX_EXPOSURE / MAX_POSITIONS))
             if not trade: continue
             planned_exposure = trade["qty"] * float(trade["limit_price"])
             available = max(0, available - planned_exposure)
             remaining_slots -= 1
-            day_entries += 1
             result["signals"].append({"symbol": symbol, **signal, **trade, "bar_feed": feed,
                                       "planned_exposure": round(planned_exposure, 2)})
-        result["remaining_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2),
-                                        "daily_entries_remaining": MAX_ENTRIES - day_entries}
+        result["remaining_capacity"] = {"slots": remaining_slots, "exposure": round(available, 2)}
         result["status"]="scanned"
 
     except Exception as exc:
