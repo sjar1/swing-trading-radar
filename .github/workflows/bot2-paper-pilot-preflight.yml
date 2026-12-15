@@ -509,6 +509,34 @@ jobs:
                                                   )
                                       if exit_review["account_flat"]:
                                           exit_status = "broker_bracket_exit_verified"
+                          if review_date == "2026-12-14" and symbol == "BOX":
+                              stage = "read-only BOX protection review"
+                              box_positions = [
+                                  {"qty": item.get("qty"), "qty_available": item.get("qty_available")}
+                                  for item in positions if item.get("symbol") == symbol
+                              ]
+                              box_orders = broker.get("/v2/orders?status=open&limit=500&nested=true")
+                              if not isinstance(box_orders, list) or len(box_orders) >= 500:
+                                  raise ValueError("BOX open-order inventory incomplete")
+
+                              def summarize_order(order):
+                                  return {
+                                      key: order.get(key) for key in (
+                                          "symbol", "side", "type", "order_class", "status", "qty",
+                                          "filled_qty", "limit_price", "stop_price", "time_in_force",
+                                      )
+                                  }
+
+                              print(json.dumps({
+                                  "box_protection_review": {
+                                      "positions": box_positions,
+                                      "open_orders": [
+                                          {**summarize_order(order),
+                                           "legs": [summarize_order(leg) for leg in (order.get("legs") or [])]}
+                                          for order in box_orders if order.get("symbol") == symbol
+                                      ],
+                                  }
+                              }, sort_keys=True))
                           if exit_review is None and not digest and session_date == datetime.now(ZoneInfo("America/New_York")).date():
                               preview = read_pilot_exit_plan(
                                   connection_factory=connect_runtime, paper_get=broker.get,
