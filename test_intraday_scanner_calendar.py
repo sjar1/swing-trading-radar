@@ -37,3 +37,27 @@ class ScannerCalendarIntegrationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompletedSessionBarsTests(unittest.TestCase):
+    def test_completed_session_quality_checks(self):
+        from datetime import datetime, timedelta, timezone
+        from intraday_engine import completed_session_bars
+
+        start = datetime(2026, 12, 15, 14, 30, tzinfo=timezone.utc)
+        end = start + timedelta(minutes=30)
+        bars = [{"t": (start + timedelta(minutes=i)).isoformat()} for i in range(31)]
+        cases = [
+            (bars, "usable"),
+            (bars[:10], "insufficient_completed_bars"),
+            (bars[:24], "stale_completed_bars"),
+            (bars[1:], "opening_minute_missing"),
+            (bars[:8] + bars[9:], "gapped_or_unordered_bars"),
+            (bars + [{"t": (end + timedelta(minutes=1)).isoformat()}], "bar_outside_session"),
+        ]
+        for values, expected in cases:
+            with self.subTest(expected=expected):
+                completed, reason = completed_session_bars({"bars": values}, start, end)
+                self.assertEqual(reason, expected)
+                if expected == "usable":
+                    self.assertEqual(len(completed), 30)
