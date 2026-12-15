@@ -1,7 +1,6 @@
 """Build the expanded, read-only Bot 2 research universe."""
 
 import json
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -37,8 +36,7 @@ def classify(symbol):
 
 
 def main(destination):
-    with ThreadPoolExecutor(max_workers=4) as workers:
-        statuses = dict(workers.map(classify, RESEARCH_CANDIDATES))
+    statuses = dict(map(classify, RESEARCH_CANDIDATES))
     eligible = {symbol: band for symbol, band in statuses.items() if band in ("small", "mid")}
     report = {"session": datetime.now(NY).date().isoformat(), "eligible": eligible, "statuses": statuses}
     Path(destination).write_text(json.dumps(report, indent=2) + "\n")
