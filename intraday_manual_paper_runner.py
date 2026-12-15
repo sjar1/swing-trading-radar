@@ -19,7 +19,7 @@ from intraday_single_order_transport import PaperPilotBroker
 
 def run_manual_paper_action(*, mode, account_id, credentials, connection_factory,
                             now, request, approval=None, preflight=None,
-                            broker_writes_enabled=False):
+                            broker_writes_enabled=False, supervised_early_exit=False):
     """Dispatch an exact entry, exit, or entry reconciliation action."""
     if mode not in ("entry", "exit", "reconcile_entry"):
         raise LifecycleBlocked("invalid_manual_paper_action")
@@ -59,7 +59,7 @@ def run_manual_paper_action(*, mode, account_id, credentials, connection_factory
         approval=approval, account_id=account_id, now=now,
         read_exit_plan=lambda entry: read_pilot_exit_plan(
             connection_factory=connection_factory, paper_get=broker.get,
-            client_order_id=entry, now=now,
+            client_order_id=entry, now=now, supervised_early_exit=supervised_early_exit,
         ),
         ledger=ledger, broker=broker,
     )
