@@ -134,14 +134,16 @@ def rehearse_pilot_exit(*, calendar_day, broker_clock, now, bound_account,
 
 
 def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_id,
-                    intent, parent, positions, open_orders):
+                    intent, parent, positions, open_orders, supervised_early_exit=False):
     """Propose exit actions from one fresh Bot 2 broker and ledger snapshot."""
     blocked = {"execution_enabled": False, "cancel_order_ids": [], "close": None}
     try:
         window = verify_clock(calendar_day, broker_clock, now)
     except (CalendarBlocked, ValueError, TypeError):
         return {**blocked, "reason": "calendar_unverified"}
-    if not window["flatten_due"] or window["past_close"]:
+    if window["past_close"] or not (
+        window["flatten_due"] or (supervised_early_exit is True and window["entry_allowed"])
+    ):
         return {**blocked, "reason": "outside_flatten_window"}
     if not isinstance(bound_account, str) or not bound_account or account_id != bound_account:
         return {**blocked, "reason": "account_binding_mismatch"}
@@ -211,7 +213,7 @@ def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_i
             "close": {"symbol": symbol, "qty": "1", "side": "sell"}}
 
 
-def read_pilot_exit_plan(*, connection_factory, paper_get, client_order_id, now):
+def read_pilot_exit_plan(*, connection_factory, paper_get, client_order_id, now, supervised_early_exit=False):
     """Read a scoped ledger intent and fresh PAPER inventory for exit review."""
     blocked = {"execution_enabled": False, "cancel_order_ids": [], "close": None}
     if (not isinstance(client_order_id, str) or not client_order_id.startswith(PREFIX)
@@ -270,4 +272,7 @@ def read_pilot_exit_plan(*, connection_factory, paper_get, client_order_id, now)
         intent={"account_id": account_id, "state": state, "broker_order_id": parent_id,
                 "client_order_id": client_order_id, "symbol": symbol},
         parent=parent, positions=positions, open_orders=orders,
+        supervised_early_exit=supervised_early_exit is True and client_order_id in (
+            'intraday-pilot-2026-12-16', 'intraday-pilot-2026-12-17',
+        ) and client_order_id == 'intraday-pilot-' + day,
     )
