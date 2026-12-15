@@ -2,6 +2,11 @@ name: Bot 2 Strategy Validation (read-only PAPER)
 
 on:
   workflow_dispatch:
+    inputs:
+      coverage_only:
+        description: Check Bot 2 market-data permissions only
+        type: boolean
+        default: false
   schedule:
     - cron: '*/15 14-21 * * 1-5'
 
@@ -92,15 +97,70 @@ jobs:
               raise ValueError("PAPER account separation unverified")
           print("Verified separate PAPER accounts")
           PY
-      - name: Verify expanded small- and mid-cap research universe
+      - name: Check Bot 2 market-data permissions
         if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          import json
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.parse import urlencode
+
+          from intraday_engine import DATA, api
+
+          def inspect(path, field):
+              try:
+                  response = api(DATA, path)
+              except HTTPError as error:
+                  try:
+                      payload = json.load(error)
+                  except (ValueError, OSError):
+                      payload = {}
+                  message = str(payload.get("message", "")).lower() if isinstance(payload, dict) else ""
+                  result = {"http": error.code}
+                  if "subscription" in message and "sip" in message:
+                      result["reason"] = "recent_sip_entitlement_denied"
+                  return result
+              data = response.get(field)
+              result = {"http": 200, "samples": len(data) if isinstance(data, list) else int(bool(data))}
+              sample = data[-1] if isinstance(data, list) and data else data
+              if isinstance(sample, dict) and isinstance(sample.get("t"), str):
+                  result["latest_timestamp"] = sample["t"]
+              return result
+
+          now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+          symbol = "HIMS"
+          prefix = f"/v2/stocks/{symbol}"
+          report = {"symbol": symbol, "generated_at": now.isoformat(), "orders_submitted": 0}
+          for feed in ("iex", "sip"):
+              report[f"latest_{feed}_quote"] = inspect(f"{prefix}/quotes/latest?feed={feed}", "quote")
+          for label, feed, end in (
+              ("recent_iex_bars", "iex", now),
+              ("recent_sip_bars", "sip", now),
+              ("delayed_sip_bars", "sip", now - timedelta(minutes=16)),
+          ):
+              query = urlencode({"feed": feed, "timeframe": "1Min",
+                                 "start": (end - timedelta(minutes=10)).isoformat(),
+                                 "end": end.isoformat(), "limit": 30})
+              report[label] = inspect(f"{prefix}/bars?{query}", "bars")
+          output = Path("docs/data/bot2_data_permissions.json")
+          output.parent.mkdir(parents=True, exist_ok=True)
+          output.write_text(json.dumps(report, indent=2) + "\n")
+          print(json.dumps(report, sort_keys=True))
+          PY
+      - name: Verify expanded small- and mid-cap research universe
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true
         run: |
           python -m pip install 'yfinance>=0.2.65,<2'
           mkdir -p docs/data
           python intraday_research_universe.py docs/data/bot2_research_universe.json
           echo 'BOT2_RESEARCH_UNIVERSE=docs/data/bot2_research_universe.json' >> "$GITHUB_ENV"
       - name: Scan strategy without submitting orders
-        if: steps.window.outputs.scan == 'true'
+        if: steps.window.outputs.scan == 'true' && inputs.coverage_only != true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -140,7 +200,7 @@ jobs:
           print(json.dumps(result, sort_keys=True))
           PY
       - name: Compare intraday turnover across completed sessions
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch'
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -155,5 +215,6 @@ jobs:
             docs/data/intraday_engine.json
             docs/data/bot2_turnover_replay.json
             docs/data/bot2_research_universe.json
+            docs/data/bot2_data_permissions.json
           if-no-files-found: ignore
           retention-days: 7
