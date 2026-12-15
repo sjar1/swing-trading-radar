@@ -440,6 +440,10 @@ async function loadSignals(){
  const snapshot=fresh?live:close;
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
+ if(fresh){
+  const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
+  if(pending)byId('updated').textContent+=' | '+pending+' awaiting two-scan entry confirmation';
+ }
  if(fresh)byId('updated').textContent+=' | Status and percentile include all four context checks. The 10-session liquidity trial is separate.';
  if(fresh&&(snapshot.signals||[]).some(signal=>signal.liquidity_trial)){
   const measured=snapshot.signals.filter(signal=>signal.liquidity_trial);
@@ -620,7 +624,7 @@ const tableObserver=new MutationObserver(labelTableCells);
 for(const tbody of document.querySelectorAll('table tbody'))tableObserver.observe(tbody,{childList:true,subtree:false});
 labelTableCells();
 Promise.allSettled([loadIntraday(),loadConfirmations(),loadSignals(),loadHistory(),loadPaper(),loadAlpaca(),loadPurchasePlan(),loadDiagnostics(),loadActivity()]);
-setInterval(()=>{loadIntraday();loadConfirmations();loadSignals();loadAlpaca();loadPurchasePlan();loadDiagnostics();loadActivity();},120000);
+setInterval(()=>{loadIntraday();loadConfirmations();loadSignals();loadAlpaca();loadPurchasePlan();loadDiagnostics();loadActivity();},300000);
 async function loadLifecycle(){
  const status=byId('lifecycle-status'),rows=byId('lifecycle-rows'),capacity=byId('lifecycle-capacity'),alerts=byId('lifecycle-alerts');
  try{

@@ -848,15 +848,30 @@ def main():
     ford_stop_submission = submit_authorized_ford_paper_stop(ford_readiness, ford_broker_checks) if not intraday else {"ticker": "F", "status": "intraday_execution_excluded", "order_submitted": False}
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
+    # Both automatic entry paths need a recent two-scan intraday confirmation.
+    try:
+        confirmation = payload if intraday else json.loads((DATA / "intraday_signals.json").read_text())
+        confirmation_at = datetime.fromisoformat(confirmation["generated_at"].replace("Z", "+00:00"))
+        confirmed = {s["ticker"] for s in confirmation["signals"]
+                     if s.get("qualified") is True and s.get("entry_confirmation") == "confirmed"
+                     and s.get("date") == now.date().isoformat()} if (
+            confirmation.get("mode") == "intraday_iex" and confirmation_at.tzinfo is not None
+            and 0 <= (now - confirmation_at).total_seconds() <= 480
+        ) else set()
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        confirmed = set()
     candidates = [s for s in payload.get("signals", []) if market_open
                   if s.get("qualified") is True and s.get("strategy") in ("momentum", "momentum_pullback")
                   and fresh_signal(s, now.date())]
+    awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
+    candidates = [s for s in candidates if s.get("ticker") in confirmed]
     candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
     new_orders = []
     diagnostics = {
         "market_open": market_open,
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
+        "awaiting_entry_confirmation": sorted(awaiting_confirmation),
         "momentum_rejection_counts": payload.get("momentum_rejection_counts", {}),
         "pullback_rejection_counts": payload.get("pullback_rejection_counts", {}),
         "qualified_strategy_counts": payload.get("qualified_strategy_counts", {}),
@@ -871,6 +886,7 @@ def main():
         "execution_reason": (
             "market_closed" if not market_open else
             "position_capacity_reached" if len(used) >= effective_max_positions else
+            "awaiting_second_qualifying_scan" if not candidates and awaiting_confirmation else
             "no_qualified_momentum_signals" if not candidates else
             "evaluating_candidates"
         ),
