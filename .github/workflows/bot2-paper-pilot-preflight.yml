@@ -62,6 +62,9 @@ jobs:
             intraday_durable_ack.py
             intraday_flatten_controller.py
             test_intraday_flatten_controller.py
+            test_intraday_single_order_lifecycle.py
+            test_intraday_single_order_transport.py
+            test_intraday_single_order_db_adapter.py
             intraday_manual_paper_runner.py
             test_intraday_manual_paper_runner.py
             intraday_single_order_db_adapter.py
@@ -73,7 +76,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install 'psycopg[binary]>=3.2,<4'
       - name: Rehearse the manual PAPER runner without credentials
-        run: python -m unittest -v test_intraday_manual_paper_runner test_intraday_flatten_controller
+        run: python -m unittest -v test_intraday_manual_paper_runner test_intraday_flatten_controller test_intraday_single_order_lifecycle test_intraday_single_order_transport test_intraday_single_order_db_adapter
       - name: Refresh market caps for the current New York session
         run: |
           python -m pip install 'yfinance>=0.2.65,<2'
