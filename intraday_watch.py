@@ -94,14 +94,24 @@ def main():
     prior_rows = {row["ticker"]: row for row in previous.get("items", [])}
     cache = previous.get("volume_pace_sessions", {})
     sessions = {day: cache[day] for day in sorted(cache)[-6:]}
+    history=yf.download(tickers,period="6mo",interval="1d",auto_adjust=True,
+                        progress=False,group_by="ticker",threads=8)
     snapshots=fetch_snapshots(tickers)
     scan_time = datetime.now(EASTERN)
     print("Alpaca IEX snapshots received:",len(snapshots),"for",len(tickers),"symbols")
     results=[]; errors=[]
     for ticker in tickers:
         try:
-            df=yf.download(ticker,period="6mo",interval="1d",auto_adjust=True,progress=False)
-            if isinstance(df.columns,pd.MultiIndex):df.columns=df.columns.get_level_values(0)
+            if isinstance(history.columns,pd.MultiIndex):
+                if ticker not in history.columns.get_level_values(0):
+                    errors.append(ticker+": missing historical daily bars")
+                    continue
+                df=history[ticker]
+            else:
+                if len(tickers)!=1:
+                    raise ValueError("Historical bars missing ticker labels")
+                df=history
+            df=df.dropna(subset=["Open","High","Low","Close","Volume"])
             if len(df)<65:
                 errors.append(ticker+": insufficient historical daily bars")
                 continue

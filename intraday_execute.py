@@ -112,6 +112,35 @@ def evaluate_bars(ticker,bars,now):
            "projected": round(projected_volume), "projected_remaining": round(projected_volume - volume),
            "averages": volume_averages,
        }}
+def completed_bars_by_symbol(tickers, start, end):
+    """Fetch multi-symbol IEX bars, discarding incomplete batches on API errors."""
+    history, errors = {}, []
+    for offset in range(0, len(tickers), 25):
+        batch = tickers[offset:offset + 25]
+        params = {"symbols": ",".join(batch), "timeframe": "1Day", "start": start,
+                  "end": end, "limit": 10000, "feed": "iex", "adjustment": "raw"}
+        staged = {symbol: [] for symbol in batch}
+        tokens = set()
+        try:
+            while True:
+                page = api("/v2/stocks/bars", params)
+                for symbol, bars in (page.get("bars") or {}).items():
+                    if symbol in staged:
+                        staged[symbol].extend(bars)
+                token = page.get("next_page_token")
+                if not token:
+                    break
+                if token in tokens or len(tokens) >= len(batch):
+                    raise ValueError("Incomplete bars pagination")
+                tokens.add(token)
+                params["page_token"] = token
+        except Exception as exc:
+            errors.append("Historical bars batch " + ",".join(batch) + ": " + type(exc).__name__)
+            continue
+        history.update(staged)
+    return history, errors
+
+
 def main():
     now=datetime.now(timezone.utc)
     if not market_hours(now):
@@ -119,16 +148,16 @@ def main():
         return
     tickers=list(dict.fromkeys(t.strip().upper() for t in UNIVERSE if t.strip()))
     start=(now-timedelta(days=205)).date().isoformat()
-    results=[];errors=[]
+    results=[]
     started=time.monotonic()
+    history,errors=completed_bars_by_symbol(tickers,start,now.isoformat())
     snapshot_payload=api("/v2/stocks/snapshots",{"symbols":",".join(tickers),"feed":"iex"})
     snapshots=snapshot_payload.get("snapshots",snapshot_payload)
-    for index,ticker in enumerate(tickers):
-        if index:time.sleep(0.35)  # gentle pacing for Alpaca data API
+    now=datetime.now(timezone.utc)
+    for ticker in tickers:
         try:
-            payload=api("/v2/stocks/"+ticker+"/bars",{"timeframe":"1Day","start":start,
-                "end":now.isoformat(),"limit":250,"feed":"iex","adjustment":"raw"})
-            bars=payload.get("bars") or []
+            bars=history.get(ticker)
+            if not bars:continue
             snapshot=snapshots.get(ticker) or {}
             daily=snapshot.get("dailyBar") or {}
             trade=snapshot.get("latestTrade") or {}
@@ -146,9 +175,6 @@ def main():
                "l":daily.get("l"),"c":latest_price,"v":daily.get("v")}
             bars=[b for b in bars if datetime.fromisoformat(b["t"].replace("Z","+00:00")).date()<current_date]
             bars.append(current_bar)
-            if payload.get("next_page_token"):
-                errors.append(ticker+": historical bars paginated; skipped")
-                continue
             item=evaluate_bars(ticker,bars,now)
             if item:results.append(item)
         except Exception as exc:
