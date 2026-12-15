@@ -141,11 +141,41 @@ def completed_bars_by_symbol(tickers, start, end):
     return history, errors
 
 
+def entry_confirmation(signal, previous, interval, trade_time):
+    """Require two qualifying scans and a new trade above the initial EMA20."""
+    if not signal.get("qualified"):
+        return "not_qualified"
+    if not previous or previous.get("qualified") is not True:
+        return "awaiting_second_scan"
+    if previous.get("date") != signal.get("date") or not 240 <= interval <= 480:
+        return "awaiting_second_scan"
+    try:
+        first_trade = datetime.fromisoformat(previous["signal_trade_at"])
+        trigger = num(previous["signal_readings"]["ema20"])
+    except (KeyError, TypeError, ValueError):
+        return "awaiting_second_scan"
+    if first_trade.tzinfo is None or trade_time <= first_trade or trigger is None:
+        return "awaiting_fresh_trade"
+    if signal["price"] <= trigger:
+        return "lost_first_scan_trigger"
+    return "confirmed"
+
+
 def main():
     now=datetime.now(timezone.utc)
     if not market_hours(now):
         print("Outside regular-session execution window; no intraday orders")
         return
+    try:
+        prior = json.loads(OUT.read_text())
+        if prior.get("mode") != "intraday_iex":
+            prior = {}
+        prior_stamp = datetime.fromisoformat(prior["generated_at"].replace("Z", "+00:00"))
+        previous = {row["ticker"]: row for row in prior["signals"]}
+    except (OSError, AttributeError, KeyError, TypeError, ValueError):
+        prior_stamp, previous = now, {}
+    if prior_stamp.tzinfo is None:
+        prior_stamp, previous = now, {}
     tickers=list(dict.fromkeys(t.strip().upper() for t in UNIVERSE if t.strip()))
     start=(now-timedelta(days=205)).date().isoformat()
     results=[]
@@ -176,7 +206,11 @@ def main():
             bars=[b for b in bars if datetime.fromisoformat(b["t"].replace("Z","+00:00")).date()<current_date]
             bars.append(current_bar)
             item=evaluate_bars(ticker,bars,now)
-            if item:results.append(item)
+            if item:
+                item["signal_trade_at"] = trade_time.isoformat()
+                item["entry_confirmation"] = entry_confirmation(
+                    item, previous.get(ticker), (now-prior_stamp).total_seconds(), trade_time)
+                results.append(item)
         except Exception as exc:
             errors.append(ticker+": "+type(exc).__name__)
     print("Intraday data scan: requested",len(tickers),"symbols, valid",len(results),
@@ -187,7 +221,7 @@ def main():
     payload={"generated_at":now.isoformat(),"mode":"intraday_iex",
       "symbols_requested":len(tickers), "symbols_evaluated":len(results),
       "signals":sorted(results,key=lambda s:s["score"],reverse=True),
-      "errors":errors,"execution_note":"Projected IEX volume is approximate; 15-minute schedule is not streaming."}
+      "errors":errors,"execution_note":"Five-minute scan cadence. PAPER entry requires two qualifying scans; projected IEX volume is approximate."}
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(payload,indent=2)+"\n")
     print("Intraday confirmations:",sum(s["qualified"] for s in results),"of",len(results))
