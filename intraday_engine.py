@@ -1,6 +1,6 @@
 """Isolated intraday PAPER engine. Dry-run by default; never contacts live trading."""
 import json, math, os, urllib.request
-from datetime import datetime, timezone, time
+from datetime import datetime, timedelta, timezone, time
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from urllib.error import HTTPError
@@ -34,7 +34,7 @@ def finite(value):
         return None
 
 def completed_session_bars(payload, start, end):
-    """Accept only ordered, fresh, completed bars beginning at the real open."""
+    """Require observed opening coverage and contiguous recent trade bars."""
     if not isinstance(payload, dict) or payload.get("next_page_token"):
         return [], "bar_payload_incomplete"
     bars = payload.get("bars")
@@ -59,15 +59,24 @@ def completed_session_bars(payload, start, end):
         return [], "insufficient_completed_bars"
     if (end - times[-1]).total_seconds() > 180:
         return [], "stale_completed_bars"
-    if times[0] != start:
-        return [], "opening_minute_missing"
-    if any((b - a).total_seconds() != 60 for a, b in zip(times, times[1:])):
-        return [], "gapped_or_unordered_bars"
+    if any((b - a).total_seconds() <= 0 or (b - a).total_seconds() % 60 != 0
+           for a, b in zip(times, times[1:])):
+        return [], "unordered_or_unaligned_bars"
+    opening_end = start + timedelta(minutes=15)
+    opening_count = sum(stamp < opening_end for stamp in times)
+    if opening_count < 12:
+        return [], "insufficient_opening_range_coverage"
+    elapsed_minutes = int((times[-1] - start).total_seconds() // 60) + 1
+    if len(times) * 5 < elapsed_minutes * 4:
+        return [], "insufficient_session_coverage"
+    recent = times[-21:]
+    if any((b - a).total_seconds() != 60 for a, b in zip(recent, recent[1:])):
+        return [], "gapped_recent_signal_window"
     return completed, "usable"
 
 
-def evaluate(bars):
-    """Use completed 1-minute bars only; first 15 minutes define opening range."""
+def evaluate(bars, opening_count=15):
+    """Use only observed bars within the opening and recent signal windows."""
     if len(bars)<22: return None,"insufficient_bars"
     rows=[]
     for b in bars:
@@ -78,7 +87,7 @@ def evaluate(bars):
     last=rows[-1]; price=last[3]
     if not 10<=price<=150: return None,"price_filter"
     if sum(r[4] for r in rows[-5:])<=0: return None,"no_volume"
-    opening=max(r[1] for r in rows[:15])
+    opening=max(r[1] for r in rows[:opening_count])
     total_volume=sum(r[4] for r in rows)
     vwap=sum(((r[1]+r[2]+r[3])/3)*r[4] for r in rows)/total_volume if total_volume else 0
     prior_volume=sum(r[4] for r in rows[-21:-1])/20
@@ -193,7 +202,9 @@ def main():
                 result["diagnostics"].append({"symbol": symbol, "reason": "no_usable_bar_feed",
                                               "bar_feed_checks": attempts})
                 continue
-            signal, reason = evaluate(bars)
+            opening_end = start_time + timedelta(minutes=15)
+            opening_count = sum(datetime.fromisoformat(bar["t"]) < opening_end for bar in bars)
+            signal, reason = evaluate(bars, opening_count=opening_count)
             result["diagnostics"].append({"symbol": symbol, "reason": reason,
                                           "bar_feed": feed, "bar_feed_checks": attempts})
             if not signal: continue
