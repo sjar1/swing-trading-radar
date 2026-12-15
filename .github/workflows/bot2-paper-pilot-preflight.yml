@@ -830,6 +830,13 @@ jobs:
                       universe_matches_ledger = (
                           universe_matches_ledger and "intraday-pilot-2026-12-15-retest" in policy
                       )
+                  wide_close_test = (
+                      day.isoformat() in {"2026-12-16", "2026-12-17"} and review_date == "2026-12-15"
+                      and os.environ.get("BOT2_REVIEW_DECEMBER_15_RETEST") == "true"
+                      and exit_status == "broker_bracket_exit_verified"
+                      and isinstance(exit_review, dict) and exit_review.get("symbol") == "HIMS"
+                      and exit_review.get("exit_method") == "stop"
+                  )
                   universe_authorizes_entry = False
                   proposal_status = "market_closed"
                   if reconciliation is not None:
@@ -963,11 +970,14 @@ jobs:
                           if ranked:
                               _, symbol, ask, stamp = min(ranked)
                               limit = ask.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
-                              risk = min(Decimal("1.00"), limit * Decimal("0.005")).quantize(
+                              stop_fraction = Decimal("0.03") if wide_close_test else Decimal("0.005")
+                              risk = min(Decimal("1.00"), limit * stop_fraction).quantize(
                                   Decimal("0.01"), rounding=ROUND_DOWN
                               )
                               stop = limit - risk
-                              reward = max(limit * Decimal("0.0075"), risk * Decimal("1.5"))
+                              reward = risk * Decimal("1.5")
+                              if not wide_close_test:
+                                  reward = max(limit * Decimal("0.0075"), reward)
                               target = limit + reward.quantize(Decimal("0.01"), rounding=ROUND_CEILING)
                               payload = {
                                   "symbol": symbol, "qty": "1", "side": "buy", "type": "limit",
@@ -1064,11 +1074,9 @@ jobs:
                                       WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
                                   """, (bot2["id"],)).fetchone()
                               early_followup = (
-                                  attempts == 6 and day in {date(2026, 12, 16), date(2026, 12, 17)}
+                                  wide_close_test and attempts == 7
                                   and latest_session == date(2026, 12, 15)
-                                  and exit_certification == "broker_bracket_exit_verified"
-                                  and isinstance(exit_review, dict) and exit_review.get("symbol") == "HIMS"
-                                  and exit_review.get("exit_method") == "target"
+                                  and request.get("client_order_id") == "intraday-pilot-" + day.isoformat()
                               )
                               today_followup = (
                                   same_day_retest and attempts == 6 and latest_session == day
