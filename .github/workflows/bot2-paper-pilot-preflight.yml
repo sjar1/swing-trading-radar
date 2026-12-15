@@ -23,6 +23,10 @@ on:
         description: 'Exact PAPER approval JSON with mode, request, and expires_at. Blank for preflight.'
         required: false
         type: string
+      recover_box_close:
+        description: 'Exact approval for the one-share BOX PAPER recovery close'
+        required: false
+        type: string
       initialize_blocked_session:
         description: 'Initialize the current Bot 2 PAPER session with trading blocked'
         type: boolean
@@ -105,6 +109,7 @@ jobs:
           PY
       - name: Check PAPER preflight or execute one owner-approved action
         env:
+          BOT2_RECOVER_BOX_CLOSE: ${{ inputs.recover_box_close }}
           BOT2_INITIALIZE_BLOCKED_SESSION: ${{ inputs.initialize_blocked_session }}
           BOT2_EXIT_SESSION_DATE: ${{ inputs.exit_session_date }}
           BOT2_VALIDATE_RESERVATION: ${{ inputs.validate_reservation }}
@@ -249,7 +254,7 @@ jobs:
                       stage = "first pilot history check"
                       prior_attempt = runtime.execute("""
                           SELECT EXISTS (
-                              SELECT 1 FROM bot2_paper.order_intents
+                              SELECT broker_order_id FROM bot2_paper.order_intents
                               WHERE account_id = %s AND (
                                   strategy = 'supervised_paper_pilot'
                                   OR client_order_id LIKE 'intraday-pilot-%%'
@@ -297,6 +302,115 @@ jobs:
                       """).fetchall()]
 
                   session_initialization = "not_requested"
+                  if os.environ.get("BOT2_RECOVER_BOX_CLOSE"):
+                      stage = "owner-approved BOX PAPER recovery"
+                      from datetime import date
+                      from time import monotonic, sleep
+                      from urllib.parse import quote
+
+                      if (os.environ["BOT2_RECOVER_BOX_CLOSE"] != "CANCEL BOX 1 GTC LIMIT 45.90 AND CLOSE BOX 1 PAPER"
+                          or os.environ.get("GITHUB_REF") != "refs/heads/main"
+                          or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+                          or any(os.environ.get(key) for key in (
+                              "BOT2_APPROVE_PAPER_ACTION", "BOT2_REVIEW_BRACKET",
+                              "BOT2_RECONCILE_ENTRY", "BOT2_EXIT_SESSION_DATE",
+                          ))
+                          or any(os.environ.get(key) == "true" for key in (
+                              "BOT2_INITIALIZE_BLOCKED_SESSION", "BOT2_VALIDATE_RESERVATION",
+                          )) or intents):
+                          raise ValueError("BOX recovery requires exact standalone owner approval")
+
+                      def require_open_clock():
+                          snapshot = broker.get("/v2/clock")
+                          now = datetime.now(timezone.utc)
+                          stamp = datetime.fromisoformat(snapshot["timestamp"])
+                          if (snapshot.get("is_open") is not True or stamp.utcoffset() is None
+                              or abs((now - stamp).total_seconds()) > 60
+                              or now.astimezone(ZoneInfo("America/New_York")).date() != date(2026, 12, 15)):
+                              raise ValueError("BOX recovery requires the December 15 regular session")
+
+                      def require_one_box(*, available):
+                          inventory = broker.get("/v2/positions")
+                          if (not isinstance(inventory, list) or len(inventory) != 1
+                              or inventory[0].get("symbol") != "BOX"
+                              or Decimal(inventory[0]["qty"]) != 1
+                              or (available and Decimal(inventory[0]["qty_available"]) != 1)):
+                              raise ValueError("expected exactly one BOX share")
+
+                      require_open_clock()
+                      require_one_box(available=False)
+                      inventory = broker.get("/v2/orders?status=open&limit=500&nested=true")
+                      if not isinstance(inventory, list) or len(inventory) != 1:
+                          raise ValueError("expected exactly one standalone BOX limit")
+                      limit = inventory[0]
+                      if (limit.get("symbol") != "BOX" or limit.get("side") != "sell"
+                          or limit.get("type") != "limit" or limit.get("order_class") not in ("", "simple")
+                          or limit.get("legs") or limit.get("time_in_force") != "gtc"
+                          or limit.get("status") not in {"new", "accepted"}
+                          or Decimal(limit["qty"]) != 1 or Decimal(limit["filled_qty"]) != 0
+                          or Decimal(limit["limit_price"]) != Decimal("45.90")):
+                          raise ValueError("current BOX order differs from approval")
+
+                      recovery_entry = "intraday-pilot-2026-12-14"
+                      with connect_runtime() as runtime:
+                          runtime.execute("SET TRANSACTION READ ONLY")
+                          position_intent = runtime.execute("""
+                              SELECT 1 FROM bot2_paper.order_intents
+                              WHERE account_id = %s AND client_order_id = %s AND symbol = 'BOX'
+                                AND state = 'filled' AND strategy = 'supervised_paper_pilot'
+                          """, (bot2["id"], recovery_entry)).fetchone()
+                      if not position_intent or not position_intent[0]:
+                          raise ValueError("BOX pilot fill is missing")
+                      parent = broker.get("/v2/orders/" + quote(str(position_intent[0]), safe="") + "?nested=true")
+                      legs = parent.get("legs")
+                      if (parent.get("client_order_id") != recovery_entry or parent.get("symbol") != "BOX"
+                          or parent.get("side") != "buy" or parent.get("order_class") != "bracket"
+                          or parent.get("status") != "filled" or Decimal(parent["filled_qty"]) != 1
+                          or not isinstance(legs, list) or len(legs) != 2
+                          or {leg.get("type") for leg in legs} != {"limit", "stop"}
+                          or any(leg.get("status") not in {"expired", "canceled"}
+                                 or Decimal(leg["filled_qty"]) != 0 for leg in legs)):
+                          raise ValueError("original BOX bracket exit inventory is unverified")
+
+                      recovery_broker = PaperPilotBroker(
+                          key=os.environ["ALPACA_INTRADAY_API_KEY"],
+                          secret=os.environ["ALPACA_INTRADAY_API_SECRET"],
+                          bound_account=bot2["id"], allow_writes=True,
+                      )
+                      ledger = DurablePilotAdapter(
+                          connect_runtime, date(2026, 12, 14),
+                          fetch_paper_account=lambda: recovery_broker.get("/v2/account"),
+                          fetch_paper_order=recovery_broker.get_order, allow_durable_writes=True,
+                      )
+                      cancel = {"environment": "PAPER", "kind": "cancel_protection", "order_id": limit["id"]}
+                      if ledger.claim_exit_once(recovery_entry, cancel) is not True:
+                          raise ValueError("BOX cancellation already attempted; reconcile before another action")
+                      recovery_broker.cancel_order(limit["id"])
+                      deadline = monotonic() + 15
+                      while True:
+                          observed = broker.get("/v2/orders/" + quote(limit["id"], safe=""))
+                          if Decimal(observed["filled_qty"]) != 0:
+                              raise ValueError("BOX limit filled; reconciliation required")
+                          if observed.get("status") == "canceled":
+                              break
+                          if monotonic() >= deadline:
+                              raise ValueError("BOX cancellation unconfirmed; reconciliation required")
+                          sleep(1)
+
+                      require_open_clock()
+                      require_one_box(available=True)
+                      if broker.get("/v2/orders?status=open&limit=500&nested=true") != []:
+                          raise ValueError("unexpected open orders after BOX cancellation")
+                      order = {"symbol": "BOX", "qty": "1", "side": "sell", "type": "market",
+                               "time_in_force": "day", "client_order_id": "intraday-exit-2026-12-14"}
+                      close = {"environment": "PAPER", "kind": "close_position", "order": order}
+                      if ledger.claim_exit_once(recovery_entry, close) is not True:
+                          raise ValueError("BOX sell already attempted; reconcile before another action")
+                      recovery_broker.submit_exit(order)
+                      print(json.dumps({"box_recovery": "market_sell_acknowledged",
+                                        "orders_submitted": 1, "reconciliation_required": True}))
+                      raise SystemExit(0)
+
                   if os.environ.get("BOT2_INITIALIZE_BLOCKED_SESSION") == "true":
                       stage = "blocked PAPER session initialization"
                       if (os.environ.get("GITHUB_REF") != "refs/heads/main"
