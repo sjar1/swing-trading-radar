@@ -149,6 +149,15 @@ class PilotExitPlanTests(unittest.TestCase):
         self.assertEqual(self.plan(positions=[{"symbol": "SPY", "qty": "2"}])["reason"],
                          "position_attribution_unverified")
 
+    def test_supervised_early_exit_uses_entry_window_only(self):
+        morning = NOW.replace(hour=11)
+        self.assertEqual(self.plan(now=morning)["reason"], "outside_flatten_window")
+        approved = self.plan(now=morning, supervised_early_exit=True)
+        self.assertEqual(approved["reason"], "protective_cancellation_required")
+        self.assertIsNone(approved["close"])
+        too_early = self.plan(now=NOW.replace(hour=9, minute=35), supervised_early_exit=True)
+        self.assertEqual(too_early["reason"], "outside_flatten_window")
+
     def test_after_close_fails_closed(self):
         self.assertEqual(self.plan(now=NOW.replace(hour=16), broker_clock={"is_open": False})["reason"],
                          "outside_flatten_window")
