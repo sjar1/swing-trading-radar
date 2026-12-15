@@ -51,8 +51,11 @@ class CompletedSessionBarsTests(unittest.TestCase):
             (bars, "usable"),
             (bars[:10], "insufficient_completed_bars"),
             (bars[:24], "stale_completed_bars"),
-            (bars[1:], "opening_minute_missing"),
-            (bars[:8] + bars[9:], "gapped_or_unordered_bars"),
+            (bars[1:], "usable"),
+            (bars[4:], "insufficient_opening_range_coverage"),
+            (bars[:8] + bars[9:], "usable"),
+            (bars[:23] + bars[24:], "gapped_recent_signal_window"),
+            (bars[:23] + [bars[22]] + bars[23:], "unordered_or_unaligned_bars"),
             (bars + [{"t": (end + timedelta(minutes=1)).isoformat()}], "bar_outside_session"),
         ]
         for values, expected in cases:
@@ -60,4 +63,4 @@ class CompletedSessionBarsTests(unittest.TestCase):
                 completed, reason = completed_session_bars({"bars": values}, start, end)
                 self.assertEqual(reason, expected)
                 if expected == "usable":
-                    self.assertEqual(len(completed), 30)
+                    self.assertEqual(len(completed), sum(row["t"] < end.isoformat() for row in values))
