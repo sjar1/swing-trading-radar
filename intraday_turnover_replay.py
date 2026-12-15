@@ -49,11 +49,12 @@ def collect(day):
     return start, market, coverage
 
 
-def simulate(start, market, use_pullback):
-    positions, pending = {}, {}
+def simulate(start, market, use_pullback, staggered=False):
+    positions, pending, entered_at = {}, {}, {}
     signals, rejections, fills, exits = Counter(), Counter(), Counter(), Counter()
     pnl = peak = drawdown = 0.0
     entries = recycled = closed = 0
+    hold_minutes = []
     history = {symbol: [] for symbol in market}
     for minute in range(390):
         stamp = start + timedelta(minutes=minute)
@@ -68,6 +69,7 @@ def simulate(start, market, use_pullback):
                 limit, stop, target, qty = pending.pop(symbol)
                 if opened <= limit:
                     positions[symbol] = (limit, stop, target, qty)
+                    entered_at[symbol] = minute
                     entries += 1
                     recycled += int(closed > 0)
                     fills[hour] += 1
@@ -75,12 +77,14 @@ def simulate(start, market, use_pullback):
                 entry, stop, target, qty = positions[symbol]
                 # A bar touching both exits is scored at the stop.
                 exit_price = min(opened, stop) if low <= stop else target if high >= target else None
-                if exit_price is None and stamp.time() >= time(15, 30):
+                timed_exit = staggered and minute - entered_at[symbol] >= 30
+                if exit_price is None and (timed_exit or stamp.time() >= time(15, 30)):
                     exit_price = opened
                 if exit_price is not None:
                     pnl += (exit_price - entry) * qty
                     peak = max(peak, pnl)
                     drawdown = max(drawdown, peak - pnl)
+                    hold_minutes.append(minute - entered_at.pop(symbol))
                     closed += 1
                     exits[hour] += 1
                     del positions[symbol]
@@ -100,9 +104,11 @@ def simulate(start, market, use_pullback):
             if not signal:
                 continue
             signals[hour] += 1
+            # Keep one entry available for the afternoon in the staggered scenario.
+            entry_cap = MAX_ENTRIES - int(staggered and stamp.time() < time(13))
             if (symbol in positions or symbol in pending or pnl <= -DAILY_LOSS
                     or len(positions) + len(pending) >= MAX_POSITIONS
-                    or entries + len(pending) >= MAX_ENTRIES):
+                    or entries + len(pending) >= entry_cap):
                 rejections[hour] += 1
                 continue
             committed = sum(entry * qty for entry, _, _, qty in (*positions.values(), *pending.values()))
@@ -115,6 +121,7 @@ def simulate(start, market, use_pullback):
     return dict(signals_central=dict(signals), risk_rejections_central=dict(rejections),
                 fills_central=dict(fills), exits_central=dict(exits), entries=entries,
                 entries_after_an_exit=recycled, closed=closed, unclosed=sorted(positions),
+                mean_hold_minutes=round(sum(hold_minutes) / len(hold_minutes), 1) if hold_minutes else None,
                 realized_pnl=round(pnl, 2), realized_drawdown=round(drawdown, 2),
                 return_pct=round(100 * pnl / STARTING_EQUITY, 3))
 
@@ -124,7 +131,8 @@ def compare_sessions():
     for session in SESSIONS:
         start, market, coverage = collect(date.fromisoformat(session))
         results[session] = {"coverage": coverage, "baseline": simulate(start, market, False),
-                            "plus_pullback": simulate(start, market, True)}
+                            "plus_pullback": simulate(start, market, True),
+                            "staggered_30min": simulate(start, market, True, staggered=True)}
     return {"orders_submitted": 0, "sessions": results}
 
 
