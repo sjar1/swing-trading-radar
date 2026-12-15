@@ -116,6 +116,18 @@ class BrokerHistoryTests(unittest.TestCase):
                             "status": "new", "qty": "10", "filled_qty": "0"})
         self.assertIn("unattributed_exit_order", self.check()["reasons"])
 
+    def test_unattributed_active_buy_fails_closed(self):
+        self.orders.append({"id": "unknown-buy", "side": "buy", "type": "limit",
+                            "status": "new", "qty": "2", "filled_qty": "0"})
+        result = self.check()
+        self.assertIn("unattributed_active_entry_order", result["reasons"])
+        self.assertFalse(result["protective_stop_verified"])
+
+    def test_unattributed_canceled_buy_does_not_block(self):
+        self.orders.append({"id": "old-buy", "side": "buy", "type": "limit",
+                            "status": "canceled", "qty": "2", "filled_qty": "0"})
+        self.assertTrue(self.check()["reconciled"])
+
     def test_unknown_order_side_fails_closed(self):
         self.orders.append({"id": "unknown", "symbol": "TEST", "side": "other",
                             "type": "market", "status": "new", "qty": "1", "filled_qty": "0"})
