@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T20:44:46.654057+00:00",
+  "generated_at": "2026-12-15T10:32:08.273810+00:00",
   "positions_at_scan": {
     "AMC": "181",
     "RIVN": "62"
@@ -142,94 +142,83 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 231.45,
-    "available": 485.01400000000007
+    "total": 218.92839999999995,
+    "available": 496.27360000000016
   },
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "intraday",
-  "signal_scan_at": "2026-12-14T20:44:26.921249+00:00",
-  "equity": 7164.64,
-  "cash": 5726.35,
-  "buying_power": 11452.7,
+  "scan_type": "daily",
+  "signal_scan_at": "2026-12-15T10:32:07.244279+00:00",
+  "equity": 7152.02,
+  "cash": 5726.25,
+  "buying_power": 11452.5,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "181",
       "entry": 3.71,
-      "market_value": 690.2616,
-      "unrealized_pl": 18.7516
+      "market_value": 684.0533,
+      "unrealized_pl": 12.5433
     },
     {
       "ticker": "RIVN",
       "shares": "62",
       "entry": 11.941935,
-      "market_value": 748.03,
-      "unrealized_pl": 7.63003
+      "market_value": 741.7184,
+      "unrealized_pl": 1.31843
     }
   ],
   "orders_submitted_this_run": [],
   "entry_metadata_summary": {},
   "execution_diagnostics": {
-    "market_open": true,
+    "market_open": false,
     "signals_seen": 25,
-    "qualified_momentum_signals": 1,
-    "momentum_rejection_counts": {},
-    "pullback_rejection_counts": {},
+    "qualified_momentum_signals": 0,
+    "momentum_rejection_counts": {
+      "breakout": 25,
+      "relative_volume": 19,
+      "trend": 24,
+      "rsi": 24,
+      "macd_positive": 11
+    },
+    "pullback_rejection_counts": {
+      "recent_ema20_test": 1,
+      "recovery": 24,
+      "trend": 24,
+      "rsi": 19,
+      "atr": 15,
+      "macd": 11,
+      "relative_volume": 9
+    },
     "qualified_strategy_counts": {},
     "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 231.45,
+      "total": 218.92839999999995,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 118.3,
+          "reserved_risk": 112.09,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 113.15,
+          "reserved_risk": 106.83839999999994,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 716.46
+      "budget": 715.2
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 485.01,
+    "available_risk_budget": 496.27,
     "maximum_position_slots": 12,
-    "swing_position_capacity": 10,
-    "intraday_reserved_slots": 2,
+    "swing_position_capacity": 12,
+    "intraday_reserved_slots": 0,
     "account_separation_audit": {
-      "reserved_slots": 2,
-      "account_separation_verified": false,
-      "reason": "account_audit_stale"
+      "reserved_slots": 0,
+      "account_separation_verified": true,
+      "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "evaluating_candidates",
-    "candidate_decisions": [
-      {
-        "ticker": "RIVN",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_client_order",
-        "add_on_preview": {
-          "coverage": "verified",
-          "eligible_shares": 1,
-          "quote": {
-            "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-14T20:44:48.325787+00:00",
-            "status": "verified",
-            "bid": 12.06,
-            "ask": 12.07
-          },
-          "available_portfolio_risk": 485.01
-        },
-        "planned_shares": 1,
-        "standard_shares": 58,
-        "planned_risk": 1.84,
-        "portfolio_risk_available": 485.01,
-        "downsized_for_portfolio_risk": true
-      }
-    ]
+    "execution_reason": "market_closed",
+    "candidate_decisions": []
   },
   "position_lifecycle_audit": [
     {
@@ -268,9 +257,9 @@
       "order_submitted": false,
       "protective_order_visible": false,
       "sell_order_conflict": true,
-      "suggested_stop": 3.24,
-      "entry_risk_dollars": 85.07,
-      "risk_budget_dollars": 107.47,
+      "suggested_stop": 3.3,
+      "entry_risk_dollars": 74.21,
+      "risk_budget_dollars": 107.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -279,18 +268,18 @@
       "order_submitted": false,
       "protective_order_visible": false,
       "sell_order_conflict": true,
-      "suggested_stop": 10.61,
-      "entry_risk_dollars": 82.58,
-      "risk_budget_dollars": 107.47,
+      "suggested_stop": 10.56,
+      "entry_risk_dollars": 85.68,
+      "risk_budget_dollars": 107.28,
       "status": "sell_order_requires_review"
     }
   ],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
-    "account_separation_verified": false,
-    "reservation_reason": "account_audit_stale",
-    "intraday_reserved_slots": 2,
+    "account_separation_verified": true,
+    "reservation_reason": "fresh_separate_paper_accounts_verified",
+    "intraday_reserved_slots": 0,
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
@@ -299,14 +288,14 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.47,
+      "maximum_risk_dollars": 107.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.47,
+      "maximum_risk_dollars": 107.28,
       "status": "original_stop_reference_required"
     }
   ],
@@ -317,13 +306,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "within_entry_risk_budget",
-      "reference_price": 3.68,
-      "atr14": 0.2209,
-      "suggested_stop": 3.24,
+      "reference_price": 3.74,
+      "atr14": 0.2187,
+      "suggested_stop": 3.3,
       "quantity": 181.0,
-      "entry_risk_dollars": 85.07,
+      "entry_risk_dollars": 74.21,
       "current_price_to_stop_dollars": 79.64,
-      "maximum_entry_risk_dollars": 107.47,
+      "maximum_entry_risk_dollars": 107.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -332,13 +321,13 @@
       "order_submitted": false,
       "method": "2x_ATR14",
       "status": "within_entry_risk_budget",
-      "reference_price": 11.98,
-      "atr14": 0.6854,
-      "suggested_stop": 10.61,
+      "reference_price": 11.92,
+      "atr14": 0.681,
+      "suggested_stop": 10.56,
       "quantity": 62.0,
-      "entry_risk_dollars": 82.58,
-      "current_price_to_stop_dollars": 84.94,
-      "maximum_entry_risk_dollars": 107.47,
+      "entry_risk_dollars": 85.68,
+      "current_price_to_stop_dollars": 84.32,
+      "maximum_entry_risk_dollars": 107.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -365,7 +354,7 @@
     "mode": "PAPER_PREPARATION_ONLY",
     "order_submitted": false,
     "execution_enabled": false,
-    "status": "position_missing_or_ambiguous"
+    "status": "account_or_market_not_ready"
   },
   "ford_broker_reconciliation": {
     "ticker": "F",
@@ -375,11 +364,23 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "status": "intraday_execution_excluded",
-    "order_submitted": false
+    "execution_enabled": false,
+    "order_submitted": false,
+    "status": "authorization_not_enabled"
   },
   "ford_protective_order_status": {
     "ticker": "F",
-    "status": "not_checked_intraday"
+    "source": "alpaca_paper",
+    "status": "filled",
+    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
+    "client_order_id": "radar-protect-f-20261130",
+    "quantity": "14",
+    "filled_quantity": "14",
+    "stop_price": "11.62",
+    "submitted_at": "2026-11-30T15:22:28.203151Z",
+    "filled_at": "2026-12-02T17:09:05.911095Z",
+    "canceled_at": null,
+    "rejected_at": null,
+    "checked_at": "2026-12-15T10:32:10.269364+00:00"
   }
 }
