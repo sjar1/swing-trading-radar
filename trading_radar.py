@@ -4,7 +4,7 @@ import argparse, json, math, os
 from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, MAX_UNIVERSE_SYMBOLS, meets_universe_limits
 import yfinance as yf
 
 DEFAULT_UNIVERSE = os.getenv("RADAR_TICKERS", "GME,AMC,PLTR,SOFI,HOOD,RKLB,IONQ,UPST,LCID,RIVN,ACHR,JOBY,OPEN,CHPT,QS,BLNK,EVGO,LYFT,GRAB,NU,AFRM,DKNG,HIMS,PATH,AI,SOUN,BBAI,CLSK,MARA,RIOT").split(",")
@@ -18,7 +18,7 @@ def current_universe():
         generated=datetime.fromisoformat(payload["generated_at"].replace("Z","+00:00"))
         if generated.tzinfo and 0<=(datetime.now(timezone.utc)-generated).total_seconds()<=7*86400:
             names=payload.get("tickers",[])
-            if 15<=len(names)<=30 and all(isinstance(t,str) and t.isascii() and t.isalpha() and 1<=len(t)<=5 for t in names):
+            if 15<=len(names)<=MAX_UNIVERSE_SYMBOLS and all(isinstance(t,str) and t.isascii() and t.isalpha() and 1<=len(t)<=5 for t in names):
                 return list(dict.fromkeys(names))
     except (OSError,ValueError,KeyError,TypeError):pass
     return DEFAULT_UNIVERSE

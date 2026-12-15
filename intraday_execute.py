@@ -159,6 +159,7 @@ def main():
     if not results:
         raise RuntimeError("No valid intraday IEX bars; no orders")
     payload={"generated_at":now.isoformat(),"mode":"intraday_iex",
+      "symbols_requested":len(tickers), "symbols_evaluated":len(results),
       "signals":sorted(results,key=lambda s:s["score"],reverse=True),
       "errors":errors,"execution_note":"Projected IEX volume is approximate; 15-minute schedule is not streaming."}
     OUT.parent.mkdir(parents=True,exist_ok=True)
