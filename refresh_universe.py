@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import LIQUIDITY_SESSIONS, meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, MAX_UNIVERSE_SYMBOLS, meets_universe_limits
 import yfinance as yf
 
 OUT=Path("docs/data/universe.json")
@@ -20,7 +20,6 @@ POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BL
       "CELH CAVA TOST DUOL APP CVNA WOLF ENVX MVST KULR "
       "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
       "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR").split()
-MAX_SELECTED=45
 def choose(data):
     ranked=[]
     for ticker,df in data.items():
@@ -45,7 +44,7 @@ def choose(data):
           "avg_dollar_volume_15d":round(liquidity),
           "avg_intraday_range_pct_20d":round(volatility*100,2),
           "return_20d_pct":round(momentum*100,2),"rank_score":score})
-    return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))[:MAX_SELECTED]
+    return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))[:MAX_UNIVERSE_SYMBOLS]
 def historical_extremes(frame):
     highs = pd.to_numeric(frame["High"], errors="coerce").dropna()
     lows = pd.to_numeric(frame["Low"], errors="coerce").dropna()
