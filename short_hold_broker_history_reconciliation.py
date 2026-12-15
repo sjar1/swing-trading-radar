@@ -123,6 +123,11 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
         reasons.append("unknown_order_side")
     if any(o.get("side") == "sell" and not o.get("symbol") for o in rows):
         reasons.append("unattributed_exit_order")
+    # An active buy without a symbol could belong to this position and increase
+    # exposure beyond the currently sized exits. Treat it as ambiguous.
+    if any(o.get("side") == "buy" and not o.get("symbol")
+           and o.get("status") in ACTIVE for o in rows):
+        reasons.append("unattributed_active_entry_order")
     if any(o.get("status") not in ACTIVE | FINAL for o in exits):
         reasons.append("unknown_exit_status")
     if any(o.get("status") == "partially_filled" or ((dec(o.get("filled_qty")) or 0) > 0
