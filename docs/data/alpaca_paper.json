@@ -1,11 +1,11 @@
 {
-  "generated_at": "2026-12-15T18:34:25.172875+00:00",
+  "generated_at": "2026-12-15T18:36:27.127259+00:00",
   "positions_at_scan": {
     "AMC": "194",
-    "LI": "79",
+    "LI": "85",
     "NU": "77",
     "RIVN": "63",
-    "XPEV": "94"
+    "XPEV": "102"
   },
   "recent_filled_sells": [
     {
@@ -145,88 +145,54 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 555.679976,
-    "available": 159.79802400000005
+    "total": 554.239976,
+    "available": 161.18802400000004
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-15T18:34:24.561332+00:00",
-  "equity": 7155.03,
-  "cash": 2917.66,
-  "buying_power": 6523.45,
+  "signal_scan_at": "2026-12-15T18:36:26.287625+00:00",
+  "equity": 7155.19,
+  "cash": 2775.58,
+  "buying_power": 6526.75,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "194",
       "entry": 3.720051,
-      "market_value": 743.99,
-      "unrealized_pl": 22.300106
+      "market_value": 744.96,
+      "unrealized_pl": 23.270106
     },
     {
       "ticker": "LI",
-      "shares": "79",
+      "shares": "85",
       "entry": 11.76,
-      "market_value": 928.645,
-      "unrealized_pl": -0.395
+      "market_value": 998.75,
+      "unrealized_pl": -0.85
     },
     {
       "ticker": "NU",
       "shares": "77",
       "entry": 12.687273,
-      "market_value": 975.205,
-      "unrealized_pl": -1.715021
+      "market_value": 975.59,
+      "unrealized_pl": -1.330021
     },
     {
       "ticker": "RIVN",
       "shares": "63",
       "entry": 11.944285,
-      "market_value": 749.574,
-      "unrealized_pl": -2.915955
+      "market_value": 749.385,
+      "unrealized_pl": -3.104955
     },
     {
       "ticker": "XPEV",
-      "shares": "94",
+      "shares": "102",
       "entry": 8.94,
-      "market_value": 840.2096,
-      "unrealized_pl": -0.1504
+      "market_value": 910.9212,
+      "unrealized_pl": -0.9588
     }
   ],
-  "orders_submitted_this_run": [
-    {
-      "ticker": "LI",
-      "id": "ac29ebee-53ab-41f2-8da5-ce2b4f18f670",
-      "client_order_id": "radar-addon-20261215-LI",
-      "submitted_at": "2026-12-15T18:34:25.172875+00:00",
-      "qty": 6,
-      "limit": 11.88,
-      "stop": 10.53,
-      "target": 14.04
-    },
-    {
-      "ticker": "XPEV",
-      "id": "b19fd8a2-ec47-4fa6-ac29-bb649bf17467",
-      "client_order_id": "radar-addon-20261215-XPEV",
-      "submitted_at": "2026-12-15T18:34:25.172875+00:00",
-      "qty": 8,
-      "limit": 9.03,
-      "stop": 7.89,
-      "target": 10.85
-    }
-  ],
-  "entry_metadata_summary": {
-    "LI": {
-      "status": "new",
-      "original_stop": 10.53,
-      "original_3r_target": 14.04,
-      "entry_filled_at": null
-    },
-    "XPEV": {
-      "status": "new",
-      "original_stop": 7.89,
-      "original_3r_target": 10.85,
-      "entry_filled_at": null
-    }
-  },
+  "orders_submitted_this_run": [],
+  "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 44,
@@ -236,7 +202,7 @@
     "qualified_strategy_counts": {},
     "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 538.459976,
+      "total": 554.239976,
       "positions": [
         {
           "ticker": "AMC",
@@ -245,8 +211,8 @@
         },
         {
           "ticker": "LI",
-          "reserved_risk": 97.96,
-          "source": "broker_verified_linked_held_bracket_stop"
+          "reserved_risk": 105.34,
+          "source": "broker_verified_split_stops"
         },
         {
           "ticker": "NU",
@@ -260,14 +226,14 @@
         },
         {
           "ticker": "XPEV",
-          "reserved_risk": 97.76,
-          "source": "broker_verified_linked_held_bracket_stop"
+          "reserved_risk": 106.16,
+          "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 715.48
+      "budget": 715.43
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 177.02,
+    "available_risk_budget": 161.19,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -282,48 +248,48 @@
         "ticker": "LI",
         "signal_qualified": true,
         "held_at_scan": true,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
+        "execution_status": "BLOCKED",
+        "reason": "existing_client_order",
         "add_on_preview": {
           "coverage": "verified",
-          "eligible_shares": 6,
+          "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-15T18:34:26.670659+00:00",
+            "timestamp": "2026-12-15T18:36:29.740210+00:00",
             "status": "verified",
             "bid": 11.75,
             "ask": 11.76
           },
-          "available_portfolio_risk": 177.02
+          "available_portfolio_risk": 161.19
         },
-        "planned_shares": 6,
+        "planned_shares": 1,
         "standard_shares": 79,
-        "planned_risk": 8.1,
-        "portfolio_risk_available": 177.02,
+        "planned_risk": 1.35,
+        "portfolio_risk_available": 161.19,
         "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "XPEV",
         "signal_qualified": true,
         "held_at_scan": true,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
+        "execution_status": "BLOCKED",
+        "reason": "existing_client_order",
         "add_on_preview": {
           "coverage": "verified",
-          "eligible_shares": 8,
+          "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-15T18:34:23.196235+00:00",
+            "timestamp": "2026-12-15T18:36:28.223100+00:00",
             "status": "verified",
             "bid": 8.93,
             "ask": 8.94
           },
-          "available_portfolio_risk": 168.92
+          "available_portfolio_risk": 161.19
         },
-        "planned_shares": 8,
+        "planned_shares": 1,
         "standard_shares": 94,
-        "planned_risk": 9.12,
-        "portfolio_risk_available": 168.92,
+        "planned_risk": 1.14,
+        "portfolio_risk_available": 161.19,
         "downsized_for_portfolio_risk": true
       }
     ]
@@ -339,7 +305,7 @@
     {
       "ticker": "LI",
       "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
+      "open_sell_orders": 2,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
@@ -360,7 +326,7 @@
     {
       "ticker": "XPEV",
       "protective_sell_order_visible": false,
-      "open_sell_orders": 1,
+      "open_sell_orders": 2,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     }
@@ -406,7 +372,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.3,
       "entry_risk_dollars": 81.49,
-      "risk_budget_dollars": 107.32,
+      "risk_budget_dollars": 107.31,
       "status": "sell_order_requires_review"
     },
     {
@@ -416,8 +382,8 @@
       "protective_order_visible": false,
       "sell_order_conflict": true,
       "suggested_stop": 10.95,
-      "entry_risk_dollars": 63.99,
-      "risk_budget_dollars": 107.32,
+      "entry_risk_dollars": 68.85,
+      "risk_budget_dollars": 107.31,
       "status": "sell_order_requires_review"
     },
     {
@@ -428,7 +394,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.4,
       "entry_risk_dollars": 99.12,
-      "risk_budget_dollars": 107.32,
+      "risk_budget_dollars": 107.31,
       "status": "sell_order_requires_review"
     },
     {
@@ -439,7 +405,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.56,
       "entry_risk_dollars": 87.21,
-      "risk_budget_dollars": 107.32,
+      "risk_budget_dollars": 107.31,
       "status": "sell_order_requires_review"
     },
     {
@@ -449,8 +415,8 @@
       "protective_order_visible": false,
       "sell_order_conflict": true,
       "suggested_stop": 8.38,
-      "entry_risk_dollars": 52.64,
-      "risk_budget_dollars": 107.32,
+      "entry_risk_dollars": 57.12,
+      "risk_budget_dollars": 107.31,
       "status": "sell_order_requires_review"
     }
   ],
@@ -468,35 +434,35 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.32,
+      "maximum_risk_dollars": 107.31,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.32,
+      "maximum_risk_dollars": 107.31,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.32,
+      "maximum_risk_dollars": 107.31,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.32,
+      "maximum_risk_dollars": 107.31,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "XPEV",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 107.32,
+      "maximum_risk_dollars": 107.31,
       "status": "original_stop_reference_required"
     }
   ],
@@ -513,7 +479,7 @@
       "quantity": 194.0,
       "entry_risk_dollars": 81.49,
       "current_price_to_stop_dollars": 85.36,
-      "maximum_entry_risk_dollars": 107.32,
+      "maximum_entry_risk_dollars": 107.31,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -525,10 +491,10 @@
       "reference_price": 11.94,
       "atr14": 0.4962,
       "suggested_stop": 10.95,
-      "quantity": 79.0,
-      "entry_risk_dollars": 63.99,
-      "current_price_to_stop_dollars": 78.6,
-      "maximum_entry_risk_dollars": 107.32,
+      "quantity": 85.0,
+      "entry_risk_dollars": 68.85,
+      "current_price_to_stop_dollars": 84.57,
+      "maximum_entry_risk_dollars": 107.31,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -543,7 +509,7 @@
       "quantity": 77.0,
       "entry_risk_dollars": 99.12,
       "current_price_to_stop_dollars": 87.78,
-      "maximum_entry_risk_dollars": 107.32,
+      "maximum_entry_risk_dollars": 107.31,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -558,7 +524,7 @@
       "quantity": 63.0,
       "entry_risk_dollars": 87.21,
       "current_price_to_stop_dollars": 85.68,
-      "maximum_entry_risk_dollars": 107.32,
+      "maximum_entry_risk_dollars": 107.31,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -570,10 +536,10 @@
       "reference_price": 9.22,
       "atr14": 0.422,
       "suggested_stop": 8.38,
-      "quantity": 94.0,
-      "entry_risk_dollars": 52.64,
-      "current_price_to_stop_dollars": 78.96,
-      "maximum_entry_risk_dollars": 107.32,
+      "quantity": 102.0,
+      "entry_risk_dollars": 57.12,
+      "current_price_to_stop_dollars": 85.68,
+      "maximum_entry_risk_dollars": 107.31,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -592,7 +558,7 @@
       "order_submitted": false,
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
+      "visible_sell_orders": 2
     },
     {
       "ticker": "NU",
@@ -616,7 +582,7 @@
       "order_submitted": false,
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
-      "visible_sell_orders": 1
+      "visible_sell_orders": 2
     }
   ],
   "ford_protective_execution_readiness": {
