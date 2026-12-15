@@ -822,7 +822,7 @@ jobs:
                   same_day_retest = (
                       day.isoformat() == "2026-12-15" and review_date == day.isoformat()
                       and os.environ.get("BOT2_REVIEW_DECEMBER_15_RETEST") != "true"
-                      and exit_certification == "broker_bracket_exit_verified"
+                      and exit_status == "broker_bracket_exit_verified"
                       and isinstance(exit_review, dict) and exit_review.get("symbol") == "HIMS"
                       and exit_review.get("exit_method") == "target"
                   )
