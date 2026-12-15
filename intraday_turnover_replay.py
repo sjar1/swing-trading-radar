@@ -11,6 +11,7 @@ from intraday_engine import (
 )
 
 STARTING_EQUITY = 5000
+MODELED_COST_PER_SHARE_PER_SIDE = 0.01
 SESSIONS = ("2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14")
 
 
@@ -56,6 +57,8 @@ def simulate(start, market, use_pullback, staggered=False,
     pnl = peak = drawdown = 0.0
     entries = recycled = closed = 0
     hold_minutes = []
+    attribution = []
+    setup_by_symbol, excursions = {}, {}
     history = {symbol: [] for symbol in market}
     for minute in range(390):
         stamp = start + timedelta(minutes=minute)
@@ -71,24 +74,43 @@ def simulate(start, market, use_pullback, staggered=False,
                 if opened <= limit:
                     positions[symbol] = (limit, stop, target, qty)
                     entered_at[symbol] = minute
+                    excursions[symbol] = (limit, limit)
                     entries += 1
                     recycled += int(closed > 0)
                     fills[hour] += 1
             if symbol in positions:
                 entry, stop, target, qty = positions[symbol]
                 # A bar touching both exits is scored at the stop.
-                exit_price = min(opened, stop) if low <= stop else target if high >= target else None
+                exit_reason = "stop" if low <= stop else "target" if high >= target else None
+                exit_price = min(opened, stop) if exit_reason == "stop" else target if exit_reason == "target" else None
                 timed_exit = staggered and minute - entered_at[symbol] >= 30
                 if exit_price is None and (timed_exit or stamp.time() >= time(15, 30)):
                     exit_price = opened
+                    exit_reason = "time_limit" if timed_exit else "session_flatten"
                 if exit_price is not None:
-                    pnl += (exit_price - entry) * qty
+                    gross = (exit_price - entry) * qty
+                    pnl += gross
+                    low_seen, high_seen = excursions.pop(symbol)
+                    attribution.append({
+                        "symbol": symbol, "setup": setup_by_symbol[symbol],
+                        "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
+                        "exit_time": stamp.isoformat(), "exit_reason": exit_reason,
+                        "shares": qty, "entry_price": entry, "exit_price": exit_price,
+                        "holding_minutes": minute - entered_at[symbol],
+                        "gross_pnl": round(gross, 2),
+                        "modeled_net_pnl": round(gross - 2 * qty * MODELED_COST_PER_SHARE_PER_SIDE, 2),
+                        "adverse_excursion_per_share": round(min(low_seen, exit_price) - entry, 4),
+                        "favorable_excursion_per_share": round(max(high_seen, exit_price) - entry, 4),
+                    })
                     peak = max(peak, pnl)
                     drawdown = max(drawdown, peak - pnl)
                     hold_minutes.append(minute - entered_at.pop(symbol))
                     closed += 1
                     exits[hour] += 1
                     del positions[symbol]
+                else:
+                    low_seen, high_seen = excursions[symbol]
+                    excursions[symbol] = min(low_seen, low), max(high_seen, high)
             history[symbol].append(bar)
         if not time(9, 45) <= stamp.time() < time(15, 14):
             continue
@@ -118,12 +140,16 @@ def simulate(start, market, use_pullback, staggered=False,
             if order is None:
                 rejections[hour] += 1
                 continue
+            setup_by_symbol[symbol] = signal["strategy"]
             pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
                                float(order["take_profit"]["limit_price"]), order["qty"])
     return dict(signals_central=dict(signals), risk_rejections_central=dict(rejections),
                 fills_central=dict(fills), exits_central=dict(exits), entries=entries,
                 entries_after_an_exit=recycled, closed=closed, unclosed=sorted(positions),
                 mean_hold_minutes=round(sum(hold_minutes) / len(hold_minutes), 1) if hold_minutes else None,
+                trade_attribution=attribution,
+                modeled_net_pnl=round(sum(trade["modeled_net_pnl"] for trade in attribution), 2),
+                modeled_cost_per_share_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
                 realized_pnl=round(pnl, 2), realized_drawdown=round(drawdown, 2),
                 return_pct=round(100 * pnl / STARTING_EQUITY, 3))
 
