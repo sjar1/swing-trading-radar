@@ -49,7 +49,8 @@ def collect(day):
     return start, market, coverage
 
 
-def simulate(start, market, use_pullback, staggered=False):
+def simulate(start, market, use_pullback, staggered=False,
+             max_positions=MAX_POSITIONS, max_entries=MAX_ENTRIES, position_budget=MAX_EXPOSURE):
     positions, pending, entered_at = {}, {}, {}
     signals, rejections, fills, exits = Counter(), Counter(), Counter(), Counter()
     pnl = peak = drawdown = 0.0
@@ -105,14 +106,14 @@ def simulate(start, market, use_pullback, staggered=False):
                 continue
             signals[hour] += 1
             # Keep one entry available for the afternoon in the staggered scenario.
-            entry_cap = MAX_ENTRIES - int(staggered and stamp.time() < time(13))
+            entry_cap = max_entries - int(staggered and stamp.time() < time(13))
             if (symbol in positions or symbol in pending or pnl <= -DAILY_LOSS
-                    or len(positions) + len(pending) >= MAX_POSITIONS
+                    or len(positions) + len(pending) >= max_positions
                     or entries + len(pending) >= entry_cap):
                 rejections[hour] += 1
                 continue
             committed = sum(entry * qty for entry, _, _, qty in (*positions.values(), *pending.values()))
-            order = plan(signal, STARTING_EQUITY + pnl, MAX_EXPOSURE - committed)
+            order = plan(signal, STARTING_EQUITY + pnl, min(MAX_EXPOSURE - committed, position_budget))
             if order is None:
                 rejections[hour] += 1
                 continue
@@ -132,7 +133,13 @@ def compare_sessions():
         start, market, coverage = collect(date.fromisoformat(session))
         results[session] = {"coverage": coverage, "baseline": simulate(start, market, False),
                             "plus_pullback": simulate(start, market, True),
-                            "staggered_30min": simulate(start, market, True, staggered=True)}
+                            "staggered_30min": simulate(start, market, True, staggered=True),
+                            "five_slots_25_entries": simulate(
+                                start, market, True, max_positions=5, max_entries=25,
+                                position_budget=MAX_EXPOSURE / 5),
+                            "five_slots_25_entries_30min": simulate(
+                                start, market, True, staggered=True, max_positions=5,
+                                max_entries=25, position_budget=MAX_EXPOSURE / 5)}
     return {"orders_submitted": 0, "sessions": results}
 
 
