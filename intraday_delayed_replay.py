@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError
 from urllib.parse import urlencode
 
-from intraday_engine import DATA, SYMBOLS, api, completed_session_bars, evaluate
+from intraday_engine import DATA, scan_symbols, api, completed_session_bars, evaluate
 
 
 def replay_symbol(payload, start, cutoff):
@@ -44,7 +44,7 @@ def replay_delayed_sip(scan, now=None):
     result["cutoff"] = cutoff.isoformat()
     query = urlencode({"timeframe": "1Min", "start": start.isoformat(),
                        "end": cutoff.isoformat(), "limit": 500, "feed": "sip"})
-    for symbol in SYMBOLS:
+    for symbol in scan_symbols():
         try:
             payload = api(DATA, f"/v2/stocks/{symbol}/bars?{query}")
         except HTTPError as exc:
