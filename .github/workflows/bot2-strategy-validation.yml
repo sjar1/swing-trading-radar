@@ -97,6 +97,17 @@ jobs:
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
           INTRADAY_PAPER_ORDERS: '0'
         run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          engine = Path("intraday_engine.py")
+          source = engine.read_text()
+          original = "last[4]<1.5*prior_volume"
+          if source.count(original) != 1:
+              raise ValueError("Unexpected volume filter in pinned scanner")
+          engine.write_text(source.replace(original, "last[4]<1.15*prior_volume"))
+          print("Read-only validation volume threshold: 1.15x")
+          PY
           python intraday_engine.py
           python - <<'PY'
           import json
@@ -113,6 +124,7 @@ jobs:
           result = json.loads(report_path.read_text())
           if result["orders_submitted"] != 0 or result["mode"] != "PAPER_DRY_RUN":
               raise ValueError("Unexpected scanner execution mode")
+          result["volume_threshold_multiplier"] = 1.15
           handoff = preview_handoff(result)
           result["strategy_handoff"] = handoff
           quote = None
