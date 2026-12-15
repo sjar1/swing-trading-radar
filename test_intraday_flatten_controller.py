@@ -120,6 +120,19 @@ class PilotExitPlanTests(unittest.TestCase):
         self.assertIsNone(result["close"])
         self.assertFalse(result["execution_enabled"])
 
+    def test_held_sibling_omitted_from_flat_list_allows_only_visible_cancel(self):
+        result = self.plan(open_orders=[{"id": "take-profit"}])
+        self.assertEqual(result["cancel_order_ids"], ["take-profit"])
+        self.assertIsNone(result["close"])
+
+    def test_missing_active_leg_and_held_leg_alone_both_block(self):
+        missing_live = self.plan(open_orders=[{"id": "stop-loss"}])
+        held_only = self.plan(statuses=("canceled", "held"), open_orders=[])
+        for result in (missing_live, held_only):
+            self.assertEqual(result["reason"], "protective_inventory_unverified")
+            self.assertEqual(result["cancel_order_ids"], [])
+            self.assertIsNone(result["close"])
+
     def test_requires_terminal_legs_before_proposing_close(self):
         result = self.plan(statuses=("canceled", "expired"))
         self.assertEqual(result["close"], {"symbol": "SPY", "qty": "1", "side": "sell"})
