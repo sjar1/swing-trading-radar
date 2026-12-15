@@ -273,6 +273,9 @@ def read_pilot_exit_plan(*, connection_factory, paper_get, client_order_id, now,
                 "client_order_id": client_order_id, "symbol": symbol},
         parent=parent, positions=positions, open_orders=orders,
         supervised_early_exit=supervised_early_exit is True and client_order_id in (
-            'intraday-pilot-2026-12-15', 'intraday-pilot-2026-12-16', 'intraday-pilot-2026-12-17',
-        ) and client_order_id == 'intraday-pilot-' + day,
+            'intraday-pilot-2026-12-15-retest', 'intraday-pilot-2026-12-15', 'intraday-pilot-2026-12-16', 'intraday-pilot-2026-12-17',
+        ) and (
+            client_order_id == 'intraday-pilot-' + day
+            or (day == '2026-12-15' and client_order_id == 'intraday-pilot-2026-12-15-retest')
+        ),
     )
