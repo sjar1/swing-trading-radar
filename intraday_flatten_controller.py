@@ -171,7 +171,7 @@ def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_i
     legs = parent.get("legs")
     if not isinstance(legs, list) or len(legs) != 2 or not isinstance(open_orders, list):
         return {**blocked, "reason": "protective_inventory_unverified"}
-    seen, active = set(), set()
+    seen, active, held = set(), set(), set()
     for leg in legs:
         if not isinstance(leg, dict):
             return {**blocked, "reason": "protective_inventory_unverified"}
@@ -189,6 +189,8 @@ def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_i
         seen.add(leg_id)
         if status in ACTIVE:
             active.add(leg_id)
+        if status == "held":
+            held.add(leg_id)
 
     open_ids = set()
     for order in open_orders:
@@ -198,10 +200,13 @@ def pilot_exit_plan(*, calendar_day, broker_clock, now, bound_account, account_i
         if order_id in open_ids or order_id not in active:
             return {**blocked, "reason": "open_order_ownership_unverified"}
         open_ids.add(order_id)
-    if open_ids != active:
+    # A linked held leg can be absent from the flat open-order list.
+    # Cancel only orders visible in that list. Never propose a sell while
+    # the nested parent still reports any live or held leg.
+    if (active - open_ids) - held or (active and not open_ids):
         return {**blocked, "reason": "protective_inventory_unverified"}
-    if active:
-        return {**blocked, "reason": "protective_cancellation_required", "cancel_order_ids": sorted(active)}
+    if open_ids:
+        return {**blocked, "reason": "protective_cancellation_required", "cancel_order_ids": sorted(open_ids)}
     return {**blocked, "reason": "verified_position_ready_for_exit_review",
             "close": {"symbol": symbol, "qty": "1", "side": "sell"}}
 
