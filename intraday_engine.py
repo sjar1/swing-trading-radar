@@ -16,6 +16,19 @@ DAILY_LOSS=100.0
 MAX_EXPOSURE=2000.0
 MAX_POSITIONS=5
 
+def scan_symbols():
+    universe = os.getenv("BOT2_RESEARCH_UNIVERSE")
+    if not universe:
+        return SYMBOLS
+    report = json.loads(Path(universe).read_text())
+    if report["session"] != datetime.now(NY).date().isoformat():
+        raise ValueError("Stale Bot 2 research universe")
+    eligible = report["eligible"]
+    if not eligible:
+        raise ValueError("No verified small- or mid-cap research symbols")
+    return tuple(eligible)
+
+
 def api(base,path):
     if base not in (PAPER,DATA) or not path.startswith("/") or "://" in path:
         raise ValueError("Invalid API endpoint")
@@ -169,10 +182,12 @@ def main():
         # Data source: Alpaca IEX, 1-minute bars, session-only. Deliberately exclude
         # the current potentially incomplete bar and never infer missing bars.
         from urllib.parse import urlencode
-        for symbol in SYMBOLS:
+        symbols = scan_symbols()
+        result["universe_size"] = len(symbols)
+        for symbol in symbols:
             if symbol in held:
                 result["diagnostics"].append({"symbol":symbol,"reason":"already_held_or_pending"}); continue
-            if remaining_slots <= 0: break
+
             start_time=now.replace(hour=9,minute=30,second=0,microsecond=0).astimezone(timezone.utc)
             end_time=now.replace(second=0,microsecond=0).astimezone(timezone.utc)
             attempts = {}
@@ -199,7 +214,7 @@ def main():
             signal, reason = evaluate(bars, opening_count=opening_count)
             result["diagnostics"].append({"symbol": symbol, "reason": reason,
                                           "bar_feed": feed, "bar_feed_checks": attempts})
-            if not signal: continue
+            if not signal or remaining_slots <= 0: continue
             trade=plan(signal,finite(account.get("equity")),min(available, MAX_EXPOSURE / MAX_POSITIONS))
             if not trade: continue
             planned_exposure = trade["qty"] * float(trade["limit_price"])
