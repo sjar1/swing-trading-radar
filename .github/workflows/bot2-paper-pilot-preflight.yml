@@ -650,8 +650,20 @@ jobs:
                                       )
                                   }
 
+                              recent_box_orders = broker.get(
+                                  "/v2/orders?status=closed&symbols=BOX&limit=20&direction=desc"
+                              )
+                              if not isinstance(recent_box_orders, list):
+                                  raise ValueError("BOX closed-order inventory unavailable")
                               print(json.dumps({
                                   "box_protection_review": {
+                                      "recent_sell_orders": [
+                                          {**summarize_order(order),
+                                           "filled_avg_price": order.get("filled_avg_price"),
+                                           "filled_at": order.get("filled_at")}
+                                          for order in recent_box_orders
+                                          if order.get("symbol") == "BOX" and order.get("side") == "sell"
+                                      ],
                                       "positions": box_positions,
                                       "open_orders": [
                                           {**summarize_order(order),
