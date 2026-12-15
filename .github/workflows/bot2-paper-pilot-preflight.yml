@@ -55,7 +55,7 @@ jobs:
       - name: Check out the reviewed Bot 2 pilot components
         uses: actions/checkout@v4
         with:
-          ref: d13c013f97edca5a8bb73582e0a3ae20b6cded96
+          ref: 2a2483d0a57ab9b4d4f1ae3a9f71114e89462aa4
           persist-credentials: false
           sparse-checkout: |
             intraday_calendar.py
@@ -1043,7 +1043,7 @@ jobs:
                                       WHERE account_id = %s AND strategy = 'supervised_paper_pilot'
                                   """, (bot2["id"],)).fetchone()
                               early_followup = (
-                                  attempts == 5 and day in {date(2026, 12, 16), date(2026, 12, 17)}
+                                  attempts == 5 and day in {date(2026, 12, 15), date(2026, 12, 16), date(2026, 12, 17)}
                                   and latest_session == date(2026, 12, 14)
                                   and exit_certification == "broker_box_standalone_exit_verified"
                               )
