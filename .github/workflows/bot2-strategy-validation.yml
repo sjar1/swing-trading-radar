@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 74981d82d8ad3cd44c26344b9df2a2f6a98cdedb
+          ref: 8d32bc800cbace01fba82faa2a27f2797935b22d
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -206,7 +206,18 @@ jobs:
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
         run: |
           set -o pipefail
-          python intraday_turnover_replay.py | tee docs/data/bot2_turnover_replay.json
+          python intraday_turnover_replay.py > docs/data/bot2_turnover_replay.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("docs/data/bot2_turnover_replay.json").read_text())
+          for session in report["sessions"].values():
+              for name, result in session.items():
+                  if name != "coverage":
+                      del result["trade_attribution"]
+          print(json.dumps(report, sort_keys=True))
+          PY
       - uses: actions/upload-artifact@v4
         if: always() && steps.window.outputs.scan == 'true'
         with:
