@@ -337,8 +337,11 @@ jobs:
                               or (available and Decimal(inventory[0]["qty_available"]) != 1)):
                               raise ValueError("expected exactly one BOX share")
 
+                      stage = "BOX recovery regular-session check"
                       require_open_clock()
+                      stage = "BOX recovery exact position check"
                       require_one_box(available=False)
+                      stage = "BOX recovery standalone limit check"
                       inventory = broker.get("/v2/orders?status=open&limit=500&nested=true")
                       if not isinstance(inventory, list) or len(inventory) != 1:
                           raise ValueError("expected exactly one standalone BOX limit")
@@ -351,6 +354,7 @@ jobs:
                           or Decimal(limit["limit_price"]) != Decimal("45.90")):
                           raise ValueError("current BOX order differs from approval")
 
+                      stage = "BOX recovery historical ledger check"
                       recovery_entry = "intraday-pilot-2026-12-14"
                       with connect_runtime() as runtime:
                           runtime.execute("SET TRANSACTION READ ONLY")
@@ -361,6 +365,7 @@ jobs:
                           """, (bot2["id"], recovery_entry)).fetchone()
                       if not position_intent or not position_intent[0]:
                           raise ValueError("BOX pilot fill is missing")
+                      stage = "BOX recovery original bracket check"
                       parent = broker.get("/v2/orders/" + quote(str(position_intent[0]), safe="") + "?nested=true")
                       legs = parent.get("legs")
                       if (parent.get("client_order_id") != recovery_entry or parent.get("symbol") != "BOX"
@@ -385,6 +390,7 @@ jobs:
                       cancel = {"environment": "PAPER", "kind": "cancel_protection", "order_id": limit["id"]}
                       if ledger.claim_exit_once(recovery_entry, cancel) is not True:
                           raise ValueError("BOX cancellation already attempted; reconcile before another action")
+                      stage = "BOX recovery cancellation"
                       recovery_broker.cancel_order(limit["id"])
                       deadline = monotonic() + 15
                       while True:
@@ -398,6 +404,7 @@ jobs:
                           sleep(1)
 
                       require_open_clock()
+                      stage = "BOX recovery available position check"
                       require_one_box(available=True)
                       if broker.get("/v2/orders?status=open&limit=500&nested=true") != []:
                           raise ValueError("unexpected open orders after BOX cancellation")
@@ -406,6 +413,7 @@ jobs:
                       close = {"environment": "PAPER", "kind": "close_position", "order": order}
                       if ledger.claim_exit_once(recovery_entry, close) is not True:
                           raise ValueError("BOX sell already attempted; reconcile before another action")
+                      stage = "BOX recovery market sell"
                       recovery_broker.submit_exit(order)
                       print(json.dumps({"box_recovery": "market_sell_acknowledged",
                                         "orders_submitted": 1, "reconciliation_required": True}))
