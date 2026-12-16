@@ -71,6 +71,21 @@ def above_noise(signal, bars):
     return 0 < atr <= signal["price"] - signal["stop"]
 
 
+def exit_on_bar(opened, low, high, stop, target, timed, flatten):
+    # Opening gaps and scheduled exits precede any later intrabar touches.
+    if opened <= stop:
+        return "stop", opened
+    if opened >= target:
+        return "target", target
+    if timed or flatten:
+        return ("time_limit" if timed else "session_flatten"), opened
+    if low <= stop:
+        return "stop", stop
+    if high >= target:
+        return "target", target
+    return None, None
+
+
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None):
     resume_at = {}
@@ -104,13 +119,9 @@ def simulate(start, market, use_pullback, staggered=False,
                     fills[hour] += 1
             if symbol in positions:
                 entry, stop, target, qty = positions[symbol]
-                # A bar touching both exits is scored at the stop.
-                exit_reason = "stop" if low <= stop else "target" if high >= target else None
-                exit_price = min(opened, stop) if exit_reason == "stop" else target if exit_reason == "target" else None
                 timed_exit = staggered and minute - entered_at[symbol] >= 30
-                if exit_price is None and (timed_exit or stamp.time() >= time(15, 30)):
-                    exit_price = opened
-                    exit_reason = "time_limit" if timed_exit else "session_flatten"
+                exit_reason, exit_price = exit_on_bar(
+                    opened, low, high, stop, target, timed_exit, stamp.time() >= time(15, 30))
                 if exit_price is not None:
                     gross = (exit_price - entry) * qty
                     pnl += gross
