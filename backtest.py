@@ -40,13 +40,13 @@ def simulate(df, initial=5000, fee_bps=15):
             "max_drawdown":round(drawdown,4),"profit_factor":round(sum(t["pnl"] for t in wins)/abs(sum(t["pnl"] for t in losses)),2) if losses else None,
             "limitations":"Momentum-only prototype; no survivorship-free universe, verified historical short interest, or partial exits. Not suitable for live deployment."}
 
-def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_research=False):
+def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_research=False, benchmark=None):
     """Compare both qualification rules using one daily-bar equity sleeve."""
     if len(history) < 66 or not history.index.is_monotonic_increasing or not history.index.is_unique:
         raise ValueError("At least 66 unique, chronological daily bars are required")
     bars = indicators(history)
 
-    def replay(relaxed, research_check=None):
+    def replay(relaxed, research_check=None, regime=None):
         cash = float(initial)
         equity = [cash]
         held = None
@@ -56,6 +56,8 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_resear
             bar = bars.iloc[i]
             signal = evaluate_indicators(ticker, bars.iloc[:i], relaxed_breakout=relaxed)
             qualifies = signal and signal["qualified"] and signal["strategy"] == "momentum"
+            if qualifies and regime is not None:
+                qualifies = bool(regime.get(bars.index[i-1].date(), False))
             if qualifies and research_check is not None:
                 qualifies = research_check(signal["swing_research"])
             if qualifies:
@@ -105,6 +107,22 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_resear
         report["strong_session_close"] = replay(
             True, lambda metrics: metrics["close_location"] is not None
             and metrics["close_location"] >= 0.75)
+        report["volatility_contraction"] = replay(
+            True, lambda metrics: metrics["range_contraction_5_vs_prior_20"] is not None
+            and metrics["range_contraction_5_vs_prior_20"] <= 0.75)
+        report["aligned_contraction_tight_risk"] = replay(
+            True, lambda metrics: metrics["trend_aligned"]
+            and metrics["range_contraction_5_vs_prior_20"] is not None
+            and metrics["range_contraction_5_vs_prior_20"] <= 0.75
+            and metrics["risk_to_setup_low_in_atr"] is not None
+            and metrics["risk_to_setup_low_in_atr"] <= 1)
+        if benchmark is not None:
+            dates = pd.DatetimeIndex(benchmark.index)
+            if len(dates) < 200 or not dates.is_monotonic_increasing or not dates.is_unique:
+                raise ValueError("Benchmark needs at least 200 unique chronological daily closes")
+            close = pd.to_numeric(benchmark["Close"], errors="raise")
+            above_sma = dict(zip(dates.date, close > close.rolling(200).mean()))
+            report["market_regime_above_200_day_average"] = replay(True, regime=above_sma)
     return report
 
 
@@ -116,6 +134,7 @@ if __name__ == "__main__":
     parser.add_argument("--csv", help="Local daily OHLCV CSV with a Date column")
     parser.add_argument("--compare-breakouts", action="store_true")
     parser.add_argument("--compare-swing-research", action="store_true")
+    parser.add_argument("--benchmark-csv", help="SPY daily CSV with Date and Close for the regime comparison")
     args = parser.parse_args()
     if args.csv:
         df = pd.read_csv(args.csv, parse_dates=["Date"], index_col="Date").sort_index()
@@ -125,6 +144,11 @@ if __name__ == "__main__":
         df.columns = df.columns.get_level_values(0)
     if df.empty:
         parser.error("No historical bars received")
-    report = (compare_breakouts(args.ticker, df, swing_research=args.compare_swing_research)
+    if args.benchmark_csv and not args.compare_swing_research:
+        parser.error("--benchmark-csv requires --compare-swing-research")
+    benchmark = (pd.read_csv(args.benchmark_csv, parse_dates=["Date"], index_col="Date").sort_index()
+                 if args.benchmark_csv else None)
+    report = (compare_breakouts(args.ticker, df, swing_research=args.compare_swing_research,
+                                benchmark=benchmark)
               if args.compare_breakouts or args.compare_swing_research else simulate(df))
     print(json.dumps(report, indent=2))
