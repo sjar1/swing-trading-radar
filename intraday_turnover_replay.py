@@ -555,6 +555,20 @@ def shadow_result(c, rows, stamp, post):
     return dict(outcome="unresolved")
 
 
+def penny_trial(c, history):
+    """Independent research arm. Only use quotes available before the decision."""
+    e, stop, ask = (round(c[k]*100) for k in ("entry","stop","ask"))
+    if c["bid"] > c["entry"] or ask != e+1 or c["ask"] != ask/100:
+        return None
+    if not stop < e or ask/100 >= c["target"]:
+        return None
+    qty = min(c["qty"]*(e-stop)//(ask-stop), c["qty"]*e//ask)
+    if qty < 1:
+        return None
+    trial = dict(c, entry=ask/100, qty=qty)
+    return dict(entry=trial["entry"], qty=qty, **rank_entry(trial,history))
+
+
 def learning_day(start, market, history):
     ledger = []
     updates = []
@@ -575,7 +589,17 @@ def learning_day(start, market, history):
             later[c["symbol"]] = post
         rank_batch(scored,history)
         for c in scored:
-            c.update(shadow_result(c,market[c["symbol"]],stamp,later[c["symbol"]]))
+            trial = penny_trial(c,history)
+            post = later[c["symbol"]]
+            rows = market[c["symbol"]]
+            c.update(shadow_result(c,rows,stamp,post))
+            if post:
+                c["post_ask"] = post["ap"]
+                c["ask_state"] = ("above_limit" if post["ap"] > c["entry"] else
+                                  "at_or_below_stop" if post["ap"] <= c["stop"] else "inside")
+            if trial:
+                trial.update(shadow_result(dict(c,**trial),rows,stamp,post))
+                c["penny_trial"] = trial
             if "gross_r" in c:
                 updates.append((c["group"],c["gross_r"]))
             ledger.append(c)
@@ -597,7 +621,7 @@ def learning_trial():
             records[day.isoformat()] = record
             # Include skipped opportunities, but never update within the session.
             history.extend(updates)
-    return dict(days=records, orders_submitted=0, version=1, evaluation_months=[10,11],
+    return dict(days=records, orders_submitted=0, version=2, evaluation_months=[10,11],
                 checkpoint=dict(through=max(records),history=history),
                 scope="Independent simulated candidates, no portfolio allocation or broker writes")
 
