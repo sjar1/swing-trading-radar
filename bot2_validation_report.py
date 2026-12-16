@@ -74,6 +74,70 @@ def validation(days):
     return out + [""]
 
 
+def prior_scores(days, trial):
+    """Replay each arm separately, including skipped outcomes only after close."""
+    history = {}
+    for date, day in days:
+        updates = []
+        for c in day["candidates"]:
+            v = c.get("penny_trial", c) if trial else c
+            if "group" not in v:
+                continue
+            _, cheap, higher = v["group"]
+            key = cheap, higher
+            n, total = history.get(key, (0, 0))
+            # Zero-centered prior equivalent to 20 observations.
+            score = total/(20+n)
+            yield date, c, v, n, score
+            if "net" in v:
+                risk = (v["entry"]-c["stop"])*v["qty"]
+                if risk <= 0:
+                    raise ValueError("Invalid planned risk")
+                updates.append((key, v["net"]/risk))
+        for key, r in updates:
+            n, total = history.get(key, (0, 0))
+            history[key] = n+1, total+r
+
+
+def attribution(days):
+    if len(days) <= 55:
+        return []
+    out = ["", "### Which entry conditions held up?", "",
+           "Each cell shows net after costs and completed outcomes. Rows overlap. Low cost means modeled round-trip cost at most 20% of planned risk. The recent window covers the last 55 sessions.",
+           "", "The prior-only rule requires 20 earlier completed outcomes in the same price and cost group and a positive average net result per dollar risked. It learns separately for each version after each session. All comparisons are exploratory.", ""]
+    cutoff = days[-55][0]
+    for arm in (False, True):
+        rows = list(prior_scores(days, arm))
+        out += ["#### One-cent trial" if arm else "#### Original limits", "",
+                "| Condition | Earlier | Recent |","|---|---:|---:|"]
+        for label, check in [
+            ("All", lambda c,v,n,s: True),
+            ("Under $20", lambda c,v,n,s: not v["group"][2]),
+            ("Low cost", lambda c,v,n,s: v["group"][1]),
+            ("Both", lambda c,v,n,s: v["group"][1] and not v["group"][2]),
+            ("Other entries", lambda c,v,n,s: not v["group"][1] or v["group"][2]),
+            ("Before noon ET", lambda c,v,n,s: c["decision"][11:16] < "12:00"),
+            ("Reward ≥ 2× risk", lambda c,v,n,s: v["group"][0]),
+            ("Current score positive", lambda c,v,n,s: v["positive"]),
+            ("Prior-only rule", lambda c,v,n,s: n>=20 and s>0)]:
+            cells = []
+            for recent in (False, True):
+                values = [cents(v) for d,c,v,n,s in rows if (d>=cutoff)==recent
+                          and check(c,v,n,s) and "net" in v]
+                cells.append(f"{money(sum(values))} · {len(values)}" if values else "—")
+            out.append(f"| {label} | {' | '.join(cells)} |")
+        out += ["", "Under $20 with low cost, by period", "",
+                "| Through | Wins / outcomes | Net |","|---|---:|---:|"]
+        earlier = days[:-55]
+        for block in [earlier[i:i+55] for i in range(0,len(earlier),55)]+[days[-55:]]:
+            values = [cents(v) for d,c,v,n,s in rows if block[0][0]<=d<=block[-1][0]
+                      and v["group"][1] and not v["group"][2] and "net" in v]
+            stats = f"{sum(x>0 for x in values)} / {len(values)} | {money(sum(values))}" if values else "— | —"
+            out.append(f"| {block[-1][0]} | {stats} |")
+        out.append("")
+    return out
+
+
 def report(data):
     if data.get("orders_submitted") != 0 or data.get("version") != 2:
         raise ValueError("Expected a read-only v2 replay")
@@ -118,6 +182,7 @@ def report(data):
     line("Original", base)
     line("+1¢ eligible", alt)
     out.extend(validation(days))
+    out.extend(attribution(days))
     out.extend(["", "### Change in net result",
                 f"**{money(sum(changes))}** across {sum(x!=0 for x in changes)} sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: {money(draws[125])} to {money(draws[4874])}. This assumes independent sessions and holds scores fixed.",
                 "", "### Sensitivity checks", "Each cost stress adds 1¢ per share round trip. Positive rows use only favorable prior-history scores.",
