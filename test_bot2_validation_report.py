@@ -61,3 +61,11 @@ class ReportTests(unittest.TestCase):
         c = dict(self.c,group=[False,True,False],positive=False)
         days = [(str(i).zfill(3),dict(candidates=[c])) for i in range(56)]
         self.assertIn("| Both | $1.00 · 1 | $55.00 · 55 |",attribution(days))
+
+    def test_market_conditions(self):
+        from bot2_validation_report import regime_table
+        ctx = dict(advancing=3,breadth=.5,relative=.01,volatility=.003,returns={"IWM":.01})
+        rows = regime_table([("day", dict(candidates=[dict(self.c,market=ctx),self.c]))])
+        for name in ("Unknown","Rising","Combined"):
+            self.assertIn(f"| {name} | $1.00 · 1 | 1/1 | $0.90 |",rows)
+        self.assertIn("| Falling | — | — | — |",rows)
