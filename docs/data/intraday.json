@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T21:55:22.827317+00:00",
+  "generated_at": "2026-12-16T22:00:40.952343+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -505,7 +505,7 @@
       },
       "context_date": "2026-12-15",
       "readiness_score": 29,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "IONQ",
@@ -790,14 +790,14 @@
     {
       "ticker": "OPEN",
       "price": 0.92,
-      "trade_timestamp": "2026-12-16T21:39:09.307421174Z",
+      "trade_timestamp": "2026-12-16T21:57:43.701163066Z",
       "previous_20d_high": 1.64,
-      "gap_to_breakout_pct": 43.88,
+      "gap_to_breakout_pct": 43.79,
       "ema20": 1.17,
       "ema50": 1.59,
       "rsi_previous_close": 30.6,
       "macd_hist_previous_close": 0.0059,
-      "iex_day_volume": 557762,
+      "iex_day_volume": 557862,
       "previous_close_rvol": 1.72,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -1404,62 +1404,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "CCL",
-      "price": 28.69,
-      "trade_timestamp": "2026-12-16T20:59:59.500395657Z",
-      "previous_20d_high": 30.52,
-      "gap_to_breakout_pct": 6.0,
-      "ema20": 28.79,
-      "ema50": 28.07,
-      "rsi_previous_close": 47.9,
-      "macd_hist_previous_close": -0.104,
-      "iex_day_volume": 966266,
-      "previous_close_rvol": 1.09,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 3.7,
-      "ema20_change_5_sessions_pct": 0.35,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 447992582.6901881,
-      "readiness_limits": {
-        "min_price": 0.85,
-        "max_price": 55.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.0,
-        "atr_pct_max": 8.0
-      },
-      "context_date": "2026-12-15",
-      "readiness_score": 15,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "NCLH",
       "price": 17.87,
       "trade_timestamp": "2026-12-16T20:59:58.645518347Z",
@@ -1741,15 +1685,15 @@
     },
     {
       "ticker": "ASTS",
-      "price": 23.0,
-      "trade_timestamp": "2026-12-16T20:59:56.814060817Z",
+      "price": 23.13,
+      "trade_timestamp": "2026-12-16T21:57:10.363867683Z",
       "previous_20d_high": 31.35,
-      "gap_to_breakout_pct": 26.65,
+      "gap_to_breakout_pct": 26.23,
       "ema20": 27.56,
       "ema50": 35.3,
       "rsi_previous_close": 33.0,
       "macd_hist_previous_close": 0.1767,
-      "iex_day_volume": 670866,
+      "iex_day_volume": 670966,
       "previous_close_rvol": 0.65,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -3084,7 +3028,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "CCL: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
