@@ -103,7 +103,7 @@ def evaluate_bars(ticker,bars,now):
                           "ema50":num(last_closed.ema50),"ema20_change_5_sessions_pct":ema_change,
                           "atr_pct_previous_close":atr_pct,
                           "gap_to_prior_high_pct":100*(prior_high-price)/prior_high if prior_high>0 else None},
-       "swing_research":swing_research_metrics(readings.iloc[:-1]),
+       "swing_research":swing_research_metrics(readings.iloc[:-1], entry_price=price),
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
        "volume_method":"Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
@@ -140,6 +140,23 @@ def completed_bars_by_symbol(tickers, start, end):
             continue
         history.update(staged)
     return history, errors
+
+
+def benchmark_regime(bars, session):
+    """Price-only market regime using completed SPY closes."""
+    completed = {}
+    for bar in bars:
+        day = datetime.fromisoformat(bar["t"].replace("Z", "+00:00")).date()
+        close = num(bar.get("c"))
+        if day < session and close is not None and close > 0:
+            completed[day] = close
+    dates = sorted(completed)
+    if len(dates) < 200 or (session - dates[-1]).days > 4:
+        return None
+    closes = [completed[day] for day in dates[-200:]]
+    last, sma = closes[-1], sum(closes) / 200
+    return {"ticker": "SPY", "as_of": dates[-1].isoformat(), "close": last,
+            "sma200": sma, "above_sma200": last > sma}
 
 
 def entry_confirmation(signal, previous, interval, trade_time):
@@ -182,6 +199,11 @@ def main():
     results=[]
     started=time.monotonic()
     history,errors=completed_bars_by_symbol(tickers,start,now.isoformat())
+    benchmark_start = (now - timedelta(days=370)).date().isoformat()
+    benchmark, benchmark_errors = completed_bars_by_symbol(
+        ["SPY"], benchmark_start, now.isoformat())
+    errors.extend(benchmark_errors)
+    market_regime = benchmark_regime(benchmark.get("SPY", []), now.astimezone(EASTERN).date())
     snapshot_payload=api("/v2/stocks/snapshots",{"symbols":",".join(tickers),"feed":"iex"})
     snapshots=snapshot_payload.get("snapshots",snapshot_payload)
     now=datetime.now(timezone.utc)
@@ -221,6 +243,7 @@ def main():
         raise RuntimeError("No valid intraday IEX bars; no orders")
     payload={"generated_at":now.isoformat(),"mode":"intraday_iex",
       "symbols_requested":len(tickers), "symbols_evaluated":len(results),
+      "swing_research_market_regime":market_regime,
       "signals":sorted(results,key=lambda s:s["score"],reverse=True),
       "errors":errors,"execution_note":"Five-minute scan cadence. PAPER entry requires two qualifying scans; projected IEX volume is approximate."}
     OUT.parent.mkdir(parents=True,exist_ok=True)
