@@ -3,6 +3,7 @@
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 from urllib.error import HTTPError
+from time import sleep
 from urllib.parse import urlencode
 
 from intraday_engine import (
@@ -658,7 +659,18 @@ def history_batch(symbols, timeframe, start, end):
     params = dict(symbols=",".join(sorted(symbols)), timeframe=timeframe,
                   start=start.isoformat(), end=end.isoformat(), limit=10000,
                   feed="sip", adjustment="raw")
-    data = api(DATA, "/v2/stocks/bars?" + urlencode(params))
+    # Pace historical reads independently of the broker and live scanner.
+    sleep(.55)
+    for attempt in range(5):
+        try:
+            data = api(DATA, "/v2/stocks/bars?" + urlencode(params))
+            break
+        except HTTPError as exc:
+            if attempt == 4 or exc.code not in (429, 502, 503, 504):
+                raise
+            retry = (exc.headers or {}).get("Retry-After", "")
+            wait = int(retry) if retry.isdigit() else 0
+            sleep(max(wait, 60 if exc.code == 429 else 2 ** attempt))
     if data.get("next_page_token"):
         raise ValueError("Incomplete indicator history")
     return data.get("bars") or {}
