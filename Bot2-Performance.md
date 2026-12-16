@@ -90,6 +90,43 @@ Each row shows simulated net and outcome count, then profitable blocks out of al
 | Unknown | $18.51 · 7 | 2/4 | $16.43 |
 
 
+### Can the target cover the risk?
+
+Payoff requires a planned gain at least as large as the planned loss after modeled costs plus 1¢ per share on either outcome. Combined payoff also requires the combined market filter.
+
+Adaptive uses the payoff test and at least 20 prior outcomes in the same market group (combined filter passed or failed). It requires the historical average exit location between stop and target to exceed the current break-even point. Missing market data is excluded from adaptive scoring.
+
+Each block shows ordinary net and completed outcomes. A dash means no completed outcomes. Stress adds 1¢ per share. These are retrospective tests on previously studied dates.
+
+#### Original limits
+
+| Through | Payoff | Combined payoff | Adaptive |
+|---|---:|---:|
+| 2026-03-23 | −$24.56 · 14 | −$6.77 · 7 | — |
+| 2026-06-15 | −$6.86 · 11 | −$3.07 · 5 | — |
+| 2026-09-09 | −$14.04 · 4 | $0.60 · 2 | — |
+| 2026-11-30 | $22.80 · 4 | $5.40 · 1 | — |
+| Full | −$22.66 · 33 | −$3.84 · 15 | — |
+| Stress | −$30.74 · 33 | −$7.27 · 15 | — |
+| Ex-best day | −$33.30 | −$14.48 | — |
+| Ex-best symbol | −$42.01 | −$14.48 | — |
+
+#### One-cent trial
+
+| Through | Payoff | Combined payoff | Adaptive |
+|---|---:|---:|
+| 2026-03-23 | −$40.19 · 21 | −$7.58 · 11 | — |
+| 2026-06-15 | −$19.23 · 16 | −$3.35 · 7 | −$3.96 · 1 |
+| 2026-09-09 | −$19.17 · 9 | $1.45 · 6 | — |
+| 2026-11-30 | $37.71 · 7 | $16.67 · 3 | — |
+| Full | −$40.88 · 53 | $7.19 · 27 | −$3.96 · 1 |
+| Stress | −$52.89 · 53 | $1.68 · 27 | −$4.18 · 1 |
+| Ex-best day | −$51.52 | −$3.45 | — |
+| Ex-best symbol | −$65.73 | −$8.95 | — |
+
+The final two rows remove the strongest day or symbol independently at ordinary costs, keeping the original decisions fixed. A dash there means fewer than two days or symbols.
+
+
 ### Early exits and historical scoring
 
 Early stops occurred in the entry minute or the following four minutes. They are measured after entry and never used to select candidates. Other outcomes include later stops.
