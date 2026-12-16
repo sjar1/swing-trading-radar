@@ -569,13 +569,15 @@ def penny_trial(c, history):
     return dict(entry=trial["entry"], qty=qty, **rank_entry(trial,history))
 
 
-def learning_day(start, market, history):
+def learning_day(start, market, history, indexes=None):
     ledger = []
     updates = []
     original = [((key[2],key[0]),v) for key,v in history]
     for stamp,batch in sorted(opportunities(start,market).items()):
         scored, later = [], {}
         for c in batch:
+            if indexes is not None:
+                c["market"] = decision_context(stamp-timedelta(minutes=1), c["symbol"], market, indexes)
             pre,post,status = quote_pair(c["symbol"],stamp)
             c["quote_status"] = status
             if not pre:
@@ -614,10 +616,11 @@ def learning_trial():
             day = date(2026,month,number)
             if day.weekday()>=5 or number==holiday or day in (date(2026,1,1),date(2026,11,27)):
                 continue
-            start,market = trial_market(day)
+            start,market = trial_market(day, PROXIES)
+            indexes = {s:market.pop(s) for s in PROXIES}
             if not any(market.values()):
                 raise ValueError("Empty session")
-            record, updates = learning_day(start,market,history)
+            record, updates = learning_day(start,market,history,indexes)
             records[day.isoformat()] = record
             # Include skipped opportunities, but never update within the session.
             history.extend(updates)
