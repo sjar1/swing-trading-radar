@@ -349,3 +349,35 @@ class OpeningTests(unittest.TestCase):
         self.assertGreater(score(prior)["expected_net"],0)
         self.assertLess(score(quote(-1,20.12))["expected_net"],0)
         self.assertEqual(r.score_entry(20,19.9,20.3,10,prior,[])["samples"],0)
+
+    def test_rank_before_selection(self):
+        import intraday_turnover_replay as r
+        history = [((True,True,True),.5)]*30
+        item = dict(symbol="X",decision="09:55",entry=20,stop=19.8,target=20.5,
+                    qty=10,bid=19.99,ask=20)
+        batch = [dict(item,symbol="A",ask=20.13),dict(item)]
+        r.rank_batch(batch,history)
+        self.assertEqual(batch[0]["symbol"],"X")
+        self.assertEqual(batch[0]["rank"],1)
+        self.assertTrue(batch[0]["positive"])
+        self.assertFalse(batch[1]["positive"])
+        self.assertFalse(r.rank_entry(item,history[:19])["positive"])
+        with self.assertRaises(ValueError):
+            r.rank_batch([item,dict(item,decision="09:56")],history)
+
+    def test_learning_waits_for_close_and_includes_skipped(self):
+        import intraday_turnover_replay as r
+        from unittest.mock import patch
+        start = datetime(2026,1,5,9,30,tzinfo=NY)
+        times = [start+timedelta(minutes=i) for i in (30,60)]
+        batches = {t:[dict(symbol="A",decision=t.isoformat(),entry=20,stop=19.9,target=20.25,qty=5)] for t in times}
+        market = {"A":{t:dict(o=20,h=21,l=19.8) for t in times}}
+        with patch.object(r,"opportunities",return_value=batches),patch.object(r,"quote_pair",return_value=({"bp":19.99,"ap":20},{"ap":20},"ok")):
+            day, updates = r.learning_day(start,market,[])
+        self.assertEqual(len(updates),2)
+        for item in day["candidates"]:
+            self.assertEqual(item["samples"],0)
+            self.assertFalse(item["positive"])
+            self.assertEqual(item["outcome"],"stop")
+        self.assertEqual(r.shadow_result(item,{},times[0],None)["outcome"],"missing_update")
+        self.assertEqual(r.shadow_result(item,{},times[0],{"ap":21})["outcome"],"ask_outside_limit")
