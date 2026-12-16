@@ -177,6 +177,73 @@ def guard_table(days):
     return out+[""]
 
 
+def payoff_blocks(days, trial):
+    """Estimate average exit location using only prior completed sessions."""
+    history = {True: [0, 0.0], False: [0, 0.0]}
+    blocks = []
+    for i, (_, day) in enumerate(days):
+        if i % 55 == 0:
+            blocks.append({k: [] for k in ("Payoff", "Combined payoff", "Adaptive")})
+        pending = []
+        for c in day["candidates"]:
+            v = c.get("penny_trial", c) if trial else c
+            if "cost" not in v:
+                continue
+            risk = v["entry"] - c["stop"]
+            reward = c["target"] - v["entry"]
+            if min(risk, reward) <= 0:
+                raise ValueError("Invalid stop or target")
+            span = risk + reward
+            cost = v["cost"] + .01
+            group = combined_market(c.get("market"))
+            count, total = history[group]
+            enough = reward-cost >= risk+cost-1e-10
+            # Shrink toward the current candidate's break-even exit location.
+            hurdle = (risk+cost)/span
+            expected = span * (total-count*hurdle)/(count+20)
+            passed = {"Payoff":enough, "Combined payoff":enough and group,
+                      "Adaptive":bool(c.get("market")) and enough and count>=20 and expected>1e-10}
+            if "net" not in v:
+                continue
+            for label, keep in passed.items():
+                if keep:
+                    blocks[-1][label].append((cents(v),v["qty"],i,c["symbol"]))
+            if c.get("market"):
+                pending.append((group,(v["gross_r"]+1)*risk/span))
+        for group, location in pending:
+            history[group][0] += 1
+            history[group][1] += location
+    return blocks
+
+
+def payoff_review(days):
+    out = ["", "### Can the target cover the risk?", "",
+           "Payoff requires a planned gain at least as large as the planned loss after modeled costs plus 1¢ per share on either outcome. Combined payoff also requires the combined market filter.",
+           "", "Adaptive uses the payoff test and at least 20 prior outcomes in the same market group (combined filter passed or failed). It requires the historical average exit location between stop and target to exceed the current break-even point. Missing market data is excluded from adaptive scoring.",
+           "", "Each block shows ordinary net and completed outcomes. A dash means no completed outcomes. Stress adds 1¢ per share. These are retrospective tests on previously studied dates."]
+    for trial in (False,True):
+        blocks = payoff_blocks(days, trial)
+        out += ["","#### One-cent trial" if trial else "#### Original limits","",
+                "| Through | Payoff | Combined payoff | Adaptive |","|---|---:|---:|"]
+        def cells(block, stress=False):
+            return " | ".join(f"{money(sum(n-q*stress for n,q,_,_ in vals))} · {len(vals)}" if vals else "—"
+                              for vals in block.values())
+        for i,b in enumerate(blocks):
+            out.append(f"| {days[min(len(days),(i+1)*55)-1][0]} | {cells(b)} |")
+        totals = {k:[pair for b in blocks for pair in b[k]] for k in blocks[0]}
+        out.extend([f"| Full | {cells(totals)} |",f"| Stress | {cells(totals,True)} |"])
+        for label, index in [("Ex-best day",2),("Ex-best symbol",3)]:
+            groups = []
+            for vals in totals.values():
+                net = Counter()
+                for row in vals:
+                    net[row[index]] += row[0]
+                groups.append(money(sum(net.values())-max(net.values())) if len(net)>1 else "—")
+            out.append(f"| {label} | " + " | ".join(groups) + " |")
+    out += ["", "The final two rows remove the strongest day or symbol independently at ordinary costs, keeping the original decisions fixed. A dash there means fewer than two days or symbols."]
+    return out+[""]
+
+
 def timing_review(days):
     from datetime import datetime
     out = ["", "### Early exits and historical scoring", "",
@@ -335,6 +402,7 @@ def report(data):
     out.extend(validation(days))
     out.extend(regime_table(days))
     if any("market" in c for _,c in rows):
+        out.extend(payoff_review(days))
         out.extend(timing_review(days))
         out.extend(guard_table(days))
     out.extend(attribution(days))
