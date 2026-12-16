@@ -99,6 +99,48 @@ def prior_scores(days, trial):
             history[key] = n+1, total+r
 
 
+def combined_market(m):
+    return bool(m and m["advancing"]>=3 and m["returns"]["IWM"]>0 and
+                m["breadth"]>=.5 and m["relative"]>0 and m["volatility"]<=.003)
+
+
+def timing_review(days):
+    from datetime import datetime
+    out = ["", "### Early exits and historical scoring", "",
+           "Early stops occurred in the entry minute or the following four minutes. They are measured after entry and never used to select candidates. Other outcomes include later stops.",
+           "", "The adaptive rule requires at least 20 earlier completed outcomes and positive average net per dollar risked in the same market group (combined filter passed or failed). Updates occur after each session. Missing market data is excluded from this rule.", "",
+           "| Version | Early stops · net | Other outcomes · net |", "|---|---:|---:|"]
+    checks = []
+    for trial, name in [(False,"Base"),(True,"Trial")]:
+        history = {True:[],False:[]}
+        selected = []
+        early, other = [], []
+        for date,day in days:
+            pending = []
+            for c in day["candidates"]:
+                v = c.get("penny_trial",c) if trial else c
+                if "net" not in v:
+                    continue
+                elapsed = datetime.fromisoformat(v["exit_minute"])-datetime.fromisoformat(c["decision"])
+                if elapsed.total_seconds()<0:
+                    raise ValueError("Exit precedes decision")
+                bucket = early if v["outcome"]=="stop" and elapsed.total_seconds()<300 else other
+                bucket.append(cents(v))
+                if not c.get("market"):
+                    continue
+                key = combined_market(c["market"])
+                past = history[key]
+                if len(past)>=20 and sum(past)>0:
+                    selected.append(v)
+                pending.append((key,v["net"]/((v["entry"]-c["stop"])*v["qty"])))
+            for key,r in pending:
+                history[key].append(r)
+        out.append(f"| {name} | {len(early)} · {money(sum(early))} | {len(other)} · {money(sum(other))} |")
+        net = sum(map(cents,selected))
+        checks.append(f"| {name} | {len(selected)} | {money(net)} | {money(net-sum(v['qty'] for v in selected))} |")
+    return out+["","| Adaptive rule | Outcomes | Net | Stress |","|---|---:|---:|---:|"]+checks+[""]
+
+
 def regime_table(days):
     if not any("market" in c for _,day in days for c in day["candidates"]):
         return []
@@ -109,8 +151,7 @@ def regime_table(days):
         "Broad":lambda m:m["breadth"]>=.5,
         "Leader":lambda m:m["relative"]>0,
         "Calm":lambda m:m["volatility"]<=.003,
-        "Combined":lambda m:m["advancing"]>=3 and m["returns"]["IWM"]>0 and
-            m["breadth"]>=.5 and m["relative"]>0 and m["volatility"]<=.003,
+        "Combined":combined_market,
     }
     out = ["", "### Market conditions before entry", "",
            "Rising means 3–4 of SPY, QQQ, DIA and IWM advanced over 15 minutes. Mixed means two advanced and falling means zero or one. Only completed minutes count.",
@@ -220,6 +261,8 @@ def report(data):
     line("+1¢ eligible", alt)
     out.extend(validation(days))
     out.extend(regime_table(days))
+    if any("market" in c for _,c in rows):
+        out.extend(timing_review(days))
     out.extend(attribution(days))
     out.extend(["", "### Change in net result",
                 f"**{money(sum(changes))}** across {sum(x!=0 for x in changes)} sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: {money(draws[125])} to {money(draws[4874])}. This assumes independent sessions and holds scores fixed.",
