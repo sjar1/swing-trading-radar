@@ -95,3 +95,23 @@ class OpeningTests(unittest.TestCase):
         bars[start + timedelta(minutes=17)]["h"] = 10.20
         self.assertEqual(run(True)["trade_attribution"][0]["exit_price"], 10.16)
         self.assertEqual(run(False)["unclosed"], ["X"])
+
+    def test_entry_audit_is_observational_and_limit_is_enforced(self):
+        import intraday_turnover_replay as r
+        start = datetime(2026, 12, 15, 9, 30, tzinfo=NY)
+        bars = {start + timedelta(minutes=i): dict(o=10.01, h=10.02, l=9.80, c=10, v=100)
+                for i in range(17)}
+        cache = {("X", 15, True): ("usable", dict(price=10, stop=9.91, strategy="test")),
+                 ("X", 16, True): ("usable", None)}
+
+        def run(**kwargs):
+            return r.simulate(start, {"X": bars}, True, cache=cache, **kwargs)
+        self.assertEqual(run(no_chase=True)["entries"], 0)
+        bars[start + timedelta(minutes=16)]["o"] = 10
+        original = run()
+        audited = run(audit=True)
+        self.assertEqual(original["modeled_net_pnl"], audited["modeled_net_pnl"])
+        row = audited["entry_quality"]["all"]
+        self.assertEqual(row["stops_first_5_bars"], 1)
+        self.assertEqual(row["net_at_open"], run(no_chase=True)["modeled_net_pnl"])
+        self.assertEqual(r.entry_report([]), {})
