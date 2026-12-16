@@ -3,6 +3,10 @@ name: Bot 2 Strategy Validation (read-only PAPER)
 on:
   workflow_dispatch:
     inputs:
+      signal_trial:
+        description: Compare new entry patterns on 20 October sessions
+        type: boolean
+        default: false
       selection_only:
         description: Run the 20-session entry selection comparison instead of the six-session replay
         type: boolean
@@ -41,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: aa12e9459d6dbfae7a609d2f314f0ca5de3108a2
+          ref: b4f66490aaefce2d2212f770e91e58d1f0c5f182
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -204,8 +208,20 @@ jobs:
           report_path.write_text(json.dumps(result, indent=2) + "\n")
           print(json.dumps(result, sort_keys=True))
           PY
+      - name: Compare entry patterns with matched stops
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.signal_trial == true
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import intraday_turnover_replay as replay
+          Path("docs/data/bot2_patterns.json").write_text(json.dumps(replay.signal_trial(), sort_keys=True))
+          PY
       - name: Test prior-session trade selection
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.selection_only == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.signal_trial != true && inputs.selection_only == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -218,7 +234,7 @@ jobs:
           Path("docs/data/bot2_selection.json").write_text(json.dumps(report, sort_keys=True))
           PY
       - name: Compare intraday turnover across completed sessions
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.selection_only != true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.signal_trial != true && inputs.selection_only != true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -251,6 +267,7 @@ jobs:
           name: bot2-read-only-scan
           path: |
             docs/data/intraday_engine.json
+            docs/data/bot2_patterns.json
             docs/data/bot2_selection.json
             docs/data/bot2_turnover_replay.json
             docs/data/bot2_research_universe.json
