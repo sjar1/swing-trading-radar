@@ -80,3 +80,22 @@ class ReportTests(unittest.TestCase):
         result = timing_review([first,second])
         self.assertIn("| Base | 1 · −$1.00 | 21 · $19.00 |",result)
         self.assertIn("| Base | 1 | −$1.00 | −$1.10 |",result)
+
+    def test_rolling_cost_and_session_boundary(self):
+        from bot2_validation_report import guard_audit
+        c = dict(self.c,market={"advancing":1},cost=.02,exit_minute="2026-01-02T10:04:00")
+        early = dict(c,net=-1,outcome="stop")
+        result = guard_audit([("first",dict(candidates=[c]*20+[early])),
+                              ("second",dict(candidates=[early]))],False)
+        self.assertEqual(result["Rolling"]["kept"],1)
+        self.assertEqual(result["Rolling"]["stress"],-110)
+        self.assertEqual(result["Rolling"]["fees"],20)
+        self.assertEqual(result["Rolling"]["missed"],20)
+        self.assertEqual(result["Rising"]["avoided"],2)
+        self.assertEqual(result["Low cost"]["kept"],22)
+
+    def test_rolling_skips_negative_after_costs(self):
+        from bot2_validation_report import guard_audit
+        c = dict(self.c,market={"advancing":1},cost=.02,net=.05,exit_minute="2026-01-02T10:04:00")
+        days = [(str(i),dict(candidates=[c])) for i in range(25)]
+        self.assertEqual(guard_audit(days,False)["Rolling"]["kept"],0)
