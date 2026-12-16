@@ -205,6 +205,35 @@ class OpeningTests(unittest.TestCase):
         import intraday_turnover_replay as r
         with patch.object(r, "trial_market", side_effect=lambda day:(day, {"X":{1:1}})), patch.object(r, "simulate",return_value={}):
             days = r.compression_trial()["days"]
-        self.assertEqual(len(days),40)
+        self.assertEqual(len(days),60)
         self.assertNotIn("2026-09-07",days)
         self.assertEqual(sum(d.startswith("2026-08") for d in days),20)
+        self.assertNotIn("2026-07-03", days)
+        self.assertEqual(sum(d.startswith("2026-07") for d in days), 20)
+
+    def test_delays_and_intervening_stop(self):
+        from intraday_turnover_replay import follow_through
+        origin = (30, dict(price=20, stop=19.9))
+        bars = [dict(c=20.1, l=20, v=100) for _ in range(5)]
+        for delay in range(1,6):
+            self.assertTrue(follow_through(origin, 30+delay, bars, delay))
+            self.assertIsNone(follow_through(origin, 31+delay, bars, delay))
+        bars[2]["l"] = 19.9
+        self.assertIsNone(follow_through(origin, 35, bars, 5))
+
+    def test_pressure_precedes_confirmation(self):
+        from unittest.mock import patch
+        import intraday_turnover_replay as r
+        start = datetime(2026,9,1,9,30,tzinfo=NY)
+        bars = {start+timedelta(minutes=i):dict(o=20,h=20.1,l=19.9,c=20.08 if i<21 else 20,v=100)
+                for i in range(28)}
+        bars[start+timedelta(minutes=26)]["c"] = 20.05
+        cache = {("X", i, True): ("usable", None) for i in range(15,28)}
+        cache["X",21,True] = ("usable",dict(price=20,stop=19.85,strategy="compression"))
+        def run():
+            return r.simulate(start,{"X":bars},True,cache=cache,confirm=True,
+                              delay=5,pressure_at_signal=True)["entries"]
+        self.assertEqual(run(),1)
+        for i in range(16,21):
+            bars[start+timedelta(minutes=i)]["c"] = 19.92
+        self.assertEqual(run(),0)
