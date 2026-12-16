@@ -412,6 +412,101 @@ def label_reversal(trade, rows):
     return False
 
 
+def quote_pair(symbol, stamp):
+    # Score on the last quote strictly before the decision. The first update
+    # after it is reserved for fill sensitivity, never for signal selection.
+    params = dict(start=(stamp-timedelta(seconds=5)).isoformat(),
+                  end=(stamp+timedelta(seconds=2)).isoformat(), feed="sip",
+                  limit=10000, sort="asc")
+    try:
+        data = historical_get(f"/v2/stocks/{symbol}/quotes?" + urlencode(params))
+    except HTTPError as exc:
+        if exc.code == 403:
+            return None, None, "historical_quotes_denied"
+        raise
+    if data.get("next_page_token"):
+        return None, None, "truncated"
+    return split_quotes(data.get("quotes") or [], stamp)
+
+
+def split_quotes(rows, stamp):
+    before = after = None
+    for q in rows:
+        delta = (datetime.fromisoformat(q["t"])-stamp).total_seconds()
+        if -5 <= delta < 0:
+            before = q
+        if 0 < delta <= 2:
+            after = q
+            break
+    def valid(q):
+        return q and 0 < q.get("bp",0) < q.get("ap",0) and min(q.get("as",0),q.get("bs",0)) > 0
+    if not valid(before):
+        return None, None, "no_valid_prior"
+    return before, after if valid(after) else None, "ok" if valid(after) else "no_valid_update"
+
+
+def score_entry(entry, stop, target, qty, prior, history):
+    # Historical gross payoff in units of initial risk, shrunk toward zero.
+    risk = entry-stop
+    bucket = (entry >= 20, (target-entry)/risk >= 2)
+    local = [v for key,v in history if key == bucket]
+    pooled = sum(v for _,v in history)/(len(history)+20)
+    expected = (sum(local)+20*pooled)/(len(local)+20)
+    spread = round(prior["ap"]-prior["bp"], 6)
+    # Conservative round-trip budget, one spread plus half a cent per side.
+    cost = max(2*MODELED_COST_PER_SHARE_PER_SIDE, spread+.01)
+    return dict(samples=len(history), bucket_samples=len(local), spread=spread,
+                cost=round(cost,6), expected_net=round(qty*(risk*expected-cost),4),
+                net_per_risk=round(expected-cost/risk,6),
+                midpoint_limit=min(entry, int(round((prior["ap"]+prior["bp"])*50,6))/100))
+
+
+def score_trial():
+    # Matched opportunity analysis. Keep the underlying portfolio intact.
+    records, history = {}, []
+    for month,end,holiday in ((1,31,19),(2,28,16),(3,27,0),(4,29,3),(5,31,25),
+                              (6,29,19),(7,29,3),(8,28,0),(9,29,7),(10,30,0),(11,30,26)):
+        for number in range(1,end+1):
+            day = date(2026,month,number)
+            if day.weekday()>=5 or number==holiday or day in (date(2026,1,1),date(2026,11,27)):
+                continue
+            start, market = trial_market(day)
+            if not any(market.values()):
+                raise ValueError("Empty session")
+            result = simulate(start, market, True, max_positions=5, max_entries=None,
+                              position_budget=MAX_EXPOSURE/5, no_chase=True,
+                              style="compression", confirm=True, pressure_at_signal=True,
+                              exit_mode="volatility", breakout_rule="combined")
+            if result["unclosed"]:
+                raise ValueError("Unresolved position")
+            today = []
+            trades = sorted(result["trade_attribution"], key=lambda t:t["entry_time"])
+            for t in trades:
+                stamp = datetime.fromisoformat(t["entry_time"])
+                entry, stop, target, qty = (t[k] for k in ("entry_price","initial_stop","target","shares"))
+                risk = entry-stop
+                pre, post, status = quote_pair(t["symbol"],stamp)
+                t["quote_status"] = status
+                if pre:
+                    score = score_entry(entry, stop, target, qty, pre, history)
+                    t.update(score)
+                    t["eligible"] = len(history)>=20 and score["expected_net"]>0
+                    t["cost_net"] = round(t["gross_pnl"]-qty*score["cost"],2)
+                    if post:
+                        t["ask_cross"] = stop < post["ap"] <= entry
+                        t["mid_cross"] = stop < post["ap"] <= score["midpoint_limit"]
+                        t["mid_net"] = round(t["cost_net"]+qty*(entry-score["midpoint_limit"]),2)
+                today.append(((entry>=20,(target-entry)/risk>=2), t["gross_pnl"]/qty/risk))
+            ranked = sorted((t for t in trades if "expected_net" in t),
+                            key=lambda t:-t["net_per_risk"])
+            for rank,t in enumerate(ranked,1):
+                t["daily_rank_review_only"] = rank
+            records[day.isoformat()] = dict(trades=trades, samples=len(history))
+            history.extend(today)
+    return dict(days=records, orders_submitted=0, evaluation_months=[10,11],
+                scope="Matched baseline trades only. Quote crosses approximate fills. Rankings are retrospective.")
+
+
 def breakout_trial():
     records = {}
     windows = ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25),(4,29,3),(3,27,0),
@@ -718,21 +813,24 @@ def history_batch(symbols, timeframe, start, end):
     params = dict(symbols=",".join(sorted(symbols)), timeframe=timeframe,
                   start=start.isoformat(), end=end.isoformat(), limit=10000,
                   feed="sip", adjustment="raw")
+    data = historical_get("/v2/stocks/bars?" + urlencode(params))
+    if data.get("next_page_token"):
+        raise ValueError("Incomplete indicator history")
+    return data.get("bars") or {}
+
+
+def historical_get(path):
     # Pace historical reads independently of the broker and live scanner.
     sleep(.55)
     for attempt in range(5):
         try:
-            data = api(DATA, "/v2/stocks/bars?" + urlencode(params))
-            break
+            return api(DATA, path)
         except HTTPError as exc:
             if attempt == 4 or exc.code not in (429, 502, 503, 504):
                 raise
             retry = (exc.headers or {}).get("Retry-After", "")
             wait = int(retry) if retry.isdigit() else 0
             sleep(max(wait, 60 if exc.code == 429 else 2 ** attempt))
-    if data.get("next_page_token"):
-        raise ValueError("Incomplete indicator history")
-    return data.get("bars") or {}
 
 
 def indicator_history(sessions):
@@ -840,4 +938,3 @@ def compare_sessions():
 if __name__ == "__main__":
     import json
     print(json.dumps(compare_sessions(), sort_keys=True))
-
