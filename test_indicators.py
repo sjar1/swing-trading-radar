@@ -18,3 +18,39 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(run()[1:], (['X'],[]))
         del volumes[days[1]]
         self.assertEqual(run(), ({},[],[]))
+
+    def test_breakout_need_only_cross_once(self):
+        from intraday_turnover_replay import follow_through
+        signal = dict(price=20, stop=19.8, strategy="opening_range_breakout")
+        bars = [dict(c=20.1, l=20, v=100)]
+        self.assertEqual(follow_through((30, signal), 31, bars)["price"], 20.1)
+        self.assertEqual(signal["price"], 20)
+        self.assertIsNone(follow_through((30, signal), 32, bars))
+        for change in (dict(c=20), dict(l=19.7), dict(v=0), dict(c=21)):
+            self.assertIsNone(follow_through((30, signal), 31, [dict(bars[0], **change)]))
+
+    def test_noise_and_gap(self):
+        from intraday_turnover_replay import above_noise
+        bars = [dict(c=20, h=20.05, l=19.95) for _ in range(15)]
+        self.assertFalse(above_noise(dict(price=20, stop=19.95), bars))
+        self.assertTrue(above_noise(dict(price=20, stop=19.85), bars))
+        bars[0] = dict(c=18)
+        self.assertFalse(above_noise(dict(price=20, stop=19.85), bars))
+
+    def test_confirmation_and_cache(self):
+        from unittest.mock import patch
+        import intraday_turnover_replay as r
+        start = datetime(2026,12,15,9,30,tzinfo=NY)
+        market = {'X':{start+timedelta(minutes=i):dict(t=(start+timedelta(minutes=i)).isoformat(),
+                  o=10,l=9 if i==17 else 9.99,h=10.02,c=10.01 if i==16 else 10,v=100)
+                  for i in (15,16,17)}}
+        cache = {}
+        def signal(rows, n):
+            if len(rows)==1:
+                return dict(price=10,stop=9.90,strategy='opening_range_breakout')
+        with patch.object(r,'completed_session_bars',side_effect=lambda p,*a:(p['bars'],'usable')), patch.object(r,'pullback',side_effect=signal):
+            r.simulate(start,market,True,cache=cache)
+            result = r.simulate(start,market,True,confirm=True,cache=cache)
+            self.assertEqual(result,r.simulate(start,market,True,confirm=True))
+            self.assertEqual(result['entries'],1)
+            self.assertEqual(result['trade_attribution'][0]['exit_reason'],'stop')
