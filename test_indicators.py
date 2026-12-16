@@ -333,3 +333,19 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(len(days),179)
         self.assertNotIn("2026-02-16", days)
         self.assertNotIn("2026-01-19", days)
+
+    def test_spread_score_and_timing(self):
+        import intraday_turnover_replay as r
+        stamp = datetime(2026,4,1,10,tzinfo=NY)
+        def quote(sec, ask):
+            return {"t":(stamp+timedelta(seconds=sec)).isoformat(),"ap":ask,"bp":19.98,"as":1,"bs":1}
+        prior,post,status = r.split_quotes([quote(-1,20.01),quote(0,25),quote(1,20.02)],stamp)
+        self.assertEqual((prior["ap"],post["ap"],status),(20.01,20.02,"ok"))
+        self.assertIsNone(r.split_quotes([quote(-6,20),quote(1,20)],stamp)[0])
+        history = [((True,True),1)]*30
+        def score(q):
+            return r.score_entry(20,19.9,20.3,10,q,history)
+        self.assertEqual(score(prior)["midpoint_limit"],19.99)
+        self.assertGreater(score(prior)["expected_net"],0)
+        self.assertLess(score(quote(-1,20.12))["expected_net"],0)
+        self.assertEqual(r.score_entry(20,19.9,20.3,10,prior,[])["samples"],0)
