@@ -305,3 +305,31 @@ class OpeningTests(unittest.TestCase):
             with self.assertRaises(r.HTTPError):
                 r.history_batch(["A"],"1Min",datetime.now(),datetime.now())
             self.assertEqual(request.call_count,5)
+
+    def test_breakout_checks_and_reversal_labels(self):
+        import intraday_turnover_replay as r
+        rows = [dict(h=10)]*20 + [dict(h=10.1,v=200),dict(h=10.3,c=10.25,l=10,v=100)]
+        checks = r.breakout_checks(rows)
+        self.assertTrue(checks["combined"])
+        for key, change in [("hold",dict(l=9.99)),("volume",dict(v=99)),("finish",dict(c=10.1))]:
+            result = r.breakout_checks(rows[:-1]+[dict(rows[-1],**change)])
+            self.assertFalse(result[key])
+            self.assertFalse(result["combined"])
+        start = datetime(2026,1,5,10,tzinfo=NY)
+        trade = dict(entry_time=start.isoformat(),breakout_checks=checks)
+        bars = {start+timedelta(minutes=i):dict(c=10) for i in range(5)}
+        bars[start+timedelta(minutes=5)] = dict(c=9)
+        self.assertIs(r.label_reversal(trade,bars),False)
+        bars[start+timedelta(minutes=4)] = dict(c=9)
+        self.assertIs(r.label_reversal(trade,bars),True)
+        del bars[start]
+        self.assertIsNone(r.label_reversal(trade,bars))
+
+    def test_breakout_windows(self):
+        from unittest.mock import patch
+        import intraday_turnover_replay as r
+        with patch.object(r,"trial_market",side_effect=lambda day:(day,{"X":{1:1}})), patch.object(r,"simulate",return_value={"trade_attribution":[]}):
+            days = r.breakout_trial()["days"]
+        self.assertEqual(len(days),179)
+        self.assertNotIn("2026-02-16", days)
+        self.assertNotIn("2026-01-19", days)
