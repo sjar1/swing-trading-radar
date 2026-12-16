@@ -1,0 +1,679 @@
+name: Bot 1 short-hold validation
+on:
+  pull_request:
+    branches: [bot1/short-hold-targets]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt 'psycopg[binary]>=3.2,<4'
+      - name: Compare old and new plans using completed IEX sessions
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: python bot1_validation_replay.py
+
+      - name: Preview three-session exits with GET-only PAPER access
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+          BOT1_PAPER_EXIT_JOURNAL_DSN: ${{ secrets.BOT1_PAPER_EXIT_JOURNAL_DSN }}
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+        run: |
+          test -n "$BOT1_PAPER_EXIT_JOURNAL_DSN"
+          test -n "$SUPABASE_CA_PEM"
+          umask 077
+          export PGSSLROOTCERT="$(mktemp)"
+          trap 'rm -f "$PGSSLROOTCERT"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$PGSSLROOTCERT"
+          export PGSSLMODE=verify-full
+          python - <<'PY'
+          import json
+          import os
+          from datetime import datetime, timedelta, timezone
+          from urllib.parse import quote, urlencode
+          from zoneinfo import ZoneInfo
+          
+          import psycopg
+          from bot1_paper_exit_journal_preflight import verify
+          from alpaca_paper import BASE, request
+          from short_hold_broker_history_reconciliation import dec, flatten
+          from swing_split_stop_ledger import verify_split_stops
+          
+          PAPER = "https://paper-api.alpaca.markets"
+          EASTERN = ZoneInfo("America/New_York")
+          FINAL = {"filled", "canceled", "expired", "rejected", "replaced"}
+          reads = 0
+          
+          
+          def get(path):
+              global reads
+              reads += 1
+              return request("GET", path)
+          
+          
+          def main():
+              expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+              if BASE != PAPER or not expected or get("/v2/account").get("id") != expected:
+                  raise SystemExit("Dedicated Bot 1 PAPER account binding required")
+              def connect():
+                  return psycopg.connect(os.environ["BOT1_PAPER_EXIT_JOURNAL_DSN"],
+                                         connect_timeout=10)
+
+              try:
+                  verify(connect)
+                  with connect() as db, db.transaction(), db.cursor() as cursor:
+                      cursor.execute("SET TRANSACTION READ ONLY")
+                      cursor.execute("""
+                          SELECT symbol, action, client_id FROM bot1_paper_exit.intent
+                          ORDER BY created_at DESC LIMIT 501
+                      """)
+                      intents = cursor.fetchall()
+              except (psycopg.Error, RuntimeError, ValueError):
+                  raise SystemExit("Bot 1 journal read-only check failed") from None
+              if len(intents) > 500:
+                  raise SystemExit("Bot 1 journal reconciliation window incomplete")
+              by_symbol = {}
+              for symbol, action, client_id in intents:
+                  status = "cancel_intent_requires_order_reconciliation"
+                  if action != "cancel_exits":
+                      try:
+                          prior = get("/v2/orders:by_client_order_id?client_order_id="
+                                      + quote(client_id, safe=""))
+                      except RuntimeError as error:
+                          if not str(error).endswith("HTTP 404"):
+                              raise SystemExit("Bot 1 journal broker lookup failed") from None
+                          status = "intent_not_found_at_broker"
+                      else:
+                          if prior.get("symbol") != symbol or prior.get("side") != "sell":
+                              raise SystemExit("Journal and broker order identity mismatch")
+                          status = prior.get("status", "unknown_broker_status")
+                  by_symbol.setdefault(symbol, []).append({"action": action, "state": status})
+
+              now = datetime.now(timezone.utc)
+              today = now.astimezone(EASTERN).date()
+              clock = get("/v2/clock")
+              positions = get("/v2/positions")
+              open_orders = get("/v2/orders?status=open&limit=500&nested=true")
+              history = get("/v2/orders?status=all&limit=500&nested=true&direction=desc")
+              if any(not isinstance(rows, list) for rows in (positions, open_orders, history)):
+                  raise SystemExit("Incomplete broker snapshot")
+              if max(len(open_orders), len(history)) >= 500:
+                  raise SystemExit("Broker order inventory may be truncated")
+              calendar = get("/v2/calendar?" + urlencode({
+                  "start": str(today - timedelta(days=30)), "end": str(today)}))
+              sessions = {row["date"]: row["close"] for row in calendar}
+              date_key = today.isoformat()
+              close = datetime.fromisoformat(f"{date_key}T{sessions[date_key]}").replace(
+                  tzinfo=EASTERN) if date_key in sessions else None
+              if not sessions:
+                  raise SystemExit("Broker calendar unavailable")
+              rows, conflicts = flatten(history)
+              working, working_conflicts = flatten(open_orders)
+              output = []
+              for position in positions:
+                  if position.get("asset_class") != "us_equity" or position.get("side") != "long":
+                      continue
+                  symbol = position["symbol"]
+                  buys = [order for order in rows if order.get("symbol") == symbol
+                          and order.get("side") == "buy"
+                          and (dec(order.get("filled_qty")) or 0) > 0]
+                  row = {"ticker": symbol, "shares": position["qty"],
+                         "unrealized_pl": position.get("unrealized_pl")}
+                  if conflicts or working_conflicts:
+                      row["status"] = "blocked_conflicting_order_records"
+                  elif not buys or any(not order.get("filled_at") for order in buys):
+                      row["status"] = "blocked_missing_fill_timestamp"
+                  else:
+                      latest = max(datetime.fromisoformat(order["filled_at"].replace("Z", "+00:00"))
+                                   for order in buys)
+                      fill_date = latest.astimezone(EASTERN).date().isoformat()
+                      if latest > now or fill_date not in sessions:
+                          row["status"] = "blocked_fill_outside_verified_calendar"
+                      else:
+                          age = sum(fill_date <= key <= date_key for key in sessions)
+                          pending = any(o.get("symbol") == symbol and (
+                              (o.get("side") == "buy" and o.get("status") not in FINAL)
+                              or o.get("status") in {"pending_cancel", "pending_replace", "partially_filled"})
+                              for o in working)
+                          blocks, coverage = verify_split_stops(position, open_orders, history,
+                                                                include_exit_details=True, allow_single=True)
+                          row.update(latest_buy_date=fill_date, sessions_including_today=age,
+                                     due_by_close=age >= 3, pending_order_change=pending,
+                                     protective_coverage=coverage,
+                                     status=("below_age_threshold" if age < 3 else
+                                             "blocked_pending_order_change" if pending else
+                                             "blocked_exit_coverage" if not blocks else "review_only"))
+                  row["journal_intents"] = by_symbol.get(symbol, [])
+                  if row["journal_intents"]:
+                      row["status"] = "blocked_prior_intent_requires_reconciliation"
+                  output.append(row)
+              print("PAPER TIME EXIT PREVIEW", json.dumps({
+                  "checked_at": now.isoformat(), "market_open": clock.get("is_open"),
+                  "session_close": close.isoformat() if close else None,
+                  "broker_gets": reads, "broker_writes": 0, "journal_writes": 0,
+                  "journal_intents_checked": len(intents), "positions": output,
+                  "position_count": len(positions),
+                  "working_order_count": len(working),
+                  "working_orders": [{"symbol": o.get("symbol"), "side": o.get("side"),
+                                      "status": o.get("status"), "qty": o.get("qty")}
+                                     for o in working]}))
+          
+          
+          if __name__ == "__main__":
+              main()
+          PY
+
+      - name: Rehearse time-exit cancellation and recovery offline
+        run: python bot1_time_exit_lifecycle_simulation.py
+
+      - name: Rehearse restart and duplicate-order protection
+        run: python test_bot1_time_exit_restart.py
+
+  journal-rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: bot1_test
+          POSTGRES_PASSWORD: disposable_ci_only
+          POSTGRES_DB: bot1_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bot1_test -d bot1_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'psycopg[binary]>=3.2,<4'
+      - name: Rehearse Postgres journal with isolated workers
+        env:
+          BOT1_TEST_JOURNAL_DSN: postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+        run: |
+          cat > /tmp/bot1_journal_rehearsal.py <<'PY'
+          from concurrent.futures import ProcessPoolExecutor
+          import hashlib
+          import os
+          
+          import psycopg
+          
+          DSN = os.environ["BOT1_TEST_JOURNAL_DSN"]
+          SESSION = "2026-12-14"
+          SYMBOL = "TEST"
+          
+          
+          def claim(action, quantity):
+              """Persist immutable intent before any external action is attempted."""
+              key = f"{SESSION}/{SYMBOL}/{action}"
+              client_id = "bot1-age-" + hashlib.sha256(key.encode()).hexdigest()[:24]
+              with psycopg.connect(DSN) as db:
+                  with db.cursor() as cursor:
+                      cursor.execute("""
+                          INSERT INTO bot1_test_exit_intent
+                              (session, symbol, action, client_id, quantity)
+                          VALUES (%s, %s, %s, %s, %s)
+                          ON CONFLICT DO NOTHING
+                          RETURNING client_id
+                      """, (SESSION, SYMBOL, action, client_id, quantity))
+                      inserted = cursor.fetchone()
+                      cursor.execute("""
+                          SELECT client_id, quantity FROM bot1_test_exit_intent
+                          WHERE session = %s AND symbol = %s AND action = %s
+                      """, (SESSION, SYMBOL, action))
+                      saved = cursor.fetchone()
+                  if saved is None or saved[0] != client_id:
+                      raise RuntimeError('Exit journal client ID collision')
+                  saved_id, saved_qty = saved
+              return bool(inserted), saved_id, saved_qty
+          
+          
+          def attempt(_):
+              return claim("close", 40)
+          
+          
+          def main():
+              with psycopg.connect(DSN) as db:
+                  db.execute("""
+                      CREATE TABLE bot1_test_exit_intent (
+                          session date NOT NULL, symbol text NOT NULL, action text NOT NULL,
+                          client_id text UNIQUE NOT NULL, quantity integer NOT NULL CHECK (quantity > 0),
+                          PRIMARY KEY (session, symbol, action)
+                      )
+                  """)
+              with ProcessPoolExecutor(max_workers=8) as pool:
+                  attempts = list(pool.map(attempt, range(24)))
+              assert sum(won for won, _, _ in attempts) == 1
+              assert len({(client_id, qty) for _, client_id, qty in attempts}) == 1
+              print("PASS 24 claims across eight workers produced one close intent", flush=True)
+              with ProcessPoolExecutor(max_workers=1) as fresh_worker:
+                  won, client_id, qty = fresh_worker.submit(claim, "close", 12).result()
+              assert not won and qty == 40 and client_id == attempts[0][1]
+              print("PASS new worker recovered the original ID and quantity after restart", flush=True)
+              won, recovery_id, qty = claim("restore_protection", 12)
+              assert won and recovery_id != client_id and qty == 12
+              assert claim("restore_protection", 12) == (False, recovery_id, 12)
+              print("PASS residual protection has a separate idempotent intent", flush=True)
+          
+          
+          if __name__ == "__main__":
+              main()
+          PY
+          python /tmp/bot1_journal_rehearsal.py
+
+      - name: Reconcile a disposable restart intent against Alpaca PAPER
+        env:
+          BOT1_TEST_JOURNAL_DSN: postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timezone
+          import hashlib
+          import json
+          import os
+          from urllib.parse import quote
+          
+          import psycopg
+          from alpaca_paper import BASE, request
+          from swing_split_stop_ledger import verify_split_stops
+          
+          dsn = os.environ["BOT1_TEST_JOURNAL_DSN"]
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          if request("GET", "/v2/account").get("id") != expected:
+              raise SystemExit("Bot 1 PAPER account mismatch")
+          positions = request("GET", "/v2/positions")
+          orders = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if not isinstance(positions, list) or any(not isinstance(x, list) or len(x) >= 500
+                                                   for x in (orders, history)):
+              raise SystemExit("Incomplete broker snapshot")
+          chosen = None
+          for position in sorted(positions, key=lambda p: p["symbol"]):
+              if position.get("asset_class") != "us_equity" or position.get("side") != "long":
+                  continue
+              blocks, coverage = verify_split_stops(position, orders, history, allow_single=True)
+              if blocks and position["qty"].isdigit() and int(position["qty"]) > 0:
+                  chosen = position
+                  break
+          if chosen is None:
+              raise SystemExit("No verified PAPER position for recovery rehearsal")
+          symbol = chosen["symbol"]
+          quantity = int(chosen["qty"])
+          session = datetime.now(timezone.utc).date()
+          client_id = "bot1-validation-" + hashlib.sha256(
+              f"{os.environ['GITHUB_RUN_ID']}/{symbol}".encode()).hexdigest()[:20]
+          with psycopg.connect(dsn) as db:
+              db.execute("""INSERT INTO bot1_test_exit_intent
+                            (session, symbol, action, client_id, quantity)
+                            VALUES (%s, %s, 'preview_unknown_close', %s, %s)""",
+                         (session, symbol, client_id, quantity))
+          
+          # Open an independent connection as the recovering worker.
+          with psycopg.connect(dsn) as db:
+              stored_id, stored_qty = db.execute(
+                  """SELECT client_id, quantity FROM bot1_test_exit_intent
+                     WHERE session = %s AND symbol = %s AND action = 'preview_unknown_close'""",
+                  (session, symbol)).fetchone()
+          if (stored_id, stored_qty) != (client_id, quantity):
+              raise SystemExit("Recovery failed to reload the original intent")
+          try:
+              request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote(stored_id, safe=""))
+          except RuntimeError as error:
+              if not str(error).endswith("HTTP 404"):
+                  raise
+              lookup = "no_matching_order_received"
+          else:
+              raise SystemExit("Unexpected PAPER order matches the validation-only identifier")
+          fresh = request("GET", "/v2/positions")
+          matches = [position for position in fresh if position.get("symbol") == symbol]
+          if len(matches) != 1 or int(matches[0]["qty"]) != stored_qty:
+              raise SystemExit("PAPER quantity changed during reconciliation")
+          print("PAPER JOURNAL RECOVERY", json.dumps({"ticker": symbol, "shares": stored_qty,
+                "broker_lookup": lookup, "intent_recovered": True,
+                "decision": "hold_and_reconcile_without_resubmitting", "broker_writes": 0}))
+          PY
+
+      - name: Verify acknowledged and partial PAPER order recovery evidence
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+          BOT1_PAPER_EXPECTED_ACCOUNT_ID: ${{ secrets.BOT1_PAPER_EXPECTED_ACCOUNT_ID }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from urllib.parse import quote
+          
+          from alpaca_paper import BASE, request
+          from short_hold_broker_history_reconciliation import dec, flatten
+          
+          expected = os.environ.get("BOT1_PAPER_EXPECTED_ACCOUNT_ID", "").strip()
+          if BASE != "https://paper-api.alpaca.markets" or not expected:
+              raise SystemExit("Dedicated Bot 1 PAPER binding required")
+          if request("GET", "/v2/account").get("id") != expected:
+              raise SystemExit("Bot 1 PAPER account mismatch")
+          inventory = request("GET", "/v2/orders?status=open&limit=500&nested=true")
+          history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc")
+          if any(not isinstance(rows, list) or len(rows) >= 500 for rows in (inventory, history)):
+              raise SystemExit("Incomplete broker snapshot")
+          working, conflicts = flatten(inventory)
+          historical, history_conflicts = flatten(history)
+          if conflicts or history_conflicts:
+              raise SystemExit("Conflicting broker order records")
+          
+          
+          def result(label, rows, statuses):
+              for order in rows:
+                  if (order.get("side") != "sell" or order.get("status") not in statuses
+                          or not order.get("client_order_id") or not order.get("id")
+                          or not order.get("symbol")):
+                      continue
+                  fresh = request("GET", "/v2/orders:by_client_order_id?client_order_id="
+                                  + quote(order["client_order_id"], safe=""))
+                  qty = dec(fresh.get("qty"))
+                  filled = dec(fresh.get("filled_qty"))
+                  if (fresh.get("id") != order["id"] or fresh.get("symbol") != order["symbol"]
+                          or fresh.get("side") != "sell"):
+                      raise SystemExit("Client order identity mismatch")
+                  if (fresh.get("status") not in statuses or qty is None or filled is None
+                          or not 0 <= filled < qty or ("partial" in label and filled <= 0)):
+                      continue
+                  return {"case": label, "ticker": fresh["symbol"], "type": fresh.get("type"),
+                          "status": fresh.get("status"), "qty": str(qty),
+                          "filled_qty": str(filled), "remaining_qty": str(qty - filled),
+                          "decision": "reconcile_no_resubmit"}
+              return {"case": label, "status": "no_representative_record"}
+          
+          
+          results = [
+              result("working_market_sell", working, {"accepted", "new", "pending_new"}),
+              result("working_any_sell", working, {"accepted", "new", "pending_new"}),
+              result("working_partial_sell", working, {"partially_filled"}),
+              result("terminal_partial_sell", historical, {"canceled", "expired"}),
+          ]
+          # A limit/stop is evidence for client-ID lookup, not a market close test.
+          if results[0].get("type") != "market":
+              market_rows = [order for order in working if order.get("type") == "market"]
+              results[0] = result("working_market_sell", market_rows, {"accepted", "new", "pending_new"})
+          print("PAPER ACK RECOVERY", json.dumps({"cases": results, "broker_writes": 0}))
+          PY
+
+      - name: Verify durable journal adapter and least-privilege runner
+        env:
+          BOT1_TEST_JOURNAL_ADMIN_DSN: postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          BOT1_TEST_JOURNAL_RUNNER_DSN: postgresql://bot1_disposable_runner:runner_ci_only@127.0.0.1:5432/bot1_test
+        run: |
+          python - <<'PY'
+          from concurrent.futures import ThreadPoolExecutor
+          from datetime import date
+          import os
+          from pathlib import Path
+
+          import psycopg
+          from bot1_paper_exit_journal import ExitJournal
+
+          admin = os.environ["BOT1_TEST_JOURNAL_ADMIN_DSN"]
+          runner = os.environ["BOT1_TEST_JOURNAL_RUNNER_DSN"]
+          with psycopg.connect(admin, autocommit=True) as db:
+              db.execute(Path("scripts/sql/bot1_paper_exit_journal.sql").read_text())
+              db.execute("CREATE ROLE bot1_disposable_runner LOGIN PASSWORD 'runner_ci_only'")
+              db.execute("GRANT USAGE ON SCHEMA bot1_paper_exit TO bot1_disposable_runner")
+              db.execute("GRANT SELECT, INSERT ON bot1_paper_exit.intent TO bot1_disposable_runner")
+
+          session = date(2026, 12, 14)
+          journal = ExitJournal(lambda: psycopg.connect(runner))
+          with ThreadPoolExecutor(max_workers=8) as pool:
+              claims = list(pool.map(lambda _: journal.claim(session, "TEST", "close", 40),
+                                     range(24)))
+          assert sum(claim.claimed for claim in claims) == 1
+          assert len({claim.client_id for claim in claims}) == 1
+          fresh = ExitJournal(lambda: psycopg.connect(runner))
+          recovered = fresh.claim(session, "TEST", "close", 12)
+          assert not recovered.claimed and recovered.quantity == 40
+          assert recovered.client_id == claims[0].client_id
+          restored = fresh.claim(session, "TEST", "restore_protection", 12)
+          assert restored.claimed and restored.quantity == 12
+          assert restored.client_id != recovered.client_id
+          for statement in (
+              "UPDATE bot1_paper_exit.intent SET quantity = 1",
+              "DELETE FROM bot1_paper_exit.intent",
+              "TRUNCATE bot1_paper_exit.intent",
+          ):
+              try:
+                  with psycopg.connect(runner) as db:
+                      db.execute(statement)
+              except psycopg.errors.InsufficientPrivilege:
+                  pass
+              else:
+                  raise RuntimeError(f"Runner unexpectedly permitted: {statement}")
+          print("PASS journal adapter: 24 claims, one intent, restart recovery, and immutable runner access")
+          PY
+
+      - name: Validate journal connection preflight and reject privileged role
+        env:
+          BOT1_PAPER_EXIT_JOURNAL_DSN: postgresql://bot1_disposable_runner:runner_ci_only@127.0.0.1:5432/bot1_test
+        run: |
+          python bot1_paper_exit_journal_preflight.py
+          export BOT1_PAPER_EXIT_JOURNAL_DSN=postgresql://bot1_test:disposable_ci_only@127.0.0.1:5432/bot1_test
+          if python bot1_paper_exit_journal_preflight.py; then
+            echo "Privileged role was unexpectedly accepted"
+            exit 1
+          fi
+          echo "Privileged journal role correctly rejected"
+
+      - name: Verify configured Bot 1 PAPER journal connection
+        env:
+          BOT1_PAPER_EXIT_JOURNAL_DSN: ${{ secrets.BOT1_PAPER_EXIT_JOURNAL_DSN }}
+          SUPABASE_CA_PEM: ${{ secrets.INTRADAY_SUPABASE_CA_PEM }}
+        run: |
+          if [ -z "$BOT1_PAPER_EXIT_JOURNAL_DSN" ]; then
+            echo "Bot 1 PAPER journal connection secret is required"
+            exit 1
+          fi
+          test -n "$SUPABASE_CA_PEM"
+          umask 077
+          export PGSSLROOTCERT="$(mktemp)"
+          trap 'rm -f "$PGSSLROOTCERT"' EXIT
+          printf '%s\n' "$SUPABASE_CA_PEM" > "$PGSSLROOTCERT"
+          export PGSSLMODE=verify-full
+          python bot1_paper_exit_journal_preflight.py
+
+  market-entry-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Compare market and stock prices around archived entries
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          import json
+          
+          from intraday_execute import api
+          
+          CT = ZoneInfo("America/Chicago")
+          ET = ZoneInfo("America/New_York")
+          BENCHMARKS = ("DIA", "SPY", "QQQ")
+          SYMBOLS = (*BENCHMARKS, "AMC", "RIVN", "NU", "LI", "XPEV", "RGTI", "IONQ")
+          orders = [
+              ("2026-12-15T14:46:31Z", "AMC"), ("2026-12-15T14:46:31Z", "RIVN"),
+              ("2026-12-15T14:48:30Z", "NU"), ("2026-12-15T14:50:39Z", "NU"),
+              ("2026-12-15T18:32:32Z", "LI"), ("2026-12-15T18:32:32Z", "XPEV"),
+              ("2026-12-15T18:34:24Z", "LI"), ("2026-12-15T18:34:24Z", "XPEV"),
+              ("2026-12-16T14:50:28Z", "RGTI"), ("2026-12-16T14:50:28Z", "IONQ"),
+              ("2026-12-16T14:55:37Z", "RGTI"),
+          ]
+          
+          
+          def stamp(value):
+              return datetime.fromisoformat(value.replace("Z", "+00:00"))
+          
+          
+          def bars(symbols, timeframe, start, end):
+              params = {"symbols": ",".join(symbols), "timeframe": timeframe, "start": start,
+                        "end": end, "limit": 10000, "feed": "iex", "adjustment": "raw"}
+              result = {symbol: [] for symbol in symbols}
+              seen = set()
+              while True:
+                  page = api("/v2/stocks/bars", params)
+                  for symbol, records in (page.get("bars") or {}).items():
+                      result[symbol].extend(records)
+                  token = page.get("next_page_token")
+                  if not token:
+                      return result
+                  if token in seen or len(seen) >= 10:
+                      raise RuntimeError("Unexpected pagination")
+                  seen.add(token)
+                  params["page_token"] = token
+          
+          
+          def minute_close(rows, at):
+              for row in reversed(rows):
+                  end = stamp(row["t"]) + timedelta(minutes=1)
+                  if end <= at:
+                      return row["c"] if at - end <= timedelta(minutes=3) else None
+          
+          
+          def percent(price, reference):
+              return round(100 * (price / reference - 1), 2) if price and reference else None
+          
+          
+          now = datetime.now(timezone.utc)
+          daily = bars(BENCHMARKS, "1Day", "2026-12-11T00:00:00Z", now.isoformat())
+          for day in ("2026-12-15", "2026-12-16"):
+              start = stamp(day + "T14:30:00Z")
+              end = min(now, stamp(day + "T21:00:00Z"))
+              minute = bars(SYMBOLS, "1Min", start.isoformat(), end.isoformat())
+              prior = {s: next((row["c"] for row in reversed(daily[s])
+                                if row["t"][:10] < day), None) for s in BENCHMARKS}
+              for when, symbol in orders:
+                  if when[:10] != day:
+                      continue
+                  at = stamp(when)
+                  base = minute_close(minute[symbol], at)
+                  spy_now = minute_close(minute["SPY"], at)
+                  relative = {}
+                  for minutes in (5, 15):
+                      before = at - timedelta(minutes=minutes)
+                      stock_move = percent(base, minute_close(minute[symbol], before))
+                      spy_move = percent(spy_now, minute_close(minute["SPY"], before))
+                      relative[str(minutes)] = (round(stock_move - spy_move, 2)
+                                                if stock_move is not None and spy_move is not None else None)
+                  print("MARKET ENTRY", json.dumps({
+                      "at": at.astimezone(CT).strftime("%m-%d %H:%M"),
+                      "ticker": symbol,
+                      "relative_before": relative,
+                      "market": {s: percent(minute_close(minute[s], at), prior[s]) for s in BENCHMARKS},
+                      "stock15": percent(minute_close(minute[symbol], at + timedelta(minutes=15)), base)
+                                 if now >= at + timedelta(minutes=15) else None,
+                      "stock5": percent(minute_close(minute[symbol], at + timedelta(minutes=5)), base)
+                                if now >= at + timedelta(minutes=5) else None,
+                  }), flush=True)
+              if day == "2026-12-16":
+                  print("MARKET LATEST", json.dumps({"at":end.astimezone(CT).isoformat(),
+                        "market":{s:percent(minute_close(minute[s], end), prior[s]) for s in BENCHMARKS}}))
+          PY
+
+      - name: Replay tighter PAPER bracket thresholds
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          import json
+          from intraday_execute import api
+
+          central = ZoneInfo("America/Chicago")
+          orders = [
+              ("15T14:46:50", "AMC", 3.90, 3.30, 4.86),
+              ("15T14:46:50", "RIVN", 12.21, 10.40, 15.11),
+              ("15T14:48:49", "NU", 12.82, 11.30, 15.26),
+              ("15T14:50:50", "NU", 12.88, 11.36, 15.32),
+              ("15T18:32:55", "LI", 11.87, 10.52, 14.03),
+              ("15T18:32:55", "XPEV", 9.03, 7.90, 10.83),
+              ("15T18:34:25", "LI", 11.88, 10.53, 14.04),
+              ("15T18:34:25", "XPEV", 9.03, 7.89, 10.85),
+              ("16T14:50:28", "RGTI", None, None, None),
+              ("16T14:50:28", "IONQ", None, None, None),
+              ("16T14:55:37", "RGTI", None, None, None),
+          ]
+          now = datetime.now(timezone.utc)
+          history = {}
+          for symbol in sorted({order[1] for order in orders}):
+              response = api(f"/v2/stocks/{symbol}/bars", {"timeframe":"1Min",
+                  "start":"2026-12-15T14:30:00Z","end":now.isoformat(),
+                  "feed":"iex","limit":10000,"adjustment":"raw"})
+              if response.get("next_page_token"):
+                  raise RuntimeError("Incomplete minute data")
+              history[symbol] = [(datetime.fromisoformat(b["t"].replace("Z","+00:00")), b)
+                                  for b in response.get("bars") or []]
+
+          def regular(at):
+              tm = at.astimezone(central)
+              return 510 <= tm.hour*60 + tm.minute < 900
+
+          def hit(rows, stop, target):
+              for at, bar in rows:
+                  if bar["l"] <= stop:
+                      return ["stop", at.astimezone(central).strftime("%m-%d %H:%M"),
+                              round(min(stop, bar["o"]), 2)]
+                  if bar["h"] >= target:
+                      return ["target", at.astimezone(central).strftime("%m-%d %H:%M"),
+                              round(target, 2)]
+              return ["neither"]
+
+          for clock,symbol,limit,stop,target in orders:
+              at = datetime.fromisoformat("2026-12-"+clock+"+00:00")
+              rows = [(t,b) for t,b in history[symbol] if regular(t)]
+              prior = [(t,b) for t,b in rows if 0 <= (at-t).total_seconds()-60 <= 180]
+              if not prior:
+                  continue
+              mark = prior[-1][1]["c"]
+              following = [(t,b) for t,b in rows if t >= at and t + timedelta(minutes=1) <= now]
+              variants = {f"{loss}/{gain}":hit(following,round(mark*(1-loss/100),2),
+                                             round(mark*(1+gain/100),2))
+                          for loss,gain in ((3,5),(4,6))}
+              if stop and target:
+                  variants["submitted"] = hit(following,stop,target)
+              print("BRACKET REVIEW", json.dumps({"ticker":symbol,
+                    "time":at.astimezone(central).strftime("%m-%d %H:%M"),
+                    "reference":mark,"submitted_limit":limit,"variants":variants}))
+          rows = [(t,b) for t,b in history["AMC"]
+                  if regular(t) and t+timedelta(minutes=1)<=now]
+          for pct in (3,4,5,6):
+              target = round(3.720052*(1+pct/100),2)
+              print("AMC PORTFOLIO TARGET",json.dumps({"percent":pct,"target":target,
+                    "first_touch":hit(rows,0,target)}))
+          PY
