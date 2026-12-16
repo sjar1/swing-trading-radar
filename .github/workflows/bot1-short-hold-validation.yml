@@ -581,9 +581,18 @@ jobs:
                       continue
                   at = stamp(when)
                   base = minute_close(minute[symbol], at)
+                  spy_now = minute_close(minute["SPY"], at)
+                  relative = {}
+                  for minutes in (5, 15):
+                      before = at - timedelta(minutes=minutes)
+                      stock_move = percent(base, minute_close(minute[symbol], before))
+                      spy_move = percent(spy_now, minute_close(minute["SPY"], before))
+                      relative[str(minutes)] = (round(stock_move - spy_move, 2)
+                                                if stock_move is not None and spy_move is not None else None)
                   print("MARKET ENTRY", json.dumps({
                       "at": at.astimezone(CT).strftime("%m-%d %H:%M"),
                       "ticker": symbol,
+                      "relative_before": relative,
                       "market": {s: percent(minute_close(minute[s], at), prior[s]) for s in BENCHMARKS},
                       "stock15": percent(minute_close(minute[symbol], at + timedelta(minutes=15)), base)
                                  if now >= at + timedelta(minutes=15) else None,
