@@ -62,3 +62,36 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(exit_on_bar(8,8,12,9,11,True,False),("stop",8))
         self.assertEqual(exit_on_bar(12,8,12,9,11,True,False),("target",11))
         self.assertEqual(exit_on_bar(10,8,12,9,11,False,False),("stop",9))
+
+    def test_momentum_and_breadth_use_only_completed_minutes(self):
+        from intraday_turnover_replay import strong_break, breadth_ok
+        now = datetime(2026, 12, 15, 10, tzinfo=NY)
+        rows = {now - timedelta(minutes=i): dict(h=10, c=10, v=100) for i in range(1, 6)}
+        rows[now] = dict(h=11, l=10, c=10.8, v=150)
+        rows[now + timedelta(minutes=1)] = dict(h=100, c=1, v=10000)
+        self.assertTrue(strong_break(rows, now))
+        rows[now]["v"] = 149
+        self.assertFalse(strong_break(rows, now))
+        market = {i: dict(rows) for i in range(5)}
+        for i in (0, 1):
+            market[i][now] = dict(c=9)
+        self.assertTrue(breadth_ok(market, now))
+        del market[2][now]
+        self.assertFalse(breadth_ok(market, now))
+        del rows[now - timedelta(minutes=1)]
+        self.assertFalse(strong_break(rows, now))
+
+    def test_quick_target_and_timeout_are_replay_only(self):
+        import intraday_turnover_replay as r
+        start = datetime(2026, 12, 15, 9, 30, tzinfo=NY)
+        bars = {start + timedelta(minutes=i): dict(o=10, h=10.05, l=9.99)
+                for i in range(15, 22)}
+        cache = {("X", i, True): ("usable", None) for i in range(15, 22)}
+        cache["X", 15, True] = ("usable", dict(price=10, stop=9.91, strategy="test"))
+
+        def run(quick):
+            return r.simulate(start, {"X": bars}, True, quick=quick, cache=cache)
+        self.assertEqual(run(True)["trade_attribution"][0]["holding_minutes"], 5)
+        bars[start + timedelta(minutes=17)]["h"] = 10.20
+        self.assertEqual(run(True)["trade_attribution"][0]["exit_price"], 10.16)
+        self.assertEqual(run(False)["unclosed"], ["X"])
