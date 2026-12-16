@@ -461,6 +461,147 @@ def score_entry(entry, stop, target, qty, prior, history):
                 midpoint_limit=min(entry, int(round((prior["ap"]+prior["bp"])*50,6))/100))
 
 
+def rank_entry(candidate, history):
+    """Score before allocation. Pool sparse groups and normalize costs by risk."""
+    c = candidate
+    risk = c["entry"] - c["stop"]
+    ratio = (c["target"]-c["entry"])/risk
+    cost = max(.02, round(c["ask"]-c["bid"]+.01, 6))
+    group = (ratio >= 2, cost/risk <= .20, c["entry"] >= 20)
+    pooled = sum(v for _,v in history)/(len(history)+20)
+    # Partial pooling across individual characteristics avoids tiny joint cells.
+    estimates = []
+    for i, flag in enumerate(group):
+        values = [v for key,v in history if key[i] == flag]
+        estimates.append((sum(values)+20*pooled)/(len(values)+20))
+    gross = sum(estimates)/len(estimates)
+    net = gross-cost/risk
+    return dict(group=group, cost=cost, samples=len(history), score=round(net,6),
+                expected_dollars=round(net*risk*c["qty"],4),
+                positive=len(history)>=20 and net>0)
+
+
+def rank_batch(batch, history):
+    """Never compare candidates from different decision timestamps."""
+    if len({c["decision"] for c in batch}) > 1:
+        raise ValueError("Mixed decision times")
+    for c in batch:
+        c.update(rank_entry(c,history))
+    batch.sort(key=lambda c:(-c["score"],c["symbol"]))
+    for i,c in enumerate(batch,1):
+        c["rank"] = i
+
+
+def opportunities(start, market):
+    # Independent of holdings, capacity, future fills and portfolio decisions.
+    by_time = {}
+    for symbol, rows in market.items():
+        bars = []
+        for stamp, bar in sorted(rows.items()):
+            bars.append(bar)
+            if not time(9, 45) <= stamp.time() < time(15, 14) or len(bars)<23:
+                continue
+            signal = pattern_signal(bars[-23:-1], "compression")
+            if not signal or not compression_pass("pressure",bars[-23:-1],None):
+                continue
+            decision = stamp + timedelta(minutes=1)
+            if completed_session_bars({"bars":bars},start,decision)[1] != "usable":
+                continue
+            if completed_session_bars({"bars":bars[:-1]},start,stamp)[1] != "usable":
+                continue
+            signal = common_risk(signal,bars[:-1])
+            if not signal or not breakout_checks(bars)["combined"]:
+                continue
+            confirmed = follow_through((0,signal),1,bars)
+            if not confirmed:
+                continue
+            order = plan(confirmed,STARTING_EQUITY,MAX_EXPOSURE/5)
+            if not order:
+                continue
+            entry = round(confirmed["price"],2)
+            stop = float(order["stop_loss"]["stop_price"])
+            if entry <= stop:
+                continue
+            target = exit_target(entry,stop,None,bars,"volatility")
+            by_time.setdefault(decision,[]).append(dict(symbol=symbol,decision=decision.isoformat(),
+                                                       entry=entry,stop=stop,target=target,qty=order["qty"]))
+    return by_time
+
+
+def shadow_result(c, rows, stamp, post):
+    # A quote crossing is a sensitivity check, not proof of execution.
+    if post is None:
+        return dict(outcome="missing_update")
+    if not c["stop"] < post["ap"] <= c["entry"]:
+        return dict(outcome="ask_outside_limit")
+    if stamp not in rows:
+        return dict(outcome="missing_bar")
+    if not c["stop"] < rows[stamp]["o"] <= c["entry"]:
+        return dict(outcome="open_outside_limit")
+    for i in range(390):
+        now = stamp + timedelta(minutes=i)
+        bar = rows.get(now)
+        if not bar:
+            return dict(outcome="missing_bar")
+        # Do not credit an entry-minute high that may precede the quote.
+        high = bar["h"] if i else c["entry"]
+        reason, price = exit_on_bar(bar["o"],bar["l"],high,c["stop"],c["target"],
+                                    False,now.time()>=time(15,30))
+        if reason:
+            gross = price-c["entry"]
+            return dict(outcome=reason,exit_minute=now.isoformat(),
+                        gross_r=gross/(c["entry"]-c["stop"]),
+                        net=round((gross-c["cost"])*c["qty"],2))
+    return dict(outcome="unresolved")
+
+
+def learning_day(start, market, history):
+    ledger = []
+    updates = []
+    original = [((key[2],key[0]),v) for key,v in history]
+    for stamp,batch in sorted(opportunities(start,market).items()):
+        scored, later = [], {}
+        for c in batch:
+            pre,post,status = quote_pair(c["symbol"],stamp)
+            c["quote_status"] = status
+            if not pre:
+                c["outcome"] = "missing_prior"
+                ledger.append(c)
+                continue
+            c.update(bid=pre["bp"],ask=pre["ap"])
+            old = score_entry(c["entry"],c["stop"],c["target"],c["qty"],pre,original)
+            c["old_positive"] = len(history)>=20 and old["expected_net"]>0
+            scored.append(c)
+            later[c["symbol"]] = post
+        rank_batch(scored,history)
+        for c in scored:
+            c.update(shadow_result(c,market[c["symbol"]],stamp,later[c["symbol"]]))
+            if "gross_r" in c:
+                updates.append((c["group"],c["gross_r"]))
+            ledger.append(c)
+    return dict(samples_before=len(history),samples_added=len(updates),candidates=ledger), updates
+
+
+def learning_trial():
+    records, history = {}, []
+    for month,end,holiday in ((1,31,19),(2,28,16),(3,27,0),(4,29,3),(5,31,25),
+                              (6,29,19),(7,29,3),(8,28,0),(9,29,7),(10,30,0),(11,30,26)):
+        for number in range(1,end+1):
+            day = date(2026,month,number)
+            if day.weekday()>=5 or number==holiday or day in (date(2026,1,1),date(2026,11,27)):
+                continue
+            start,market = trial_market(day)
+            if not any(market.values()):
+                raise ValueError("Empty session")
+            record, updates = learning_day(start,market,history)
+            records[day.isoformat()] = record
+            # Include skipped opportunities, but never update within the session.
+            history.extend(updates)
+    return dict(days=records, orders_submitted=0, version=1, evaluation_months=[10,11],
+                checkpoint=dict(through=max(records),history=history),
+                scope="Independent simulated candidates, no portfolio allocation or broker writes")
+
+
 def score_trial():
     # Matched opportunity analysis. Keep the underlying portfolio intact.
     records, history = {}, []
