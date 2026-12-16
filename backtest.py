@@ -105,6 +105,15 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_resear
         report["strong_session_close"] = replay(
             True, lambda metrics: metrics["close_location"] is not None
             and metrics["close_location"] >= 0.75)
+        report["volatility_contraction"] = replay(
+            True, lambda metrics: metrics["range_contraction_5_vs_prior_20"] is not None
+            and metrics["range_contraction_5_vs_prior_20"] <= 0.75)
+        report["aligned_contraction_tight_risk"] = replay(
+            True, lambda metrics: metrics["trend_aligned"]
+            and metrics["range_contraction_5_vs_prior_20"] is not None
+            and metrics["range_contraction_5_vs_prior_20"] <= 0.75
+            and metrics["risk_to_setup_low_in_atr"] is not None
+            and metrics["risk_to_setup_low_in_atr"] <= 1)
     return report
 
 
