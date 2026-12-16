@@ -180,3 +180,31 @@ class OpeningTests(unittest.TestCase):
             self.assertEqual(trial("reversal")["entries"],1)
             self.assertEqual(trial("matched")["entries"],0)
             self.assertEqual(trial("original")["entries"],0)
+
+    def test_compression_filters(self):
+        from intraday_turnover_replay import compression_pass
+        bars = [dict(h=20,l=19,c=19.8,v=100) for _ in range(5)] + [dict(c=20,v=200)]
+        def check(rule):
+            return compression_pass(rule, bars, dict(take_profit=dict(limit_price="20.50")))
+        self.assertTrue(check("pressure"))
+        self.assertTrue(check("volume"))
+        self.assertTrue(check("room"))
+        self.assertFalse(check("price"))
+        bars[0]["h"] = 20.3
+        bars[-1]["v"] = 199
+        bars[1]["c"] = 19
+        bars[2]["c"] = 19
+        self.assertFalse(check("room"))
+        self.assertFalse(check("volume"))
+        self.assertFalse(check("pressure"))
+        bars[-1]["c"] = 40
+        self.assertTrue(check("price"))
+
+    def test_compression_windows(self):
+        from unittest.mock import patch
+        import intraday_turnover_replay as r
+        with patch.object(r, "trial_market", side_effect=lambda day:(day, {"X":{1:1}})), patch.object(r, "simulate",return_value={}):
+            days = r.compression_trial()["days"]
+        self.assertEqual(len(days),40)
+        self.assertNotIn("2026-09-07",days)
+        self.assertEqual(sum(d.startswith("2026-08") for d in days),20)
