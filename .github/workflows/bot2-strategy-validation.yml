@@ -20,7 +20,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Check scheduled validation dates
         id: window
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: b7b354a52721b479fd7dbbd79f2091ecfa4fe084
+          ref: 3bfee5587f95e5671d768d2410dfbc9c6d2e6981
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -51,6 +51,7 @@ jobs:
             intraday_turnover_replay.py
             test_intraday_delayed_replay.py
             test_intraday_strategy_handoff.py
+            test_indicators.py
             test_intraday_engine.py
             test_intraday_scanner_calendar.py
           sparse-checkout-cone-mode: false
@@ -60,7 +61,7 @@ jobs:
           python-version: '3.11'
       - name: Run scanner and calendar tests
         if: steps.window.outputs.scan == 'true'
-        run: python -m unittest -v test_intraday_engine test_intraday_scanner_calendar test_intraday_strategy_handoff test_intraday_delayed_replay
+        run: python -m unittest -v test_indicators test_intraday_engine test_intraday_scanner_calendar test_intraday_strategy_handoff test_intraday_delayed_replay
       - name: Verify separate PAPER accounts
         if: steps.window.outputs.scan == 'true'
         env:
