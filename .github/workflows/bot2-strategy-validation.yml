@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 8d32bc800cbace01fba82faa2a27f2797935b22d
+          ref: b7b354a52721b479fd7dbbd79f2091ecfa4fe084
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -206,7 +206,14 @@ jobs:
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
         run: |
           set -o pipefail
-          python intraday_turnover_replay.py > docs/data/bot2_turnover_replay.json
+          python - <<'PY' > docs/data/bot2_turnover_replay.json
+          import json
+          import intraday_turnover_replay as replay
+          replay.SESSIONS += ("2026-12-15",)
+          report = replay.compare_sessions()
+          report["holdout_sessions"] = ["2026-12-15"]
+          print(json.dumps(report, sort_keys=True))
+          PY
           python - <<'PY'
           import json
           from pathlib import Path
