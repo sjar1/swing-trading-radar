@@ -145,3 +145,38 @@ class OpeningTests(unittest.TestCase):
         self.assertTrue(days[4]["warmup"])
         self.assertEqual(days[5]["allowed"], [])
         self.assertEqual(days[6]["allowed"], ["A"])
+
+    def test_price_patterns(self):
+        import intraday_turnover_replay as r
+        base = [dict(o=20,h=20.2,l=19.9,c=20,v=100) for _ in range(16)]
+        last = dict(o=20.2,h=20.30,l=20.18,c=20.29,v=130)
+        quiet = dict(o=20.15,h=20.19,l=20.10,c=20.16,v=65)
+        cases = {
+            "compression": [quiet]*5,
+            "reversal": [quiet]*4+[dict(quiet,l=19.85)],
+            "retest": [dict(last,v=155)]+[dict(quiet,h=20.24,c=20.21)]*4,
+        }
+        for name, recent in cases.items():
+            bars = base + recent + [last]
+            signal = r.pattern_signal(bars, name)
+            self.assertEqual(r.common_risk(signal, bars)["strategy"], name)
+            for change in [dict(v=100),dict(c=20.19),dict(c=20.21)]:
+                self.assertIsNone(r.pattern_signal(bars[:-1]+[dict(last, **change)], name))
+            for other in cases.keys()-{name}:
+                self.assertIsNone(r.pattern_signal(bars, other))
+        self.assertIsNone(r.common_risk(dict(price=20.11), [quiet]*3))
+
+    def test_signal_trial_isolation(self):
+        import intraday_turnover_replay as r
+        from unittest.mock import patch
+        start = datetime(2026,10,1,9,30,tzinfo=NY)
+        bars = {start+timedelta(minutes=i):dict(o=20,l=19.90,h=20.1,c=20,v=100)
+                for i in range(23)}
+        cache = {("X", i, True): ("usable", None) for i in range(15,23)}
+        with patch.object(r,"pattern_signal",side_effect=lambda rows,style:
+                          dict(price=20,strategy=style) if len(rows)==22 else None):
+            def trial(style):
+                return r.simulate(start,{"X":bars},True,cache=cache,style=style)
+            self.assertEqual(trial("reversal")["entries"],1)
+            self.assertEqual(trial("matched")["entries"],0)
+            self.assertEqual(trial("original")["entries"],0)
