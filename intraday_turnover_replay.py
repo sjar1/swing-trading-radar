@@ -51,7 +51,10 @@ def collect(day):
 
 
 def simulate(start, market, use_pullback, staggered=False,
-             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE):
+             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False):
+    resume_at = {}
+    confirmations = {}
+    filtered = Counter()
     positions, pending, entered_at = {}, {}, {}
     signals, rejections, fills, exits = Counter(), Counter(), Counter(), Counter()
     pnl = peak = drawdown = 0.0
@@ -107,6 +110,8 @@ def simulate(start, market, use_pullback, staggered=False,
                     hold_minutes.append(minute - entered_at.pop(symbol))
                     closed += 1
                     exits[hour] += 1
+                    if exit_reason == "stop":
+                        resume_at[symbol] = minute + cooldown
                     del positions[symbol]
                 else:
                     low_seen, high_seen = excursions[symbol]
@@ -127,6 +132,18 @@ def simulate(start, market, use_pullback, staggered=False,
             if not signal:
                 continue
             signals[hour] += 1
+            if minute < resume_at.get(symbol, 0):
+                filtered["cooldown"] += 1
+                continue
+            if confirm:
+                # Require two consecutive qualifying minutes with the same
+                # setup and a rising close. Never carry a signal across gaps.
+                previous = confirmations.get(symbol)
+                confirmations[symbol] = (minute, signal["strategy"], signal["price"])
+                if (not previous or previous[:2] != (minute - 1, signal["strategy"])
+                        or signal["price"] <= previous[2]):
+                    filtered["confirmation"] += 1
+                    continue
             # Keep one entry available for the afternoon in the staggered scenario.
             entry_cap = (None if max_entries is None else
                          max_entries - int(staggered and stamp.time() < time(13)))
@@ -143,7 +160,7 @@ def simulate(start, market, use_pullback, staggered=False,
             setup_by_symbol[symbol] = signal["strategy"]
             pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
                                float(order["take_profit"]["limit_price"]), order["qty"])
-    return dict(signals_central=dict(signals), risk_rejections_central=dict(rejections),
+    return dict(filtered_signals=dict(filtered), signals_central=dict(signals), risk_rejections_central=dict(rejections),
                 fills_central=dict(fills), exits_central=dict(exits), entries=entries,
                 entries_after_an_exit=recycled, closed=closed, unclosed=sorted(positions),
                 mean_hold_minutes=round(sum(hold_minutes) / len(hold_minutes), 1) if hold_minutes else None,
@@ -170,6 +187,13 @@ def compare_sessions():
                             "five_slots_unlimited": simulate(
                                 start, market, True, max_positions=5, max_entries=None,
                                 position_budget=MAX_EXPOSURE / 5)}
+        for name, cooldown, confirm in (
+            ("cooldown_30", 30, False), ("confirmed", 0, True),
+            ("confirmed_cooldown_30", 30, True),
+        ):
+            results[session][name] = simulate(
+                start, market, True, max_positions=5, max_entries=None,
+                position_budget=MAX_EXPOSURE / 5, cooldown=cooldown, confirm=confirm)
     return {"orders_submitted": 0, "sessions": results}
 
 
