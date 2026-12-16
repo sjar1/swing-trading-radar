@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T09:15:27.527191+00:00",
+  "generated_at": "2026-12-16T09:20:25.329614+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -225,7 +225,7 @@
       },
       "context_date": "2026-12-14",
       "readiness_score": 55,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "LI",
@@ -842,6 +842,62 @@
       "context_date": "2026-12-14",
       "readiness_score": 20,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "UPST",
+      "price": 15.58,
+      "trade_timestamp": "2026-12-15T20:59:56.45015211Z",
+      "previous_20d_high": 19.6,
+      "gap_to_breakout_pct": 20.51,
+      "ema20": 17.63,
+      "ema50": 20.13,
+      "rsi_previous_close": 33.1,
+      "macd_hist_previous_close": 0.1299,
+      "iex_day_volume": 150327,
+      "previous_close_rvol": 0.85,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 6.18,
+      "ema20_change_5_sessions_pct": -3.44,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 54883508.30062866,
+      "readiness_limits": {
+        "min_price": 0.85,
+        "max_price": 55.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.0,
+        "atr_pct_max": 8.0
+      },
+      "context_date": "2026-12-14",
+      "readiness_score": 20,
+      "readiness_delta": null
     },
     {
       "ticker": "RGTI",
@@ -2468,9 +2524,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "UPST: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
