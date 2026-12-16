@@ -128,10 +128,10 @@ def entry_report(trades):
         for tag, rows in groups.items()}
 
 
-def trial_market(day):
+def trial_market(day, extra=()):
     """Load raw data in small batches. Only the prefix can qualify an entry."""
     start = datetime.combine(day, time(9, 30), NY)
-    symbols = sorted(scan_symbols())
+    symbols = sorted(set(scan_symbols()).union(extra))
     market = {}
     for i in range(0, len(symbols), 20):
         group = symbols[i:i + 20]
@@ -347,6 +347,71 @@ def next_stop(entry, initial, current, close, peak):
     return max(current, round(min(close - .01, protected), 2))
 
 
+PROXIES = ("SPY", "QQQ", "DIA", "IWM")
+
+
+def decision_context(stamp, symbol, market, indexes):
+    prior = stamp - timedelta(minutes=15)
+    def change(rows):
+        return rows[stamp]["c"] / rows[prior]["c"] - 1
+    peers = [change(rows) for s, rows in market.items()
+             if s != symbol and stamp in rows and prior in rows and rows[prior]["c"] > 0]
+    if len(peers) < max(5, .75 * (len(market)-1)):
+        return None
+    try:
+        moves = {s: change(indexes[s]) for s in PROXIES}
+        spy = [indexes["SPY"][prior + timedelta(minutes=i)]["c"] for i in range(16)]
+        relative = change(market[symbol]) - moves["IWM"]
+        volatility = sum((b/a-1)**2 for a,b in zip(spy,spy[1:]))**.5
+    except (KeyError, ZeroDivisionError):
+        return None
+    return dict(as_of=stamp.isoformat(), returns=moves, advancing=sum(x>0 for x in moves.values()),
+                breadth=sum(x>0 for x in peers)/len(peers), peers=len(peers),
+                relative=relative, volatility=volatility)
+
+
+def exposure(rule, ctx):
+    if rule == "control":
+        return 1
+    if ctx is None:
+        return 0
+    trend = ctx["advancing"] >= 3 and ctx["returns"]["IWM"] > 0
+    broad = ctx["breadth"] >= .5
+    leader = ctx["relative"] > 0
+    calm = ctx["volatility"] <= .003
+    if rule == "scaled":
+        if not leader or ctx["advancing"] <= 1 or ctx["breadth"] < .35:
+            return 0
+        return 1 if trend and broad and calm else .5
+    return int({"trend":trend, "broad":broad, "leader":leader, "calm":calm,
+                "strict":trend and broad and leader and calm}[rule])
+
+
+def regime_trial():
+    records = {}
+    for month, end, holiday in ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25),(4,29,3),(3,27,0)):
+        for number in range(1, end + 1):
+            day = date(2026, month, number)
+            if day.weekday() >= 5 or number == holiday:
+                continue
+            start, market = trial_market(day, PROXIES)
+            indexes = {s:market.pop(s) for s in PROXIES}
+            row = dict(available=sum(bool(b) for b in market.values()), universe=len(market),
+                       benchmark_bars={s:len(b) for s,b in indexes.items()})
+            if not row["available"] or not all(indexes.values()):
+                raise ValueError("Empty session or benchmark")
+            cache = {}
+            for rule in ("control","trend","broad","leader","calm","strict","scaled"):
+                row[rule] = simulate(start, market, True, max_positions=5, max_entries=None,
+                                     position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                     cache=cache, style="compression", confirm=True,
+                                     pressure_at_signal=True, exit_mode="volatility",
+                                     regime=rule, indexes=indexes)
+            records[day.isoformat()] = row
+    return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
+                replication_months=[3,4], universe_basis="current research list applied retrospectively")
+
+
 def exit_trial():
     records = {}
     for month, end, holiday in ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25)):
@@ -373,7 +438,9 @@ def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
              label_groups=False, selector=None, style="original", refinement=None,
-             delay=1, pressure_at_signal=False, exit_mode=None):
+             delay=1, pressure_at_signal=False, exit_mode=None,
+             regime=None, indexes=None):
+    observations = {}
     initial_stops = {}
     if delay not in range(1, 6):
         raise ValueError("Expected 1 to 5 minutes")
@@ -421,6 +488,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     pnl += gross
                     low_seen, high_seen = excursions.pop(symbol)
                     attribution.append({
+                        **(observations.pop(symbol) if regime else {}),
                         "symbol": symbol, "setup": setup_by_symbol[symbol],
                         **(details.pop(symbol) if audit or label_groups else {}),
                         "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
@@ -523,6 +591,17 @@ def simulate(start, market, use_pullback, staggered=False,
             if order is None:
                 rejections[hour] += 1
                 continue
+            if regime:
+                ctx = decision_context(stamp, symbol, market, indexes)
+                scale = exposure(regime, ctx)
+                if not scale:
+                    filtered["missing_context" if ctx is None else "market_rule"] += 1
+                    continue
+                order["qty"] = int(order["qty"] * scale)
+                if not order["qty"]:
+                    filtered["below_one_share"] += 1
+                    continue
+                observations[symbol] = dict(market_context=ctx, size_fraction=scale)
             if refinement and not compression_pass(refinement, history[symbol], order):
                 filtered[refinement] += 1
                 continue
