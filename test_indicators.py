@@ -237,3 +237,30 @@ class OpeningTests(unittest.TestCase):
         for i in range(16,21):
             bars[start+timedelta(minutes=i)]["c"] = 19.92
         self.assertEqual(run(),0)
+
+    def test_exit_targets_and_ratchet(self):
+        import intraday_turnover_replay as r
+        bars = [dict(h=20.02,l=19.98,c=20)]*15
+        self.assertEqual(r.exit_target(20,19.90,20.38,bars,"legacy"),20.38)
+        self.assertEqual(r.exit_target(20,19.90,20.38,bars,"aligned"),20.30)
+        self.assertEqual(r.exit_target(20,19.90,20.38,bars,"volatility"),20.16)
+        self.assertEqual(r.next_stop(20,19.9,19.9,20.05,20.2),19.9)
+        self.assertEqual(r.next_stop(20,19.9,19.9,20.12,20.2),20.05)
+        self.assertEqual(r.next_stop(20,19.9,20.05,20.08,20.2),20.05)
+
+    def test_trail_activates_next_bar_and_honors_gap(self):
+        import intraday_turnover_replay as r
+        from unittest.mock import patch
+        start = datetime(2026,9,1,9,30,tzinfo=NY)
+        bars = {start+timedelta(minutes=i):dict(o=20,h=20.2,l=19.95,c=20.15,v=100)
+                for i in range(24)}
+        bars[start+timedelta(minutes=21)]["l"] = 19.90
+        bars[start+timedelta(minutes=23)] = dict(o=19.97,h=20.4,l=19.95,c=20,v=100)
+        cache = {("X",i,True):("usable",None) for i in range(24)}
+        with patch.object(r,"pattern_signal",side_effect=lambda rows,style:
+                          dict(price=20,strategy=style) if len(rows)==22 else None):
+            result = r.simulate(start,{"X":bars},True,cache=cache,style="compression",
+                                no_chase=True,exit_mode="trail")
+        trade = result["trade_attribution"][0]
+        self.assertEqual((trade["holding_minutes"],trade["exit_price"]),(1,19.97))
+        self.assertGreater(trade["final_stop"],trade["initial_stop"])
