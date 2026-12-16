@@ -40,13 +40,13 @@ def simulate(df, initial=5000, fee_bps=15):
             "max_drawdown":round(drawdown,4),"profit_factor":round(sum(t["pnl"] for t in wins)/abs(sum(t["pnl"] for t in losses)),2) if losses else None,
             "limitations":"Momentum-only prototype; no survivorship-free universe, verified historical short interest, or partial exits. Not suitable for live deployment."}
 
-def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
+def compare_breakouts(ticker, history, initial=5000, fee_bps=15, *, swing_research=False):
     """Compare both qualification rules using one daily-bar equity sleeve."""
     if len(history) < 66 or not history.index.is_monotonic_increasing or not history.index.is_unique:
         raise ValueError("At least 66 unique, chronological daily bars are required")
     bars = indicators(history)
 
-    def replay(relaxed):
+    def replay(relaxed, research_check=None):
         cash = float(initial)
         equity = [cash]
         held = None
@@ -56,6 +56,8 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
             bar = bars.iloc[i]
             signal = evaluate_indicators(ticker, bars.iloc[:i], relaxed_breakout=relaxed)
             qualifies = signal and signal["qualified"] and signal["strategy"] == "momentum"
+            if qualifies and research_check is not None:
+                qualifies = research_check(signal["swing_research"])
             if qualifies:
                 qualified += 1
             if qualifies and held is None:
@@ -92,12 +94,18 @@ def compare_breakouts(ticker, history, initial=5000, fee_bps=15):
                 "max_drawdown": round(float((curve / curve.cummax() - 1).min()), 4),
                 "open_position_at_end": held is not None}
 
-    return {"ticker": ticker, "first_bar": str(bars.index[0].date()),
+    report = {"ticker": ticker, "first_bar": str(bars.index[0].date()),
             "last_bar": str(bars.index[-1].date()), "signal_sessions": len(bars) - 65,
             "original": replay(False), "relaxed": replay(True),
             "assumptions": "Momentum only, one position, next-open limit eligibility, stop first "
                            "when both exits touch, five-session research exit and 15 bps per side "
                            "by default. Daily bars cannot reproduce broker fills or portfolio limits."}
+    if swing_research:
+        report["trend_alignment"] = replay(True, lambda metrics: metrics["trend_aligned"])
+        report["strong_session_close"] = replay(
+            True, lambda metrics: metrics["close_location"] is not None
+            and metrics["close_location"] >= 0.75)
+    return report
 
 
 if __name__ == "__main__":
@@ -107,6 +115,7 @@ if __name__ == "__main__":
     parser.add_argument("--end", help="Exclusive end date for downloaded bars")
     parser.add_argument("--csv", help="Local daily OHLCV CSV with a Date column")
     parser.add_argument("--compare-breakouts", action="store_true")
+    parser.add_argument("--compare-swing-research", action="store_true")
     args = parser.parse_args()
     if args.csv:
         df = pd.read_csv(args.csv, parse_dates=["Date"], index_col="Date").sort_index()
@@ -116,5 +125,6 @@ if __name__ == "__main__":
         df.columns = df.columns.get_level_values(0)
     if df.empty:
         parser.error("No historical bars received")
-    report = compare_breakouts(args.ticker, df) if args.compare_breakouts else simulate(df)
+    report = (compare_breakouts(args.ticker, df, swing_research=args.compare_swing_research)
+              if args.compare_breakouts or args.compare_swing_research else simulate(df))
     print(json.dumps(report, indent=2))

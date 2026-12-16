@@ -40,6 +40,21 @@ def indicators(df):
     d["macdh"]=macd-macd.ewm(span=9,adjust=False).mean()
     return d
 
+def swing_research_metrics(history):
+    """Use completed indicator rows to describe trend and session close strength."""
+    latest = history.iloc[-1]
+    previous = history.iloc[-11]
+    span = float(latest.High - latest.Low)
+    atr = float(latest.atr)
+    return {
+        "trend_aligned": bool(latest.Close > latest.ema20 > latest.ema50
+                              and latest.ema20 > history.iloc[-6].ema20),
+        "close_location": float((latest.Close - latest.Low) / span) if span > 0 else None,
+        "ten_session_move_in_atr": float((latest.Close - previous.Close) / atr)
+        if math.isfinite(atr) and atr > 0 else None,
+    }
+
+
 def position(entry, stop, equity=5000, risk_fraction=float(TRADE_RISK_FRACTION)):
     if entry<=0 or stop<0 or stop>=entry: return {"shares":0,"risk":0}
     shares=max(0,math.floor(min(equity*risk_fraction/(entry-stop),equity*.25/entry)))
@@ -107,6 +122,7 @@ def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, cata
             "pullback_checks":pullback_checks,
             "pullback_rejection_reasons":[name for name,passed in pullback_checks.items() if not passed],
             "momentum_rejection_reasons":[name for name, passed in momentum_checks.items() if not passed],
+            "swing_research":swing_research_metrics(d),
             "score":score,"strategy":selected[0] if selected else "watch",
             "qualified":bool(selected and score >= minimum_score),
             "short_data_verified":short_interest is not None and days_to_cover is not None,

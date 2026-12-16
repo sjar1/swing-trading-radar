@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
 from swing_universe_limits import MIN_PRICE, MAX_PRICE
-from trading_radar import indicators, UNIVERSE
+from trading_radar import indicators, swing_research_metrics, UNIVERSE
 
 OUT=Path("docs/data/intraday_signals.json")
 EASTERN=ZoneInfo("America/New_York")
@@ -103,6 +103,7 @@ def evaluate_bars(ticker,bars,now):
                           "ema50":num(last_closed.ema50),"ema20_change_5_sessions_pct":ema_change,
                           "atr_pct_previous_close":atr_pct,
                           "gap_to_prior_high_pct":100*(prior_high-price)/prior_high if prior_high>0 else None},
+       "swing_research":swing_research_metrics(readings.iloc[:-1]),
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
        "volume_method":"Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
