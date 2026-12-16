@@ -45,3 +45,19 @@ class ReportTests(unittest.TestCase):
         days.append(("empty",dict(candidates=[])))
         self.assertEqual(concentration(days),(3,1,"−$1.00"))
         self.assertEqual(concentration(days[:1]),(1,1,"—"))
+
+    def test_prior_scores_separate_arms_and_days(self):
+        from bot2_validation_report import prior_scores
+        c = dict(self.c,group=[False,True,False])
+        c["penny_trial"] = dict(c,net=-1)
+        days = [("day1",dict(candidates=[c,c])),("day2",dict(candidates=[c]))]
+        for trial in (False,True):
+            rows = list(prior_scores(days,trial))
+            self.assertEqual([r[3] for r in rows],[0,0,2])
+            self.assertAlmostEqual(rows[-1][-1],(-2 if trial else 2)/22)
+
+    def test_attribution_boundary(self):
+        from bot2_validation_report import attribution
+        c = dict(self.c,group=[False,True,False],positive=False)
+        days = [(str(i).zfill(3),dict(candidates=[c])) for i in range(56)]
+        self.assertIn("| Both | $1.00 · 1 | $55.00 · 55 |",attribution(days))
