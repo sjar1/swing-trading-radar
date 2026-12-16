@@ -38,3 +38,10 @@ class ReportTests(unittest.TestCase):
         self.data["checkpoint"]["through"] = "2026-01-01"
         with self.assertRaisesRegex(ValueError,"checkpoint"):
             report(self.data)
+
+    def test_concentration(self):
+        from bot2_validation_report import concentration
+        days = [(str(i),dict(candidates=[dict(net=v)])) for i,v in enumerate([3,-1,0])]
+        days.append(("empty",dict(candidates=[])))
+        self.assertEqual(concentration(days),(3,1,"−$1.00"))
+        self.assertEqual(concentration(days[:1]),(1,1,"—"))
