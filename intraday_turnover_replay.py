@@ -325,11 +325,56 @@ def signal_trial():
                 universe_basis="current research universe applied retrospectively")
 
 
+def exit_target(entry, stop, original, bars, mode):
+    risk = entry - stop
+    if mode in ("legacy", "trail"):
+        return original
+    if mode == "aligned":
+        return round(entry + 3 * risk, 2)
+    if mode not in ("volatility", "combined"):
+        raise ValueError(mode)
+    atr = sum(max(b["h"], a["c"]) - min(b["l"], a["c"])
+              for a, b in zip(bars[-15:-1], bars[-14:])) / 14
+    return round(entry + max(1.5 * risk, min(3 * risk, 4 * atr)), 2)
+
+
+def next_stop(entry, initial, current, close, peak):
+    # Ratchet only after a completed close at least one initial risk above entry.
+    risk = entry - initial
+    if close < entry + risk:
+        return current
+    protected = max(entry + 2 * MODELED_COST_PER_SHARE_PER_SIDE, peak - 1.5 * risk)
+    return max(current, round(min(close - .01, protected), 2))
+
+
+def exit_trial():
+    records = {}
+    for month, end, holiday in ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25)):
+        for number in range(1, end + 1):
+            day = date(2026, month, number)
+            if day.weekday() >= 5 or number == holiday:
+                continue
+            start, market = trial_market(day)
+            cache = {}
+            row = dict(available=sum(bool(b) for b in market.values()), universe=len(market))
+            if not row["available"]:
+                raise ValueError("Empty session")
+            for mode in ("legacy", "aligned", "trail", "volatility", "combined"):
+                row[mode] = simulate(start, market, True, max_positions=5, max_entries=None,
+                                     position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                     cache=cache, style="compression", confirm=True,
+                                     pressure_at_signal=True, exit_mode=mode)
+            records[day.isoformat()] = row
+    return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
+                replication_months=[5,6], universe_basis="current research list applied retrospectively")
+
+
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
              label_groups=False, selector=None, style="original", refinement=None,
-             delay=1, pressure_at_signal=False):
+             delay=1, pressure_at_signal=False, exit_mode=None):
+    initial_stops = {}
     if delay not in range(1, 6):
         raise ValueError("Expected 1 to 5 minutes")
     details = {}
@@ -359,6 +404,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     positions[symbol] = (limit, stop, target, qty)
                     if audit:
                         details[symbol].update(entry_open=opened, initial_stop=stop)
+                    initial_stops[symbol] = stop
                     entered_at[symbol] = minute
                     excursions[symbol] = (limit, limit)
                     entries += 1
@@ -379,6 +425,8 @@ def simulate(start, market, use_pullback, staggered=False,
                         **(details.pop(symbol) if audit or label_groups else {}),
                         "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
                         "exit_time": stamp.isoformat(), "exit_reason": exit_reason,
+                        **(dict(initial_stop=initial_stops[symbol], final_stop=stop,
+                                target=target) if exit_mode else {}),
                         "shares": qty, "entry_price": entry, "exit_price": exit_price,
                         "holding_minutes": minute - entered_at[symbol],
                         "gross_pnl": round(gross, 2),
@@ -397,12 +445,21 @@ def simulate(start, market, use_pullback, staggered=False,
                 else:
                     low_seen, high_seen = excursions[symbol]
                     excursions[symbol] = min(low_seen, low), max(high_seen, high)
+                    if exit_mode in ("trail", "combined"):
+                        raised = next_stop(entry, initial_stops[symbol], stop, float(bar["c"]),
+                                           excursions[symbol][1])
+                        positions[symbol] = entry, raised, target, qty
             history[symbol].append(bar)
         if not time(9, 45) <= stamp.time() < time(15, 14):
             continue
         for symbol, bars in market.items():
             if stamp not in bars:
                 continue
+            if exit_mode:
+                # Only potential breakouts and pending confirmations need prefix validation.
+                if ((symbol, minute) not in confirmations
+                        and not pattern_signal(history[symbol], style)):
+                    continue
             key = (symbol, minute, use_pullback)
             if cache is not None and key in cache:
                 quality, signal = cache[key]
@@ -499,6 +556,10 @@ def simulate(start, market, use_pullback, staggered=False,
                     filtered["cost_floor"] += 1
                     continue
                 order["take_profit"]["limit_price"] = target
+            if exit_mode:
+                order["take_profit"]["limit_price"] = exit_target(
+                    float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
+                    float(order["take_profit"]["limit_price"]), history[symbol], exit_mode)
             setup_by_symbol[symbol] = signal["strategy"]
             pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
                                float(order["take_profit"]["limit_price"]), order["qty"])
