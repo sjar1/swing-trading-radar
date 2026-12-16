@@ -1,9 +1,11 @@
 {
-  "generated_at": "2026-12-16T14:50:29.315674+00:00",
+  "generated_at": "2026-12-16T14:55:37.646538+00:00",
   "positions_at_scan": {
     "AMC": "194",
+    "IONQ": "9",
     "LI": "85",
     "NU": "77",
+    "RGTI": "42",
     "RIVN": "63",
     "XPEV": "102"
   },
@@ -145,104 +147,107 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 700.750127,
-    "available": 1.4138730000000805
+    "total": 697.5301269999999,
+    "available": 2.5288730000002033
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-16T14:50:28.650897+00:00",
-  "equity": 7019.97,
-  "cash": 2775.57,
-  "buying_power": 5796.19,
+  "signal_scan_at": "2026-12-16T14:55:37.024758+00:00",
+  "equity": 7001.36,
+  "cash": 2067.55,
+  "buying_power": 5774.18,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "194",
       "entry": 3.720052,
-      "market_value": 696.46,
-      "unrealized_pl": -25.230088
+      "market_value": 695.975,
+      "unrealized_pl": -25.715088
+    },
+    {
+      "ticker": "IONQ",
+      "shares": "9",
+      "entry": 29.638889,
+      "market_value": 265.5,
+      "unrealized_pl": -1.250001
     },
     {
       "ticker": "LI",
       "shares": "85",
       "entry": 11.76,
-      "market_value": 962.455,
-      "unrealized_pl": -37.145
+      "market_value": 961.775,
+      "unrealized_pl": -37.825
     },
     {
       "ticker": "NU",
       "shares": "77",
       "entry": 12.687273,
-      "market_value": 961.73,
-      "unrealized_pl": -15.190021
+      "market_value": 959.805,
+      "unrealized_pl": -17.115021
+    },
+    {
+      "ticker": "RGTI",
+      "shares": "42",
+      "entry": 10.506429,
+      "market_value": 434.7,
+      "unrealized_pl": -6.570018
     },
     {
       "ticker": "RIVN",
       "shares": "63",
       "entry": 11.944286,
-      "market_value": 739.935,
-      "unrealized_pl": -12.555018
+      "market_value": 734.265,
+      "unrealized_pl": -18.225018
     },
     {
       "ticker": "XPEV",
       "shares": "102",
       "entry": 8.94,
-      "market_value": 884.2074,
-      "unrealized_pl": -27.6726
+      "market_value": 881.79,
+      "unrealized_pl": -30.09
     }
   ],
   "orders_submitted_this_run": [
     {
       "ticker": "RGTI",
-      "id": "3d9b10b3-078c-4412-bf51-4ff184ecb565",
-      "client_order_id": "radar-20261216-RGTI",
-      "submitted_at": "2026-12-16T14:50:29.315674+00:00",
-      "qty": 42,
-      "limit": 10.63,
-      "stop": 8.13,
-      "target": 14.63
-    },
-    {
-      "ticker": "IONQ",
-      "id": "bf9d3560-18c3-46e9-b82a-f0d9d2717768",
-      "client_order_id": "radar-20261216-IONQ",
-      "submitted_at": "2026-12-16T14:50:29.315674+00:00",
-      "qty": 9,
-      "limit": 29.98,
-      "stop": 22.89,
-      "target": 41.32
+      "id": "e6cc64ee-cae4-4571-91c8-9345a70a8a2d",
+      "client_order_id": "radar-addon-20261216-RGTI",
+      "submitted_at": "2026-12-16T14:55:37.646538+00:00",
+      "qty": 2,
+      "limit": 10.46,
+      "stop": 7.94,
+      "target": 14.5
     }
   ],
   "entry_metadata_summary": {
     "RGTI": {
-      "status": "new",
-      "original_stop": 8.13,
-      "original_3r_target": 14.63,
-      "entry_filled_at": null
-    },
-    "IONQ": {
-      "status": "new",
-      "original_stop": 22.89,
-      "original_3r_target": 41.32,
+      "status": "partially_filled",
+      "original_stop": 7.94,
+      "original_3r_target": 14.5,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 44,
+    "signals_seen": 45,
     "qualified_momentum_signals": 4,
     "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 5,
+    "occupied_position_slots": 7,
     "open_risk_ledger": {
-      "total": 531.940127,
+      "total": 692.4901269999999,
       "positions": [
         {
           "ticker": "AMC",
           "reserved_risk": 106.830088,
           "source": "broker_verified_split_stops"
+        },
+        {
+          "ticker": "IONQ",
+          "reserved_risk": 60.74,
+          "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "LI",
@@ -255,6 +260,11 @@
           "source": "broker_verified_split_stops"
         },
         {
+          "ticker": "RGTI",
+          "reserved_risk": 99.81,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
           "ticker": "RIVN",
           "reserved_risk": 107.210018,
           "source": "broker_verified_split_stops"
@@ -265,10 +275,10 @@
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 702.16
+      "budget": 700.06
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 170.22,
+    "available_risk_budget": 7.57,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -290,44 +300,67 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-16T14:50:30.154457+00:00",
+            "timestamp": "2026-12-16T14:55:40.231404+00:00",
             "status": "verified",
-            "bid": 3.59,
-            "ask": 3.6
+            "bid": 3.57,
+            "ask": 3.59
           },
-          "available_portfolio_risk": 170.22
+          "available_portfolio_risk": 7.57
         }
       },
       {
         "ticker": "RGTI",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 42,
-        "standard_shares": 42,
-        "planned_risk": 105.0,
-        "portfolio_risk_available": 170.22,
-        "downsized_for_portfolio_risk": false
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 2,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-16T14:55:40.301156+00:00",
+            "status": "verified",
+            "bid": 10.35,
+            "ask": 10.36
+          },
+          "available_portfolio_risk": 7.57
+        },
+        "planned_shares": 2,
+        "standard_shares": 41,
+        "planned_risk": 5.04,
+        "portfolio_risk_available": 7.57,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "IONQ",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 9,
-        "standard_shares": 14,
-        "planned_risk": 63.81,
-        "portfolio_risk_available": 65.22,
-        "downsized_for_portfolio_risk": true
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "no_eligible_add_on_shares",
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 0,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-16T14:55:41.194243+00:00",
+            "status": "verified",
+            "bid": 28.67,
+            "ask": 29.49
+          },
+          "available_portfolio_risk": 2.53
+        }
       },
       {
         "ticker": "CELH",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "PENDING_PREFLIGHT",
-        "reason": "eligible_for_order_planning"
+        "execution_status": "BLOCKED",
+        "reason": "remaining_risk_below_one_share",
+        "portfolio_risk_available": 2.53,
+        "scanned_entry_limit": 34.23,
+        "planned_stop": 29.28,
+        "max_entry_at_fixed_stop": 31.8
       }
     ]
   },
@@ -336,6 +369,13 @@
       "ticker": "AMC",
       "protective_sell_order_visible": false,
       "open_sell_orders": 2,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "IONQ",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
@@ -350,6 +390,13 @@
       "ticker": "NU",
       "protective_sell_order_visible": false,
       "open_sell_orders": 2,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "RGTI",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
@@ -376,6 +423,12 @@
       "action": "READ_ONLY"
     },
     {
+      "ticker": "IONQ",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "LI",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -383,6 +436,12 @@
     },
     {
       "ticker": "NU",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "RGTI",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
       "action": "READ_ONLY"
@@ -409,7 +468,18 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.44,
       "entry_risk_dollars": 54.33,
-      "risk_budget_dollars": 105.32,
+      "risk_budget_dollars": 105.01,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "IONQ",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 24.07,
+      "entry_risk_dollars": 50.12,
+      "risk_budget_dollars": 105.01,
       "status": "sell_order_requires_review"
     },
     {
@@ -420,7 +490,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.8,
       "entry_risk_dollars": 81.6,
-      "risk_budget_dollars": 105.32,
+      "risk_budget_dollars": 105.01,
       "status": "sell_order_requires_review"
     },
     {
@@ -431,7 +501,18 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.43,
       "entry_risk_dollars": 96.81,
-      "risk_budget_dollars": 105.32,
+      "risk_budget_dollars": 105.01,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "RGTI",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 8.7,
+      "entry_risk_dollars": 75.87,
+      "risk_budget_dollars": 105.01,
       "status": "sell_order_requires_review"
     },
     {
@@ -442,7 +523,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 10.26,
       "entry_risk_dollars": 106.11,
-      "risk_budget_dollars": 105.32,
+      "risk_budget_dollars": 105.01,
       "status": "sell_order_requires_review"
     },
     {
@@ -453,7 +534,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.08,
       "entry_risk_dollars": 87.72,
-      "risk_budget_dollars": 105.32,
+      "risk_budget_dollars": 105.01,
       "status": "sell_order_requires_review"
     }
   ],
@@ -471,35 +552,49 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.32,
+      "maximum_risk_dollars": 105.01,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "IONQ",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.01,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.32,
+      "maximum_risk_dollars": 105.01,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.32,
+      "maximum_risk_dollars": 105.01,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "RGTI",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.01,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.32,
+      "maximum_risk_dollars": 105.01,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "XPEV",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.32,
+      "maximum_risk_dollars": 105.01,
       "status": "original_stop_reference_required"
     }
   ],
@@ -516,7 +611,22 @@
       "quantity": 194.0,
       "entry_risk_dollars": 54.33,
       "current_price_to_stop_dollars": 83.42,
-      "maximum_entry_risk_dollars": 105.32,
+      "maximum_entry_risk_dollars": 105.01,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "IONQ",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 29.76,
+      "atr14": 2.847,
+      "suggested_stop": 24.07,
+      "quantity": 9.0,
+      "entry_risk_dollars": 50.12,
+      "current_price_to_stop_dollars": 51.21,
+      "maximum_entry_risk_dollars": 105.01,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -531,7 +641,7 @@
       "quantity": 85.0,
       "entry_risk_dollars": 81.6,
       "current_price_to_stop_dollars": 82.45,
-      "maximum_entry_risk_dollars": 105.32,
+      "maximum_entry_risk_dollars": 105.01,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -546,7 +656,22 @@
       "quantity": 77.0,
       "entry_risk_dollars": 96.81,
       "current_price_to_stop_dollars": 85.47,
-      "maximum_entry_risk_dollars": 105.32,
+      "maximum_entry_risk_dollars": 105.01,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "RGTI",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 10.69,
+      "atr14": 0.9971,
+      "suggested_stop": 8.7,
+      "quantity": 42.0,
+      "entry_risk_dollars": 75.87,
+      "current_price_to_stop_dollars": 83.58,
+      "maximum_entry_risk_dollars": 105.01,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -561,7 +686,7 @@
       "quantity": 63.0,
       "entry_risk_dollars": 106.11,
       "current_price_to_stop_dollars": 85.05,
-      "maximum_entry_risk_dollars": 105.32,
+      "maximum_entry_risk_dollars": 105.01,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -576,7 +701,7 @@
       "quantity": 102.0,
       "entry_risk_dollars": 87.72,
       "current_price_to_stop_dollars": 84.66,
-      "maximum_entry_risk_dollars": 105.32,
+      "maximum_entry_risk_dollars": 105.01,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -588,6 +713,14 @@
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 2
+    },
+    {
+      "ticker": "IONQ",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     },
     {
       "ticker": "LI",
@@ -604,6 +737,14 @@
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 2
+    },
+    {
+      "ticker": "RGTI",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     },
     {
       "ticker": "RIVN",
