@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       compression_trial:
-        description: Test compression on 40 August and September sessions
+        description: Compare pressure and 1-5 minute delays across 60 sessions
         type: boolean
         default: false
       signal_trial:
@@ -49,7 +49,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: d5f3c2e785f7b0a762d0885d652691fa7dd4b861
+          ref: c2a77d96ccdf39137934562bfba6aac90501a435
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
