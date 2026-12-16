@@ -381,3 +381,12 @@ class OpeningTests(unittest.TestCase):
             self.assertEqual(item["outcome"],"stop")
         self.assertEqual(r.shadow_result(item,{},times[0],None)["outcome"],"missing_update")
         self.assertEqual(r.shadow_result(item,{},times[0],{"ap":21})["outcome"],"ask_outside_limit")
+
+    def test_penny_trial_caps(self):
+        import intraday_turnover_replay as r
+        c = dict(entry=20,stop=19.9,target=20.25,qty=11,bid=20,ask=20.01)
+        trial = r.penny_trial(c,[])
+        self.assertEqual((trial["qty"],trial["entry"]),(10,20.01))
+        for change in [dict(qty=1),dict(ask=20.02),dict(bid=20.005),dict(target=20.01)]:
+            self.assertIsNone(r.penny_trial(dict(c,**change),[]))
+        self.assertEqual(c["entry"],20)
