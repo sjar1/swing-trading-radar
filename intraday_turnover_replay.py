@@ -50,8 +50,29 @@ def collect(day):
     return start, market, coverage
 
 
+def follow_through(previous, minute, bars):
+    if not previous or previous[0] != minute - 1:
+        return None
+    original = previous[1]
+    price = float(bars[-1]["c"])
+    if (not original["price"] < price <= 150 or float(bars[-1]["v"]) <= 0
+            or float(bars[-1]["l"]) <= original["stop"]
+            or price - original["stop"] > .025 * price):
+        return None
+    return dict(original, price=price)
+
+
+def above_noise(signal, bars):
+    # Reject stops inside one average minute range, without widening risk.
+    if len(bars) < 15:
+        return False
+    atr = sum(max(float(b["h"]), float(a["c"])) - min(float(b["l"]), float(a["c"]))
+              for a, b in zip(bars[-15:-1], bars[-14:])) / 14
+    return 0 < atr <= signal["price"] - signal["stop"]
+
+
 def simulate(start, market, use_pullback, staggered=False,
-             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False):
+             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None):
     resume_at = {}
     confirmations = {}
     filtered = Counter()
@@ -122,28 +143,39 @@ def simulate(start, market, use_pullback, staggered=False,
         for symbol, bars in market.items():
             if stamp not in bars:
                 continue
-            prefix, quality = completed_session_bars(
-                {"bars": history[symbol]}, start, stamp + timedelta(minutes=1))
+            key = (symbol, minute, use_pullback)
+            if cache is not None and key in cache:
+                quality, signal = cache[key]
+            else:
+                prefix, quality = completed_session_bars(
+                    {"bars": history[symbol]}, start, stamp + timedelta(minutes=1))
+                signal = None
+                if quality == "usable":
+                    opening_count = sum(datetime.fromisoformat(bar["t"]) < start + timedelta(minutes=15)
+                                        for bar in prefix)
+                    signal = pullback(prefix, opening_count) if use_pullback else evaluate(prefix, opening_count)[0]
+                if cache is not None:
+                    cache[key] = quality, signal
             if quality != "usable":
                 continue
-            opening_count = sum(datetime.fromisoformat(bar["t"]) < start + timedelta(minutes=15)
-                                for bar in prefix)
-            signal = pullback(prefix, opening_count) if use_pullback else evaluate(prefix, opening_count)[0]
-            if not signal:
-                continue
-            signals[hour] += 1
+            if signal:
+                signals[hour] += 1
             if minute < resume_at.get(symbol, 0):
-                filtered["cooldown"] += 1
+                filtered["cooldown"] += int(bool(signal))
                 continue
             if confirm:
-                # Require two consecutive qualifying minutes with the same
-                # setup and a rising close. Never carry a signal across gaps.
-                previous = confirmations.get(symbol)
-                confirmations[symbol] = (minute, signal["strategy"], signal["price"])
-                if (not previous or previous[:2] != (minute - 1, signal["strategy"])
-                        or signal["price"] <= previous[2]):
-                    filtered["confirmation"] += 1
+                previous = confirmations.pop(symbol, None)
+                if signal and symbol not in positions:
+                    confirmations[symbol] = (minute, signal)
+                signal = follow_through(previous, minute, history[symbol])
+                if not signal:
+                    filtered["confirmation"] += int(previous is not None)
                     continue
+            if not signal:
+                continue
+            if noise and not above_noise(signal, history[symbol]):
+                filtered["noise"] += 1
+                continue
             # Keep one entry available for the afternoon in the staggered scenario.
             entry_cap = (None if max_entries is None else
                          max_entries - int(staggered and stamp.time() < time(13)))
@@ -233,29 +265,36 @@ def compare_sessions():
     results = {}
     for session in SESSIONS:
         start, market, coverage = collect(date.fromisoformat(session))
-        results[session] = {"coverage": coverage, "baseline": simulate(start, market, False),
-                            "plus_pullback": simulate(start, market, True),
-                            "staggered_30min": simulate(start, market, True, staggered=True),
-                            "five_slots_25_entries": simulate(
+        # Cache only immutable signal inputs within this session, never fills.
+        cache = {}
+        def replay(start, market, *args, **kwargs):
+            return simulate(start, market, *args, cache=cache, **kwargs)
+        results[session] = {"coverage": coverage, "baseline": replay(start, market, False),
+                            "plus_pullback": replay(start, market, True),
+                            "staggered_30min": replay(start, market, True, staggered=True),
+                            "five_slots_25_entries": replay(
                                 start, market, True, max_positions=5, max_entries=25,
                                 position_budget=MAX_EXPOSURE / 5),
-                            "five_slots_25_entries_30min": simulate(
+                            "five_slots_25_entries_30min": replay(
                                 start, market, True, staggered=True, max_positions=5,
                                 max_entries=25, position_budget=MAX_EXPOSURE / 5),
-                            "five_slots_unlimited": simulate(
+                            "five_slots_unlimited": replay(
                                 start, market, True, max_positions=5, max_entries=None,
                                 position_budget=MAX_EXPOSURE / 5)}
         for name, cooldown, confirm in (
             ("cooldown_30", 30, False), ("confirmed", 0, True),
             ("confirmed_cooldown_30", 30, True),
         ):
-            results[session][name] = simulate(
+            results[session][name] = replay(
                 start, market, True, max_positions=5, max_entries=None,
                 position_budget=MAX_EXPOSURE / 5, cooldown=cooldown, confirm=confirm)
+        results[session]["minute_atr_filter"] = replay(
+            start, market, True, max_positions=5, max_entries=None,
+            position_budget=MAX_EXPOSURE / 5, noise=True)
         metrics, active, strict = stocks_in_play(start, market, history)
         for name, selected in (("opening_rvol", active), ("opening_rvol_atr_trend", strict)):
             subset = {s: bars for s, bars in market.items() if s in selected}
-            result = simulate(start, subset, True, max_positions=5,
+            result = replay(start, subset, True, max_positions=5,
                               max_entries=None, position_budget=MAX_EXPOSURE / 5)
             result.update(selected=selected, eligible_history=len(metrics))
             for trade in result["trade_attribution"]:
