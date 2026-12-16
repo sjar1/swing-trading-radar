@@ -40,13 +40,29 @@ def indicators(df):
     d["macdh"]=macd-macd.ewm(span=9,adjust=False).mean()
     return d
 
-def swing_research_metrics(history):
+def swing_research_metrics(history, entry_price=None):
     """Use completed indicator rows to describe trend and session close strength."""
     latest = history.iloc[-1]
     previous = history.iloc[-11]
     span = float(latest.High - latest.Low)
     atr = float(latest.atr)
+    typical_range = (history.High - history.Low).iloc[-25:-5].mean()
+    recent_range = (history.High - history.Low).tail(5).mean()
+    contraction = (float(recent_range / typical_range)
+                   if math.isfinite(typical_range) and typical_range > 0 else None)
+    entry = round(float(latest.Close if entry_price is None else entry_price) * 1.01, 2)
+    support = round(float(history.Low.tail(5).min()), 2)
+    prior_high = round(float(history.High.iloc[-21:-1].max()), 2)
+    risk = entry - support if 0 < support < entry else None
     return {
+        "range_contraction_5_vs_prior_20": contraction,
+        "research_entry_limit": entry,
+        "setup_low_5_sessions": support,
+        "risk_to_setup_low_per_share": round(risk, 2) if risk is not None else None,
+        "risk_to_setup_low_in_atr": risk / atr if risk is not None and math.isfinite(atr) and atr > 0 else None,
+        "prior_range_high": prior_high,
+        "reward_to_risk_to_prior_high": (prior_high - entry) / risk
+        if risk is not None and prior_high > entry else None,
         "trend_aligned": bool(latest.Close > latest.ema20 > latest.ema50
                               and latest.ema20 > history.iloc[-6].ema20),
         "close_location": float((latest.Close - latest.Low) / span) if span > 0 else None,
