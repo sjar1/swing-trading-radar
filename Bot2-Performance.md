@@ -55,6 +55,59 @@ Days with completed outcomes only. The last column removes the highest net day i
 | Last 55 trial | 8/11 | $22.50 |
 
 
+### Which entry conditions held up?
+
+Each cell shows net after costs and completed outcomes. Rows overlap. Low cost means modeled round-trip cost at most 20% of planned risk. The recent window covers the last 55 sessions.
+
+The prior-only rule requires 20 earlier completed outcomes in the same price and cost group and a positive average net result per dollar risked. It learns separately for each version after each session. All comparisons are exploratory.
+
+#### Original limits
+
+| Condition | Earlier | Recent |
+|---|---:|---:|
+| All | −$52.58 · 52 | $22.03 · 6 |
+| Under $20 | −$42.76 · 39 | $21.50 · 3 |
+| Low cost | −$29.68 · 25 | $21.50 · 3 |
+| Both | −$13.19 · 17 | $21.50 · 3 |
+| Other entries | −$39.39 · 35 | $0.53 · 3 |
+| Before noon ET | −$15.09 · 20 | $16.21 · 3 |
+| Reward ≥ 2× risk | — | $1.30 · 1 |
+| Current score positive | −$5.27 · 1 | — |
+| Prior-only rule | — | — |
+
+Under $20 with low cost, by period
+
+| Through | Wins / outcomes | Net |
+|---|---:|---:|
+| 2026-03-23 | 3 / 11 | −$20.58 |
+| 2026-06-15 | 3 / 6 | $7.39 |
+| 2026-09-09 | — | — |
+| 2026-11-30 | 3 / 3 | $21.50 |
+
+#### One-cent trial
+
+| Condition | Earlier | Recent |
+|---|---:|---:|
+| All | −$83.01 · 100 | $31.95 · 12 |
+| Under $20 | −$62.75 · 63 | $31.47 · 6 |
+| Low cost | −$70.46 · 49 | $36.41 · 6 |
+| Both | −$38.57 · 31 | $34.59 · 5 |
+| Other entries | −$44.44 · 69 | −$2.64 · 7 |
+| Before noon ET | −$36.70 · 40 | $25.66 · 4 |
+| Reward ≥ 2× risk | −$1.43 · 1 | $1.30 · 1 |
+| Current score positive | −$6.23 · 4 | — |
+| Prior-only rule | −$5.83 · 2 | −$1.76 · 3 |
+
+Under $20 with low cost, by period
+
+| Through | Wins / outcomes | Net |
+|---|---:|---:|
+| 2026-03-23 | 3 / 15 | −$30.06 |
+| 2026-06-15 | 5 / 11 | −$5.10 |
+| 2026-09-09 | 2 / 5 | −$3.41 |
+| 2026-11-30 | 5 / 5 | $34.59 |
+
+
 ### Change in net result
 **−$20.51** across 49 sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: −$69.07 to $28.98. This assumes independent sessions and holds scores fixed.
 
