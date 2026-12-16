@@ -497,3 +497,100 @@ jobs:
           printf '%s\n' "$SUPABASE_CA_PEM" > "$PGSSLROOTCERT"
           export PGSSLMODE=verify-full
           python bot1_paper_exit_journal_preflight.py
+
+  market-entry-context:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Compare market and stock prices around archived entries
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          import json
+          
+          from intraday_execute import api
+          
+          CT = ZoneInfo("America/Chicago")
+          ET = ZoneInfo("America/New_York")
+          BENCHMARKS = ("DIA", "SPY", "QQQ")
+          SYMBOLS = (*BENCHMARKS, "AMC", "RIVN", "NU", "LI", "XPEV", "RGTI", "IONQ")
+          orders = [
+              ("2026-12-15T14:46:31Z", "AMC"), ("2026-12-15T14:46:31Z", "RIVN"),
+              ("2026-12-15T14:48:30Z", "NU"), ("2026-12-15T14:50:39Z", "NU"),
+              ("2026-12-15T18:32:32Z", "LI"), ("2026-12-15T18:32:32Z", "XPEV"),
+              ("2026-12-15T18:34:24Z", "LI"), ("2026-12-15T18:34:24Z", "XPEV"),
+              ("2026-12-16T14:50:28Z", "RGTI"), ("2026-12-16T14:50:28Z", "IONQ"),
+              ("2026-12-16T14:55:37Z", "RGTI"),
+          ]
+          
+          
+          def stamp(value):
+              return datetime.fromisoformat(value.replace("Z", "+00:00"))
+          
+          
+          def bars(symbols, timeframe, start, end):
+              params = {"symbols": ",".join(symbols), "timeframe": timeframe, "start": start,
+                        "end": end, "limit": 10000, "feed": "iex", "adjustment": "raw"}
+              result = {symbol: [] for symbol in symbols}
+              seen = set()
+              while True:
+                  page = api("/v2/stocks/bars", params)
+                  for symbol, records in (page.get("bars") or {}).items():
+                      result[symbol].extend(records)
+                  token = page.get("next_page_token")
+                  if not token:
+                      return result
+                  if token in seen or len(seen) >= 10:
+                      raise RuntimeError("Unexpected pagination")
+                  seen.add(token)
+                  params["page_token"] = token
+          
+          
+          def minute_close(rows, at):
+              for row in reversed(rows):
+                  end = stamp(row["t"]) + timedelta(minutes=1)
+                  if end <= at:
+                      return row["c"] if at - end <= timedelta(minutes=3) else None
+          
+          
+          def percent(price, reference):
+              return round(100 * (price / reference - 1), 2) if price and reference else None
+          
+          
+          now = datetime.now(timezone.utc)
+          daily = bars(BENCHMARKS, "1Day", "2026-12-11T00:00:00Z", now.isoformat())
+          for day in ("2026-12-15", "2026-12-16"):
+              start = stamp(day + "T14:30:00Z")
+              end = min(now, stamp(day + "T21:00:00Z"))
+              minute = bars(SYMBOLS, "1Min", start.isoformat(), end.isoformat())
+              prior = {s: next((row["c"] for row in reversed(daily[s])
+                                if row["t"][:10] < day), None) for s in BENCHMARKS}
+              for when, symbol in orders:
+                  if when[:10] != day:
+                      continue
+                  at = stamp(when)
+                  base = minute_close(minute[symbol], at)
+                  print("MARKET ENTRY", json.dumps({
+                      "at": at.astimezone(CT).strftime("%m-%d %H:%M"),
+                      "ticker": symbol,
+                      "market": {s: percent(minute_close(minute[s], at), prior[s]) for s in BENCHMARKS},
+                      "stock15": percent(minute_close(minute[symbol], at + timedelta(minutes=15)), base)
+                                 if now >= at + timedelta(minutes=15) else None,
+                      "stock5": percent(minute_close(minute[symbol], at + timedelta(minutes=5)), base)
+                                if now >= at + timedelta(minutes=5) else None,
+                  }), flush=True)
+              if day == "2026-12-16":
+                  print("MARKET LATEST", json.dumps({"at":end.astimezone(CT).isoformat(),
+                        "market":{s:percent(minute_close(minute[s], end), prior[s]) for s in BENCHMARKS}}))
+          PY
