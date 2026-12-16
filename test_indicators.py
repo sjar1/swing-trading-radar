@@ -293,3 +293,15 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(len(days),140)
         self.assertNotIn("2026-04-03",days)
         self.assertEqual(list(run.call_args.args[1]),["X"])
+
+    def test_history_rate_limits(self):
+        import intraday_turnover_replay as r
+        from unittest.mock import patch
+        error = r.HTTPError("data",429,"limited",{"Retry-After":"65"},None)
+        with patch.object(r,"sleep") as pause, patch.object(r,"api",side_effect=[error,{"bars":{"A":[]}}]):
+            self.assertEqual(r.history_batch(["A"],"1Min",datetime.now(),datetime.now()),{"A":[]})
+            pause.assert_called_with(65)
+        with patch.object(r,"sleep"), patch.object(r,"api",side_effect=error) as request:
+            with self.assertRaises(r.HTTPError):
+                r.history_batch(["A"],"1Min",datetime.now(),datetime.now())
+            self.assertEqual(request.call_count,5)
