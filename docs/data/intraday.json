@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T21:00:32.264155+00:00",
+  "generated_at": "2026-12-16T21:05:33.519498+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -741,7 +741,7 @@
       "ema50": 12.62,
       "rsi_previous_close": 45.4,
       "macd_hist_previous_close": 0.0318,
-      "iex_day_volume": 1457511,
+      "iex_day_volume": 1458013,
       "previous_close_rvol": 1.09,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -1133,7 +1133,7 @@
       "ema50": 18.86,
       "rsi_previous_close": 35.2,
       "macd_hist_previous_close": -0.0315,
-      "iex_day_volume": 488481,
+      "iex_day_volume": 488681,
       "previous_close_rvol": 1.38,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -1413,7 +1413,7 @@
       "ema50": 8.63,
       "rsi_previous_close": 42.7,
       "macd_hist_previous_close": 0.1487,
-      "iex_day_volume": 2099157,
+      "iex_day_volume": 2099257,
       "previous_close_rvol": 0.74,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -1581,7 +1581,7 @@
       "ema50": 21.16,
       "rsi_previous_close": 34.3,
       "macd_hist_previous_close": 0.2812,
-      "iex_day_volume": 2468655,
+      "iex_day_volume": 2468974,
       "previous_close_rvol": 0.81,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -1669,6 +1669,62 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 85777384.76692836,
+      "readiness_limits": {
+        "min_price": 0.85,
+        "max_price": 55.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.0,
+        "atr_pct_max": 8.0
+      },
+      "context_date": "2026-12-15",
+      "readiness_score": 12,
+      "readiness_delta": 0
+    },
+    {
+      "ticker": "SOUN",
+      "price": 2.33,
+      "trade_timestamp": "2026-12-16T20:59:56.966385735Z",
+      "previous_20d_high": 3.3,
+      "gap_to_breakout_pct": 29.39,
+      "ema20": 2.94,
+      "ema50": 3.75,
+      "rsi_previous_close": 27.4,
+      "macd_hist_previous_close": 0.0133,
+      "iex_day_volume": 911560,
+      "previous_close_rvol": 0.95,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 9.59,
+      "ema20_change_5_sessions_pct": -7.86,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 44092794.16388035,
       "readiness_limits": {
         "min_price": 0.85,
         "max_price": 55.0,
@@ -1861,7 +1917,7 @@
       "ema50": 9.32,
       "rsi_previous_close": 19.0,
       "macd_hist_previous_close": -0.4196,
-      "iex_day_volume": 440255,
+      "iex_day_volume": 440455,
       "previous_close_rvol": 1.35,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -2468,9 +2524,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "SOUN: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
