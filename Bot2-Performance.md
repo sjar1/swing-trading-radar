@@ -55,6 +55,41 @@ Days with completed outcomes only. The last column removes the highest net day i
 | Last 55 trial | 8/11 | $22.50 |
 
 
+### Market conditions before entry
+
+Rising means 3–4 of SPY, QQQ, DIA and IWM advanced over 15 minutes. Mixed means two advanced and falling means zero or one. Only completed minutes count.
+
+Broad means at least half the other observed stocks advanced. Leaders beat IWM. Calm means SPY realized volatility at or below 0.30%. Combined requires all three, rising markets and a rising IWM.
+
+Each row shows simulated net and outcome count, then profitable blocks out of all 55-session blocks, then net with an extra cent per share of costs. Filters overlap. Missing context stays separate.
+
+#### Original entries
+
+| Filter | Net · n | Blocks up | Stress |
+|---|---:|---:|---:|
+| Rising | −$3.62 · 37 | 2/4 | −$12.59 |
+| Mixed | −$19.07 · 4 | 0/4 | −$20.06 |
+| Falling | −$20.63 · 12 | 1/4 | −$23.68 |
+| Broad | −$2.87 · 36 | 1/4 | −$12.10 |
+| Leader | −$43.32 · 53 | 1/4 | −$56.33 |
+| Calm | −$35.76 · 52 | 1/4 | −$48.49 |
+| Combined | −$2.16 · 31 | 2/4 | −$9.83 |
+| Unknown | $12.77 · 5 | 2/4 | $11.28 |
+
+#### One-cent trial
+
+| Filter | Net · n | Blocks up | Stress |
+|---|---:|---:|---:|
+| Rising | −$26.66 · 73 | 1/4 | −$42.34 |
+| Mixed | −$25.91 · 8 | 0/4 | −$27.49 |
+| Falling | −$17.00 · 24 | 1/4 | −$22.35 |
+| Broad | −$16.02 · 77 | 1/4 | −$33.07 |
+| Leader | −$69.57 · 105 | 1/4 | −$92.18 |
+| Calm | −$62.01 · 104 | 1/4 | −$84.34 |
+| Combined | −$12.50 · 60 | 1/4 | −$25.27 |
+| Unknown | $18.51 · 7 | 2/4 | $16.43 |
+
+
 ### Which entry conditions held up?
 
 Each cell shows net after costs and completed outcomes. Rows overlap. Low cost means modeled round-trip cost at most 20% of planned risk. The recent window covers the last 55 sessions.
