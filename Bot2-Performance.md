@@ -90,6 +90,23 @@ Each row shows simulated net and outcome count, then profitable blocks out of al
 | Unknown | $18.51 · 7 | 2/4 | $16.43 |
 
 
+### Early exits and historical scoring
+
+Early stops occurred in the entry minute or the following four minutes. They are measured after entry and never used to select candidates. Other outcomes include later stops.
+
+The adaptive rule requires at least 20 earlier completed outcomes and positive average net per dollar risked in the same market group (combined filter passed or failed). Updates occur after each session. Missing market data is excluded from this rule.
+
+| Version | Early stops · net | Other outcomes · net |
+|---|---:|---:|
+| Base | 5 · −$15.30 | 53 · −$15.25 |
+| Trial | 7 · −$21.05 | 105 · −$30.01 |
+
+| Adaptive rule | Outcomes | Net | Stress |
+|---|---:|---:|---:|
+| Base | 0 | $0.00 | $0.00 |
+| Trial | 4 | −$14.41 | −$15.47 |
+
+
 ### Which entry conditions held up?
 
 Each cell shows net after costs and completed outcomes. Rows overlap. Low cost means modeled round-trip cost at most 20% of planned risk. The recent window covers the last 55 sessions.
