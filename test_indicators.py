@@ -115,3 +115,33 @@ class OpeningTests(unittest.TestCase):
         self.assertEqual(row["stops_first_5_bars"], 1)
         self.assertEqual(row["net_at_open"], run(no_chase=True)["modeled_net_pnl"])
         self.assertEqual(r.entry_report([]), {})
+
+    def test_history_threshold_and_stale_groups(self):
+        from intraday_turnover_replay import eligible_groups
+        history = [{"X": [1, 1, 1], "Y": [-1], "unknown": [1]*4} for _ in range(4)]
+        self.assertFalse(eligible_groups(history[:3]))
+        self.assertEqual(eligible_groups(history), {"X"})
+        self.assertFalse(eligible_groups(history + [{}]*5))
+        self.assertFalse(eligible_groups(history + [{"X": [-20]}]))
+
+    def test_leadership_never_uses_future_bars(self):
+        from intraday_turnover_replay import cohort
+        now = datetime(2026, 12, 15, 10, tzinfo=NY)
+        market = {i: {now-timedelta(minutes=5): dict(c=10), now: dict(c=10+i),
+                      now+timedelta(minutes=1): dict(c=20-i)} for i in range(5)}
+        self.assertEqual(cohort("X", market, now, 4), "X/leader")
+        self.assertEqual(cohort("X", market, now, 2), "X/laggard")
+        del market[0][now]
+        self.assertEqual(cohort("X", market, now, 4), "unknown")
+
+    def test_walk_forward_does_not_learn_from_same_day(self):
+        from unittest.mock import patch
+        import intraday_turnover_replay as r
+        def simulated(start, market, *args, **kw):
+            return dict(trade_attribution=[dict(cohort="A", modeled_net_pnl=1)]*2)
+        with patch.object(r, "trial_market", side_effect=lambda day:(day, {"X":{1:1}})), patch.object(r, "simulate", side_effect=simulated):
+            days = list(r.walk_forward()["days"].values())
+        self.assertEqual(len(days), 20)
+        self.assertTrue(days[4]["warmup"])
+        self.assertEqual(days[5]["allowed"], [])
+        self.assertEqual(days[6]["allowed"], ["A"])
