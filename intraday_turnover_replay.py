@@ -86,8 +86,30 @@ def exit_on_bar(opened, low, high, stop, target, timed, flatten):
     return None, None
 
 
+def breadth_ok(market, stamp):
+    # Equal-weight five-minute breadth of the research universe only.
+    prior = stamp - timedelta(minutes=5)
+    pairs = [(float(rows[prior]["c"]), float(rows[stamp]["c"]))
+             for rows in market.values() if prior in rows and stamp in rows]
+    return (len(pairs) >= 5 and len(pairs) * 5 >= len(market) * 4
+            and sum(b > a for a, b in pairs) * 5 >= len(pairs) * 3)
+
+
+def strong_break(rows, stamp):
+    window = [rows.get(stamp - timedelta(minutes=i)) for i in range(5, -1, -1)]
+    if not all(window):
+        return False
+    previous, last = window[:-1], window[-1]
+    volume = sum(float(b["v"]) for b in previous)
+    close, high, low = (float(last[k]) for k in ("c", "h", "l"))
+    return (volume > 0 and float(last["v"]) >= 1.5 * volume / 5
+            and close > max(float(b["h"]) for b in previous)
+            and high > low and close >= low + 0.75 * (high - low))
+
+
 def simulate(start, market, use_pullback, staggered=False,
-             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None):
+             max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
+             breadth=False, momentum=False, quick=False):
     resume_at = {}
     confirmations = {}
     filtered = Counter()
@@ -119,7 +141,8 @@ def simulate(start, market, use_pullback, staggered=False,
                     fills[hour] += 1
             if symbol in positions:
                 entry, stop, target, qty = positions[symbol]
-                timed_exit = staggered and minute - entered_at[symbol] >= 30
+                age = minute - entered_at[symbol]
+                timed_exit = (staggered and age >= 30) or (quick and age >= 5)
                 exit_reason, exit_price = exit_on_bar(
                     opened, low, high, stop, target, timed_exit, stamp.time() >= time(15, 30))
                 if exit_price is not None:
@@ -187,6 +210,12 @@ def simulate(start, market, use_pullback, staggered=False,
             if noise and not above_noise(signal, history[symbol]):
                 filtered["noise"] += 1
                 continue
+            if breadth and not breadth_ok(market, stamp):
+                filtered["weak_or_incomplete_breadth"] += 1
+                continue
+            if momentum and not strong_break(bars, stamp):
+                filtered["weak_breakout"] += 1
+                continue
             # Keep one entry available for the afternoon in the staggered scenario.
             entry_cap = (None if max_entries is None else
                          max_entries - int(staggered and stamp.time() < time(13)))
@@ -200,6 +229,14 @@ def simulate(start, market, use_pullback, staggered=False,
             if order is None:
                 rejections[hour] += 1
                 continue
+            if quick:
+                limit = float(order["limit_price"])
+                risk = limit - float(order["stop_loss"]["stop_price"])
+                target = round(limit + 1.5 * risk, 2)
+                if target - limit <= 2 * MODELED_COST_PER_SHARE_PER_SIDE + 1e-9:
+                    filtered["cost_floor"] += 1
+                    continue
+                order["take_profit"]["limit_price"] = target
             setup_by_symbol[symbol] = signal["strategy"]
             pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
                                float(order["take_profit"]["limit_price"]), order["qty"])
@@ -302,6 +339,16 @@ def compare_sessions():
         results[session]["minute_atr_filter"] = replay(
             start, market, True, max_positions=5, max_entries=None,
             position_budget=MAX_EXPOSURE / 5, noise=True)
+        # Fixed exploratory comparisons against five_slots_unlimited.
+        for name, options in (
+            ("universe_breadth", dict(breadth=True)),
+            ("volume_breakout", dict(momentum=True)),
+            ("quick_1_5R_5min", dict(quick=True)),
+            ("selective_quick", dict(breadth=True, momentum=True, quick=True, cooldown=30)),
+        ):
+            results[session][name] = replay(
+                start, market, True, max_positions=5, max_entries=None,
+                position_budget=MAX_EXPOSURE / 5, **options)
         metrics, active, strict = stocks_in_play(start, market, history)
         for name, selected in (("opening_rvol", active), ("opening_rvol_atr_trend", strict)):
             subset = {s: bars for s, bars in market.items() if s in selected}
