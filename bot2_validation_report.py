@@ -32,6 +32,13 @@ def metrics(days, trial=False):
                 factor=f"{gains/losses:.2f}" if losses else "—")
 
 
+def concentration(days, trial=False):
+    active = [metrics([d], trial) for d in days]
+    results = [m["net"] for m in active if m["count"]]
+    return (len(results), sum(x > 0 for x in results),
+            money(sum(results)-max(results)) if len(results)>1 else "—")
+
+
 def validation(days):
     base, trial = [metrics(days, arm) for arm in (False, True)]
     out = ["", "### Risk and consistency", "", "| Metric | Base | Trial |", "|---|---:|---:|"]
@@ -54,7 +61,17 @@ def validation(days):
                          ("Other",[c for c in changed if "net" not in c and c["outcome"]!="ask_outside_limit"])]:
         v = [cents(c["penny_trial"]) for c in group if "net" in c["penny_trial"]]
         out.append(f"| {label} | {len(group)} | {len(v)} | {money(sum(v))} |")
-    return out + ["", "</details>", ""]
+    out += ["", "</details>", "", "### Dependence on the best day", "",
+            "Days with completed outcomes only. The last column removes the highest net day in each row independently.", "",
+            "| Window | Green days | Net ex-best |", "|---|---:|---:|"]
+    for label, window in [("Full", days), ("Last 55", days[-55:])]:
+        if label != "Full" and len(days) <= 55:
+            continue
+        for arm in (False, True):
+            active, green, remaining = concentration(window, arm)
+            name = "trial" if arm else "base"
+            out.append(f"| {label} {name} | {green}/{active} | {remaining} |")
+    return out + [""]
 
 
 def report(data):
