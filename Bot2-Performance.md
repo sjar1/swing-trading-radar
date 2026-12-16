@@ -43,6 +43,17 @@ These groups use the original outcome. The trial can change both the number of e
 
 </details>
 
+### Dependence on the best day
+
+Days with completed outcomes only. The last column removes the highest net day in each row independently.
+
+| Window | Green days | Net ex-best |
+|---|---:|---:|
+| Full base | 19/42 | −$41.19 |
+| Full trial | 38/81 | −$61.70 |
+| Last 55 base | 5/5 | $12.75 |
+| Last 55 trial | 8/11 | $22.50 |
+
 
 ### Change in net result
 **−$20.51** across 49 sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: −$69.07 to $28.98. This assumes independent sessions and holds scores fixed.
