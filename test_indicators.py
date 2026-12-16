@@ -54,3 +54,11 @@ class OpeningTests(unittest.TestCase):
             self.assertEqual(result,r.simulate(start,market,True,confirm=True))
             self.assertEqual(result['entries'],1)
             self.assertEqual(result['trade_attribution'][0]['exit_reason'],'stop')
+
+    def test_open_exit_precedes_later_extremes(self):
+        from intraday_turnover_replay import exit_on_bar
+        self.assertEqual(exit_on_bar(10,8,12,9,11,True,False),("time_limit",10))
+        self.assertEqual(exit_on_bar(10,8,12,9,11,False,True),("session_flatten",10))
+        self.assertEqual(exit_on_bar(8,8,12,9,11,True,False),("stop",8))
+        self.assertEqual(exit_on_bar(12,8,12,9,11,True,False),("target",11))
+        self.assertEqual(exit_on_bar(10,8,12,9,11,False,False),("stop",9))
