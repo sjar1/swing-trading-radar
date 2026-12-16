@@ -128,6 +128,11 @@ def reconcile(position, orders, entry_metadata, *, snapshot_at=None, now=None, m
     if any(o.get("side") == "buy" and not o.get("symbol")
            and o.get("status") in ACTIVE for o in rows):
         reasons.append("unattributed_active_entry_order")
+    # Unknown-side active orders without a ticker may be an unrecognized buy
+    # that increases exposure, or a competing exit. Do not certify coverage.
+    if any(not o.get("symbol") and o.get("side") not in ("buy", "sell")
+           and o.get("status") in ACTIVE for o in rows):
+        reasons.append("unattributed_active_unknown_side_order")
     if any(o.get("status") not in ACTIVE | FINAL for o in exits):
         reasons.append("unknown_exit_status")
     if any(o.get("status") == "partially_filled" or ((dec(o.get("filled_qty")) or 0) > 0
