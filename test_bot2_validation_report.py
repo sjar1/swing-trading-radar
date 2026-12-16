@@ -69,3 +69,14 @@ class ReportTests(unittest.TestCase):
         for name in ("Unknown","Rising","Combined"):
             self.assertIn(f"| {name} | $1.00 · 1 | 1/1 | $0.90 |",rows)
         self.assertIn("| Falling | — | — | — |",rows)
+
+    def test_timing_and_market_history(self):
+        from bot2_validation_report import timing_review
+        c = dict(self.c,market={"advancing":1},exit_minute="2026-01-02T10:04:00")
+        stop = dict(c,net=-1,outcome="stop")
+        late = dict(stop,exit_minute="2026-01-02T10:05:00")
+        first = ("a",dict(candidates=[c]*20+[stop]))
+        second = ("b",dict(candidates=[late]))
+        result = timing_review([first,second])
+        self.assertIn("| Base | 1 · −$1.00 | 21 · $19.00 |",result)
+        self.assertIn("| Base | 1 | −$1.00 | −$1.10 |",result)
