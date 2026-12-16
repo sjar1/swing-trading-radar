@@ -107,6 +107,80 @@ The adaptive rule requires at least 20 earlier completed outcomes and positive a
 | Trial | 4 | −$14.41 | −$15.47 |
 
 
+### What would screening out early stops cost?
+
+Each filter uses information available at entry. Skipped winners and early stops are counted afterward. Market filters skip missing context. Low cost means modeled costs at most 20% of planned risk.
+
+Rolling requires positive net after an extra cent per share across the last 20 completed simulations from earlier days in the same rising-market and low-cost categories. It skips groups without 20 examples. This is a retrospective test.
+
+#### Original limits
+
+| Filter | Kept | Early stops avoided | Wins missed · value |
+|---|---:|---:|---:|
+| All | 58 | 0 | 0 · $0.00 |
+| Low cost | 31 | 4 | 12 · $30.29 |
+| Rising | 37 | 4 | 7 · $29.89 |
+| Combined | 31 | 4 | 10 · $42.12 |
+| Rising + low cost | 19 | 5 | 16 · $54.34 |
+| Combined + low cost | 16 | 5 | 17 · $63.62 |
+| Rolling | 0 | 5 | 24 · $103.55 |
+
+| Filter | Net | Stress | Positive blocks |
+|---|---:|---:|---:|
+| All | −$30.55 | −$45.05 | 1/4 |
+| Low cost | −$20.18 | −$27.86 | 2/4 |
+| Rising | −$3.62 | −$12.59 | 2/4 |
+| Combined | −$2.16 | −$9.83 | 2/4 |
+| Rising + low cost | −$3.55 | −$8.14 | 2/4 |
+| Combined + low cost | −$4.86 | −$8.61 | 2/4 |
+| Rolling | $0.00 | $0.00 | 0/4 |
+
+Approximate gross adds modeled costs back to rounded net results. Break-even is the maximum average round-trip cost per share at unchanged fills. Actual execution costs remain unverified.
+
+| Filter | Gross | Costs | Break-even |
+|---|---:|---:|---:|
+| All | $3.17 | $33.72 | 0.22¢ |
+| Low cost | −$3.56 | $16.62 | Loss before costs |
+| Rising | $18.31 | $21.93 | 2.04¢ |
+| Combined | $16.40 | $18.56 | 2.14¢ |
+| Rising + low cost | $6.29 | $9.84 | 1.37¢ |
+| Combined + low cost | $3.30 | $8.16 | 0.88¢ |
+
+#### One-cent trial
+
+| Filter | Kept | Early stops avoided | Wins missed · value |
+|---|---:|---:|---:|
+| All | 112 | 0 | 0 · $0.00 |
+| Low cost | 62 | 4 | 27 · $51.20 |
+| Rising | 73 | 5 | 19 · $52.62 |
+| Combined | 60 | 5 | 25 · $75.03 |
+| Rising + low cost | 42 | 6 | 34 · $82.34 |
+| Combined + low cost | 33 | 6 | 37 · $99.88 |
+| Rolling | 1 | 7 | 50 · $159.81 |
+
+| Filter | Net | Stress | Positive blocks |
+|---|---:|---:|---:|
+| All | −$51.06 | −$75.75 | 1/4 |
+| Low cost | −$45.28 | −$59.55 | 1/4 |
+| Rising | −$26.66 | −$42.34 | 1/4 |
+| Combined | −$12.50 | −$25.27 | 1/4 |
+| Rising + low cost | −$15.54 | −$24.87 | 1/4 |
+| Combined + low cost | −$2.23 | −$9.17 | 1/4 |
+| Rolling | $9.45 | $9.18 | 1/4 |
+
+Approximate gross adds modeled costs back to rounded net results. Break-even is the maximum average round-trip cost per share at unchanged fills. Actual execution costs remain unverified.
+
+| Filter | Gross | Costs | Break-even |
+|---|---:|---:|---:|
+| All | $7.98 | $59.04 | 0.32¢ |
+| Low cost | −$14.04 | $31.24 | Loss before costs |
+| Rising | $11.56 | $38.22 | 0.74¢ |
+| Combined | $18.47 | $30.97 | 1.45¢ |
+| Rising + low cost | $4.62 | $20.16 | 0.50¢ |
+| Combined + low cost | $12.97 | $15.20 | 1.87¢ |
+| Rolling | $9.99 | $0.54 | 37.00¢ |
+
+
 ### Which entry conditions held up?
 
 Each cell shows net after costs and completed outcomes. Rows overlap. Low cost means modeled round-trip cost at most 20% of planned risk. The recent window covers the last 55 sessions.
