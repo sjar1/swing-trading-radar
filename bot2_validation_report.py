@@ -99,6 +99,43 @@ def prior_scores(days, trial):
             history[key] = n+1, total+r
 
 
+def regime_table(days):
+    if not any("market" in c for _,day in days for c in day["candidates"]):
+        return []
+    rules = {
+        "Rising":lambda m:m["advancing"]>=3,
+        "Mixed":lambda m:m["advancing"]==2,
+        "Falling":lambda m:m["advancing"]<=1,
+        "Broad":lambda m:m["breadth"]>=.5,
+        "Leader":lambda m:m["relative"]>0,
+        "Calm":lambda m:m["volatility"]<=.003,
+        "Combined":lambda m:m["advancing"]>=3 and m["returns"]["IWM"]>0 and
+            m["breadth"]>=.5 and m["relative"]>0 and m["volatility"]<=.003,
+    }
+    out = ["", "### Market conditions before entry", "",
+           "Rising means 3–4 of SPY, QQQ, DIA and IWM advanced over 15 minutes. Mixed means two advanced and falling means zero or one. Only completed minutes count.",
+           "", "Broad means at least half the other observed stocks advanced. Leaders beat IWM. Calm means SPY realized volatility at or below 0.30%. Combined requires all three, rising markets and a rising IWM.",
+           "", "Each row shows simulated net and outcome count, then profitable blocks out of all 55-session blocks, then net with an extra cent per share of costs. Filters overlap. Missing context stays separate."]
+    for trial in (False, True):
+        out += ["", "#### One-cent trial" if trial else "#### Original entries", "",
+                "| Filter | Net · n | Blocks up | Stress |", "|---|---:|---:|---:|"]
+        for label in [*rules, "Unknown"]:
+            totals = [0]*((len(days)+54)//55)
+            count = stress = 0
+            for i,(_,day) in enumerate(days):
+                for c in day["candidates"]:
+                    v = c.get("penny_trial",c) if trial else c
+                    ctx = c.get("market")
+                    if "net" in v and ((ctx is None) if label=="Unknown" else ctx and rules[label](ctx)):
+                        totals[i//55] += cents(v)
+                        stress += cents(v)-v["qty"]
+                        count += 1
+            summary = (f"{money(sum(totals))} · {count} | {sum(x>0 for x in totals)}/{len(totals)} | {money(stress)}"
+                       if count else "— | — | —")
+            out.append(f"| {label} | {summary} |")
+    return out+[""]
+
+
 def attribution(days):
     if len(days) <= 55:
         return []
@@ -182,6 +219,7 @@ def report(data):
     line("Original", base)
     line("+1¢ eligible", alt)
     out.extend(validation(days))
+    out.extend(regime_table(days))
     out.extend(attribution(days))
     out.extend(["", "### Change in net result",
                 f"**{money(sum(changes))}** across {sum(x!=0 for x in changes)} sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: {money(draws[125])} to {money(draws[4874])}. This assumes independent sessions and holds scores fixed.",
