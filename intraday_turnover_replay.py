@@ -201,10 +201,83 @@ def walk_forward():
                 costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE, orders_submitted=0)
 
 
+def pattern_signal(bars, style):
+    """One-minute OHLCV proxies only. No assumptions about trade direction."""
+    if len(bars) < 22:
+        return None
+    window = bars[-21:]
+    last = window[-1]
+    price = last["c"]
+    span = last["h"] - last["l"]
+    if not (10 <= price <= 150 and span > 0 and price > last["o"]
+            and price >= last["l"] + .7 * span):
+        return None
+    base = window[:15]
+    avg_vol = sum(b["v"] for b in base) / 15
+    if avg_vol <= 0 or last["v"] < 1.2 * avg_vol:
+        return None
+    ceiling = max(b["h"] for b in base)
+    floor = min(b["l"] for b in base)
+    recent = window[15:-1]
+    if style == "retest":
+        # Earlier breakout, lower-volume retest, then renewed demand.
+        if not (recent[0]["c"] > ceiling and recent[0]["v"] >= 1.5 * avg_vol
+                and min(b["l"] for b in recent[1:]) <= ceiling
+                and min(b["c"] for b in recent[1:]) >= ceiling
+                and sum(b["v"] for b in recent[1:]) < 4 * recent[0]["v"]
+                and price > max(b["h"] for b in recent[1:])):
+            return None
+    elif style == "reversal":
+        # Failed breakdown followed by a close back through the prior bar.
+        if not (min(b["l"] for b in recent[:-1]) >= floor
+                and recent[-1]["l"] < floor and price > max(floor, recent[-1]["h"])):
+            return None
+    elif style == "compression":
+        high = max(b["h"] for b in recent)
+        low = min(b["l"] for b in recent)
+        if not (high - low <= .45 * (ceiling - floor)
+                and low > (ceiling + floor) / 2 and price > max(high, ceiling)
+                and sum(b["v"] for b in recent) < 5 * avg_vol):
+            return None
+    else:
+        raise ValueError(style)
+    return dict(price=price, strategy=style)
+
+
+def common_risk(signal, bars):
+    if not signal:
+        return None
+    price = signal["price"]
+    stop = min(b["l"] for b in bars[-3:])
+    if not .04 <= round(price - stop, 8) <= .025 * price:
+        return None
+    return dict(signal, stop=stop)
+
+
+def signal_trial():
+    days = [date(2026, 10, 1) + timedelta(days=i) for i in range(28)]
+    records = {}
+    for day in days:
+        if day.weekday() >= 5:
+            continue
+        start, market = trial_market(day)
+        cache = {}
+        row = dict(available=sum(bool(b) for b in market.values()), universe=len(market))
+        if not row["available"]:
+            raise ValueError("Empty session")
+        for style in ("original", "matched", "retest", "reversal", "compression"):
+            row[style] = simulate(start, market, True, max_positions=5, max_entries=None,
+                                  position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                  cache=cache, style=style)
+        records[day.isoformat()] = row
+    return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
+                universe_basis="current research universe applied retrospectively")
+
+
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
-             label_groups=False, selector=None):
+             label_groups=False, selector=None, style="original"):
     details = {}
     resume_at = {}
     confirmations = {}
@@ -291,6 +364,11 @@ def simulate(start, market, use_pullback, staggered=False,
                     cache[key] = quality, signal
             if quality != "usable":
                 continue
+            # Cache contains only the original signal and data quality.
+            if style != "original":
+                if style != "matched":
+                    signal = pattern_signal(history[symbol], style)
+                signal = common_risk(signal, history[symbol])
             if signal:
                 signals[hour] += 1
             if minute < resume_at.get(symbol, 0):
