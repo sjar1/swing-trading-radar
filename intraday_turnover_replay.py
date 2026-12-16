@@ -107,9 +107,31 @@ def strong_break(rows, stamp):
             and high > low and close >= low + 0.75 * (high - low))
 
 
+def entry_report(trades):
+    """Descriptive only. Never feed outcomes back into the signal."""
+    groups = {}
+    for trade in trades:
+        tags = ["all", trade["setup"], "breadth_pass" if trade["breadth_pass"] else "breadth_fail_or_missing",
+                "above_noise" if trade["above_noise"] else "inside_noise_or_missing",
+                "strong_break" if trade["strong_break"] else "other_break"]
+        for tag in tags:
+            groups.setdefault(tag, []).append(trade)
+    return {tag: dict(
+        closed=len(rows), winners=sum(t["modeled_net_pnl"] > 0 for t in rows),
+        stops=sum(t["exit_reason"] == "stop" for t in rows),
+        stops_first_5_bars=sum(t["exit_reason"] == "stop" and t["holding_minutes"] < 5 for t in rows),
+        opened_at_or_below_stop=sum(t["entry_open"] <= t["initial_stop"] for t in rows),
+        net=round(sum(t["modeled_net_pnl"] for t in rows), 2),
+        # Same fills, shares and exits. Optimistic sensitivity, no portfolio rerun.
+        net_at_open=round(sum(t["modeled_net_pnl"] + (t["entry_price"] - t["entry_open"]) *
+                              t["shares"] for t in rows), 2))
+        for tag, rows in groups.items()}
+
+
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
-             breadth=False, momentum=False, quick=False):
+             breadth=False, momentum=False, quick=False, audit=False, no_chase=False):
+    details = {}
     resume_at = {}
     confirmations = {}
     filtered = Counter()
@@ -134,6 +156,8 @@ def simulate(start, market, use_pullback, staggered=False,
                 limit, stop, target, qty = pending.pop(symbol)
                 if opened <= limit:
                     positions[symbol] = (limit, stop, target, qty)
+                    if audit:
+                        details[symbol].update(entry_open=opened, initial_stop=stop)
                     entered_at[symbol] = minute
                     excursions[symbol] = (limit, limit)
                     entries += 1
@@ -151,6 +175,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     low_seen, high_seen = excursions.pop(symbol)
                     attribution.append({
                         "symbol": symbol, "setup": setup_by_symbol[symbol],
+                        **(details.pop(symbol) if audit else {}),
                         "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
                         "exit_time": stamp.isoformat(), "exit_reason": exit_reason,
                         "shares": qty, "entry_price": entry, "exit_price": exit_price,
@@ -229,6 +254,18 @@ def simulate(start, market, use_pullback, staggered=False,
             if order is None:
                 rejections[hour] += 1
                 continue
+            if no_chase:
+                # Keep sizing and exits fixed to isolate a stricter limit.
+                cap = round(signal["price"], 2)
+                if cap <= float(order["stop_loss"]["stop_price"]):
+                    filtered["no_room"] += 1
+                    continue
+                order["limit_price"] = cap
+            if audit:
+                details[symbol] = dict(signal_bar=stamp.isoformat(), signal_price=signal["price"],
+                                       breadth_pass=breadth_ok(market, stamp),
+                                       above_noise=above_noise(signal, history[symbol]),
+                                       strong_break=strong_break(bars, stamp))
             if quick:
                 limit = float(order["limit_price"])
                 risk = limit - float(order["stop_loss"]["stop_price"])
@@ -240,7 +277,8 @@ def simulate(start, market, use_pullback, staggered=False,
             setup_by_symbol[symbol] = signal["strategy"]
             pending[symbol] = (float(order["limit_price"]), float(order["stop_loss"]["stop_price"]),
                                float(order["take_profit"]["limit_price"]), order["qty"])
-    return dict(filtered_signals=dict(filtered), signals_central=dict(signals), risk_rejections_central=dict(rejections),
+    return dict(**({"entry_quality": entry_report(attribution)} if audit else {}),
+                filtered_signals=dict(filtered), signals_central=dict(signals), risk_rejections_central=dict(rejections),
                 fills_central=dict(fills), exits_central=dict(exits), entries=entries,
                 entries_after_an_exit=recycled, closed=closed, unclosed=sorted(positions),
                 mean_hold_minutes=round(sum(hold_minutes) / len(hold_minutes), 1) if hold_minutes else None,
@@ -327,7 +365,7 @@ def compare_sessions():
                                 start, market, True, staggered=True, max_positions=5,
                                 max_entries=25, position_budget=MAX_EXPOSURE / 5),
                             "five_slots_unlimited": replay(
-                                start, market, True, max_positions=5, max_entries=None,
+                                start, market, True, audit=True, max_positions=5, max_entries=None,
                                 position_budget=MAX_EXPOSURE / 5)}
         for name, cooldown, confirm in (
             ("cooldown_30", 30, False), ("confirmed", 0, True),
@@ -341,6 +379,8 @@ def compare_sessions():
             position_budget=MAX_EXPOSURE / 5, noise=True)
         # Fixed exploratory comparisons against five_slots_unlimited.
         for name, options in (
+            ("signal_price_limit", dict(no_chase=True, audit=True)),
+            ("confirmed_signal_limit", dict(no_chase=True, confirm=True, audit=True)),
             ("universe_breadth", dict(breadth=True)),
             ("volume_breakout", dict(momentum=True)),
             ("quick_1_5R_5min", dict(quick=True)),
