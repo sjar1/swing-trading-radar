@@ -388,6 +388,57 @@ def exposure(rule, ctx):
                 "strict":trend and broad and leader and calm}[rule])
 
 
+def breakout_checks(bars):
+    # Last bar confirms the breakout in the preceding bar.
+    prior, breakout, confirm = bars[-22:-2], bars[-2], bars[-1]
+    level = max(b["h"] for b in prior)
+    hold = confirm["l"] >= level
+    finish = confirm["c"] > breakout["h"] and confirm["c"] >= (
+        confirm["l"] + .7 * (confirm["h"] - confirm["l"]))
+    volume = confirm["v"] >= .5 * breakout["v"]
+    return dict(level=level, hold=hold, finish=finish, volume=volume,
+                combined=hold and finish and volume)
+
+
+def label_reversal(trade, rows):
+    # Post-replay only, including observations after a trade has exited.
+    first = datetime.fromisoformat(trade["entry_time"])
+    for i in range(5):
+        bar = rows.get(first + timedelta(minutes=i))
+        if bar is None:
+            return None
+        if bar["c"] < trade["breakout_checks"]["level"]:
+            return True
+    return False
+
+
+def breakout_trial():
+    records = {}
+    windows = ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25),(4,29,3),(3,27,0),
+               (2,28,16),(1,31,19))
+    for month, end, holiday in windows:
+        for number in range(1, end+1):
+            day = date(2026, month, number)
+            if day.weekday() >= 5 or number == holiday or day == date(2026,1,1):
+                continue
+            start, market = trial_market(day)
+            cache = {}
+            row = dict(available=sum(bool(b) for b in market.values()), universe=len(market))
+            if not row["available"]:
+                raise ValueError("Empty session")
+            for rule in ("control", "hold", "finish", "volume", "combined"):
+                result = simulate(start, market, True, max_positions=5, max_entries=None,
+                                  position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                  cache=cache, style="compression", confirm=True,
+                                  pressure_at_signal=True, exit_mode="volatility", breakout_rule=rule)
+                for trade in result["trade_attribution"]:
+                    trade["reversal_5m"] = label_reversal(trade, market[trade["symbol"]])
+                row[rule] = result
+            records[day.isoformat()] = row
+    return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
+                replication_months=[1,2], universe_basis="current research list applied retrospectively")
+
+
 def regime_trial():
     records = {}
     for month, end, holiday in ((9,29,7),(8,28,0),(7,29,3),(6,29,19),(5,31,25),(4,29,3),(3,27,0)):
@@ -440,7 +491,9 @@ def simulate(start, market, use_pullback, staggered=False,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
              label_groups=False, selector=None, style="original", refinement=None,
              delay=1, pressure_at_signal=False, exit_mode=None,
-             regime=None, indexes=None):
+             regime=None, indexes=None, breakout_rule=None):
+    if breakout_rule and (not confirm or delay != 1 or style != "compression"):
+        raise ValueError("Expected one-minute compression confirmation")
     observations = {}
     initial_stops = {}
     if delay not in range(1, 6):
@@ -489,7 +542,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     pnl += gross
                     low_seen, high_seen = excursions.pop(symbol)
                     attribution.append({
-                        **(observations.pop(symbol) if regime else {}),
+                        **(observations.pop(symbol) if regime or breakout_rule else {}),
                         "symbol": symbol, "setup": setup_by_symbol[symbol],
                         **(details.pop(symbol) if audit or label_groups else {}),
                         "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
@@ -603,6 +656,12 @@ def simulate(start, market, use_pullback, staggered=False,
                     filtered["below_one_share"] += 1
                     continue
                 observations[symbol] = dict(market_context=ctx, size_fraction=scale)
+            if breakout_rule:
+                checks = breakout_checks(history[symbol])
+                if breakout_rule != "control" and not checks[breakout_rule]:
+                    filtered["breakout_" + breakout_rule] += 1
+                    continue
+                observations.setdefault(symbol, {})["breakout_checks"] = checks
             if refinement and not compression_pass(refinement, history[symbol], order):
                 filtered[refinement] += 1
                 continue
