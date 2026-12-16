@@ -128,9 +128,83 @@ def entry_report(trades):
         for tag, rows in groups.items()}
 
 
+def trial_market(day):
+    """Load raw data in small batches. Only the prefix can qualify an entry."""
+    start = datetime.combine(day, time(9, 30), NY)
+    symbols = sorted(scan_symbols())
+    market = {}
+    for i in range(0, len(symbols), 20):
+        group = symbols[i:i + 20]
+        batch = history_batch(group, "1Min", start, start + timedelta(minutes=389))
+        for symbol in group:
+            rows = batch.get(symbol, [])
+            bars = {datetime.fromisoformat(b["t"]).astimezone(NY): b for b in rows}
+            if len(bars) != len(rows):
+                raise ValueError("Duplicate minute")
+            market[symbol] = bars
+    return start, market
+
+
+def cohort(strategy, market, stamp, symbol):
+    # Relative five-minute return versus the median of contemporaneous peers.
+    from statistics import median
+    prior = stamp - timedelta(minutes=5)
+    returns = {s: float(b[stamp]["c"]) / float(b[prior]["c"]) - 1
+               for s, b in market.items() if stamp in b and prior in b and float(b[prior]["c"]) > 0}
+    if symbol not in returns or len(returns) < max(5, len(market) / 2):
+        return "unknown"
+    strength = "leader" if returns[symbol] > median(returns.values()) else "laggard"
+    return strategy + "/" + strength
+
+
+def eligible_groups(history):
+    # Fixed before replay. Require positive pooled and recent after-cost outcomes.
+    allowed = set()
+    for group in {g for day in history for g in day} - {"unknown"}:
+        samples = [v for day in history for v in day.get(group, [])]
+        recent = [v for day in history[-5:] for v in day.get(group, [])]
+        if (len(samples) >= 12 and sum(group in day for day in history) >= 4
+                and sum(samples) > 0 and sum(recent) > 0):
+            allowed.add(group)
+    return allowed
+
+
+def walk_forward():
+    dates = [date(2026, 12, 7) - timedelta(days=i) for i in range(40)]
+    dates = sorted([d for d in dates if d.weekday() < 5 and d not in
+                    (date(2026, 11, 26), date(2026, 11, 27))][:20])
+    history, records = [], {}
+    for day in dates:
+        start, market = trial_market(day)
+        cache = {}
+        allowed = eligible_groups(history)
+        record = dict(warmup=len(history) < 5, allowed=sorted(allowed),
+                      available=sum(bool(b) for b in market.values()), universe=len(market))
+        if not record["available"]:
+            raise ValueError("No market data")
+        variants = {"control": None}
+        if not record["warmup"]:
+            variants.update(leader_noise="leader_noise", adaptive=allowed)
+        for name, selector in variants.items():
+            result = simulate(start, market, True, max_positions=5, max_entries=None,
+                              position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                              cache=cache, label_groups=True, selector=selector)
+            record[name] = result
+        # Update only after all portfolios finish. Use control observations
+        # even when the adaptive portfolio abstained.
+        samples = {}
+        for trade in record["control"]["trade_attribution"]:
+            samples.setdefault(trade["cohort"], []).append(trade["modeled_net_pnl"])
+        history.append(samples)
+        records[day.isoformat()] = record
+    return dict(days=records, universe_basis="current research list, historical minute bars",
+                costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE, orders_submitted=0)
+
+
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
-             breadth=False, momentum=False, quick=False, audit=False, no_chase=False):
+             breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
+             label_groups=False, selector=None):
     details = {}
     resume_at = {}
     confirmations = {}
@@ -175,7 +249,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     low_seen, high_seen = excursions.pop(symbol)
                     attribution.append({
                         "symbol": symbol, "setup": setup_by_symbol[symbol],
-                        **(details.pop(symbol) if audit else {}),
+                        **(details.pop(symbol) if audit or label_groups else {}),
                         "entry_time": (start + timedelta(minutes=entered_at[symbol])).isoformat(),
                         "exit_time": stamp.isoformat(), "exit_reason": exit_reason,
                         "shares": qty, "entry_price": entry, "exit_price": exit_price,
@@ -254,6 +328,16 @@ def simulate(start, market, use_pullback, staggered=False,
             if order is None:
                 rejections[hour] += 1
                 continue
+            if label_groups:
+                group = cohort(signal["strategy"], market, stamp, symbol)
+                if selector == "leader_noise":
+                    if not group.endswith("/leader") or not above_noise(signal, history[symbol]):
+                        filtered["leader_noise"] += 1
+                        continue
+                elif selector is not None and group not in selector:
+                    filtered["no_positive_history"] += 1
+                    continue
+                details[symbol] = dict(cohort=group)
             if no_chase:
                 # Keep sizing and exits fixed to isolate a stricter limit.
                 cap = round(signal["price"], 2)
@@ -262,7 +346,7 @@ def simulate(start, market, use_pullback, staggered=False,
                     continue
                 order["limit_price"] = cap
             if audit:
-                details[symbol] = dict(signal_bar=stamp.isoformat(), signal_price=signal["price"],
+                details[symbol] = dict(details.get(symbol, {}), signal_bar=stamp.isoformat(), signal_price=signal["price"],
                                        breadth_pass=breadth_ok(market, stamp),
                                        above_noise=above_noise(signal, history[symbol]),
                                        strong_break=strong_break(bars, stamp))
