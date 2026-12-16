@@ -50,13 +50,13 @@ def collect(day):
     return start, market, coverage
 
 
-def follow_through(previous, minute, bars):
-    if not previous or previous[0] != minute - 1:
+def follow_through(previous, minute, bars, delay=1):
+    if not previous or previous[0] != minute - delay or len(bars) < delay:
         return None
     original = previous[1]
     price = float(bars[-1]["c"])
     if (not original["price"] < price <= 150 or float(bars[-1]["v"]) <= 0
-            or float(bars[-1]["l"]) <= original["stop"]
+            or any(float(bar["l"]) <= original["stop"] for bar in bars[-delay:])
             or price - original["stop"] > .025 * price):
         return None
     return dict(original, price=price)
@@ -273,12 +273,12 @@ def compression_pass(rule, bars, order):
 
 
 def compression_trial():
-    # Fixed windows. September comparison and separate August replication.
+    # Explore on August/September. Reserve July for a separate check.
     records = {}
-    for month, end in ((9, 29), (8, 28)):
+    for month, end in ((9, 29), (8, 28), (7, 29)):
         for number in range(1, end + 1):
             day = date(2026, month, number)
-            if day.weekday() >= 5 or (month, number) == (9, 7):
+            if day.weekday() >= 5 or (month, number) in ((9, 7), (7, 3)):
                 continue
             start, market = trial_market(day)
             cache = {}
@@ -290,6 +290,16 @@ def compression_trial():
                                      position_budget=MAX_EXPOSURE / 5, no_chase=True,
                                      cache=cache, style="compression", confirm=name == "wait",
                                      refinement=None if name in ("compression", "wait") else name)
+            for delay in range(1, 6):
+                for pressure in (False, True):
+                    key = ("pressure_wait_" if pressure else "wait_") + str(delay)
+                    if not pressure and delay == 1:
+                        row[key] = row["wait"]
+                        continue
+                    row[key] = simulate(start, market, True, max_positions=5, max_entries=None,
+                                        position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                        cache=cache, style="compression", confirm=True,
+                                        delay=delay, pressure_at_signal=pressure)
             records[day.isoformat()] = row
     return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
                 universe_basis="current research universe applied retrospectively")
@@ -318,7 +328,10 @@ def signal_trial():
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
-             label_groups=False, selector=None, style="original", refinement=None):
+             label_groups=False, selector=None, style="original", refinement=None,
+             delay=1, pressure_at_signal=False):
+    if delay not in range(1, 6):
+        raise ValueError("Expected 1 to 5 minutes")
     details = {}
     resume_at = {}
     confirmations = {}
@@ -416,10 +429,16 @@ def simulate(start, market, use_pullback, staggered=False,
                 filtered["cooldown"] += int(bool(signal))
                 continue
             if confirm:
-                previous = confirmations.pop(symbol, None)
+                previous = confirmations.pop((symbol, minute), None)
                 if signal and symbol not in positions:
-                    confirmations[symbol] = (minute, signal)
-                signal = follow_through(previous, minute, history[symbol])
+                    # Lock pressure at the breakout. Never use later candles to qualify it.
+                    if not pressure_at_signal or compression_pass("pressure", history[symbol], None):
+                        confirmations[symbol, minute + delay] = (minute, signal)
+                    else:
+                        filtered["pressure_at_signal"] += 1
+                # Quality already requires 21 contiguous minutes. Reject any
+                # intervening stop touch, even if price subsequently recovers.
+                signal = follow_through(previous, minute, history[symbol], delay)
                 if not signal:
                     filtered["confirmation"] += int(previous is not None)
                     continue
