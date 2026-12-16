@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: cc045a7bd4412b7b0e0b83ab956519af2422ab63
+          ref: 16bd926ab7b19790e7d1300803eb596912b6e146
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -213,6 +213,8 @@ jobs:
           replay.SESSIONS += ("2026-12-15",)
           report = replay.compare_sessions()
           report["holdout_sessions"] = ["2026-12-15"]
+          report["exploratory_variants"] = ["universe_breadth", "volume_breakout", "quick_1_5R_5min", "selective_quick"]
+          report["research_note"] = "Dec 15 was already reviewed. All six sessions are exploratory for these variants."
           print(json.dumps(report, sort_keys=True))
           PY
           python - <<'PY'
