@@ -603,3 +603,77 @@ jobs:
                   print("MARKET LATEST", json.dumps({"at":end.astimezone(CT).isoformat(),
                         "market":{s:percent(minute_close(minute[s], end), prior[s]) for s in BENCHMARKS}}))
           PY
+
+      - name: Replay tighter PAPER bracket thresholds
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          import json
+          from intraday_execute import api
+
+          central = ZoneInfo("America/Chicago")
+          orders = [
+              ("15T14:46:50", "AMC", 3.90, 3.30, 4.86),
+              ("15T14:46:50", "RIVN", 12.21, 10.40, 15.11),
+              ("15T14:48:49", "NU", 12.82, 11.30, 15.26),
+              ("15T14:50:50", "NU", 12.88, 11.36, 15.32),
+              ("15T18:32:55", "LI", 11.87, 10.52, 14.03),
+              ("15T18:32:55", "XPEV", 9.03, 7.90, 10.83),
+              ("15T18:34:25", "LI", 11.88, 10.53, 14.04),
+              ("15T18:34:25", "XPEV", 9.03, 7.89, 10.85),
+              ("16T14:50:28", "RGTI", None, None, None),
+              ("16T14:50:28", "IONQ", None, None, None),
+              ("16T14:55:37", "RGTI", None, None, None),
+          ]
+          now = datetime.now(timezone.utc)
+          history = {}
+          for symbol in sorted({order[1] for order in orders}):
+              response = api(f"/v2/stocks/{symbol}/bars", {"timeframe":"1Min",
+                  "start":"2026-12-15T14:30:00Z","end":now.isoformat(),
+                  "feed":"iex","limit":10000,"adjustment":"raw"})
+              if response.get("next_page_token"):
+                  raise RuntimeError("Incomplete minute data")
+              history[symbol] = [(datetime.fromisoformat(b["t"].replace("Z","+00:00")), b)
+                                  for b in response.get("bars") or []]
+
+          def regular(at):
+              tm = at.astimezone(central)
+              return 510 <= tm.hour*60 + tm.minute < 900
+
+          def hit(rows, stop, target):
+              for at, bar in rows:
+                  if bar["l"] <= stop:
+                      return ["stop", at.astimezone(central).strftime("%m-%d %H:%M"),
+                              round(min(stop, bar["o"]), 2)]
+                  if bar["h"] >= target:
+                      return ["target", at.astimezone(central).strftime("%m-%d %H:%M"),
+                              round(target, 2)]
+              return ["neither"]
+
+          for clock,symbol,limit,stop,target in orders:
+              at = datetime.fromisoformat("2026-12-"+clock+"+00:00")
+              rows = [(t,b) for t,b in history[symbol] if regular(t)]
+              prior = [(t,b) for t,b in rows if 0 <= (at-t).total_seconds()-60 <= 180]
+              if not prior:
+                  continue
+              mark = prior[-1][1]["c"]
+              following = [(t,b) for t,b in rows if t >= at and t + timedelta(minutes=1) <= now]
+              variants = {f"{loss}/{gain}":hit(following,round(mark*(1-loss/100),2),
+                                             round(mark*(1+gain/100),2))
+                          for loss,gain in ((3,5),(4,6))}
+              if stop and target:
+                  variants["submitted"] = hit(following,stop,target)
+              print("BRACKET REVIEW", json.dumps({"ticker":symbol,
+                    "time":at.astimezone(central).strftime("%m-%d %H:%M"),
+                    "reference":mark,"submitted_limit":limit,"variants":variants}))
+          rows = [(t,b) for t,b in history["AMC"]
+                  if regular(t) and t+timedelta(minutes=1)<=now]
+          for pct in (3,4,5,6):
+              target = round(3.720052*(1+pct/100),2)
+              print("AMC PORTFOLIO TARGET",json.dumps({"percent":pct,"target":target,
+                    "first_touch":hit(rows,0,target)}))
+          PY
