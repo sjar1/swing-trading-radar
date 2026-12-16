@@ -254,6 +254,47 @@ def common_risk(signal, bars):
     return dict(signal, stop=stop)
 
 
+def compression_pass(rule, bars, order):
+    """Use only completed candles through the decision minute."""
+    last = bars[-1]
+    if rule == "volume":
+        return last["v"] >= 2 * sum(b["v"] for b in bars[-6:-1]) / 5
+    if rule == "pressure":
+        # Volume-weighted close location, a proxy for buying pressure.
+        recent = bars[-6:-1]
+        return sum(b["v"] * (2*b["c"] - b["h"] - b["l"]) / (b["h"] - b["l"])
+                   for b in recent if b["h"] > b["l"]) > .2 * sum(b["v"] for b in recent)
+    if rule == "room":
+        target = float(order["take_profit"]["limit_price"])
+        return not any(last["c"] < b["h"] < target for b in bars[:-1])
+    if rule == "price":
+        return last["c"] < 20 or last["c"] >= 40
+    raise ValueError(rule)
+
+
+def compression_trial():
+    # Fixed windows. September comparison and separate August replication.
+    records = {}
+    for month, end in ((9, 29), (8, 28)):
+        for number in range(1, end + 1):
+            day = date(2026, month, number)
+            if day.weekday() >= 5 or (month, number) == (9, 7):
+                continue
+            start, market = trial_market(day)
+            cache = {}
+            row = dict(available=sum(bool(b) for b in market.values()), universe=len(market))
+            if not row["available"]:
+                raise ValueError("Empty session")
+            for name in ("compression", "pressure", "volume", "room", "price", "wait"):
+                row[name] = simulate(start, market, True, max_positions=5, max_entries=None,
+                                     position_budget=MAX_EXPOSURE / 5, no_chase=True,
+                                     cache=cache, style="compression", confirm=name == "wait",
+                                     refinement=None if name in ("compression", "wait") else name)
+            records[day.isoformat()] = row
+    return dict(days=records, orders_submitted=0, costs_per_side=MODELED_COST_PER_SHARE_PER_SIDE,
+                universe_basis="current research universe applied retrospectively")
+
+
 def signal_trial():
     days = [date(2026, 10, 1) + timedelta(days=i) for i in range(28)]
     records = {}
@@ -277,7 +318,7 @@ def signal_trial():
 def simulate(start, market, use_pullback, staggered=False,
              max_positions=2, max_entries=5, position_budget=MAX_EXPOSURE, *, cooldown=0, confirm=False, noise=False, cache=None,
              breadth=False, momentum=False, quick=False, audit=False, no_chase=False,
-             label_groups=False, selector=None, style="original"):
+             label_groups=False, selector=None, style="original", refinement=None):
     details = {}
     resume_at = {}
     confirmations = {}
@@ -405,6 +446,9 @@ def simulate(start, market, use_pullback, staggered=False,
             order = plan(signal, STARTING_EQUITY + pnl, min(MAX_EXPOSURE - committed, position_budget))
             if order is None:
                 rejections[hour] += 1
+                continue
+            if refinement and not compression_pass(refinement, history[symbol], order):
+                filtered[refinement] += 1
                 continue
             if label_groups:
                 group = cohort(signal["strategy"], market, stamp, symbol)
