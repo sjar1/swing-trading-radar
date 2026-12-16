@@ -9,6 +9,41 @@ Simulated outcomes after modeled costs. Candidates are evaluated independently b
 | Original | 58 | 24 | −$30.55 |
 | +1¢ eligible | 112 | 51 | −$51.06 |
 
+### Risk and consistency
+
+| Metric | Base | Trial |
+|---|---:|---:|
+| Win rate | 41.4% | 45.5% |
+| Net per outcome | −$0.53 | −$0.46 |
+| Profit factor | 0.77 | 0.77 |
+| Max decline | $67.71 | $101.64 |
+
+Max decline measures the largest drop from a prior peak in cumulative daily simulated results. Profit factor divides net gains on winners by absolute losses on losers.
+
+### Chronological checks
+
+Each block uses up to 55 recorded sessions. Counts include completed simulations only. These dates have already informed research.
+
+| Through | Base · n | Trial · n |
+|---|---:|---:|
+| 2026-03-23 | −$19.52 · 23 | −$29.28 · 40 |
+| 2026-06-15 | −$12.20 · 19 | −$28.41 · 32 |
+| 2026-09-09 | −$20.86 · 10 | −$25.32 · 28 |
+| 2026-11-30 | $22.03 · 6 | $31.95 · 12 |
+
+<details><summary>Inspect the opportunities affected by the one-cent rule</summary>
+
+These groups use the original outcome. The trial can change both the number of entries and the sizes of positions.
+
+| Original status | Cases | Trial outcomes | Trial net |
+|---|---:|---:|---:|
+| Above limit | 64 | 54 | −$19.04 |
+| Completed | 2 | 2 | $8.14 |
+| Other | 9 | 0 | $0.00 |
+
+</details>
+
+
 ### Change in net result
 **−$20.51** across 49 sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: −$69.07 to $28.98. This assumes independent sessions and holds scores fixed.
 
