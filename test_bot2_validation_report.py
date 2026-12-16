@@ -99,3 +99,19 @@ class ReportTests(unittest.TestCase):
         c = dict(self.c,market={"advancing":1},cost=.02,net=.05,exit_minute="2026-01-02T10:04:00")
         days = [(str(i),dict(candidates=[c])) for i in range(25)]
         self.assertEqual(guard_audit(days,False)["Rolling"]["kept"],0)
+
+    def test_payoff_cost_boundary(self):
+        from bot2_validation_report import payoff_blocks
+        c = dict(self.c, target=10.16, cost=.02,gross_r=1)
+        c["penny_trial"] = dict(c,entry=10.01)
+        days = [("day",dict(candidates=[c]))]
+        self.assertEqual(payoff_blocks(days,False)[0]["Payoff"],[(100,10,0,"ABC")])
+        self.assertFalse(payoff_blocks(days,True)[0]["Payoff"])
+
+    def test_payoff_delays_learning(self):
+        from bot2_validation_report import payoff_blocks
+        c = dict(self.c,target=10.2,cost=.02,gross_r=2,market={"advancing":1})
+        loss = dict(c,net=-1,gross_r=-1)
+        days = [("a",dict(candidates=[c]*21)),("b",dict(candidates=[loss]))]
+        self.assertEqual(payoff_blocks(days,False)[0]["Adaptive"],[(-100,10,1,"ABC")])
+        self.assertFalse(payoff_blocks(days[:1],False)[0]["Adaptive"])
