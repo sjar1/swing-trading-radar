@@ -104,6 +104,79 @@ def combined_market(m):
                 m["breadth"]>=.5 and m["relative"]>0 and m["volatility"]<=.003)
 
 
+def entry_checks(c, v):
+    m = c.get("market")
+    rising = bool(m and m["advancing"] >= 3)
+    low = v["cost"] <= .2*(v["entry"]-c["stop"])+1e-10
+    return {"All":True, "Low cost":low, "Rising":rising,
+            "Combined":combined_market(m), "Rising + low cost":rising and low,
+            "Combined + low cost":combined_market(m) and low}
+
+
+def guard_audit(days, trial):
+    from datetime import datetime
+    results = {}
+    history = {}
+    for i, (_, day) in enumerate(days):
+        updates = []
+        for c in day["candidates"]:
+            v = c.get("penny_trial", c) if trial else c
+            if "cost" not in v:
+                continue
+            checks = entry_checks(c,v)
+            key = (checks["Rising"], checks["Low cost"])
+            past = history.get(key, [])
+            checks["Rolling"] = bool(c.get("market") and len(past)>=20 and sum(past[-20:])>0)
+            if "net" not in v:
+                continue
+            elapsed = datetime.fromisoformat(v["exit_minute"])-datetime.fromisoformat(c["decision"])
+            early = v["outcome"]=="stop" and 0<=elapsed.total_seconds()<300
+            net = cents(v)
+            stress = net-v["qty"]
+            for name, keep in checks.items():
+                r = results.setdefault(name,dict(kept=0, avoided=0, missed=0, forgone=0,
+                                                blocks=[0]*((len(days)+54)//55), stress=0, fees=0, shares=0))
+                if keep:
+                    r["kept"] += 1
+                    r["blocks"][i//55] += net
+                    r["stress"] += stress
+                    r["fees"] += v["cost"]*v["qty"]*100
+                    r["shares"] += v["qty"]
+                else:
+                    r["avoided"] += int(early)
+                    r["missed"] += int(net>0)
+                    r["forgone"] += max(0,net)
+            if c.get("market"):
+                updates.append((key,stress))
+        for key,value in updates:
+            history.setdefault(key,[]).append(value)
+    return results
+
+
+def guard_table(days):
+    out = ["", "### What would screening out early stops cost?", "",
+           "Each filter uses information available at entry. Skipped winners and early stops are counted afterward. Market filters skip missing context. Low cost means modeled costs at most 20% of planned risk.",
+           "", "Rolling requires positive net after an extra cent per share across the last 20 completed simulations from earlier days in the same rising-market and low-cost categories. It skips groups without 20 examples. This is a retrospective test."]
+    for trial in (False,True):
+        rows = guard_audit(days,trial)
+        out += ["","#### One-cent trial" if trial else "#### Original limits","",
+                "| Filter | Kept | Early stops avoided | Wins missed · value |","|---|---:|---:|---:|"]
+        for label,r in rows.items():
+            out.append(f"| {label} | {r['kept']} | {r['avoided']} | {r['missed']} · {money(r['forgone'])} |")
+        out += ["","| Filter | Net | Stress | Positive blocks |","|---|---:|---:|---:|"]
+        for label,r in rows.items():
+            b = r["blocks"]
+            out.append(f"| {label} | {money(sum(b))} | {money(r['stress'])} | {sum(x>0 for x in b)}/{len(b)} |")
+        out += ["", "Approximate gross adds modeled costs back to rounded net results. Break-even is the maximum average round-trip cost per share at unchanged fills. Actual execution costs remain unverified.",
+                "", "| Filter | Gross | Costs | Break-even |","|---|---:|---:|---:|"]
+        for label,r in rows.items():
+            if r["shares"]:
+                gross = sum(r["blocks"])+r["fees"]
+                limit = f"{gross/r['shares']:.2f}¢" if gross >= 0 else "Loss before costs"
+                out.append(f"| {label} | {money(gross)} | {money(r['fees'])} | {limit} |")
+    return out+[""]
+
+
 def timing_review(days):
     from datetime import datetime
     out = ["", "### Early exits and historical scoring", "",
@@ -263,6 +336,7 @@ def report(data):
     out.extend(regime_table(days))
     if any("market" in c for _,c in rows):
         out.extend(timing_review(days))
+        out.extend(guard_table(days))
     out.extend(attribution(days))
     out.extend(["", "### Change in net result",
                 f"**{money(sum(changes))}** across {sum(x!=0 for x in changes)} sessions with a change. Approximate 95% range from 5,000 paired daily bootstrap samples including inactive days: {money(draws[125])} to {money(draws[4874])}. This assumes independent sessions and holds scores fixed.",
