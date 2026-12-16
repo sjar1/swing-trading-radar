@@ -171,7 +171,65 @@ def simulate(start, market, use_pullback, staggered=False,
                 return_pct=round(100 * pnl / STARTING_EQUITY, 3))
 
 
+def history_batch(symbols, timeframe, start, end):
+    params = dict(symbols=",".join(sorted(symbols)), timeframe=timeframe,
+                  start=start.isoformat(), end=end.isoformat(), limit=10000,
+                  feed="sip", adjustment="raw")
+    data = api(DATA, "/v2/stocks/bars?" + urlencode(params))
+    if data.get("next_page_token"):
+        raise ValueError("Incomplete indicator history")
+    return data.get("bars") or {}
+
+
+def indicator_history(sessions):
+    symbols = set(scan_symbols()) | {"SPY"}
+    days = [date.fromisoformat(s) for s in sessions]
+    daily = history_batch(symbols, "1Day", min(days) - timedelta(days=40), max(days))
+    records = {s: {datetime.fromisoformat(b["t"]).astimezone(NY).date(): b
+                   for b in rows} for s, rows in daily.items()}
+    calendar = sorted(records.get("SPY", {}))
+    openings = {}
+    for day in calendar:
+        if day >= max(days):
+            continue
+        start = datetime.combine(day, time(9, 30), NY)
+        batch = history_batch(symbols, "5Min", start, start + timedelta(minutes=4))
+        openings[day] = {s: rows[0]["v"] for s, rows in batch.items()
+                         if len(rows) == 1 and datetime.fromisoformat(rows[0]["t"]) == start}
+    return calendar, records, openings
+
+
+def stocks_in_play(start, market, history):
+    # Adapt Zarattini, Barbon & Aziz to existing long signals and risk limits.
+    calendar, records, openings = history
+    days = [d for d in calendar if d < start.date()][-15:]
+    if len(days) != 15:
+        raise ValueError("Missing reference sessions")
+    metrics = {}
+    for symbol, bars in market.items():
+        try:
+            rows = [records[symbol][d] for d in days]
+            volumes = [openings[d][symbol] for d in days[1:]]
+            first = [bars[start + timedelta(minutes=i)] for i in range(5)]
+        except KeyError:
+            continue
+        if min(volumes) <= 0:
+            continue
+        atr = sum(max(b["h"], a["c"]) - min(b["l"], a["c"])
+                  for a, b in zip(rows, rows[1:])) / 14
+        ratio = sum(b["v"] for b in first) * 14 / sum(volumes)
+        metrics[symbol] = dict(rvol=ratio, atr=atr,
+                               liquid=sum(b["v"] for b in rows[1:]) >= 14_000_000,
+                               bullish=first[-1]["c"] > first[0]["o"])
+    ranked = sorted(metrics, key=lambda s: (-metrics[s]["rvol"], s))
+    active = [s for s in ranked if metrics[s]["rvol"] >= 1]
+    strict = [s for s in active if metrics[s]["atr"] > .50 and
+              metrics[s]["liquid"] and metrics[s]["bullish"]]
+    return metrics, active[:20], strict[:20]
+
+
 def compare_sessions():
+    history = indicator_history(SESSIONS)
     results = {}
     for session in SESSIONS:
         start, market, coverage = collect(date.fromisoformat(session))
@@ -194,9 +252,19 @@ def compare_sessions():
             results[session][name] = simulate(
                 start, market, True, max_positions=5, max_entries=None,
                 position_budget=MAX_EXPOSURE / 5, cooldown=cooldown, confirm=confirm)
+        metrics, active, strict = stocks_in_play(start, market, history)
+        for name, selected in (("opening_rvol", active), ("opening_rvol_atr_trend", strict)):
+            subset = {s: bars for s, bars in market.items() if s in selected}
+            result = simulate(start, subset, True, max_positions=5,
+                              max_entries=None, position_budget=MAX_EXPOSURE / 5)
+            result.update(selected=selected, eligible_history=len(metrics))
+            for trade in result["trade_attribution"]:
+                trade.update(metrics[trade["symbol"]])
+            results[session][name] = result
     return {"orders_submitted": 0, "sessions": results}
 
 
 if __name__ == "__main__":
     import json
     print(json.dumps(compare_sessions(), sort_keys=True))
+
