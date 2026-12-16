@@ -264,3 +264,32 @@ class OpeningTests(unittest.TestCase):
         trade = result["trade_attribution"][0]
         self.assertEqual((trade["holding_minutes"],trade["exit_price"]),(1,19.97))
         self.assertGreater(trade["final_stop"],trade["initial_stop"])
+
+    def test_benchmark_context_and_missing_data(self):
+        import intraday_turnover_replay as r
+        now = datetime(2026,3,2,10,tzinfo=NY)
+        rows = {now-timedelta(minutes=i):dict(c=100-i*.01) for i in range(16)}
+        peers = {str(i):dict(rows) for i in range(9)}
+        peers["0"][now] = dict(c=101)
+        indexes = {s:dict(rows) for s in r.PROXIES}
+        ctx = r.decision_context(now,"0",peers,indexes)
+        self.assertEqual((ctx["peers"],ctx["advancing"],r.exposure("strict",ctx)),(8,4,1))
+        indexes["SPY"][now+timedelta(minutes=1)] = dict(c=1)
+        self.assertEqual(ctx,r.decision_context(now,"0",peers,indexes))
+        self.assertEqual(r.exposure("scaled",dict(ctx,volatility=.01)),.5)
+        self.assertEqual(r.exposure("scaled",dict(ctx,advancing=1)),0)
+        del indexes["SPY"][now-timedelta(minutes=7)]
+        self.assertIsNone(r.decision_context(now,"0",peers,indexes))
+        self.assertEqual(r.exposure("control",None),1)
+        self.assertEqual(r.exposure("trend",None),0)
+
+    def test_regime_windows(self):
+        import intraday_turnover_replay as r
+        from unittest.mock import patch
+        def trial(day, extra):
+            return day, {s:{1:1} for s in (*extra,"X")}
+        with patch.object(r,"trial_market",side_effect=trial), patch.object(r,"simulate",return_value={}) as run:
+            days = r.regime_trial()["days"]
+        self.assertEqual(len(days),140)
+        self.assertNotIn("2026-04-03",days)
+        self.assertEqual(list(run.call_args.args[1]),["X"])
