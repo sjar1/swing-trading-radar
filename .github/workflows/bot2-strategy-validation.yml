@@ -69,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 8516643d005cdb67147380e8b2c3a8d9c0ab3e1a
+          ref: 9746103f1c98a6bcd8306b2ad11aa58fccbb2910
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -81,6 +81,7 @@ jobs:
             intraday_strategy_handoff.py
             intraday_delayed_replay.py
             intraday_turnover_replay.py
+            bot2_validation_report.py
             test_intraday_delayed_replay.py
             test_intraday_strategy_handoff.py
             test_indicators.py
@@ -244,6 +245,8 @@ jobs:
           import intraday_turnover_replay as replay
           Path("docs/data/bot2_learning.json").write_text(json.dumps(replay.learning_trial(), sort_keys=True))
           PY
+          python bot2_validation_report.py docs/data/bot2_learning.json > docs/data/Bot2-Performance.md
+          cat docs/data/Bot2-Performance.md >> "$GITHUB_STEP_SUMMARY"
       - name: Evaluate execution costs and profitability scores
         if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial == true
         env:
@@ -364,6 +367,7 @@ jobs:
           path: |
             docs/data/intraday_engine.json
             docs/data/bot2_learning.json
+            docs/data/Bot2-Performance.md
             docs/data/bot2_scores.json
             docs/data/bot2_breakout.json
             docs/data/bot2_regime.json
