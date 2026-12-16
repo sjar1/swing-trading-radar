@@ -3,6 +3,10 @@ name: Bot 2 Strategy Validation (read-only PAPER)
 on:
   workflow_dispatch:
     inputs:
+      learning_trial:
+        description: Compare candidate scores and record daily learning
+        type: boolean
+        default: false
       score_trial:
         description: Compare execution costs and profitability scores
         type: boolean
@@ -65,7 +69,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 0895c7c287c9837d5e90067a584ef5fab1d791fd
+          ref: d3393c48794671db51be5faca4db566f841b90d6
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -228,8 +232,20 @@ jobs:
           report_path.write_text(json.dumps(result, indent=2) + "\n")
           print(json.dumps(result, sort_keys=True))
           PY
+      - name: Validate daily candidate learning
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial == true
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import intraday_turnover_replay as replay
+          Path("docs/data/bot2_learning.json").write_text(json.dumps(replay.learning_trial(), sort_keys=True))
+          PY
       - name: Evaluate execution costs and profitability scores
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -241,7 +257,7 @@ jobs:
           Path("docs/data/bot2_scores.json").write_text(json.dumps(replay.score_trial(), sort_keys=True))
           PY
       - name: Compare false breakout filters
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -253,7 +269,7 @@ jobs:
           Path("docs/data/bot2_breakout.json").write_text(json.dumps(replay.breakout_trial(), sort_keys=True))
           PY
       - name: Compare market conditions
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -265,7 +281,7 @@ jobs:
           Path("docs/data/bot2_regime.json").write_text(json.dumps(replay.regime_trial(), sort_keys=True))
           PY
       - name: Compare historical dynamic exits
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -277,7 +293,7 @@ jobs:
           Path("docs/data/bot2_exits.json").write_text(json.dumps(replay.exit_trial(), sort_keys=True))
           PY
       - name: Validate compression refinements
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -289,7 +305,7 @@ jobs:
           Path("docs/data/bot2_compression.json").write_text(json.dumps(replay.compression_trial(), sort_keys=True))
           PY
       - name: Compare entry patterns with matched stops
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -301,7 +317,7 @@ jobs:
           Path("docs/data/bot2_patterns.json").write_text(json.dumps(replay.signal_trial(), sort_keys=True))
           PY
       - name: Test prior-session trade selection
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial != true && inputs.selection_only == true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial != true && inputs.selection_only == true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -314,7 +330,7 @@ jobs:
           Path("docs/data/bot2_selection.json").write_text(json.dumps(report, sort_keys=True))
           PY
       - name: Compare intraday turnover across completed sessions
-        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial != true && inputs.selection_only != true
+        if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch' && inputs.coverage_only != true && inputs.learning_trial != true && inputs.score_trial != true && inputs.breakout_trial != true && inputs.regime_trial != true && inputs.exit_trial != true && inputs.compression_trial != true && inputs.signal_trial != true && inputs.selection_only != true
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -347,6 +363,7 @@ jobs:
           name: bot2-read-only-scan
           path: |
             docs/data/intraday_engine.json
+            docs/data/bot2_learning.json
             docs/data/bot2_scores.json
             docs/data/bot2_breakout.json
             docs/data/bot2_regime.json
