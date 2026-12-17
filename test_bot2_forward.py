@@ -64,12 +64,12 @@ class Forward(unittest.TestCase):
     def test_patterns(self):
         bars=[dict(c=10,h=10.01,l=9.96,v=100,o=9.98) for i in range(22)]
         bars[-1].update(c=10.1,h=10.11,l=10,v=200)
-        self.assertEqual(f.setups(bars,10.04,10.05),["vwap_reclaim","opening_range"])
+        self.assertEqual(f.setups(bars,10.04,10.05),["vwap_reclaim","opening_range","tight_range"])
         bars[-1]["v"]=90
         self.assertFalse(f.setups(bars,10.04,10.05))
         bars[-1]["v"]=200
         bars[-9]["l"]=9.90
-        self.assertEqual(f.setups(bars,9.95,None),["higher_low"])
+        self.assertEqual(f.setups(bars,9.95,None),["higher_low","tight_range"])
 
     def test_independent_overlap(self):
         rows={self.start+f.timedelta(minutes=i):dict(t=(self.start+f.timedelta(minutes=i)).isoformat(),
@@ -143,3 +143,42 @@ class Turnover(unittest.TestCase):
         self.assertFalse(f.supported([dict(c,symbol="A") for c in rows]))
         self.assertFalse(f.supported([dict(c,net=.75) for c in rows]))
         self.assertFalse(f.supported([dict(c,net=-1) for c in rows[:10]]+rows[10:]))
+
+    def test_failed_breakdown(self):
+        bars=[dict(c=10,h=10.01,l=9.96,v=100,o=9.98) for i in range(22)]
+        bars[-1].update(c=10.1,h=10.11,l=9.93,v=200)
+        self.assertEqual(f.setups(bars,10.2,None),["failed_breakdown"])
+        bars[-1]["l"]=9.96
+        self.assertEqual(f.setups(bars,10.2,None),[])
+
+    def test_retest_window(self):
+        start=f.datetime(2026,12,18,9,30,tzinfo=f.r.NY)
+        decision=start+f.timedelta(minutes=23)
+        original=dict(symbol="A",trial="higher_low",entry=10.1,stop=9.90,target=10.4,
+                      qty=30,decision=decision.isoformat())
+        for delay in range(2,7):
+            rows={}
+            for i in range(22+delay):
+                ts=start+f.timedelta(minutes=i)
+                rows[ts]=dict(o=9.99,l=9.97,h=10.01,c=10,v=100,t=ts.isoformat())
+            rows[decision-f.timedelta(minutes=1)].update(c=10.1,h=10.11)
+            rows[ts].update(c=10.05,h=10.06)
+            def run():
+                batch={decision:[original]}
+                f.retests(start,{"A":rows},batch,f.r.Counter())
+                return [c["delay"] for items in batch.values() for c in items if "delay" in c]
+            self.assertEqual(run(),[delay] if delay<=5 else [])
+            rows[decision]["l"]=9.90
+            self.assertEqual(run(),[])
+
+    def test_time_stop(self):
+        c=self.sample(duration=15)
+        stamp=f.datetime.fromisoformat(c["decision"])
+        rows={stamp+f.timedelta(minutes=i):dict(o=9.7) for i in range(21)}
+        f.time_exits(c,rows,stamp)
+        self.assertEqual(c["cap_10"]["net"],-12.8)
+        self.assertNotIn("cap_20",c)
+        rows.pop(stamp)
+        d=self.sample(duration=15)
+        f.time_exits(d,rows,stamp)
+        self.assertNotIn("cap_10",d)
