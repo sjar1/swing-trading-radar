@@ -669,6 +669,51 @@ def learning_report(result):
     return out
 
 
+def cost_comparison(days):
+    """Separate simulated books, using pre-decision quotes only for selection."""
+    rules={"All recoveries":lambda c:True,
+           "One-cent spread":lambda c:round(c["ask"]-c["bid"],6)<=.01,
+           "No limit increase":lambda c:c["entry"]<=c["original_limit"],
+           "Cost within 15% of risk":lambda c:c["cost"]<=.15*(c["entry"]-c["stop"])+1e-9}
+    sessions={}
+    for key,d in days.items():
+        if key.endswith(" SIP") and d["status"]=="closed" and "activity_rank" in d:
+            date=d["through"][:10]
+            if date in sessions:
+                raise ValueError("Duplicate session")
+            sessions[date]=[c for c in d["rows"]+d.get("trials",[]) if recovering(c)]
+    report={}
+    for name,rule in rules.items():
+        rows=[]
+        unknown=0
+        for date in sorted(sessions):
+            ledger=portfolio(dict(rows=[c for c in sessions[date] if rule(c)]))
+            rows.extend(ledger["closed"])
+            unknown+=ledger["counts"].get("unknown",0)
+        by_day,by_symbol=r.Counter(),r.Counter()
+        for c in rows:
+            pnl=round(c["net"]*100)-2*c["qty"]
+            by_day[c["decision"][:10]]+=pnl
+            by_symbol[c["symbol"]]+=pnl
+        net=sum(round(c["net"]*100) for c in rows)
+        stress=sum(by_day.values())
+        report[name]=dict(closed=len(rows),unknown=unknown,net=net,stress=stress,
+                          shares=sum(c["qty"] for c in rows),
+                          floor=stress-max(0,max(by_day.values(),default=0),max(by_symbol.values(),default=0)))
+    return report
+
+
+def cost_report(result):
+    rows=result.get("cost_comparison") or cost_comparison(result["days"])
+    out=["","### Recovery entry costs · closed SIP sessions only","",
+         "Independent simulations with standard exits. Stress adds 2¢ per share. Floor removes the best day or symbol from stressed results, whichever hurts more. These comparisons cannot select trades.","",
+         "| Screen | Closed | Unknown | Net | Stress | Floor |","|---|---:|---:|---:|---:|---:|"]
+    for label,v in rows.items():
+        values=" | ".join(money(v[k]) if v["closed"] else "—" for k in ("net","stress","floor"))
+        out.append(f"| {label} | {v['closed']} | {v['unknown']} | {values} |")
+    return out
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
@@ -720,13 +765,14 @@ def dashboard(result):
         if sip.get("shared_cutoff")==iex["shared_cutoff"]:
             a,b=set(iex["shared_usable"]),set(sip["shared_usable"])
             out.extend(["",f"At {iex['shared_cutoff']}, {len(a & b)} symbols had usable bars on both feeds, {len(a-b)} only on IEX and {len(b-a)} only on delayed SIP. No signals use mixed feeds."])
-    out += recovery_report(result) + learning_report(result)
+    out += recovery_report(result) + learning_report(result) + cost_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
 
 if __name__=="__main__":
     result=extended(datetime.now(r.NY)) if os.getenv("EXTENDED")=="true" else run(datetime.now(r.NY),os.getenv("CROSS_CHECK")=="true")
+    result["cost_comparison"]=cost_comparison(result["days"])
     result["recovery_learning"]=recovery_learning(result["days"])
     path=Path("docs/data/bot2_forward.json")
     path.parent.mkdir(parents=True,exist_ok=True)
