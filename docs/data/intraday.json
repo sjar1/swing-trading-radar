@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T01:15:24.680314+00:00",
+  "generated_at": "2026-12-17T01:20:35.704461+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -2076,62 +2076,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "SMR",
-      "price": 2.65,
-      "trade_timestamp": "2026-12-16T20:59:57.128745921Z",
-      "previous_20d_high": 4.47,
-      "gap_to_breakout_pct": 40.78,
-      "ema20": 3.51,
-      "ema50": 4.76,
-      "rsi_previous_close": 26.9,
-      "macd_hist_previous_close": 0.0024,
-      "iex_day_volume": 1197753,
-      "previous_close_rvol": 1.06,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 12.8,
-      "ema20_change_5_sessions_pct": -11.51,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": true,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 102328759.62527116,
-      "readiness_limits": {
-        "min_price": 0.85,
-        "max_price": 55.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.0,
-        "atr_pct_max": 8.0
-      },
-      "context_date": "2026-12-15",
-      "readiness_score": 12,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "BBAI",
       "price": 1.51,
       "trade_timestamp": "2026-12-16T20:59:54.871615247Z",
@@ -3084,7 +3028,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "SMR: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
