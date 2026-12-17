@@ -182,3 +182,26 @@ class Turnover(unittest.TestCase):
         d=self.sample(duration=15)
         f.time_exits(d,rows,stamp)
         self.assertNotIn("cap_10",d)
+
+    def test_research_screens(self):
+        c=self.sample(market=dict(advancing=4,breadth=.7,relative=.012),ask=10.01,original_limit=10)
+        self.assertFalse(f.screens(c)["Ask inside"])
+        self.assertFalse(f.screens(c)["Low friction"])
+        self.assertTrue(f.screens(c)["Broad strength"])
+        self.assertTrue(f.screens(c)["Relative leader"])
+        self.assertTrue(f.screens(c)["Payoff cushion"])
+        self.assertEqual(f.screens(c),f.screens(dict(c,outcome="stop",net=-20)))
+        d=dict(rows=[c,dict(signal="missing_quote")])
+        self.assertFalse(f.screened(d,"Ask inside")["closed"])
+        self.assertEqual(f.screened(d,"Broad strength")["closed"],[c])
+        self.assertEqual(len(d["rows"]),2)
+
+    def test_volume_screen(self):
+        prior=[dict(opening_volume={"A":100},rows=[]) for _ in range(14)]
+        day=dict(opening_volume={"A":101},rows=[self.sample()])
+        self.assertFalse(list(f.in_play(prior)))
+        self.assertEqual(list(f.in_play(prior+[day]))[0]["closed"],day["rows"])
+        prior[0]["opening_volume"]["A"]=114
+        self.assertFalse(list(f.in_play(prior+[day]))[0]["closed"])
+        prior[0]["opening_volume"].clear()
+        self.assertFalse(list(f.in_play(prior+[day]))[0]["closed"])
