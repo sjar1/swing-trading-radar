@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T21:25:27.938950+00:00",
+  "generated_at": "2026-12-17T21:30:32.963659+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -226,6 +226,62 @@
       "context_date": "2026-12-16",
       "readiness_score": 65,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "FLNC",
+      "price": 6.23,
+      "trade_timestamp": "2026-12-17T20:59:55.619646737Z",
+      "previous_20d_high": 6.45,
+      "gap_to_breakout_pct": 3.41,
+      "ema20": 5.24,
+      "ema50": 5.99,
+      "rsi_previous_close": 62.2,
+      "macd_hist_previous_close": 0.144,
+      "iex_day_volume": 728158,
+      "previous_close_rvol": 1.48,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 8.32,
+      "ema20_change_5_sessions_pct": 2.13,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": false,
+        "macd": true,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": false,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 50631169.27577019,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.0,
+        "atr_pct_max": 8.0
+      },
+      "context_date": "2026-12-16",
+      "readiness_score": 57,
+      "readiness_delta": null
     },
     {
       "ticker": "BEAM",
@@ -3149,7 +3205,7 @@
       "ema50": 33.75,
       "rsi_previous_close": 33.9,
       "macd_hist_previous_close": -0.2729,
-      "iex_day_volume": 130778,
+      "iex_day_volume": 130823,
       "previous_close_rvol": 1.24,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -8572,62 +8628,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "SLDP",
-      "price": 1.38,
-      "trade_timestamp": "2026-12-17T20:59:58.480701687Z",
-      "previous_20d_high": 1.92,
-      "gap_to_breakout_pct": 28.31,
-      "ema20": 1.57,
-      "ema50": 1.78,
-      "rsi_previous_close": 36.5,
-      "macd_hist_previous_close": -0.0029,
-      "iex_day_volume": 158853,
-      "previous_close_rvol": 0.77,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 9.74,
-      "ema20_change_5_sessions_pct": -5.04,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 6549434.673647881,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.0,
-        "atr_pct_max": 8.0
-      },
-      "context_date": "2026-12-16",
-      "readiness_score": 0,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "MARA",
       "price": 4.71,
       "trade_timestamp": "2026-12-17T20:59:58.358305933Z",
@@ -8853,7 +8853,7 @@
     }
   ],
   "errors": [
-    "FLNC: insufficient historical daily bars"
+    "SLDP: insufficient historical daily bars"
   ],
   "volume_pace_sessions": {
     "2026-12-11": {
