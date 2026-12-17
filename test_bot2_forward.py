@@ -46,3 +46,17 @@ class Forward(unittest.TestCase):
         self.assertTrue(f.r.breakout_trial_pass(checks,dict(c=10.01)))
         self.assertFalse(f.r.breakout_trial_pass(checks,dict(c=10)))
         self.assertFalse(f.r.breakout_trial_pass(dict(checks,volume=False),dict(c=11)))
+
+    def test_second_confirmation(self):
+        prior = dict(h=10,l=9.98,c=10,v=500)
+        first = dict(h=10.06,l=10,c=10.05,v=1000)
+        wait = dict(h=10.06,l=10,c=10.04,v=400)
+        later = dict(h=10.1,l=10.04,c=10.1,v=600)
+        signal = dict(price=10.05,stop=9.95)
+        check = f.r.second_confirmation
+        bars = [prior]*21+[first,wait]
+        self.assertIsNone(check(bars,signal,None))
+        self.assertIsNone(check(bars,signal,dict(later,v=100)))
+        self.assertIsNone(check(bars[:-1]+[dict(wait,l=9.99)],signal,later))
+        with patch.object(f.r,"plan",return_value={"qty":5,"stop_loss":{"stop_price":9.95}}):
+            self.assertEqual(check(bars,signal,later)["entry"],10.1)
