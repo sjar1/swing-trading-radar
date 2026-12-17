@@ -20,10 +20,10 @@ class RadarTests(unittest.TestCase):
         self.assertNotIn("THIN", selected)
 
     def test_universe_price_and_liquidity_boundaries(self):
-        self.assertTrue(meets_universe_limits(0.50, 4_000_000))
-        self.assertTrue(meets_universe_limits(55, 4_000_000))
-        self.assertFalse(meets_universe_limits(0.49, 10_000_000))
-        self.assertFalse(meets_universe_limits(55.01, 10_000_000))
+        self.assertTrue(meets_universe_limits(0.40, 4_000_000))
+        self.assertTrue(meets_universe_limits(60, 4_000_000))
+        self.assertFalse(meets_universe_limits(0.39, 10_000_000))
+        self.assertFalse(meets_universe_limits(60.01, 10_000_000))
         self.assertFalse(meets_universe_limits(10, 3_999_999))
 
     def test_position_caps(self):
