@@ -136,13 +136,13 @@ def dashboard(result):
         for c in d["rows"]:
             out.append(f"| {key} | {c['symbol']} | {c['signal']} | {c['outcome']} |")
     out += ["","### Read-only alternatives", "",
-            "Additional candidates only. Coverage tests a single older gap or a slightly thinner opening with 23 continuous recent bars. Breakout requires two of three checks plus a close above resistance. Both retain follow-through and risk checks. Trial outcomes never train the baseline.",
+            "Additional candidates only. Coverage tests a single older gap or a slightly thinner opening with 23 continuous recent bars. Breakout requires two of three checks plus a close above resistance. Second minute waits for a stronger close with all checks, holding resistance throughout. Alternatives can overlap and retain follow-through and risk checks. Trial outcomes never train the baseline.",
             "", "| Feed | Change | Extra | Qualified | Closed | Net |","|---|---|---:|---:|---:|---:|"]
     for feed in ("IEX","SIP"):
         sessions=[d for k,d in result["days"].items() if k.endswith(feed)]
         if not sessions:
             continue
-        for label in ("coverage","breakout","both"):
+        for label in ("coverage","breakout","both","second_minute"):
             rows=[c for d in sessions for c in d.get("trials",[]) if c["trial"]==label]
             q=[c for c in rows if c["signal"]=="qualified"]
             v=[round(c["net"]*100) for c in q if "net" in c]
