@@ -31,6 +31,11 @@ December produced five completed simulations with a net gain of $0.06, a loss of
 **Safety and selection**  
 The research ledger permits repeated entries after exit without a daily trade quota. It reserves up to $400 per entry, $2,000 total, $25 planned risk per entry and a $100 daily loss budget including stressed costs. Actual gaps can exceed planned losses. The prior-session screen requires 20 completed examples, positive stressed results in both halves of active days and resilience to removing either the best symbol or best day. It added no completed trades. Neither it nor the replay can submit orders.
 
+**Additional checks**  
+Compared with baseline on the same dates, the five patterns together improved 57 days, worsened 88 and left 75 unchanged. The net difference was −$220.13. The baseline itself lost $8.95 when its strongest ticker was removed.
+
+A separate local stress check generated 225,000 synthetic sessions of 200 entry attempts each, including 75,000 sessions with missing data or failed fill checks. All passed the tested exposure, concurrency, same-symbol and planned loss assertions. The busiest synthetic session completed 89 trades. This measures simulation capacity only.
+
 ### December forward testing
 
 [Open the latest read-only runs](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-strategy-validation.yml) and select a scheduled run for its session summary. Scans are scheduled at 15-minute intervals on December 17, 18, 21, 22, 23 and 28. Current IEX observations and delayed SIP replays overlap. Each scan rebuilds the session, so use the latest snapshot without adding prior snapshots.
