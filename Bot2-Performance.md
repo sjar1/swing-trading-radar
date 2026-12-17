@@ -5,6 +5,23 @@
 
 [December 1–16 cross-check](https://github.com/sjar1/swing-trading-radar/actions/runs/50044023605) · 12 sessions, 280 patterns, 136 passed pressure, 48 had sufficient bars, 43 passed risk, 3 passed breakout and confirmation. One lacked market context, one lacked a quote and one failed the market filter. No qualified outcomes. Profitability remains unverified. The research list was fixed on December 16.
 
+### Entry bottlenecks · December 1–16
+
+[Read-only comparison](https://github.com/sjar1/swing-trading-radar/actions/runs/50046649755) across 12 sessions. The original rules and learning history stayed unchanged.
+
+Of 88 coverage failures, 60 had gaps in recent bars, 23 had sparse opening data and 5 lacked session coverage. An alternative recovered 18 at this stage, with no additional qualified entries. No missing bars were filled in.
+
+Of 40 breakout rejections, 33 failed the closing strength test, 26 failed volume and 13 failed to hold resistance. These counts overlap.
+
+| Alternative | Extra candidates | Qualified | Simulated net |
+|---|---:|---:|---:|
+| Coverage only | 0 | 0 | — |
+| Two breakout checks plus close above resistance | 10 | 1 | −$0.88 |
+| Both changes required | 1 | 0 | — |
+| Wait for second minute | 3 | 0 | — |
+
+The same setup can appear at different decision times. The single qualified simulation stopped out. All alternatives remain observational.
+
 ### Historical validation · Research only
 2026-01-02 through 2026-11-30 · 220 sessions · 208 candidates
 
