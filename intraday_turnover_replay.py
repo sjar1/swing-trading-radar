@@ -492,7 +492,8 @@ def rank_batch(batch, history):
         c["rank"] = i
 
 
-def opportunities(start, market):
+def opportunities(start, market, counts=None):
+    counts = counts if counts is not None else Counter()
     # Independent of holdings, capacity, future fills and portfolio decisions.
     by_time = {}
     for symbol, rows in market.items():
@@ -502,19 +503,29 @@ def opportunities(start, market):
             if not time(9, 45) <= stamp.time() < time(15, 14) or len(bars)<23:
                 continue
             signal = pattern_signal(bars[-23:-1], "compression")
-            if not signal or not compression_pass("pressure",bars[-23:-1],None):
+            if not signal:
                 continue
+            counts["pattern"] += 1
+            if not compression_pass("pressure",bars[-23:-1],None):
+                continue
+            counts["pressure"] += 1
             decision = stamp + timedelta(minutes=1)
             if completed_session_bars({"bars":bars},start,decision)[1] != "usable":
                 continue
             if completed_session_bars({"bars":bars[:-1]},start,stamp)[1] != "usable":
                 continue
+            counts["coverage"] += 1
             signal = common_risk(signal,bars[:-1])
-            if not signal or not breakout_checks(bars)["combined"]:
+            if not signal:
                 continue
+            counts["risk"] += 1
+            if not breakout_checks(bars)["combined"]:
+                continue
+            counts["breakout"] += 1
             confirmed = follow_through((0,signal),1,bars)
             if not confirmed:
                 continue
+            counts["confirmation"] += 1
             order = plan(confirmed,STARTING_EQUITY,MAX_EXPOSURE/5)
             if not order:
                 continue
