@@ -6,6 +6,17 @@ from backtest import compare_breakouts
 from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_rotation_keeps_top_100_eligible_symbols(self):
+        from refresh_universe import choose
+        bars = pd.DataFrame({"Close": 10, "High": 10.1, "Low": 9.9, "Volume": 500000}, index=range(65))
+        data = {f"T{i:03}": bars for i in range(101)}
+        data["BEST"] = bars.assign(High=14, Low=6, Volume=5000000)
+        data["THIN"] = bars.assign(Volume=1)
+        selected = [row["ticker"] for row in choose(data)]
+        self.assertEqual(len(selected), 100)
+        self.assertIn("BEST", selected)
+        self.assertNotIn("THIN", selected)
+
     def test_universe_price_and_liquidity_boundaries(self):
         self.assertTrue(meets_universe_limits(0.50, 4_000_000))
         self.assertTrue(meets_universe_limits(55, 4_000_000))

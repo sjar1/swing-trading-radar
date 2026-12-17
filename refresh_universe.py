@@ -1,6 +1,6 @@
 """Daily, rules-based universe rotation for PAPER-only Trading Radar.
 
-Selects up to 45 liquid, volatile, relatively strong stocks from a transparent
+Selects up to 100 liquid, volatile, relatively strong stocks from a transparent
 curated candidate pool. Does not place orders. Falls back to previous verified
 universe on data outages; never invents missing market data.
 """
@@ -21,7 +21,14 @@ POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BL
       "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
       "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR "
       "BAC C INTC PFE T VZ F GM WBD NOK SIRI ABEV VALE KHC KMI "
-      "CLF UEC BTBT UUUU ACHR RUM ACHV BITF SLDP STEM PLUG CAN BNGO CRKN OPTT TLRY CGC").split()
+      "CLF UEC BTBT UUUU ACHR RUM ACHV BITF SLDP STEM PLUG CAN BNGO CRKN OPTT TLRY CGC "
+      "AEO GAP UAA URBN KSS M LEVI COTY ELF OLLI BROS WEN JACK SHAK "
+      "LUV ALK UBER HTZ CAR CUK RCL MGM CZR PENN WYNN LVS HST HPE HPQ "
+      "HBAN KEY RF CFG FITB USB ALLY SYF WFC ITUB BBD SAN ING DB UBS "
+      "RIG HAL SLB OXY DVN APA EQT CTRA AR ET EPD PBR SU CNQ BTE KOS "
+      "GOLD B NEM AG HL PAAS CDE FCX AA MP SBSW HBM TECK "
+      "MRNA BNTX NVAX SAVA RXRX CRSP NTLA BEAM DNA EDIT VKTX IOVA "
+      "ERIC VOD LUMN TME IQ YMM JD BZ ZIM RUN FSLR SHLS FLNC BE").split()
 def choose(data):
     ranked=[]
     for ticker,df in data.items():

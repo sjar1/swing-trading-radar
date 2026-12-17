@@ -331,13 +331,15 @@ async function loadIntraday(){
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
   const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&(x.volume_watch===true||(Number.isFinite(x.readiness_score)&&x.readiness_score>=10)));
+  const visibleRows=watchRows.sort((a,b)=>(b.readiness_score??-1)-(a.readiness_score??-1)).slice(0,15);
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
-   ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches';
+   ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
+   ' | Showing '+visibleRows.length+' of '+watchRows.length+' by readiness';
   rows.replaceChildren();
-  for(const x of watchRows){
+  for(const x of visibleRows){
    const tr=document.createElement('tr');
    const company=companies[x.ticker]||{};
    const signal=signalsByTicker.get(x.ticker);
