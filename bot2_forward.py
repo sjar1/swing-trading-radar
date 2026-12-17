@@ -189,6 +189,7 @@ def observe(start, now, feed, history, historical=False):
     if not available or not all(indexes.values()):
         record["status"]="missing_data"
         return record
+    record["opening_volume"]=opening_volume(data,start)
     updates = []
     record["trials"]=[]
     record["counts"]=r.Counter()
@@ -373,6 +374,68 @@ def turnover(result):
     return out
 
 
+def opening_volume(data,start):
+    stamps=[start+timedelta(minutes=i) for i in range(5)]
+    return {s:sum(rows[t]["v"] for t in stamps) for s,rows in data.items()
+            if all(t in rows and rows[t]["v"]>0 for t in stamps)}
+
+
+def in_play(days):
+    """Rank only after five completed minutes, using 14 earlier observed sessions."""
+    for i,d in enumerate(days):
+        if i<14:
+            continue
+        ratios={}
+        for symbol,v in d.get("opening_volume",{}).items():
+            prior=[x.get("opening_volume",{}).get(symbol) for x in days[i-14:i]]
+            if all(prior) and v*14>sum(prior):
+                ratios[symbol]=14*v/sum(prior)
+        names=sorted(ratios,key=lambda s:(-ratios[s],s))[:20]
+        def eligible(c):
+            return c["symbol"] in names and datetime.fromisoformat(c["decision"]).time()>=time(9,35)
+        yield portfolio({k:[c for c in d.get(k,[]) if eligible(c)] for k in ("rows","trials")},PATTERNS)
+
+
+def screens(c):
+    """Exploratory hypotheses using only values known before the fill check."""
+    m=c["market"]
+    risk=c["entry"]-c["stop"]
+    return {
+        "Low friction": c["cost"]<=.10*risk+1e-9,
+        "Broad strength": m["advancing"]==4 and m["breadth"]>=.65,
+        "Relative leader": m["relative"]>=.01,
+        "Ask inside": c["ask"]<=c["original_limit"],
+        "Payoff cushion": c["target"]-c["entry"]-c["cost"]-.02>=1.5*(risk+c["cost"]+.02)-1e-9,
+    }
+
+
+def screened(day,label):
+    def keep(c):
+        return c["signal"]=="qualified" and screens(c)[label]
+    return portfolio({k:[c for c in day.get(k,[]) if keep(c)] for k in ("rows","trials")},PATTERNS)
+
+
+def screen_report(result):
+    out=["","### Experimental entry screens","",
+         "Each filter applies separately to the baseline and five patterns together. All account limits remain in force. Net excludes unknown outcomes. Stress adds 2¢ per share. Opening volume uses the top 20 above their own five-minute average over 14 prior study sessions after warm-up. No screen changes execution or learning.","",
+         "| Feed | Screen | Closed | Net | Stress | Unknown |","|---|---|---:|---:|---:|---:|"]
+    for feed in ("SIP","IEX"):
+        days=[d for k,d in result["days"].items() if k.endswith(feed) and d["status"]=="closed"]
+        if not days:
+            continue
+        for label in ("Low friction","Broad strength","Relative leader","Ask inside","Payoff cushion","Opening volume"):
+            if label=="Opening volume" and (len(days)<=14 or not all("opening_volume" in d for d in days)):
+                continue
+            ledgers=(list(in_play(sorted(days,key=lambda d:d["through"]))) if label=="Opening volume"
+                     else [screened(d,label) for d in days])
+            rows=[c for l in ledgers for c in l["closed"]]
+            unknown=sum(l["counts"].get("unknown",0) for l in ledgers)
+            net=sum(round(c["net"]*100) for c in rows)
+            stress=net-2*sum(c["qty"] for c in rows)
+            out.append(f"| {feed} | {label} | {len(rows)} | {money(net) if rows else '—'} | {money(stress) if rows else '—'} | {unknown} |")
+    return out
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
@@ -416,7 +479,7 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
-    out += turnover(result)
+    out += turnover(result) + screen_report(result)
     return "\n".join(out)
 
 
