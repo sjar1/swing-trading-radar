@@ -1,4 +1,12 @@
 # Bot 2 · Day Trader
+### December 17 · 11:23 a.m. Central
+
+[Verified automatic run](https://github.com/sjar1/swing-trading-radar/actions/runs/50112510994) · 90 tests passed · Zero orders · No qualified entries
+
+At the same 11:00 a.m. Central minute, three of 56 symbols met bar requirements on IEX and 26 on delayed SIP. All three IEX symbols also qualified for bar coverage on SIP. Each feed stays separate. Delayed data is usable for replay only. The second same-feed request restored zero bars. DV and RAMP were absent on both feeds. At 11:20 IEX had four usable symbols. A previous report rendering failure was fixed and covered by a two-feed regression test.
+
+[Recovery study](bot2_coverage_study.py) · 206 historical sessions after warm-up. Among already qualified candidates, test opening volume above the previous 14-session average, 15-minute outperformance versus IWM of at least one percentage point and price at or below the open. The first 156 dates contributed $1.22 on eight simulations and the last 50 contributed $7.42 on four. Three outcomes were unresolved. Across all dates the $8.64 gain became $3.10 after 2¢ extra per share, −$3.57 without the best day or −$16.86 without the best symbol. December 1–16 had no completions. This retrospective subgroup is tracked separately in each new report. No approval for execution or adaptive training.
+
 ### December 17 · 11:03 a.m. Central
 
 **Read-only collection verified. No strategy approved for trading.** The [recovery scan](https://github.com/sjar1/swing-trading-radar/actions/runs/50103664756) and [automatic follow-up](https://github.com/sjar1/swing-trading-radar/actions/runs/50108201119) both completed. The second run used the successful completion of Intraday Early Warning on main as a trigger. It reads its own data. The separate 15-minute timer remains unverified. Each scan rebuilds the session so snapshots overlap.
