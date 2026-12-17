@@ -1,4 +1,10 @@
 # Bot 2 · Day Trader
+### December forward testing
+
+[Open the latest read-only runs](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-strategy-validation.yml) and select a scheduled run for its session summary. Scans are scheduled at 15-minute intervals on December 17, 18, 21, 22, 23 and 28. Current IEX observations and delayed SIP replays overlap. Each scan rebuilds the session, so use the latest snapshot without adding prior snapshots.
+
+[December 1–16 cross-check](https://github.com/sjar1/swing-trading-radar/actions/runs/50044023605) · 12 sessions, 280 patterns, 136 passed pressure, 48 had sufficient bars, 43 passed risk, 3 passed breakout and confirmation. One lacked market context, one lacked a quote and one failed the market filter. No qualified outcomes. Profitability remains unverified. The research list was fixed on December 16.
+
 ### Historical validation · Research only
 2026-01-02 through 2026-11-30 · 220 sessions · 208 candidates
 
