@@ -11,7 +11,7 @@
 
 Of 88 coverage failures, 60 had gaps in recent bars, 23 had sparse opening data and 5 lacked session coverage. An alternative recovered 18 at this stage, with no additional qualified entries. No missing bars were filled in.
 
-Of 40 breakout rejections, 33 failed the closing strength test, 26 failed volume and 13 failed to hold resistance. These counts overlap.
+Of 40 breakout rejections, 33 failed the closing strength test, 22 failed volume and 13 failed to hold resistance. These counts overlap.
 
 | Alternative | Extra candidates | Qualified | Simulated net |
 |---|---:|---:|---:|
