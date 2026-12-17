@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T20:10:32.263788+00:00",
+  "generated_at": "2026-12-17T20:15:35.133871+00:00",
   "positions_at_scan": {
     "BEAM": "24",
     "PENN": "55",
@@ -221,13 +221,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 578.6700000000001,
-    "available": 124.78999999999996
+    "total": 579.22,
+    "available": 124.60200000000009
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-17T20:10:34.507375+00:00",
+    "checked_at": "2026-12-17T20:15:38.961313+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -433,38 +433,38 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-17T20:10:31.040020+00:00",
-  "equity": 7034.05,
+  "signal_scan_at": "2026-12-17T20:15:34.057006+00:00",
+  "equity": 7037.4,
   "cash": 1456.95,
-  "buying_power": 8491.0,
+  "buying_power": 8494.35,
   "positions": [
     {
       "ticker": "BEAM",
       "shares": "24",
       "entry": 28.71,
-      "market_value": 684.48,
-      "unrealized_pl": -4.56
+      "market_value": 688.08,
+      "unrealized_pl": -0.96
     },
     {
       "ticker": "PENN",
       "shares": "55",
       "entry": 18.58,
-      "market_value": 1020.525,
-      "unrealized_pl": -1.375
+      "market_value": 1017.775,
+      "unrealized_pl": -4.125
     },
     {
       "ticker": "RUN",
       "shares": "83",
       "entry": 7.65,
-      "market_value": 633.705,
-      "unrealized_pl": -1.245
+      "market_value": 634.535,
+      "unrealized_pl": -0.415
     },
     {
       "ticker": "VKTX",
       "shares": "16",
       "entry": 39.49,
-      "market_value": 626.48,
-      "unrealized_pl": -5.36
+      "market_value": 627.04,
+      "unrealized_pl": -4.8
     },
     {
       "ticker": "VOD",
@@ -477,8 +477,8 @@
       "ticker": "WEN",
       "shares": "111",
       "entry": 9.65,
-      "market_value": 1072.815,
-      "unrealized_pl": 1.665
+      "market_value": 1073.925,
+      "unrealized_pl": 2.775
     }
   ],
   "orders_submitted_this_run": [],
@@ -487,13 +487,15 @@
     "market_open": true,
     "signals_seen": 155,
     "qualified_momentum_signals": 5,
-    "awaiting_entry_confirmation": [],
+    "awaiting_entry_confirmation": [
+      "RUN"
+    ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 6,
     "open_risk_ledger": {
-      "total": 578.6700000000001,
+      "total": 579.22,
       "positions": [
         {
           "ticker": "BEAM",
@@ -522,14 +524,14 @@
         },
         {
           "ticker": "WEN",
-          "reserved_risk": 97.68,
+          "reserved_risk": 98.23,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 703.46
+      "budget": 703.82
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 124.79,
+    "available_risk_budget": 124.6,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -543,18 +545,7 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 1.19,
-        "avg_iex_daily_dollar_volume": 3826544.13,
-        "ticker": "WEN",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_position_or_pending_entry"
-      },
-      {
-        "priority_rank": 2,
-        "entry_score": 90,
-        "projected_rvol": 1.22,
+        "projected_rvol": 1.21,
         "avg_iex_daily_dollar_volume": 3091937.41,
         "ticker": "BEAM",
         "signal_qualified": true,
@@ -563,9 +554,20 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
+        "priority_rank": 2,
+        "entry_score": 100,
+        "projected_rvol": 1.2,
+        "avg_iex_daily_dollar_volume": 3826544.13,
+        "ticker": "WEN",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
         "priority_rank": 3,
         "entry_score": 90,
-        "projected_rvol": 1.07,
+        "projected_rvol": 1.06,
         "avg_iex_daily_dollar_volume": 3901169.11,
         "ticker": "PENN",
         "signal_qualified": true,
@@ -576,9 +578,9 @@
       {
         "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 0.96,
-        "avg_iex_daily_dollar_volume": 10151805.96,
-        "ticker": "VKTX",
+        "projected_rvol": 0.97,
+        "avg_iex_daily_dollar_volume": 3799674.48,
+        "ticker": "VOD",
         "signal_qualified": true,
         "held_at_scan": true,
         "execution_status": "BLOCKED",
@@ -588,8 +590,8 @@
         "priority_rank": 5,
         "entry_score": 90,
         "projected_rvol": 0.96,
-        "avg_iex_daily_dollar_volume": 3799674.48,
-        "ticker": "VOD",
+        "avg_iex_daily_dollar_volume": 10151805.96,
+        "ticker": "VKTX",
         "signal_qualified": true,
         "held_at_scan": true,
         "execution_status": "BLOCKED",
@@ -688,7 +690,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 23.72,
       "entry_risk_dollars": 119.76,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     },
     {
@@ -699,7 +701,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 16.55,
       "entry_risk_dollars": 111.65,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     },
     {
@@ -710,7 +712,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 6.2,
       "entry_risk_dollars": 120.35,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     },
     {
@@ -721,7 +723,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 34.16,
       "entry_risk_dollars": 85.28,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     },
     {
@@ -732,7 +734,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 14.64,
       "entry_risk_dollars": 103.88,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     },
     {
@@ -743,7 +745,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.58,
       "entry_risk_dollars": 118.77,
-      "risk_budget_dollars": 105.52,
+      "risk_budget_dollars": 105.57,
       "status": "sell_order_requires_review"
     }
   ],
@@ -761,42 +763,42 @@
       "ticker": "BEAM",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "PENN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RUN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "VKTX",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "VOD",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "WEN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.52,
+      "maximum_risk_dollars": 105.57,
       "status": "original_stop_reference_required"
     }
   ],
@@ -813,7 +815,7 @@
       "quantity": 24.0,
       "entry_risk_dollars": 119.76,
       "current_price_to_stop_dollars": 77.04,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -828,7 +830,7 @@
       "quantity": 55.0,
       "entry_risk_dollars": 111.65,
       "current_price_to_stop_dollars": 72.05,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -843,7 +845,7 @@
       "quantity": 83.0,
       "entry_risk_dollars": 120.35,
       "current_price_to_stop_dollars": 78.85,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -858,7 +860,7 @@
       "quantity": 16.0,
       "entry_risk_dollars": 85.28,
       "current_price_to_stop_dollars": 79.84,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -873,7 +875,7 @@
       "quantity": 98.0,
       "entry_risk_dollars": 103.88,
       "current_price_to_stop_dollars": 69.58,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -888,7 +890,7 @@
       "quantity": 111.0,
       "entry_risk_dollars": 118.77,
       "current_price_to_stop_dollars": 73.26,
-      "maximum_entry_risk_dollars": 105.52,
+      "maximum_entry_risk_dollars": 105.57,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
