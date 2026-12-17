@@ -48,6 +48,22 @@ def request(method, path, payload=None):
         raise RuntimeError(f"Alpaca paper API {method} {path.split('?')[0]} returned HTTP {error.code}") from None
 
 
+def entry_priority(signal):
+    """Prefer stronger confirmed checks, then participation and liquidity."""
+    def metric(value):
+        return -value if type(value) in (int, float) and math.isfinite(value) else math.inf
+
+    return (metric(signal.get("entry_standard", {}).get("score")),
+            metric(signal.get("rvol")), metric(signal.get("avg_iex_daily_dollar_volume")),
+            signal["ticker"])
+
+
+def ranked_entries(candidates, confirmed):
+    # Preserve the original order-planning payload, even for daily scans.
+    eligible = {s["ticker"]: s for s in candidates if s["ticker"] in confirmed}
+    return sorted(eligible.values(), key=lambda s: entry_priority(confirmed[s["ticker"]]))
+
+
 def active_equity(asset):
     return (isinstance(asset, dict) and asset.get("class") == "us_equity"
             and asset.get("status") == "active" and asset.get("tradable") is True
@@ -880,24 +896,23 @@ def main():
     try:
         confirmation = payload if intraday else json.loads((DATA / "intraday_signals.json").read_text())
         confirmation_at = datetime.fromisoformat(confirmation["generated_at"].replace("Z", "+00:00"))
-        confirmed = {s["ticker"] for s in confirmation["signals"]
+        confirmed = {s["ticker"]: s for s in confirmation["signals"]
                      if s.get("qualified") is True and s.get("entry_confirmation") == "confirmed"
                      and s.get("entry_standard", {}).get("version") == 1
                      and s["entry_standard"].get("passed") is True
                      and s.get("date") == now.date().isoformat()} if (
             confirmation.get("mode") == "intraday_iex" and confirmation_at.tzinfo is not None
             and 0 <= (now - confirmation_at).total_seconds() <= 480
-        ) else set()
+        ) else {}
     except (OSError, AttributeError, KeyError, TypeError, ValueError):
-        confirmed = set()
+        confirmed = {}
     candidates = [s for s in payload.get("signals", []) if market_open
                   if s.get("qualified") is True and s.get("strategy") in ("momentum", "momentum_pullback")
                   and fresh_signal(s, now.date())]
     asset_screen = paper_asset_screen()
     candidates = [s for s in candidates if s.get("ticker") in asset_screen["symbols"]]
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
-    candidates = [s for s in candidates if s.get("ticker") in confirmed]
-    candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
+    candidates = ranked_entries(candidates, confirmed)
     new_orders = []
     diagnostics = {
         "market_open": market_open,
@@ -925,8 +940,9 @@ def main():
     }
     # Publish per-candidate decision reasons without exposing broker identifiers.
     diagnostics["candidate_decisions"] = []
-    for signal in candidates:
+    for rank, signal in enumerate(candidates, 1):
         ticker = signal.get("ticker", "")
+        evidence = confirmed[ticker]
         if ticker in used:
             reason = "existing_position_or_pending_entry"
         elif len(used) >= effective_max_positions:
@@ -938,6 +954,8 @@ def main():
         else:
             reason = "eligible_for_order_planning"
         diagnostics["candidate_decisions"].append({
+            "priority_rank": rank, "entry_score": evidence["entry_standard"].get("score"),
+            "projected_rvol": evidence.get("rvol"), "avg_iex_daily_dollar_volume": evidence.get("avg_iex_daily_dollar_volume"),
             "ticker": ticker, "signal_qualified": True, "held_at_scan": ticker in held,
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
@@ -948,9 +966,11 @@ def main():
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue
         decision = decisions_by_ticker[ticker]
-        if len(new_orders) >= MAX_NEW_ORDERS_PER_RUN:
-            break
-        if ticker in used or len(used) >= effective_max_positions:
+        if ticker in used:
+            continue
+        if len(new_orders) >= MAX_NEW_ORDERS_PER_RUN or len(used) >= effective_max_positions:
+            decision.update(execution_status="BLOCKED", reason=(
+                "order_limit_reached" if len(new_orders) >= MAX_NEW_ORDERS_PER_RUN else "position_capacity_reached"))
             continue
         if unverified_protection:
             diagnostics["execution_reason"] = "unverified_existing_position_risk"
@@ -990,7 +1010,9 @@ def main():
             prior = request("GET", "/v2/orders:by_client_order_id?client_order_id=" + quote(client_id))
             if prior:
                 print(f"Skipping {ticker}: client order ID already exists")
-                used.add(ticker)
+                # Historical closed orders block reuse of this ID but occupy no slot.
+                if prior.get("status") not in {"filled", "canceled", "expired", "rejected"}:
+                    used.add(ticker)
                 decision.update(execution_status="BLOCKED", reason="existing_client_order")
                 continue
         except RuntimeError as error:

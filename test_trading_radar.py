@@ -6,6 +6,23 @@ from backtest import compare_breakouts
 from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_competing_entries(self):
+        from alpaca_paper import ranked_entries
+        rows = [{"ticker": name, "score": 100-i} for i, name in enumerate("ABCDEF")]
+        def signal(name, score, rvol, volume):
+            return dict(ticker=name, entry_standard={"score": score}, rvol=rvol,
+                        avg_iex_daily_dollar_volume=volume)
+        confirmed = {s["ticker"]: s for s in [
+            signal("A", 90, 8, 9e6), signal("B", 100, 1, 8e6),
+            signal("C", 100, 2, 4e6), signal("D", 100, 2, 5e6),
+            signal("E", 100, 2, 5e6)]}
+        for source in (rows, reversed(rows)):
+            ranked = ranked_entries(source, confirmed)
+            self.assertEqual([s["ticker"] for s in ranked], list("DECBA"))
+            self.assertIs(ranked[0], rows[3])
+            self.assertEqual([s["ticker"] for s in ranked if s["ticker"] != "D"][:2], ["E", "C"])
+        self.assertEqual(ranked_entries(rows, {}), [])
+
     def test_refresh_on_screen_change(self):
         from datetime import datetime, timezone, timedelta
         from refresh_universe import current_rotation, screening_config, POOL
