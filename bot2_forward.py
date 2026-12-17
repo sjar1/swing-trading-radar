@@ -47,7 +47,68 @@ def score(c, history):
     return group
 
 
-def observe(start, now, feed, history):
+PATTERNS = ("vwap_reclaim","higher_low","opening_range")
+
+
+def setups(bars, vwap, opening):
+    """Classify the last completed signal bar without using its confirmation."""
+    last, prev = bars[-1], bars[-2]
+    price = last["c"]
+    if not (10 <= price <= 150 and price>last["o"] and last["h"]>last["l"]
+            and price>=last["l"]+.7*(last["h"]-last["l"])):
+        return []
+    mean = sum(b["v"] for b in bars[-21:-1])/20
+    if mean<=0 or last["v"]<1.2*mean or not r.compression_pass("pressure",bars,None):
+        return []
+    tags = []
+    if prev["c"]<=vwap<price and price>prev["h"] and min(b["c"] for b in bars[-6:-1])<vwap:
+        tags.append("vwap_reclaim")
+    if (price>vwap and max(b["h"] for b in bars[-11:-4])>prev["c"]
+            and min(b["l"] for b in bars[-4:-1])>min(b["l"] for b in bars[-16:-6])
+            and price>max(b["h"] for b in bars[-4:-1])
+            and price>bars[-11]["c"]):
+        tags.append("higher_low")
+    if opening and prev["c"]<=opening<price and price>vwap:
+        tags.append("opening_range")
+    return tags
+
+
+def independent(start,data,by_time,counts):
+    for symbol,rows in data.items():
+        prefix=[]
+        volume=dollars=opening=0
+        for stamp,bar in sorted(rows.items()):
+            if stamp.time()>=time(15,14):
+                break
+            if stamp<start+timedelta(minutes=15):
+                opening=max(opening,bar["h"])
+            if len(prefix)>=22 and volume and bar["c"]>prefix[-1]["c"]:
+                tags=setups(prefix,dollars/volume,opening if stamp.time()<time(11,0) else None)
+                if tags:
+                    decision=stamp+timedelta(minutes=1)
+                    counts["independent_setup"]+=1
+                    signal=r.common_risk(dict(price=prefix[-1]["c"]),prefix)
+                    full=prefix+[bar]
+                    confirmed=r.follow_through((0,signal),1,full) if signal else None
+                    if (confirmed and r.completed_session_bars({"bars":prefix},start,stamp)[1]=="usable"
+                            and r.completed_session_bars({"bars":full},start,decision)[1]=="usable"):
+                        order=r.plan(confirmed,r.STARTING_EQUITY,r.MAX_EXPOSURE/5)
+                        if order:
+                            entry=round(confirmed["price"],2)
+                            stop=float(order["stop_loss"]["stop_price"])
+                            if any(c["symbol"]==symbol for c in by_time.get(decision,[])):
+                                counts["overlap"]+=1
+                            elif entry>stop:
+                                counts["multi_pattern"]+=int(len(tags)>1)
+                                by_time.setdefault(decision,[]).append(dict(symbol=symbol,decision=decision.isoformat(),
+                                    trial=tags[0],patterns=tags,entry=entry,stop=stop,qty=order["qty"],
+                                    target=r.exit_target(entry,stop,None,full,"volatility")))
+            prefix.append(bar)
+            volume+=bar["v"]
+            dollars+=bar["v"]*(bar["h"]+bar["l"]+bar["c"])/3
+
+
+def observe(start, now, feed, history, historical=False):
     close = start + timedelta(minutes=390)
     cutoff = now - timedelta(minutes=20 if feed=="sip" else 0)
     end = min(close,cutoff.replace(second=0,microsecond=0))-timedelta(minutes=1)
@@ -66,11 +127,17 @@ def observe(start, now, feed, history):
     updates = []
     record["trials"]=[]
     record["counts"]=r.Counter()
-    for stamp,batch in sorted(r.opportunities(start,data,record["counts"],True).items()):
+    by_time=r.opportunities(start,data,record["counts"],not historical)
+    independent(start,data,by_time,record["counts"])
+    for stamp,batch in sorted(by_time.items()):
         if stamp+timedelta(seconds=2)>cutoff:
             continue
         for c in batch:
             c["market"] = r.decision_context(stamp-timedelta(minutes=1),c["symbol"],data,indexes)
+            if "patterns" in c and not combined_market(c["market"]):
+                c.update(signal="market_filter" if c["market"] else "missing_market",outcome="unscored")
+                record["trials"].append(c)
+                continue
             pre,post,status = r.quote_pair(c["symbol"],stamp,feed)
             c["quote_status"] = status
             record["trials" if "trial" in c else "rows"].append(c)
@@ -113,6 +180,23 @@ def run(now, check=False):
                 days=days,history=history)
 
 
+def extended(now):
+    """Fixed research list. Evaluate all 220 prior dates without training on later outcomes."""
+    if os.getenv("INTRADAY_PAPER_ORDERS")!="0":
+        raise ValueError("Dry run only")
+    days={}
+    history=[[0,0.],[0,0.]]
+    for month,end,holiday in ((1,31,19),(2,28,16),(3,27,0),(4,29,3),(5,31,25),
+                              (6,29,19),(7,29,3),(8,28,0),(9,29,7),(10,30,0),(11,30,26)):
+        for number in range(1,end+1):
+            start=datetime(2026,month,number,9,30,tzinfo=r.NY)
+            if start.weekday()>=5 or number==holiday or (month,number) in ((1,1),(11,27)):
+                continue
+            days[start.date().isoformat()+" SIP"]=observe(start,now,"sip",history,True)
+    return dict(mode="PAPER_DRY_RUN",orders_submitted=0,as_of=now.isoformat(),
+                window="Historical pattern comparison",days=days,history=history)
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
@@ -142,7 +226,7 @@ def dashboard(result):
         sessions=[d for k,d in result["days"].items() if k.endswith(feed)]
         if not sessions:
             continue
-        for label in ("coverage","breakout","both","second_minute"):
+        for label in ("coverage","breakout","both","second_minute")+PATTERNS:
             rows=[c for d in sessions for c in d.get("trials",[]) if c["trial"]==label]
             q=[c for c in rows if c["signal"]=="qualified"]
             v=[round(c["net"]*100) for c in q if "net" in c]
@@ -160,7 +244,7 @@ def dashboard(result):
 
 
 if __name__=="__main__":
-    result=run(datetime.now(r.NY),os.getenv("CROSS_CHECK")=="true")
+    result=extended(datetime.now(r.NY)) if os.getenv("EXTENDED")=="true" else run(datetime.now(r.NY),os.getenv("CROSS_CHECK")=="true")
     path=Path("docs/data/bot2_forward.json")
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(result,sort_keys=True))
