@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: 4051ee5196a832e4d6c500e487927c2df5a7ffcc
+          ref: a4c0806fd24529b0f92c6569d59570b916ad3dcc
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -136,7 +136,15 @@ jobs:
           intraday = paper_account("ALPACA_INTRADAY_API")
           if not swing.get("id") or not intraday.get("id") or swing["id"] == intraday["id"]:
               raise ValueError("PAPER account separation unverified")
+          from decimal import Decimal
+          ready = (intraday.get("status") == "ACTIVE" and
+                   intraday.get("trading_blocked") is False and
+                   intraday.get("account_blocked") is False and
+                   Decimal(str(intraday.get("buying_power") or "0")) > 0)
           print("Verified separate PAPER accounts")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("Separate PAPER accounts verified. Bot 2 active, unblocked and positive buying power: " + ("yes" if ready else "unverified") + ". Orders disabled.\\n\\n")
+          print("Read-only status checks passed" if ready else "PAPER readiness unverified")
           PY
       - name: Check Bot 2 market-data permissions
         if: steps.window.outputs.scan == 'true' && github.event_name == 'workflow_dispatch'
