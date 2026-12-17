@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T14:05:29.250985+00:00",
+  "generated_at": "2026-12-17T14:10:33.751628+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -281,7 +281,7 @@
       },
       "context_date": "2026-12-16",
       "readiness_score": 40,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "BILI",
@@ -1349,10 +1349,10 @@
     },
     {
       "ticker": "IREN",
-      "price": 13.12,
-      "trade_timestamp": "2026-12-17T14:05:11.225686295Z",
+      "price": 13.13,
+      "trade_timestamp": "2026-12-17T14:10:16.210890979Z",
       "previous_20d_high": 17.17,
-      "gap_to_breakout_pct": 23.59,
+      "gap_to_breakout_pct": 23.53,
       "ema20": 14.63,
       "ema50": 20.82,
       "rsi_previous_close": 36.3,
@@ -1405,10 +1405,10 @@
     },
     {
       "ticker": "JOBY",
-      "price": 3.45,
-      "trade_timestamp": "2026-12-17T14:04:09.141384414Z",
+      "price": 3.44,
+      "trade_timestamp": "2026-12-17T14:07:39.484149378Z",
       "previous_20d_high": 4.54,
-      "gap_to_breakout_pct": 24.01,
+      "gap_to_breakout_pct": 24.23,
       "ema20": 3.88,
       "ema50": 4.59,
       "rsi_previous_close": 33.3,
@@ -1518,7 +1518,7 @@
     {
       "ticker": "SOUN",
       "price": 2.42,
-      "trade_timestamp": "2026-12-17T14:04:07.327617962Z",
+      "trade_timestamp": "2026-12-17T14:07:55.842393937Z",
       "previous_20d_high": 3.3,
       "gap_to_breakout_pct": 26.67,
       "ema20": 2.89,
@@ -2693,10 +2693,10 @@
     },
     {
       "ticker": "ACHR",
-      "price": 2.7,
-      "trade_timestamp": "2026-12-17T14:03:46.022914975Z",
+      "price": 2.71,
+      "trade_timestamp": "2026-12-17T14:09:36.259257788Z",
       "previous_20d_high": 3.62,
-      "gap_to_breakout_pct": 25.41,
+      "gap_to_breakout_pct": 25.14,
       "ema20": 3.25,
       "ema50": 3.78,
       "rsi_previous_close": 29.6,
@@ -3138,11 +3138,65 @@
       "context_date": "2026-12-16",
       "readiness_score": 0,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "AI",
+      "price": 4.63,
+      "trade_timestamp": "2026-12-16T21:00:00.028087777Z",
+      "previous_20d_high": 11.1,
+      "gap_to_breakout_pct": 58.29,
+      "ema20": 7.31,
+      "ema50": 9.13,
+      "rsi_previous_close": 19.9,
+      "macd_hist_previous_close": -0.3527,
+      "iex_day_volume": 440455,
+      "previous_close_rvol": 1.05,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 14.03,
+      "ema20_change_5_sessions_pct": -18.37,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": false,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 66113774.474204384,
+      "readiness_limits": {
+        "min_price": 0.85,
+        "max_price": 55.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.0,
+        "atr_pct_max": 8.0
+      },
+      "context_date": "2026-12-16",
+      "readiness_score": 0,
+      "readiness_delta": null
     }
   ],
-  "errors": [
-    "AI: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
