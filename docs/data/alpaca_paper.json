@@ -1,7 +1,9 @@
 {
-  "generated_at": "2026-12-17T18:05:42.141593+00:00",
+  "generated_at": "2026-12-17T18:10:32.544018+00:00",
   "positions_at_scan": {
     "BEAM": "24",
+    "PENN": "55",
+    "VKTX": "16",
     "WEN": "111"
   },
   "recent_filled_sells": [
@@ -217,13 +219,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 401.25,
-    "available": 302.76300000000003
+    "total": 491.89,
+    "available": 211.29800000000012
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-17T18:05:44.913035+00:00",
+    "checked_at": "2026-12-17T18:10:34.521331+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -429,84 +431,85 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-17T18:05:40.490856+00:00",
-  "equity": 7040.13,
-  "cash": 5284.24,
-  "buying_power": 10656.39,
+  "signal_scan_at": "2026-12-17T18:10:31.081986+00:00",
+  "equity": 7032.12,
+  "cash": 3630.5,
+  "buying_power": 9109.31,
   "positions": [
     {
       "ticker": "BEAM",
       "shares": "24",
       "entry": 28.71,
-      "market_value": 686.4,
-      "unrealized_pl": -2.64
+      "market_value": 683.76,
+      "unrealized_pl": -5.28
+    },
+    {
+      "ticker": "PENN",
+      "shares": "55",
+      "entry": 18.58,
+      "market_value": 1018.6,
+      "unrealized_pl": -3.3
     },
     {
       "ticker": "VKTX",
-      "shares": "2",
+      "shares": "16",
       "entry": 39.49,
-      "market_value": 78.89,
-      "unrealized_pl": -0.09
+      "market_value": 630.88,
+      "unrealized_pl": -0.96
     },
     {
       "ticker": "WEN",
       "shares": "111",
       "entry": 9.65,
-      "market_value": 1069.485,
-      "unrealized_pl": -1.665
+      "market_value": 1068.375,
+      "unrealized_pl": -2.775
     }
   ],
   "orders_submitted_this_run": [
     {
-      "ticker": "PENN",
-      "id": "b1968e1c-8cb3-4fe6-a575-8d42b6b3163d",
-      "client_order_id": "radar-20261217-PENN",
-      "submitted_at": "2026-12-17T18:05:42.141593+00:00",
-      "qty": 55,
-      "limit": 18.76,
-      "stop": 16.87,
-      "target": 21.78
-    },
-    {
-      "ticker": "VKTX",
-      "id": "f26d3f84-0a60-4ff6-b080-22efcf94824f",
-      "client_order_id": "radar-20261217-VKTX",
-      "submitted_at": "2026-12-17T18:05:42.141593+00:00",
-      "qty": 16,
-      "limit": 39.76,
-      "stop": 33.46,
-      "target": 49.84
+      "ticker": "VOD",
+      "id": "9054cab9-4865-49a6-8b21-76b8ff281e0f",
+      "client_order_id": "radar-20261217-VOD",
+      "submitted_at": "2026-12-17T18:10:32.544018+00:00",
+      "qty": 98,
+      "limit": 15.85,
+      "stop": 14.78,
+      "target": 17.57
     }
   ],
   "entry_metadata_summary": {
-    "PENN": {
-      "status": "partially_filled",
-      "original_stop": 16.87,
-      "original_3r_target": 21.78,
-      "entry_filled_at": null
-    },
-    "VKTX": {
-      "status": "partially_filled",
-      "original_stop": 33.46,
-      "original_3r_target": 49.84,
+    "VOD": {
+      "status": "new",
+      "original_stop": 14.78,
+      "original_3r_target": 17.57,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 150,
+    "signals_seen": 151,
     "qualified_momentum_signals": 6,
     "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 2,
+    "occupied_position_slots": 4,
     "open_risk_ledger": {
-      "total": 196.5,
+      "total": 387.03,
       "positions": [
         {
           "ticker": "BEAM",
           "reserved_risk": 101.04,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "PENN",
+          "reserved_risk": 94.05,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "VKTX",
+          "reserved_risk": 96.48,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -515,10 +518,10 @@
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 704.01
+      "budget": 703.19
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 507.51,
+    "available_risk_budget": 316.16,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -543,7 +546,7 @@
       {
         "priority_rank": 2,
         "entry_score": 90,
-        "projected_rvol": 1.39,
+        "projected_rvol": 1.37,
         "avg_iex_daily_dollar_volume": 3091937.41,
         "ticker": "BEAM",
         "signal_qualified": true,
@@ -554,62 +557,76 @@
       {
         "priority_rank": 3,
         "entry_score": 90,
-        "projected_rvol": 1.22,
+        "projected_rvol": 1.23,
         "avg_iex_daily_dollar_volume": 3901169.11,
         "ticker": "PENN",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 55,
-        "standard_shares": 55,
-        "planned_risk": 103.95,
-        "portfolio_risk_available": 507.51,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 1.15,
+        "projected_rvol": 1.13,
         "avg_iex_daily_dollar_volume": 10151805.96,
         "ticker": "VKTX",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 16,
-        "standard_shares": 16,
-        "planned_risk": 100.8,
-        "portfolio_risk_available": 403.56,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 5,
         "entry_score": 90,
-        "projected_rvol": 1.07,
+        "projected_rvol": 1.05,
         "avg_iex_daily_dollar_volume": 3275377.76,
         "ticker": "AMC",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
+        "reason": "existing_client_order",
+        "planned_shares": 170,
+        "standard_shares": 170,
+        "planned_risk": 105.4,
+        "portfolio_risk_available": 316.16,
+        "downsized_for_portfolio_risk": false
       },
       {
         "priority_rank": 6,
         "entry_score": 90,
-        "projected_rvol": 1.01,
+        "projected_rvol": 1.0,
         "avg_iex_daily_dollar_volume": 3799674.48,
         "ticker": "VOD",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 98,
+        "standard_shares": 98,
+        "planned_risk": 104.86,
+        "portfolio_risk_available": 316.16,
+        "downsized_for_portfolio_risk": false
       }
     ]
   },
   "position_lifecycle_audit": [
     {
       "ticker": "BEAM",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "PENN",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "VKTX",
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
@@ -631,6 +648,18 @@
       "action": "READ_ONLY"
     },
     {
+      "ticker": "PENN",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "VKTX",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "WEN",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -646,7 +675,29 @@
       "sell_order_conflict": true,
       "suggested_stop": 23.72,
       "entry_risk_dollars": 119.76,
-      "risk_budget_dollars": 105.6,
+      "risk_budget_dollars": 105.48,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "PENN",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 16.55,
+      "entry_risk_dollars": 111.65,
+      "risk_budget_dollars": 105.48,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "VKTX",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 34.16,
+      "entry_risk_dollars": 85.28,
+      "risk_budget_dollars": 105.48,
       "status": "sell_order_requires_review"
     },
     {
@@ -657,7 +708,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.58,
       "entry_risk_dollars": 118.77,
-      "risk_budget_dollars": 105.6,
+      "risk_budget_dollars": 105.48,
       "status": "sell_order_requires_review"
     }
   ],
@@ -675,14 +726,28 @@
       "ticker": "BEAM",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.6,
+      "maximum_risk_dollars": 105.48,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "PENN",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.48,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "VKTX",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.48,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "WEN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.6,
+      "maximum_risk_dollars": 105.48,
       "status": "original_stop_reference_required"
     }
   ],
@@ -699,7 +764,37 @@
       "quantity": 24.0,
       "entry_risk_dollars": 119.76,
       "current_price_to_stop_dollars": 77.04,
-      "maximum_entry_risk_dollars": 105.6,
+      "maximum_entry_risk_dollars": 105.48,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "PENN",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 17.86,
+      "atr14": 0.6556,
+      "suggested_stop": 16.55,
+      "quantity": 55.0,
+      "entry_risk_dollars": 111.65,
+      "current_price_to_stop_dollars": 72.05,
+      "maximum_entry_risk_dollars": 105.48,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "VKTX",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 39.15,
+      "atr14": 2.4948,
+      "suggested_stop": 34.16,
+      "quantity": 16.0,
+      "entry_risk_dollars": 85.28,
+      "current_price_to_stop_dollars": 79.84,
+      "maximum_entry_risk_dollars": 105.48,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -714,13 +809,29 @@
       "quantity": 111.0,
       "entry_risk_dollars": 118.77,
       "current_price_to_stop_dollars": 73.26,
-      "maximum_entry_risk_dollars": 105.6,
+      "maximum_entry_risk_dollars": 105.48,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
     {
       "ticker": "BEAM",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "PENN",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "VKTX",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
