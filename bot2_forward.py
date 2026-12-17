@@ -64,15 +64,16 @@ def observe(start, now, feed, history):
         record["status"]="missing_data"
         return record
     updates = []
+    record["trials"]=[]
     record["counts"]=r.Counter()
-    for stamp,batch in sorted(r.opportunities(start,data,record["counts"]).items()):
+    for stamp,batch in sorted(r.opportunities(start,data,record["counts"],True).items()):
         if stamp+timedelta(seconds=2)>cutoff:
             continue
         for c in batch:
             c["market"] = r.decision_context(stamp-timedelta(minutes=1),c["symbol"],data,indexes)
             pre,post,status = r.quote_pair(c["symbol"],stamp,feed)
             c["quote_status"] = status
-            record["rows"].append(c)
+            record["trials" if "trial" in c else "rows"].append(c)
             if not pre:
                 c.update(signal="missing_quote",outcome="unscored")
                 continue
@@ -85,7 +86,7 @@ def observe(start, now, feed, history):
             c.update(r.shadow_result(c,data[c["symbol"]],stamp,post))
             if c["outcome"]=="missing_bar" and not complete:
                 c["outcome"]="pending_or_gap"
-            if "gross_r" in c and c["market"]:
+            if "trial" not in c and "gross_r" in c and c["market"]:
                 updates.append((group,(1+c["gross_r"])*(c["entry"]-c["stop"])/(c["target"]-c["stop"])))
     if complete and feed=="sip":
         for group,value in updates:
@@ -134,6 +135,27 @@ def dashboard(result):
     for key,d in result["days"].items():
         for c in d["rows"]:
             out.append(f"| {key} | {c['symbol']} | {c['signal']} | {c['outcome']} |")
+    out += ["","### Read-only alternatives", "",
+            "Additional candidates only. Coverage tests a single older gap or a slightly thinner opening with 23 continuous recent bars. Breakout requires two of three checks plus a close above resistance. Both retain follow-through and risk checks. Trial outcomes never train the baseline.",
+            "", "| Feed | Change | Extra | Qualified | Closed | Net |","|---|---|---:|---:|---:|---:|"]
+    for feed in ("IEX","SIP"):
+        sessions=[d for k,d in result["days"].items() if k.endswith(feed)]
+        if not sessions:
+            continue
+        for label in ("coverage","breakout","both"):
+            rows=[c for d in sessions for c in d.get("trials",[]) if c["trial"]==label]
+            q=[c for c in rows if c["signal"]=="qualified"]
+            v=[round(c["net"]*100) for c in q if "net" in c]
+            out.append(f"| {feed} | {label} | {len(rows)} | {len(q)} | {len(v)} | {money(sum(v)) if v else '—'} |")
+    out += ["","### Baseline rejections", "", "| Feed | First bar failure or failed breakout checks | Count |","|---|---|---:|"]
+    for feed in ("IEX","SIP"):
+        totals=r.Counter()
+        for key,d in result["days"].items():
+            if key.endswith(feed):
+                totals.update(d.get("counts",{}))
+        for reason,n in totals.most_common():
+            if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
+                out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
     return "\n".join(out)
 
 
