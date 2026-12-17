@@ -330,16 +330,16 @@ async function loadIntraday(){
   const signalsByTicker=new Map(matchingSignals.map(item=>[item.ticker,item]));
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
-  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&(x.volume_watch===true||(Number.isFinite(x.readiness_score)&&x.readiness_score>=10)));
-  const visibleRows=watchRows.sort((a,b)=>(b.readiness_score??-1)-(a.readiness_score??-1)).slice(0,15);
+  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=20)
+   .sort((a,b)=>b.readiness_score-a.readiness_score);
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
-   ' | Showing '+visibleRows.length+' of '+watchRows.length+' by readiness';
+   ' | Showing '+watchRows.length+' with readiness ≥ 20/100';
   rows.replaceChildren();
-  for(const x of visibleRows){
+  for(const x of watchRows){
    const tr=document.createElement('tr');
    const company=companies[x.ticker]||{};
    const signal=signalsByTicker.get(x.ticker);
@@ -367,7 +367,7 @@ async function loadIntraday(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No in-range stocks scored 10 or higher in this scan.';
+  if(!rows.children.length)status.textContent='No in-range stocks scored 20/100 or higher in this scan.';
  }catch(error){status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
