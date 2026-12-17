@@ -18,6 +18,10 @@ def advance(previous, signals, paper):
     stamp = signals["generated_at"]
     now = datetime.fromisoformat(stamp)
     day = stamp[:10]
+    early_close = day == "2026-12-24"
+    local = now.astimezone(EASTERN).time()
+    if early_close and local >= time(13):
+        return previous
     if stamp == state.get("as_of"):
         return state
     sessions = state.setdefault("sessions", [])
@@ -28,6 +32,10 @@ def advance(previous, signals, paper):
     rows = {s["ticker"]: s for s in signals["signals"]}
     for ticker, case in list(active.items()):
         s = rows.get(ticker)
+        if "entry" not in case and (now - datetime.fromisoformat(case["start"])).total_seconds() > 480:
+            state["missed_entries"] = state.get("missed_entries", 0) + 1
+            del active[ticker]
+            continue
         if case["day"] not in sessions[-5:]:
             state["incomplete"] = state.get("incomplete", 0) + 1
             del active[ticker]
@@ -46,17 +54,21 @@ def advance(previous, signals, paper):
             age = (now - datetime.fromisoformat(case["start"])).total_seconds()
             if not (0 < age <= 480 and trade > datetime.fromisoformat(case["start"])
                     and case["stop"] < price <= case["limit"]):
+                state["missed_entries"] = state.get("missed_entries", 0) + 1
                 del active[ticker]
                 continue
+            case["entered_at"] = stamp
             case["entry"] = price
             case["outcomes"] = {}
             continue
+        case["last_price"] = price
         risk = case["entry"] - case["stop"]
         move = (price - case["entry"]) / risk
         final = (len(sessions) >= 5 and sessions[-5] == case["day"]
-                 and now.astimezone(EASTERN).time() >= time(15, 30))
+                 and local >= (time(12, 30) if early_close else time(15, 30)))
         for ratio in RATIOS:
             if move >= ratio or move <= -1 or final:
+                case.setdefault("exit_times", {}).setdefault(str(ratio), stamp)
                 case["outcomes"].setdefault(str(ratio), round(min(move, ratio), 4))
         if len(case["outcomes"]) == len(RATIOS):
             done.append(dict(case, ticker=ticker, end=stamp))

@@ -23,6 +23,18 @@ class FasterPaperEntryTests(unittest.TestCase):
             opened = step(opened, 10.5, 35, day=day)
         self.assertEqual(opened["mean_gross_r"]["2.0"], .5)
 
+    def test_short_session_study(self):
+        from swing_target_study import advance
+        state = {"sessions":["2026-12-" + str(d) for d in [18,21,22,23]],
+                 "active":{"TEST":dict(day="2026-12-18", entry=10, stop=9, outcomes={},
+                                       last="2026-12-23T20:00:00+00:00")}}
+        def sample(hour):
+            stamp=f"2026-12-24T{hour}:35:00+00:00"
+            return advance(state, dict(generated_at=stamp, signals=[
+                dict(ticker="TEST", price=10.5, signal_trade_at=stamp)]), {})
+        self.assertEqual(sample(18), state)
+        self.assertEqual(sample(17)["mean_gross_r"]["1.25"], .5)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)
