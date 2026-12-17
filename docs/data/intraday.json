@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T22:20:40.195436+00:00",
+  "generated_at": "2026-12-17T22:25:36.719239+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -6332,62 +6332,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "HPQ",
-      "price": 28.98,
-      "trade_timestamp": "2026-12-17T20:59:59.966422924Z",
-      "previous_20d_high": 32.79,
-      "gap_to_breakout_pct": 11.61,
-      "ema20": 29.39,
-      "ema50": 29.68,
-      "rsi_previous_close": 43.9,
-      "macd_hist_previous_close": -0.2908,
-      "iex_day_volume": 611542,
-      "previous_close_rvol": 0.93,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 5.01,
-      "ema20_change_5_sessions_pct": -2.7,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 449845443.93967944,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-16",
-      "readiness_score": 8,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "GOLD",
       "price": 37.63,
       "trade_timestamp": "2026-12-17T20:59:45.031575324Z",
@@ -8908,7 +8852,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "HPQ: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
