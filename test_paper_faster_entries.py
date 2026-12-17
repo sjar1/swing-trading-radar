@@ -2,6 +2,27 @@ import unittest
 from alpaca_paper import trade_plan
 
 class FasterPaperEntryTests(unittest.TestCase):
+    def test_paired_sampled_exits(self):
+        from swing_target_study import advance
+        def step(state, price, minute, submit=False, day=1):
+            stamp = f"2026-12-{day:02}T20:{minute:02}:00+00:00"
+            row = dict(ticker="TEST", price=price, signal_trade_at=stamp,
+                       entry_standard={"version": 2}, entry_confirmation="confirmed")
+            paper = {"orders_submitted_this_run": [dict(ticker="TEST", limit=10, stop=9)]} if submit else {}
+            return advance(state, dict(generated_at=stamp, signals=[row]), paper)
+        pending = step({}, 10, 0, True)
+        self.assertFalse(step(pending, 10.01, 5)["active"])
+        self.assertFalse(step(pending, 10, 10)["active"])
+        opened = step(pending, 10, 5)
+        partial = step(opened, 11.25, 10)
+        self.assertFalse(partial["mean_gross_r"])
+        closed = step(partial, 8.50, 15)
+        self.assertEqual(closed["mean_gross_r"], {"1.0":1, "1.25":1.25, "1.5":-1.5, "2.0":-1.5})
+        self.assertEqual(step(closed, 8.50, 15), closed)
+        for day in range(2,6):
+            opened = step(opened, 10.5, 35, day=day)
+        self.assertEqual(opened["mean_gross_r"]["2.0"], .5)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)

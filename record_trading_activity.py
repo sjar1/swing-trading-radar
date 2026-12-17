@@ -111,6 +111,16 @@ entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoform
        "broker_snapshot_at":paper["generated_at"] if same_scan else None,
        "held_shares":{row["ticker"]: row["shares"] for row in paper.get("positions", [])} if same_scan else {}}
 if not history or history[-1].get("timestamp")!=entry["timestamp"]:
+    # Store the rolling study once. It has no role in execution or order sizing.
+    from swing_target_study import advance
+    prior = history[-1].get("target_study", {}) if history else {}
+    try:
+        entry["target_study"] = advance(prior, signals, paper if same_scan else {})
+    except (KeyError, TypeError, ValueError, ArithmeticError) as error:
+        print("Study skipped:", type(error).__name__)
+        entry["target_study"] = prior
+    if history:
+        history[-1].pop("target_study", None)
     history.append(entry)
 (p/"trading_activity.json").write_text(json.dumps(history[-500:],indent=2)+"\n")
 print("Activity recorded:",entry["evaluated"],"evaluated,",len(qualified),"qualified,",len(orders) if orders is not None else "unknown","orders in matching paper snapshot")
