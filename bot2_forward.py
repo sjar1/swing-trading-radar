@@ -16,9 +16,10 @@ CHECK = (1,2,3,4,7,8,9,10,11,14,15,16)
 SEED = ((45,19.23377176015474),(60,25.566960811349098))
 
 
-def bars(start, end, feed):
+def bars(start, end, feed, symbols=None):
     result = {}
-    symbols = NAMES + list(r.PROXIES)
+    if symbols is None:
+        symbols = NAMES + list(r.PROXIES)
     for i in range(0,len(symbols),20):
         group = symbols[i:i+20]
         data = r.history_batch(group,"1Min",start,end,feed)
@@ -31,6 +32,50 @@ def bars(start, end, feed):
                 rows[stamp.astimezone(r.NY)] = bar
             result[name] = rows
     return result
+
+
+def coverage(data,start,end,feed):
+    """Backfill for observation only. Never substitute a different venue or a synthetic price."""
+    minutes=1+int((end-start).total_seconds()//60)
+    def counts():
+        return dict(current=sum(end in data[s] for s in NAMES),
+                    continuous=sum(all(end-timedelta(minutes=i) in data[s] for i in range(23))
+                                   for s in NAMES) if minutes>=23 else None,
+                    usable=sum(end in data[s] and r.completed_session_bars(
+                        {"bars":list(data[s].values())},start,end+timedelta(minutes=1))[1]=="usable"
+                        for s in NAMES))
+    before=counts()
+    missing=[s for s,rows in data.items() if len(rows)<minutes]
+    filled={}
+    if missing:
+        retry=bars(start,end,feed,missing)
+        for s in missing:
+            extra={ts:b for ts,b in retry[s].items() if ts not in data[s] and start<=ts<=end
+                   and not ts.second and not ts.microsecond and b["v"]>0
+                   and 0<b["l"]<=min(b["o"],b["c"])<=max(b["o"],b["c"])<=b["h"]}
+            if extra:
+                data[s]=dict(sorted({**data[s],**extra}.items()))
+                filled[s]=[ts.isoformat() for ts in sorted(extra)]
+    return dict(before=before,after=counts(),recovered=filled,
+                absent=[s for s in NAMES if not data[s]],
+                missing_proxy=[s for s in r.PROXIES if end not in data[s]])
+
+
+def coverage_report(result):
+    out=[]
+    for key,d in result["days"].items():
+        if "coverage_check" not in d:
+            continue
+        c=d["coverage_check"]
+        if not out:
+            out=["","### Feed coverage at cutoff","",
+                 "The second read only adds missing same-feed bars. Reconstructed signals are research observations. Late data may have been unavailable at decision time.","",
+                 "| Session | Fresh before → after | Continuous 23 | Usable before → after | Bars restored | Absent | Missing index bars |",
+                 "|---|---|---|---|---|---|---|"]
+        a,b=c["before"],c["after"]
+        n=sum(map(len,c["recovered"].values()))
+        out.append(f"| {key} | {a['current']} → {b['current']} | {b['continuous']} | {a['usable']} → {b['usable']} | {n} | {', '.join(c['absent']) or '—'} | {', '.join(c['missing_proxy']) or '—'} |")
+    return out
 
 
 def score(c, history):
@@ -253,12 +298,15 @@ def observe(start, now, feed, history, historical=False, past=None):
     if end<start:
         return dict(status="waiting",rows=[])
     data = bars(start,end,feed)
+    check=coverage(data,start,end,feed) if start.date()==now.date() and all(s in data for s in NAMES) else None
     indexes = {s:data.pop(s) for s in r.PROXIES}
     available = sum(bool(b) for b in data.values())
     current = sum(end in b for b in data.values())
     complete = cutoff>=close
     record = dict(status="closed" if complete else "partial",through=end.isoformat(),
                   available=available,current=current,rows=[])
+    if check is not None:
+        record["coverage_check"]=check
     if not available or not all(indexes.values()):
         if past is not None:
             past.clear()
@@ -564,6 +612,7 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
+    out += coverage_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
