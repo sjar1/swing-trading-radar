@@ -1,7 +1,9 @@
 {
-  "generated_at": "2026-12-17T15:10:40.767811+00:00",
+  "generated_at": "2026-12-17T15:15:28.082368+00:00",
   "positions_at_scan": {
     "AMC": "187",
+    "BILI": "81",
+    "CIFR": "44",
     "IONQ": "15",
     "QBTS": "49",
     "RGTI": "42"
@@ -179,69 +181,76 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 633.8025,
-    "available": 72.57450000000006
+    "total": 627.772913,
+    "available": 77.62808700000005
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-17T15:10:39.985162+00:00",
-  "equity": 7063.55,
-  "cash": 4640.39,
-  "buying_power": 10025.34,
+  "signal_scan_at": "2026-12-17T15:15:27.449088+00:00",
+  "equity": 7054.48,
+  "cash": 3545.05,
+  "buying_power": 9932.14,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "187",
       "entry": 3.502352,
-      "market_value": 656.37,
-      "unrealized_pl": 1.430176
+      "market_value": 654.7618,
+      "unrealized_pl": -0.178024
+    },
+    {
+      "ticker": "BILI",
+      "shares": "87",
+      "entry": 12.5,
+      "market_value": 1087.065,
+      "unrealized_pl": -0.435
     },
     {
       "ticker": "CIFR",
-      "shares": "44",
-      "entry": 7.92,
-      "market_value": 348.2556,
-      "unrealized_pl": -0.2244
+      "shares": "45",
+      "entry": 7.918222,
+      "market_value": 352.35,
+      "unrealized_pl": -3.96999
     },
     {
       "ticker": "IONQ",
       "shares": "15",
       "entry": 32.343333,
-      "market_value": 486.225,
-      "unrealized_pl": 1.075005
+      "market_value": 484.392,
+      "unrealized_pl": -0.757995
     },
     {
       "ticker": "QBTS",
       "shares": "49",
       "entry": 9.360612,
-      "market_value": 460.355,
-      "unrealized_pl": 1.685012
+      "market_value": 459.62,
+      "unrealized_pl": 0.950012
     },
     {
       "ticker": "RGTI",
       "shares": "42",
       "entry": 11.217857,
-      "market_value": 471.9582,
-      "unrealized_pl": 0.808206
+      "market_value": 471.24,
+      "unrealized_pl": 0.090006
     }
   ],
   "orders_submitted_this_run": [
     {
       "ticker": "CIFR",
-      "id": "e62edfad-5a87-4b4c-a47a-5cf0861d220b",
-      "client_order_id": "radar-20261217-CIFR",
-      "submitted_at": "2026-12-17T15:10:40.767811+00:00",
-      "qty": 44,
-      "limit": 8.0,
-      "stop": 5.6,
-      "target": 11.84
+      "id": "45ae3ab0-2974-419b-a81b-1361f23290cb",
+      "client_order_id": "radar-addon-20261217-CIFR",
+      "submitted_at": "2026-12-17T15:15:28.082368+00:00",
+      "qty": 1,
+      "limit": 7.92,
+      "stop": 5.52,
+      "target": 11.76
     },
     {
       "ticker": "BILI",
-      "id": "175f21c0-6865-40ad-9de4-e05ba3f97dd6",
-      "client_order_id": "radar-20261217-BILI",
-      "submitted_at": "2026-12-17T15:10:40.767811+00:00",
-      "qty": 81,
+      "id": "11597af5-a1d5-4047-ae90-72b1772f0bd4",
+      "client_order_id": "radar-addon-20261217-BILI",
+      "submitted_at": "2026-12-17T15:15:28.082368+00:00",
+      "qty": 7,
       "limit": 12.62,
       "stop": 11.32,
       "target": 14.7
@@ -250,12 +259,12 @@
   "entry_metadata_summary": {
     "CIFR": {
       "status": "filled",
-      "original_stop": 5.6,
-      "original_3r_target": 11.84,
-      "entry_filled_at": "2026-12-17T15:10:46.22271845Z"
+      "original_stop": 5.52,
+      "original_3r_target": 11.76,
+      "entry_filled_at": "2026-12-17T15:15:33.754472202Z"
     },
     "BILI": {
-      "status": "new",
+      "status": "partially_filled",
       "original_stop": 11.32,
       "original_3r_target": 14.7,
       "entry_filled_at": null
@@ -264,43 +273,50 @@
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 54,
-    "qualified_momentum_signals": 10,
-    "awaiting_entry_confirmation": [
-      "OKLO",
-      "RIOT"
-    ],
+    "qualified_momentum_signals": 9,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 4,
+    "occupied_position_slots": 6,
     "open_risk_ledger": {
-      "total": 422.90250000000003,
+      "total": 616.272913,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 106.37000000000003,
+          "reserved_risk": 104.939824,
           "source": "broker_verified_split_stops"
         },
         {
+          "ticker": "BILI",
+          "reserved_risk": 95.58,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "CIFR",
+          "reserved_risk": 102.08,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
           "ticker": "IONQ",
-          "reserved_risk": 104.2475,
+          "reserved_risk": 103.239995,
           "source": "broker_verified_split_stops"
         },
         {
           "ticker": "QBTS",
-          "reserved_risk": 107.125,
+          "reserved_risk": 105.9931,
           "source": "broker_verified_split_stops"
         },
         {
           "ticker": "RGTI",
-          "reserved_risk": 105.16,
+          "reserved_risk": 104.439994,
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 706.38
+      "budget": 705.4
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 283.47,
+    "available_risk_budget": 89.13,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -322,12 +338,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:10:43.727742+00:00",
+            "timestamp": "2026-12-17T15:15:32.138506+00:00",
             "status": "verified",
-            "bid": 32.41,
-            "ask": 32.47
+            "bid": 32.26,
+            "ask": 32.32
           },
-          "available_portfolio_risk": 283.47
+          "available_portfolio_risk": 89.13
         }
       },
       {
@@ -341,12 +357,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:10:43.727581+00:00",
+            "timestamp": "2026-12-17T15:15:32.128412+00:00",
             "status": "verified",
-            "bid": 11.23,
-            "ask": 11.24
+            "bid": 11.21,
+            "ask": 11.22
           },
-          "available_portfolio_risk": 283.47
+          "available_portfolio_risk": 89.13
         }
       },
       {
@@ -360,12 +376,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:10:43.727663+00:00",
+            "timestamp": "2026-12-17T15:15:32.126414+00:00",
             "status": "verified",
-            "bid": 9.39,
-            "ask": 9.4
+            "bid": 9.37,
+            "ask": 9.38
           },
-          "available_portfolio_risk": 283.47
+          "available_portfolio_risk": 89.13
         }
       },
       {
@@ -379,42 +395,66 @@
           "eligible_shares": 1,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:10:44.316772+00:00",
+            "timestamp": "2026-12-17T15:15:32.610878+00:00",
             "status": "verified",
-            "bid": 3.51,
-            "ask": 3.52
+            "bid": 3.5,
+            "ask": 3.51
           },
-          "available_portfolio_risk": 283.47
+          "available_portfolio_risk": 89.13
         },
         "planned_shares": 1,
         "standard_shares": 173,
         "planned_risk": 0.61,
-        "portfolio_risk_available": 283.47,
+        "portfolio_risk_available": 89.13,
         "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "CIFR",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 44,
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 1,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T15:15:32.707339+00:00",
+            "status": "verified",
+            "bid": 7.83,
+            "ask": 7.84
+          },
+          "available_portfolio_risk": 89.13
+        },
+        "planned_shares": 1,
         "standard_shares": 44,
-        "planned_risk": 105.6,
-        "portfolio_risk_available": 283.47,
-        "downsized_for_portfolio_risk": false
+        "planned_risk": 2.4,
+        "portfolio_risk_available": 89.13,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "BILI",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 81,
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 7,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T15:15:32.786451+00:00",
+            "status": "verified",
+            "bid": 12.49,
+            "ask": 12.5
+          },
+          "available_portfolio_risk": 86.73
+        },
+        "planned_shares": 7,
         "standard_shares": 81,
-        "planned_risk": 105.3,
-        "portfolio_risk_available": 177.87,
-        "downsized_for_portfolio_risk": false
+        "planned_risk": 9.1,
+        "portfolio_risk_available": 86.73,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "CCL",
@@ -425,13 +465,6 @@
       },
       {
         "ticker": "NU",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "PENDING_PREFLIGHT",
-        "reason": "eligible_for_order_planning"
-      },
-      {
-        "ticker": "UPST",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "PENDING_PREFLIGHT",
@@ -451,6 +484,20 @@
       "ticker": "AMC",
       "protective_sell_order_visible": false,
       "open_sell_orders": 2,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "BILI",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "CIFR",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
@@ -484,6 +531,18 @@
       "action": "READ_ONLY"
     },
     {
+      "ticker": "BILI",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "CIFR",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "IONQ",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -511,7 +570,29 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.02,
       "entry_risk_dollars": 90.2,
-      "risk_budget_dollars": 105.96,
+      "risk_budget_dollars": 105.81,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "BILI",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 11.63,
+      "entry_risk_dollars": 70.47,
+      "risk_budget_dollars": 105.81,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "CIFR",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 4.82,
+      "entry_risk_dollars": 136.4,
+      "risk_budget_dollars": 105.81,
       "status": "sell_order_requires_review"
     },
     {
@@ -522,7 +603,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 24.42,
       "entry_risk_dollars": 118.85,
-      "risk_budget_dollars": 105.96,
+      "risk_budget_dollars": 105.81,
       "status": "sell_order_requires_review"
     },
     {
@@ -533,7 +614,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 6.93,
       "entry_risk_dollars": 119.1,
-      "risk_budget_dollars": 105.96,
+      "risk_budget_dollars": 105.81,
       "status": "sell_order_requires_review"
     },
     {
@@ -544,7 +625,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.44,
       "entry_risk_dollars": 116.67,
-      "risk_budget_dollars": 105.96,
+      "risk_budget_dollars": 105.81,
       "status": "sell_order_requires_review"
     }
   ],
@@ -562,28 +643,42 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.96,
+      "maximum_risk_dollars": 105.81,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "BILI",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.81,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "CIFR",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.81,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "IONQ",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.96,
+      "maximum_risk_dollars": 105.81,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.96,
+      "maximum_risk_dollars": 105.81,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RGTI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.96,
+      "maximum_risk_dollars": 105.81,
       "status": "original_stop_reference_required"
     }
   ],
@@ -600,7 +695,37 @@
       "quantity": 187.0,
       "entry_risk_dollars": 90.2,
       "current_price_to_stop_dollars": 87.89,
-      "maximum_entry_risk_dollars": 105.96,
+      "maximum_entry_risk_dollars": 105.81,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "BILI",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 12.57,
+      "atr14": 0.4714,
+      "suggested_stop": 11.63,
+      "quantity": 81.0,
+      "entry_risk_dollars": 70.47,
+      "current_price_to_stop_dollars": 76.14,
+      "maximum_entry_risk_dollars": 105.81,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "CIFR",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 6.59,
+      "atr14": 0.8835,
+      "suggested_stop": 4.82,
+      "quantity": 44.0,
+      "entry_risk_dollars": 136.4,
+      "current_price_to_stop_dollars": 77.88,
+      "maximum_entry_risk_dollars": 105.81,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -615,7 +740,7 @@
       "quantity": 15.0,
       "entry_risk_dollars": 118.85,
       "current_price_to_stop_dollars": 83.25,
-      "maximum_entry_risk_dollars": 105.96,
+      "maximum_entry_risk_dollars": 105.81,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -630,7 +755,7 @@
       "quantity": 49.0,
       "entry_risk_dollars": 119.1,
       "current_price_to_stop_dollars": 86.24,
-      "maximum_entry_risk_dollars": 105.96,
+      "maximum_entry_risk_dollars": 105.81,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -645,7 +770,7 @@
       "quantity": 42.0,
       "entry_risk_dollars": 116.67,
       "current_price_to_stop_dollars": 83.16,
-      "maximum_entry_risk_dollars": 105.96,
+      "maximum_entry_risk_dollars": 105.81,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -657,6 +782,22 @@
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 2
+    },
+    {
+      "ticker": "BILI",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "CIFR",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     },
     {
       "ticker": "IONQ",
