@@ -256,3 +256,11 @@ class Coverage(unittest.TestCase):
             self.assertEqual(f.usable_at({"A":series},start,times[22]),["A"])
             del series[times[22]]
             self.assertFalse(f.usable_at({"A":series},start,times[22]))
+
+    def test_two_feed_dashboard(self):
+        day=dict(shared_cutoff="2026-12-17T11:00:00-05:00",shared_usable=["A","B"],
+                 status="partial",rows=[],trials=[])
+        report=f.dashboard(dict(window="test",as_of="now",days={"17 IEX":day,
+                                "17 SIP":dict(day,shared_usable=["B","C","D"])}))
+        self.assertIn("1 only on IEX and 2 only on delayed SIP",report)
+        self.assertEqual(report.count("Recovery watch"),1)
