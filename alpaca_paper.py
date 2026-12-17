@@ -58,6 +58,14 @@ def entry_priority(signal):
             signal["ticker"])
 
 
+# One-time Bot 1 reset. 08:45 Central on December 18, 2026.
+BUY_RESUME_AT = datetime(2026, 12, 18, 14, 45, tzinfo=timezone.utc)
+
+
+def automatic_buys_paused(now):
+    return now < BUY_RESUME_AT
+
+
 def ranked_entries(candidates, confirmed):
     # Preserve the original order-planning payload, even for daily scans.
     eligible = {s["ticker"]: s for s in candidates if s["ticker"] in confirmed}
@@ -915,6 +923,7 @@ def main():
     candidates = [s for s in candidates if s.get("ticker") in asset_screen["symbols"]]
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
     candidates = ranked_entries(candidates, confirmed)
+    paused = automatic_buys_paused(now)
     new_orders = []
     diagnostics = {
         "market_open": market_open,
@@ -932,7 +941,9 @@ def main():
         "swing_position_capacity": effective_max_positions,
         "intraday_reserved_slots": intraday_reserved_slots,
         "account_separation_audit": slot_audit,
+        "buy_pause_until": BUY_RESUME_AT.isoformat() if paused else None,
         "execution_reason": (
+            "automatic_buys_paused" if paused else
             "market_closed" if not market_open else
             "position_capacity_reached" if len(used) >= effective_max_positions else
             "awaiting_second_qualifying_scan" if not candidates and awaiting_confirmation else
@@ -945,7 +956,9 @@ def main():
     for rank, signal in enumerate(candidates, 1):
         ticker = signal.get("ticker", "")
         evidence = confirmed[ticker]
-        if ticker in used:
+        if paused:
+            reason = "automatic_buys_paused"
+        elif ticker in used:
             reason = "existing_position_or_pending_entry"
         elif len(used) >= effective_max_positions:
             reason = "position_capacity_reached"
@@ -964,6 +977,8 @@ def main():
         })
     decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     for signal in candidates:
+        if paused:
+            break
         ticker = signal.get("ticker", "")
         if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
             continue

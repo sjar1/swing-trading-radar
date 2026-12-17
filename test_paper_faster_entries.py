@@ -35,6 +35,14 @@ class FasterPaperEntryTests(unittest.TestCase):
         self.assertEqual(sample(18), state)
         self.assertEqual(sample(17)["mean_gross_r"]["1.25"], .5)
 
+    def test_bot1_buy_resume_central(self):
+        from datetime import datetime
+        from alpaca_paper import automatic_buys_paused
+        for local, paused in [("08:30:00", True), ("08:44:59", True),
+                              ("08:45:00", False), ("09:00:00", False)]:
+            self.assertEqual(automatic_buys_paused(
+                datetime.fromisoformat("2026-12-18T" + local + "-06:00")), paused)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)

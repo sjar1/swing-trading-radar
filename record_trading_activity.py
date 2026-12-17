@@ -98,6 +98,10 @@ if activity and risk_after:
 explanation = " | ".join(activity) if activity else (
     "No Automatic Trading Occurred" if same_scan else "Execution details unavailable for this scan")
 
+if same_scan and paper.get("execution_diagnostics", {}).get("buy_pause_until"):
+    reason = "Automatic PAPER buys paused until Dec 18 at 8:45 AM Central"
+    explanation = reason + (" | " + explanation if activity else "")
+
 entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoformat()),
        "evaluated":len(rows),"qualified":qualified,
        "closest":[{"ticker":x.get("ticker"),"price":x.get("price"),"rvol":x.get("rvol"),
