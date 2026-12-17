@@ -205,3 +205,17 @@ class Turnover(unittest.TestCase):
         self.assertFalse(list(f.in_play(prior+[day]))[0]["closed"])
         prior[0]["opening_volume"].clear()
         self.assertFalse(list(f.in_play(prior+[day]))[0]["closed"])
+
+    def test_context(self):
+        c=self.sample(market=dict(relative=.011))
+        key=f.time(9,59)
+        def p(v,m):
+            return ({"A":v},{"A":{key:m}})
+        d=dict(rows=[c])
+        f.annotate(d,p(130,.03),[p(100,-.02)]*13)
+        self.assertNotIn("context_test",c)
+        f.annotate(d,p(130,.03),[p(100,-.02)]*14)
+        self.assertEqual(f.comparison([d],"ARV")[0]["closed"],[c])
+        f.annotate(d,p(130,.01),[p(100,-.02)]*14)
+        self.assertFalse(f.comparison([d],"V")[0]["closed"])
+        self.assertEqual(f.comparison([d],"AR")[0]["closed"],[c])
