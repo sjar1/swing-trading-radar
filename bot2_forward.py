@@ -1,6 +1,7 @@
 """December 2026 observation window. No broker calls or execution handoff."""
 from datetime import datetime, time, timedelta
 from pathlib import Path
+from math import ceil
 import json
 import os
 import intraday_turnover_replay as r
@@ -197,11 +198,119 @@ def extended(now):
                 window="Historical pattern comparison",days=days,history=history)
 
 
+def portfolio(day, include=()):
+    """Single-day simulation. Reserve before observing fills, release after exit minute."""
+    from intraday_engine import MAX_POSITIONS, RISK
+    pool = day["rows"] + [c for c in day.get("trials",[]) if c.get("trial") in include]
+    active, closed, rejected = {}, [], r.Counter()
+    peak = peak_slots = losses = 0
+    def release(when):
+        nonlocal losses
+        for symbol,(until, _, _, c) in list(active.items()):
+            if until is not None and until < when:
+                del active[symbol]
+                if "net" in c:
+                    closed.append(c)
+                    # Profits cannot replenish today's budget. Reserve two extra cents.
+                    losses += max(0, 2*c["qty"]-round(100*c["net"]))
+
+    candidates = [c for c in pool if c["signal"]=="qualified"]
+    for c in sorted(candidates,key=lambda x:(x["decision"],"trial" in x,x["symbol"])):
+        stamp = datetime.fromisoformat(c["decision"])
+        release(stamp)
+        symbol, qty = c["symbol"], c["qty"]
+        value = round(100*c["entry"])*qty
+        risk = (round(100*c["entry"])-round(100*c["stop"])+
+                ceil(c["cost"]*100-1e-9)+2)*qty
+        committed = sum(a[1] for a in active.values())
+        reserved = sum(a[2] for a in active.values())
+        if symbol in active:
+            rejected["duplicate"] += 1
+        elif (not isinstance(qty,int) or qty<=0 or not 0<c["stop"]<c["entry"]<c["target"]
+              or c["cost"]<.02 or risk>100*RISK or value>100*r.MAX_EXPOSURE/MAX_POSITIONS):
+            rejected["size"] += 1
+        elif len(active)>=MAX_POSITIONS or committed+value>100*r.MAX_EXPOSURE:
+            rejected["capacity"] += 1
+        elif losses+reserved+risk>100*r.DAILY_LOSS:
+            rejected["loss_budget"] += 1
+        else:
+            until = None
+            if "net" in c:
+                until = datetime.fromisoformat(c["exit_minute"])
+                if until < stamp or until.date()!=stamp.date():
+                    raise ValueError("Invalid simulated exit")
+            elif c["outcome"] in ("ask_outside_limit","open_outside_limit"):
+                until = stamp
+                rejected["no_fill"] += 1
+            else:
+                rejected["unknown"] += 1
+            active[symbol] = (until,value,risk,c)
+            peak = max(peak,committed+value)
+            peak_slots = max(peak_slots,len(active))
+    release(datetime.max.replace(tzinfo=r.NY))
+    return dict(closed=closed,counts=dict(rejected),peak=peak,slots=peak_slots)
+
+
+def supported(history):
+    """Experimental evidence screen. Only previous closed sessions may enter history."""
+    if len(history)<20:
+        return False
+    names, dates = r.Counter(), r.Counter()
+    for c in history:
+        profit = round(c["net"]*100) - 2*c["qty"]
+        names[c["symbol"]] += profit
+        dates[c["decision"][:10]] += profit
+    values = [dates[d] for d in sorted(dates)]
+    mid = len(values)//2
+    return (sum(values[:mid])>0 and sum(values[mid:])>0
+            and sum(values)>max(max(names.values()),max(values)))
+
+
+def prior_only(days):
+    """Rebuild each alternative independently. Today's results cannot select today's tags."""
+    history = {p:[] for p in PATTERNS}
+    ledgers = []
+    for day in sorted(days,key=lambda d:d["through"]):
+        labels = tuple(p for p in PATTERNS if supported(history[p]))
+        ledger = portfolio(day,labels)
+        ledger["included"] = labels
+        ledgers.append(ledger)
+        for p in PATTERNS:
+            history[p].extend(c for c in portfolio(day,(p,))["closed"] if c.get("trial")==p)
+    return ledgers
+
+
+def turnover(result):
+    out = ["","### Turnover with shared capital","",
+           "Fixed daily capital of $5,000. At most five simultaneous reservations of up to $400 each, $25 planned risk each and $100 daily loss budget, including 2¢ extra cost per share. Gaps can exceed planned loss. No daily trade quota. Baseline wins same-minute ties, then alphabetical order. Unknown outcomes reserve capacity through the close.",
+           "", "Each row adds the indicated unique candidates to the baseline. Pattern overlaps use the first matching label. Only closed sessions count, including days with zero signals. Costs are stressed on the same completed simulations.",
+           "", "Prior only starts afresh in this window. It adds a pattern only after 20 completed simulations on earlier days with gains after 2¢ stress in both chronological halves of active days and after removing the strongest day or symbol separately. This exploratory screen cannot enable trading.",
+           "", "| Feed | Added | Days | Closed | Per day | Most in a day | Net | +1¢ | +2¢ | Unknown |",
+           "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for feed in ("IEX","SIP"):
+        days=[d for k,d in result["days"].items() if k.endswith(feed) and d["status"]=="closed"]
+        if not days:
+            continue
+        for labels in [(),*((p,) for p in PATTERNS),PATTERNS,None]:
+            ledgers=prior_only(days) if labels is None else [portfolio(d,labels) for d in days]
+            closed=[c for ledger in ledgers for c in ledger["closed"]]
+            n=len(closed)
+            high=max(len(x["closed"]) for x in ledgers)
+            unknown=sum(x["counts"].get("unknown",0) for x in ledgers)
+            label="all three" if labels==PATTERNS else (labels[0] if labels else "none")
+            if labels is None:
+                label="prior only"
+            nets=" | ".join(money(sum(round(c["net"]*100)-i*c["qty"] for c in closed)) if n else "—"
+                            for i in range(3))
+            out.append(f"| {feed} | {label} | {len(days)} | {n} | {n/len(days):.2f} | {high} | {nets} | {unknown} |")
+    return out
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
          "", "Fresh counts symbols with a bar at the cutoff. Net covers completed qualified outcomes only. A dash means none. Adaptive is a separate comparison using prior closed SIP days rebuilt on each run.",
-         "", "| Dec | State | Fresh | Qualified | Closed | Net | Adaptive signals |",
+         "", "| Session | State | Fresh | Qualified | Closed | Net | Adaptive signals |",
          "|---|---|---:|---:|---:|---:|---:|"]
     for key,d in result["days"].items():
         q=[c for c in d["rows"] if c["signal"]=="qualified"]
@@ -209,7 +318,7 @@ def dashboard(result):
         net=money(sum(round(c["net"]*100) for c in closed)) if closed else "—"
         out.append(f"| {key} | {d['status']} | {d.get('current',0)}/{len(NAMES)} | {len(q)} | {len(closed)} | {net} | {sum(bool(c.get('adaptive')) for c in d['rows'])} |")
     out += ["","### Entry checks","","Counts show how many setups survived each successive check. SIP and IEX are separate. Days are rebuilt from the open on every scan.","",
-            "| Dec | Pattern | Pressure | Bars | Risk | Breakout | Confirmed | Scored or skipped |",
+            "| Session | Pattern | Pressure | Bars | Risk | Breakout | Confirmed | Scored or skipped |",
             "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for key,d in result["days"].items():
         counts=d.get("counts",{})
@@ -240,6 +349,7 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
+    out += turnover(result)
     return "\n".join(out)
 
 
