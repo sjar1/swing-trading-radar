@@ -82,3 +82,64 @@ class Forward(unittest.TestCase):
         f.independent(self.start,{"A":rows},batches,counts)
         self.assertEqual(counts["overlap"],1)
         self.assertEqual(len(batches[self.start+f.timedelta(minutes=23)]),1)
+
+
+class Turnover(unittest.TestCase):
+    def sample(self, symbol="A", minute=0, duration=1, **kw):
+        stamp=f.datetime(2026,12,17,10,tzinfo=f.r.NY)+f.timedelta(minutes=minute)
+        return dict(dict(symbol=symbol,decision=stamp.isoformat(),entry=10,qty=40,stop=9.9,
+                         target=10.3,signal="qualified",cost=.02,net=11.2,outcome="target",
+                         exit_minute=(stamp+f.timedelta(minutes=duration)).isoformat()),**kw)
+
+    def test_simultaneous(self):
+        rows=[self.sample(x) for x in "FEDCBA"]
+        x=f.portfolio(dict(rows=rows))
+        self.assertEqual(x["slots"],5)
+        self.assertEqual(x["peak"],200000)
+        self.assertEqual(x["counts"],{"capacity":1})
+        self.assertEqual([c["symbol"] for c in x["closed"]],list("ABCDE"))
+
+    def test_recycling(self):
+        x=f.portfolio(dict(rows=[self.sample(minute=i) for i in range(60)]))
+        self.assertEqual(len(x["closed"]),30)
+        self.assertEqual(x["counts"],{"duplicate":30})
+
+    def test_unknown_and_no_fill(self):
+        for outcome,count in [("missing_update",0),("missing_bar",0),("pending_or_gap",0),
+                              ("ask_outside_limit",1),("open_outside_limit",1)]:
+            a=self.sample(outcome=outcome)
+            del a["net"],a["exit_minute"]
+            self.assertEqual(len(f.portfolio(dict(rows=[a,self.sample(minute=10)]))["closed"]),count)
+
+    def test_limits(self):
+        x=f.portfolio(dict(rows=[self.sample(qty=41),self.sample(stop=9),self.sample(net=-95),
+                                 self.sample(minute=3)]))
+        self.assertEqual(x["counts"],{"size":2,"loss_budget":1})
+        self.assertEqual(len(x["closed"]),1)
+        with self.assertRaises(ValueError):
+            f.portfolio(dict(rows=[self.sample(duration=-1)]))
+
+    def test_trial_priority(self):
+        d=dict(rows=[self.sample(x) for x in "BCDEF"],
+               trials=[self.sample(trial="higher_low"),self.sample("G",trial="breakout")])
+        self.assertEqual(f.portfolio(d)["counts"],{})
+        x=f.portfolio(d,f.PATTERNS)
+        self.assertEqual(x["counts"],{"capacity":1})
+        self.assertEqual(x["closed"],d["rows"])
+
+    def test_past_sessions_only(self):
+        days=[]
+        for i in range(21):
+            day=(f.datetime(2026,1,1)+f.timedelta(days=i)).date().isoformat()
+            c=self.sample(symbol="AB"[i%2],trial="higher_low")
+            for key in ("decision","exit_minute"):
+                c[key]=day+c[key][10:]
+            days.append(dict(through=day,rows=[],trials=[c]))
+        result=f.prior_only(days[::-1])
+        self.assertEqual([x["included"] for x in result],[()]*20+[("higher_low",)])
+        days[-1]["trials"][0]["net"]=-15
+        self.assertEqual(f.prior_only(days)[-1]["included"],("higher_low",))
+        rows=[d["trials"][0] for d in days]
+        self.assertFalse(f.supported([dict(c,symbol="A") for c in rows]))
+        self.assertFalse(f.supported([dict(c,net=.75) for c in rows]))
+        self.assertFalse(f.supported([dict(c,net=-1) for c in rows[:10]]+rows[10:]))
