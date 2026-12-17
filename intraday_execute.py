@@ -32,6 +32,32 @@ def market_hours(now):
     local=now.astimezone(EASTERN)
     minute=local.hour*60+local.minute
     return local.weekday()<5 and 9*60+45<=minute<15*60+45
+def entry_standard(checks, price, ema50, slope, gap, atr_pct):
+    """Score all entry checks and allow one measured secondary miss."""
+    context = {
+        "ema50": price > ema50 if ema50 is not None else None,
+        "slope": slope > 0 if slope is not None else None,
+        "gap": -1 <= gap <= 3 if gap is not None else None,
+        "atr": 2 <= atr_pct <= 8 if atr_pct is not None else None,
+    }
+    weights = {
+        "price": 5, "liquidity": 10, "projected_rvol": 15, "ema20_trend": 15,
+        "rsi": 10, "macd_positive_or_improving": 10, "ema50": 10,
+        "slope": 5, "gap": 10, "atr": 10,
+    }
+    results = {**checks, **context}
+    secondary = {"slope", "gap"}
+    items = {key: {"weight": weight, "passed": results[key], "required": key not in secondary}
+             for key, weight in weights.items()}
+    required_passed = all(item["passed"] is True for item in items.values() if item["required"])
+    optional = [items[key]["passed"] for key in secondary]
+    return {
+        "version": 1, "checks": items,
+        "score": sum(item["weight"] for item in items.values() if item["passed"] is True),
+        "passed": required_passed and None not in optional and optional.count(False) <= 1,
+    }
+
+
 def evaluate_bars(ticker,bars,now):
     local_date=now.astimezone(EASTERN).date()
     records=[]
@@ -84,15 +110,13 @@ def evaluate_bars(ticker,bars,now):
             "ema20_trend":trend,
             "projected_rvol":rvol>=0.9,"rsi":40<=float(x.rsi)<=75,
             "macd_positive_or_improving":float(x.macdh)>0 or float(x.macdh)>prior_macdh}
-    # Do not require proximity to a 20-day high; EMA trend and MACD still gate entries.
-    momentum=all(checks.values())
-    # Consistent with existing daily momentum scoring (25+20+15+5)/80.
-    score=round(100*(25+20+15+5)/80) if momentum else 0
+    gap = 100 * (prior_high - price) / prior_high if prior_high > 0 else None
+    standard = entry_standard(checks, price, num(last_closed.ema50), ema_change, gap, atr_pct)
     stop=round(price-2*float(x.atr),2)
-    qualified=bool(momentum and score>=75 and 0<stop<price)
+    qualified=bool(standard["passed"] and 0<stop<price)
     return {"ticker":ticker,"date":str(local_date),"price":round(price,2),
        "rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
-       "score":score,"strategy":"momentum" if qualified else "watch",
+       "score":standard["score"],"entry_standard":standard,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
        "liquidity_trial":{"avg_dollar_volume_10d":round(recent_dollar_volume,2),
                           "qualified":recent_dollar_volume>=3_000_000 and 0<stop<price and
@@ -102,7 +126,7 @@ def evaluate_bars(ticker,bars,now):
                           "prior_macd_histogram":prior_macdh,"stop_reference":stop,
                           "ema50":num(last_closed.ema50),"ema20_change_5_sessions_pct":ema_change,
                           "atr_pct_previous_close":atr_pct,
-                          "gap_to_prior_high_pct":100*(prior_high-price)/prior_high if prior_high>0 else None},
+                          "gap_to_prior_high_pct":gap},
        "swing_research":swing_research_metrics(readings.iloc[:-1], entry_price=price),
        "prior_20d_high":round(prior_high,2),
        "data_source":"Alpaca IEX daily bars; partial current session",
@@ -163,7 +187,9 @@ def entry_confirmation(signal, previous, interval, trade_time):
     """Require two qualifying scans and a new trade above the initial EMA20."""
     if not signal.get("qualified"):
         return "not_qualified"
-    if not previous or previous.get("qualified") is not True:
+    if (not previous or previous.get("qualified") is not True
+            or previous.get("entry_standard", {}).get("version") != 1
+            or previous["entry_standard"].get("passed") is not True):
         return "awaiting_second_scan"
     if previous.get("date") != signal.get("date") or not 240 <= interval <= 480:
         return "awaiting_second_scan"
