@@ -291,6 +291,17 @@ def priority_report(result):
     return out
 
 
+def usable_at(data,start,end):
+    names=[]
+    for name in NAMES:
+        if end not in data[name]:
+            continue
+        rows=[bar for stamp,bar in sorted(data[name].items()) if stamp<=end]
+        if r.completed_session_bars({"bars":rows},start,end+timedelta(minutes=1))[1]=="usable":
+            names.append(name)
+    return names
+
+
 def observe(start, now, feed, history, historical=False, past=None):
     close = start + timedelta(minutes=390)
     cutoff = now - timedelta(minutes=20 if feed=="sip" else 0)
@@ -307,6 +318,10 @@ def observe(start, now, feed, history, historical=False, past=None):
                   available=available,current=current,rows=[])
     if check is not None:
         record["coverage_check"]=check
+        shared=min(close,(now-timedelta(minutes=20)).replace(second=0,microsecond=0))-timedelta(minutes=1)
+        if start<=shared<=end:
+            record["shared_cutoff"]=shared.isoformat()
+            record["shared_usable"]=usable_at(data,start,shared)
     if not available or not all(indexes.values()):
         if past is not None:
             past.clear()
@@ -636,7 +651,14 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
-    out += coverage_report(result) + recovery_report(result)
+    out += coverage_report(result)
+    for key,iex in result["days"].items():
+        if not key.endswith(" IEX") or "shared_cutoff" not in iex:
+            continue
+        sip=result["days"].get(key.replace(" IEX"," SIP"),{})
+        if sip.get("shared_cutoff")==iex["shared_cutoff"]:
+            a,b=set(iex["shared_usable"]),set(sip["shared_usable"])
+            out.extend(["",f"At {iex['shared_cutoff']}, {len(a & b)} symbols had usable bars on both feeds, {len(a-b)} only on IEX and {len(b-a)} only on delayed SIP. No signals use mixed feeds."]) + recovery_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
