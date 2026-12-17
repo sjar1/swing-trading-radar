@@ -1,6 +1,6 @@
 """Daily, rules-based universe rotation for PAPER-only Trading Radar.
 
-Selects up to 100 liquid, volatile, relatively strong stocks from a transparent
+Ranks all eligible stocks by volatility, momentum and liquidity from a transparent
 curated candidate pool. Does not place orders. Falls back to previous verified
 universe on data outages; never invents missing market data.
 """
@@ -9,26 +9,10 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import LIQUIDITY_SESSIONS, MAX_UNIVERSE_SYMBOLS, MIN_PRICE, MAX_PRICE, MIN_AVERAGE_DOLLAR_VOLUME, meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, POOL, MIN_PRICE, MAX_PRICE, MIN_AVERAGE_DOLLAR_VOLUME, meets_universe_limits
 import yfinance as yf
 
 OUT=Path("docs/data/universe.json")
-POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BLNK "
-      "EVGO LYFT GRAB NU AFRM DKNG HIMS PATH AI SOUN BBAI CLSK MARA RIOT "
-      "ASTS LUNR RGTI QBTS OKLO SMR NNE IREN CIFR HUT WULF BITF "
-      "U SOUN RBLX SNAP PINS ROKU SHOP NET DDOG CRWD ZS CFLT "
-      "CELH CAVA TOST DUOL APP CVNA WOLF ENVX MVST KULR "
-      "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
-      "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR "
-      "BAC C INTC PFE T VZ F GM WBD NOK SIRI ABEV VALE KHC KMI "
-      "CLF UEC BTBT UUUU ACHR RUM ACHV BITF SLDP STEM PLUG CAN BNGO CRKN OPTT TLRY CGC "
-      "AEO GAP UAA URBN KSS M LEVI COTY ELF OLLI BROS WEN JACK SHAK "
-      "LUV ALK UBER HTZ CAR CUK RCL MGM CZR PENN WYNN LVS HST HPE HPQ "
-      "HBAN KEY RF CFG FITB USB ALLY SYF WFC ITUB BBD SAN ING DB UBS "
-      "RIG HAL SLB OXY DVN APA EQT CTRA AR ET EPD PBR SU CNQ BTE KOS "
-      "GOLD B NEM AG HL PAAS CDE FCX AA MP SBSW HBM TECK "
-      "MRNA BNTX NVAX SAVA RXRX CRSP NTLA BEAM DNA EDIT VKTX IOVA "
-      "ERIC VOD LUMN TME IQ YMM JD BZ ZIM RUN FSLR SHLS FLNC BE").split()
 def choose(data):
     ranked=[]
     for ticker,df in data.items():
@@ -53,7 +37,7 @@ def choose(data):
           "avg_dollar_volume_15d":round(liquidity),
           "avg_intraday_range_pct_20d":round(volatility*100,2),
           "return_20d_pct":round(momentum*100,2),"rank_score":score})
-    return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))[:MAX_UNIVERSE_SYMBOLS]
+    return sorted(ranked,key=lambda x:(-x["rank_score"],x["ticker"]))
 def historical_extremes(frame):
     highs = pd.to_numeric(frame["High"], errors="coerce").dropna()
     lows = pd.to_numeric(frame["Low"], errors="coerce").dropna()
