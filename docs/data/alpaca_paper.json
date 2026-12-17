@@ -1,6 +1,9 @@
 {
-  "generated_at": "2026-12-17T14:50:31.485251+00:00",
-  "positions_at_scan": {},
+  "generated_at": "2026-12-17T14:55:32.793018+00:00",
+  "positions_at_scan": {
+    "IONQ": "14",
+    "RGTI": "41"
+  },
   "recent_filled_sells": [
     {
       "ticker": "IONQ",
@@ -174,80 +177,94 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 205.33999999999997,
-    "available": 500.53800000000007
+    "total": 209.42000000000002,
+    "available": 496.57700000000006
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-17T14:50:30.571089+00:00",
-  "equity": 7058.69,
-  "cash": 6897.08,
-  "buying_power": 13199.19,
+  "signal_scan_at": "2026-12-17T14:55:32.098128+00:00",
+  "equity": 7060.11,
+  "cash": 6113.72,
+  "buying_power": 13162.47,
   "positions": [
     {
       "ticker": "IONQ",
-      "shares": "5",
-      "entry": 32.34,
-      "market_value": 161.605,
-      "unrealized_pl": -0.095
+      "shares": "15",
+      "entry": 32.343333,
+      "market_value": 485.55,
+      "unrealized_pl": 0.400005
+    },
+    {
+      "ticker": "RGTI",
+      "shares": "41",
+      "entry": 11.217317,
+      "market_value": 460.84,
+      "unrealized_pl": 0.930003
     }
   ],
   "orders_submitted_this_run": [
     {
       "ticker": "IONQ",
-      "id": "59eb07a4-1e95-4fe0-9d0c-e6bd80b8d97c",
-      "client_order_id": "radar-20261217-IONQ",
-      "submitted_at": "2026-12-17T14:50:31.485251+00:00",
-      "qty": 14,
-      "limit": 32.63,
-      "stop": 25.46,
-      "target": 44.11
+      "id": "51db89de-4f85-4440-8a2d-5652270d1eb4",
+      "client_order_id": "radar-addon-20261217-IONQ",
+      "submitted_at": "2026-12-17T14:55:32.793018+00:00",
+      "qty": 1,
+      "limit": 32.83,
+      "stop": 25.47,
+      "target": 44.61
     },
     {
       "ticker": "RGTI",
-      "id": "ff126a29-40bb-4d96-a89f-a2b48c1d839a",
-      "client_order_id": "radar-20261217-RGTI",
-      "submitted_at": "2026-12-17T14:50:31.485251+00:00",
-      "qty": 41,
-      "limit": 11.29,
-      "stop": 8.73,
-      "target": 15.39
+      "id": "12c5d4d5-18aa-4eed-b96e-8b45ee99ea40",
+      "client_order_id": "radar-addon-20261217-RGTI",
+      "submitted_at": "2026-12-17T14:55:32.793018+00:00",
+      "qty": 1,
+      "limit": 11.35,
+      "stop": 8.78,
+      "target": 15.47
     }
   ],
   "entry_metadata_summary": {
     "IONQ": {
       "status": "filled",
-      "original_stop": 25.46,
-      "original_3r_target": 44.11,
-      "entry_filled_at": "2026-12-17T14:50:35.600982623Z"
+      "original_stop": 25.47,
+      "original_3r_target": 44.61,
+      "entry_filled_at": "2026-12-17T14:55:36.40354938Z"
     },
     "RGTI": {
-      "status": "partially_filled",
-      "original_stop": 8.73,
-      "original_3r_target": 15.39,
+      "status": "new",
+      "original_stop": 8.78,
+      "original_3r_target": 15.47,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 54,
-    "qualified_momentum_signals": 8,
-    "awaiting_entry_confirmation": [
-      "CCL",
-      "UPST",
-      "WULF"
-    ],
+    "qualified_momentum_signals": 9,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 0,
+    "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 0,
-      "positions": [],
-      "budget": 705.88
+      "total": 199.49,
+      "positions": [
+        {
+          "ticker": "IONQ",
+          "reserved_risk": 97.02,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "RGTI",
+          "reserved_risk": 102.47,
+          "source": "broker_verified_linked_held_bracket_stop"
+        }
+      ],
+      "budget": 706.0
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 705.88,
+    "available_risk_budget": 506.51,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -261,26 +278,50 @@
       {
         "ticker": "IONQ",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 14,
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 1,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T14:55:14.616944+00:00",
+            "status": "verified",
+            "bid": 31.05,
+            "ask": 32.5
+          },
+          "available_portfolio_risk": 506.51
+        },
+        "planned_shares": 1,
         "standard_shares": 14,
-        "planned_risk": 100.38,
-        "portfolio_risk_available": 705.88,
-        "downsized_for_portfolio_risk": false
+        "planned_risk": 7.36,
+        "portfolio_risk_available": 506.51,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "RGTI",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 41,
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 1,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T14:55:35.200098+00:00",
+            "status": "verified",
+            "bid": 11.23,
+            "ask": 11.24
+          },
+          "available_portfolio_risk": 499.15
+        },
+        "planned_shares": 1,
         "standard_shares": 41,
-        "planned_risk": 104.96,
-        "portfolio_risk_available": 605.5,
-        "downsized_for_portfolio_risk": false
+        "planned_risk": 2.57,
+        "portfolio_risk_available": 499.15,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "QBTS",
@@ -304,14 +345,14 @@
         "reason": "eligible_for_order_planning"
       },
       {
-        "ticker": "RIOT",
+        "ticker": "BILI",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "PENDING_PREFLIGHT",
         "reason": "eligible_for_order_planning"
       },
       {
-        "ticker": "BILI",
+        "ticker": "CCL",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "PENDING_PREFLIGHT",
@@ -323,12 +364,70 @@
         "held_at_scan": false,
         "execution_status": "PENDING_PREFLIGHT",
         "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "UPST",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
       }
     ]
   },
-  "position_lifecycle_audit": [],
-  "bracket_relationship_audit": [],
-  "protective_coverage": [],
+  "position_lifecycle_audit": [
+    {
+      "ticker": "IONQ",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "RGTI",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    }
+  ],
+  "bracket_relationship_audit": [
+    {
+      "ticker": "IONQ",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "RGTI",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    }
+  ],
+  "protective_coverage": [
+    {
+      "ticker": "IONQ",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 24.42,
+      "entry_risk_dollars": 110.88,
+      "risk_budget_dollars": 105.9,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "RGTI",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 8.44,
+      "entry_risk_dollars": 113.87,
+      "risk_budget_dollars": 105.9,
+      "status": "sell_order_requires_review"
+    }
+  ],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -338,9 +437,72 @@
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
-  "legacy_stop_plans": [],
-  "atr_stop_recommendations": [],
-  "protective_stop_dry_run": [],
+  "legacy_stop_plans": [
+    {
+      "ticker": "IONQ",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.9,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "RGTI",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.9,
+      "status": "original_stop_reference_required"
+    }
+  ],
+  "atr_stop_recommendations": [
+    {
+      "ticker": "IONQ",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 29.97,
+      "atr14": 2.7757,
+      "suggested_stop": 24.42,
+      "quantity": 14.0,
+      "entry_risk_dollars": 110.88,
+      "current_price_to_stop_dollars": 77.7,
+      "maximum_entry_risk_dollars": 105.9,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "RGTI",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 10.42,
+      "atr14": 0.9909,
+      "suggested_stop": 8.44,
+      "quantity": 41.0,
+      "entry_risk_dollars": 113.87,
+      "current_price_to_stop_dollars": 81.18,
+      "maximum_entry_risk_dollars": 105.9,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    }
+  ],
+  "protective_stop_dry_run": [
+    {
+      "ticker": "IONQ",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "RGTI",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    }
+  ],
   "ford_protective_execution_readiness": {
     "ticker": "F",
     "mode": "PAPER_PREPARATION_ONLY",
