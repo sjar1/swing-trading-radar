@@ -292,3 +292,14 @@ class NewYear(unittest.TestCase):
         result=f.recovery_learning(days)
         self.assertEqual(result["choices"][date],0)
         self.assertIsNone(result["next_exit"])
+
+    def test_cost_comparison(self):
+        c=dict(symbol="A",decision="2026-12-17T10:00:00-05:00",exit_minute="2026-12-17T10:05:00-05:00",
+               net=2,entry=20,original_limit=19.99,bid=19.99,ask=20,stop=19.9,target=20.3,
+               qty=10,cost=.02,signal="qualified",context_test=dict(R=True,move=-.01,volume_ratio=2))
+        d=dict(rows=[c],through="2026-12-17",status="closed",activity_rank=[])
+        report=f.cost_comparison({"1 SIP":d,"1 IEX":d,"2 SIP":dict(d,status="partial")})
+        self.assertEqual(report["All recoveries"]["stress"],180)
+        self.assertEqual(report["One-cent spread"]["floor"],0)
+        self.assertEqual(report["No limit increase"]["closed"],0)
+        self.assertEqual(report["Cost within 15% of risk"]["closed"],0)
