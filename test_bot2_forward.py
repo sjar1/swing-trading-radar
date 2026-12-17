@@ -247,3 +247,12 @@ class Coverage(unittest.TestCase):
                        dict(context_test=dict(ctx,R=False)),dict(context_test=dict(ctx,move=.01)),
                        dict(context_test=dict(ctx,volume_ratio=1))):
             self.assertFalse(f.recovering(dict(c,**change)))
+
+    def test_matched_cutoff(self):
+        start=f.datetime(2026,12,17,9,30,tzinfo=f.r.NY)
+        times=[start+f.timedelta(minutes=i) for i in range(25)]
+        series={t:dict(t=t.isoformat()) for t in times}
+        with patch.object(f,"NAMES",["A"]):
+            self.assertEqual(f.usable_at({"A":series},start,times[22]),["A"])
+            del series[times[22]]
+            self.assertFalse(f.usable_at({"A":series},start,times[22]))
