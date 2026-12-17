@@ -39,7 +39,7 @@ READINESS_WEIGHTS = {
     "volume_pace": 15, "prior_volume": 10, "atr_range": 8, "ema_slope": 7,
 }
 PRIOR_RVOL_MIN = 1.2
-ATR_PCT_MIN, ATR_PCT_MAX = 2.0, 8.0
+ATR_PCT_MIN, ATR_PCT_MAX = 2.5, 6.5
 
 
 def score_readiness(checks):
@@ -76,7 +76,7 @@ def watch_volume(row, now, prior, sessions):
     delta = volume - previous_volume if previous_volume is not None and volume >= previous_volume else None
     baseline = sum(samples) / 5 if len(samples) == 5 else None
     pace = volume / baseline if baseline else None
-    strong = pace is not None and pace >= PACE_THRESHOLD and row["gap_to_breakout_pct"] <= 3
+    strong = pace is not None and pace >= PACE_THRESHOLD and -2 <= row["gap_to_breakout_pct"] <= 2
     confirmed = bool(strong and fresh_prior and prior.get("pace_strong") and delta and
                      row["price"] > prior["price"] and stamp != prior.get("trade_timestamp"))
     row.setdefault("readiness_checks", {})["volume_pace"] = pace >= PACE_THRESHOLD if pace is not None else None
@@ -139,7 +139,7 @@ def main():
             dollar_vol=float((d.Close*d.Volume).tail(LIQUIDITY_SESSIONS).mean())
             trend=price>ema20 and price>ema50
             breakout=price>high20
-            near=gap is not None and -1<=gap<=3
+            near=gap is not None and -2<=gap<=2
             # IEX daily volume is not comparable with consolidated daily history;
             # display it separately, never use it as a qualification trigger.
             volume=finite(daily.get("v"))

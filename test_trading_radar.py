@@ -23,6 +23,20 @@ class RadarTests(unittest.TestCase):
             self.assertEqual([s["ticker"] for s in ranked if s["ticker"] != "D"][:2], ["E", "C"])
         self.assertEqual(ranked_entries(rows, {}), [])
 
+    def test_signal_boundaries(self):
+        from intraday_execute import entry_standard, participation_checks
+        def score(gap=2, atr=2.5, volume=.95, avg15=2_000_000, avg10=3_000_000):
+            checks = dict(price=True, ema20_trend=True, rsi=True, macd_positive_or_improving=True,
+                          **participation_checks(volume, avg15, avg10))
+            return entry_standard(checks, 10, 9, 1, gap, atr)
+        self.assertEqual(score()["score"], 100)
+        self.assertEqual(score(-2, 6.5)["score"], 100)
+        for gap in (-2.01, 2.01):
+            self.assertFalse(score(gap)["checks"]["gap"]["passed"])
+        for params in [dict(atr=2.49), dict(atr=6.51), dict(volume=.9499),
+                       dict(avg15=1_999_999), dict(avg10=2_999_999.99)]:
+            self.assertFalse(score(**params)["passed"])
+
     def test_refresh_on_screen_change(self):
         from datetime import datetime, timezone, timedelta
         from refresh_universe import current_rotation, screening_config, POOL

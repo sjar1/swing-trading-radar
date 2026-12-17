@@ -102,10 +102,10 @@ def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, cata
         "trend": bool(price>x.ema20>x.ema50 and x.ema20>prior.ema20),
         "recent_ema20_test": bool((recent.Low<=recent.ema20*1.015).any()),
         "recovery": bool(price>float(prior.Close) and price>float(x.Open)),
-        "relative_volume": bool(x.rvol>=0.9),
+        "relative_volume": bool(x.rvol>=0.95),
         "rsi": bool(45<=x.rsi<=72),
         "macd": bool(x.macdh>0),
-        "atr": bool(math.isfinite(float(x.atr)) and x.atr>0 and x.atr/price<=0.08),
+        "atr": bool(math.isfinite(float(x.atr)) and 0.025<=x.atr/price<=0.065),
     }
     pullback=all(pullback_checks.values())
     modes=[("squeeze",squeeze,2.5),("reversal",reversal,1.75),
@@ -123,7 +123,7 @@ def evaluate_indicators(ticker, d, short_interest=None, days_to_cover=None, cata
         score=round(100*(sum(raw.values())-raw["short"])/80)
     else: score=sum(raw.values())
     if selected and selected[0]=="momentum_pullback":
-        score=round(min(100,65+min(15,max(0,(float(x.rvol)-0.9)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
+        score=round(min(100,65+min(15,max(0,(float(x.rvol)-0.95)*20))+min(10,max(0,(float(x.rsi)-48)/2))))
     score=min(100,score)
     minimum_score = 68
     if selected and selected[0] == "momentum":

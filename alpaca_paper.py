@@ -25,8 +25,8 @@ MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = float(TRADE_RISK_FRACTION)
 MAX_TOTAL_OPEN_RISK = 0.10
 MIN_EQUITY = 100.0
-NEW_ENTRY_TARGET_MULTIPLIER = Decimal("2")
-NEW_ENTRY_STOP_MULTIPLIER = Decimal("1.25")
+NEW_ENTRY_TARGET_MULTIPLIER = Decimal("1.5")
+NEW_ENTRY_STOP_MULTIPLIER = Decimal("1.2")
 
 
 def request(method, path, payload=None):
@@ -898,7 +898,9 @@ def main():
         confirmation_at = datetime.fromisoformat(confirmation["generated_at"].replace("Z", "+00:00"))
         confirmed = {s["ticker"]: s for s in confirmation["signals"]
                      if s.get("qualified") is True and s.get("entry_confirmation") == "confirmed"
-                     and s.get("entry_standard", {}).get("version") == 1
+                     and s.get("entry_standard", {}).get("version") == 2
+                     and s.get("filter_checks", {}).get("liquidity_10d") is True
+                     and s.get("avg_iex_daily_dollar_volume_10d", 0) >= 3_000_000
                      and s["entry_standard"].get("passed") is True
                      and s.get("date") == now.date().isoformat()} if (
             confirmation.get("mode") == "intraday_iex" and confirmation_at.tzinfo is not None

@@ -32,16 +32,21 @@ def market_hours(now):
     local=now.astimezone(EASTERN)
     minute=local.hour*60+local.minute
     return local.weekday()<5 and 9*60+45<=minute<15*60+45
+def participation_checks(rvol, avg15, avg10):
+    return {"projected_rvol": rvol >= 0.95, "liquidity": avg15 >= 2_000_000,
+            "liquidity_10d": avg10 >= 3_000_000}
+
+
 def entry_standard(checks, price, ema50, slope, gap, atr_pct):
     """Score all entry checks and allow one measured secondary miss."""
     context = {
         "ema50": price > ema50 if ema50 is not None else None,
         "slope": slope > 0 if slope is not None else None,
-        "gap": -1 <= gap <= 3 if gap is not None else None,
-        "atr": 2 <= atr_pct <= 8 if atr_pct is not None else None,
+        "gap": -2 <= gap <= 2 if gap is not None else None,
+        "atr": 2.5 <= atr_pct <= 6.5 if atr_pct is not None else None,
     }
     weights = {
-        "price": 5, "liquidity": 10, "projected_rvol": 15, "ema20_trend": 15,
+        "price": 5, "liquidity": 5, "liquidity_10d": 5, "projected_rvol": 15, "ema20_trend": 15,
         "rsi": 10, "macd_positive_or_improving": 10, "ema50": 10,
         "slope": 5, "gap": 10, "atr": 10,
     }
@@ -52,7 +57,7 @@ def entry_standard(checks, price, ema50, slope, gap, atr_pct):
     required_passed = all(item["passed"] is True for item in items.values() if item["required"])
     optional = [items[key]["passed"] for key in secondary]
     return {
-        "version": 1, "checks": items,
+        "version": 2, "checks": items,
         "score": sum(item["weight"] for item in items.values() if item["passed"] is True),
         "passed": required_passed and None not in optional and optional.count(False) <= 1,
     }
@@ -106,9 +111,10 @@ def evaluate_bars(ticker,bars,now):
     atr=num(last_closed.atr)
     close=num(last_closed.Close)
     atr_pct=100*atr/close if atr is not None and close and close>0 else None
-    checks={"price":MIN_PRICE<=price<=MAX_PRICE,"liquidity":avg_dollar_volume>=2_000_000,
+    checks={"price":MIN_PRICE<=price<=MAX_PRICE,
+            **participation_checks(rvol, avg_dollar_volume, recent_dollar_volume),
             "ema20_trend":trend,
-            "projected_rvol":rvol>=0.9,"rsi":40<=float(x.rsi)<=75,
+            "rsi":40<=float(x.rsi)<=75,
             "macd_positive_or_improving":float(x.macdh)>0 or float(x.macdh)>prior_macdh}
     gap = 100 * (prior_high - price) / prior_high if prior_high > 0 else None
     standard = entry_standard(checks, price, num(last_closed.ema50), ema_change, gap, atr_pct)
@@ -118,9 +124,7 @@ def evaluate_bars(ticker,bars,now):
        "rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
        "score":standard["score"],"entry_standard":standard,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
-       "liquidity_trial":{"avg_dollar_volume_10d":round(recent_dollar_volume,2),
-                          "qualified":recent_dollar_volume>=3_000_000 and 0<stop<price and
-                          all(passed for name,passed in checks.items() if name!="liquidity")},
+       "avg_iex_daily_dollar_volume_10d":recent_dollar_volume,
        "filter_checks":checks,"rejection_reasons":[k for k,v in checks.items() if not v],
        "signal_readings":{"ema20":float(x.ema20),"macd_histogram":float(x.macdh),
                           "prior_macd_histogram":prior_macdh,"stop_reference":stop,
@@ -188,7 +192,7 @@ def entry_confirmation(signal, previous, interval, trade_time):
     if not signal.get("qualified"):
         return "not_qualified"
     if (not previous or previous.get("qualified") is not True
-            or previous.get("entry_standard", {}).get("version") != 1
+            or previous.get("entry_standard", {}).get("version") != 2
             or previous["entry_standard"].get("passed") is not True):
         return "awaiting_second_scan"
     if previous.get("date") != signal.get("date") or not 240 <= interval <= 480:

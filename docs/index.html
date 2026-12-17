@@ -68,9 +68,9 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 #stock-research h3{margin:14px 0 5px}
 #stock-research p{margin:6px 0}
 #stock-research small{color:#a9b7cf}
-#stock-research th,#stock-research td{padding:5px 8px;white-space:nowrap;overflow-wrap:normal}
+#stock-research th,#stock-research td{padding:8px;white-space:normal;overflow-wrap:anywhere;vertical-align:top;line-height:1.4}
 .stock-research-table-scroll{width:100%;overflow-x:auto}
-.stock-research-table-scroll table{width:100%;min-width:1040px;table-layout:fixed}
+.stock-research-table-scroll table{width:100%;min-width:0;table-layout:fixed}
 #stock-research col:nth-child(1){width:17%}
 #stock-research col:nth-child(2){width:29%}
 #stock-research col:nth-child(3){width:20%}
@@ -78,13 +78,14 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 #stock-research col:nth-child(5){width:12%}
 #stock-research th:last-child,#stock-research td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 #stock-research thead{background:#101c30}
-@media(max-width:700px){
- #stock-research table{display:table}
- #stock-research thead{display:table-header-group;position:static;width:auto;height:auto;clip:auto;white-space:normal}
- #stock-research tbody{display:table-row-group}
- #stock-research tr{display:table-row}
- #stock-research th,#stock-research td{display:table-cell;width:auto;font-size:.8rem}
- #stock-research td::before{content:none}
+@media(max-width:800px){
+ #stock-research{padding:12px}
+ #stock-research table,#stock-research tbody,#stock-research tr{display:block;width:100%;min-width:0;box-sizing:border-box}
+ #stock-research thead,#stock-research colgroup{display:none}
+ #stock-research tr{padding:8px 10px;margin:0 0 10px;border-radius:8px;background:#101c30}
+ #stock-research td{display:grid;grid-template-columns:36% minmax(0,1fr);gap:8px;width:auto;padding:6px 0;text-align:right;font-size:.85rem}
+ #stock-research td::before{content:attr(data-label);color:#a9b7cf;text-align:left;font-weight:600}
+ #stock-research td:first-child{font-weight:700;color:#c6dfff}
 }
 </style>
 </head>
@@ -108,7 +109,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div class="signals-scroll" tabindex="0" role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank within this scan by all entry and context checks, then higher relative volume">Scan rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.90×">Volume ≥90%</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-day ≥$2M</th><th title="10-session dollar-volume test ≥$3M">10-day ≥$3M</th><th title="Price must be above the 20-day EMA">vs. 20-day avg</th><th title="Price strength score 40–75">Strength 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">Momentum</th><th title="Context · price versus prior completed session EMA50">vs. 50-day avg</th><th title="Context · EMA20 change over five completed sessions">5-day trend</th><th title="Context · positive below the 20-session high, negative above it">Gap to high</th><th title="Context · completed-session ATR as a percentage of price">Swing 2%–8%</th><th title="How many checks remain">Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div class="signals-scroll" tabindex="0" role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank within this scan by all entry and context checks, then higher relative volume">Scan rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Volume ≥95%</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-day ≥$2M</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10-day ≥$3M</th><th title="Price must be above the 20-day EMA">vs. 20-day avg</th><th title="Price strength score 40–75">Strength 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">Momentum</th><th title="Context · price versus prior completed session EMA50">vs. 50-day avg</th><th title="Context · EMA20 change over five completed sessions">5-day trend</th><th title="Context · positive below the 20-session high, negative above it">Gap to high</th><th title="Context · completed-session ATR as a percentage of price">Swing 2.5%–6.5%</th><th title="How many checks remain">Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -201,7 +202,7 @@ function inCandidatePriceRange(price){
  return Number.isFinite(price)&&price>=minimumCandidatePrice&&price<=maximumCandidatePrice;
 }
 function qualifiedCandidate(signal){
- return signal.qualified===true&&inCandidatePriceRange(signal.price);
+ return signal.qualified===true&&inCandidatePriceRange(signal.price)&&(!signal.entry_standard||(signal.entry_standard.version===2&&signal.filter_checks?.liquidity_10d===true));
 }
 function showStockResearch(quote,company,volume,signalDetails){
  const modal=byId('stock-research'),body=byId('stock-research-body');
@@ -227,7 +228,7 @@ function showStockResearch(quote,company,volume,signalDetails){
   for(const values of rows){
    const row=section.insertRow();
    values.forEach((value,index)=>{
-    const cell=row.insertCell();cell.textContent=value;cell.colSpan=spans[index];
+    const cell=row.insertCell();cell.dataset.label=headers[index];cell.textContent=value;cell.colSpan=spans[index];
    });
   }
   const scroll=document.createElement('div');
@@ -313,11 +314,11 @@ function showStockResearch(quote,company,volume,signalDetails){
   ['EMA20 direction',Number.isFinite(quote.ema20_change_5_sessions_pct)?quote.ema20_change_5_sessions_pct.toFixed(2)+'%':'—',
    'EMA20 above its level five sessions earlier',points('ema_slope',7)],
  ]:[];
- const band=Number.isFinite(high)?' (≈ '+price(high*.97)+'–'+price(high*1.01)+')':'';
+ const band=Number.isFinite(high)?' (≈ '+price(high*.98)+'–'+price(high*1.02)+')':'';
  table(['Indicator','Scan reading','To earn points','Points'],[
   ['Trend',price(quote.price)+' vs. EMA20 '+price(ema20)+' and EMA50 '+price(ema50),
    'Price above both averages'+(Number.isFinite(ema20)&&Number.isFinite(ema50)?' (above '+price(Math.max(ema20,ema50))+')':''),points('trend',25)],
-  ['Near prior high',read(gap)+'% gap to '+price(high),'Gap from −1% to +3%, inclusive'+band,points('near_high',25)],
+  ['Near prior high',read(gap)+'% gap to '+price(high),'Gap from −2% to +2%, inclusive'+band,points('near_high',25)],
   ['MACD histogram',read(macd),'Above 0',points('macd',20)],
   ['RSI',read(rsi),'50–78, inclusive',points('rsi',15)],
   ['Breakout',price(quote.price)+' vs. '+price(high),'Price strictly above the prior 20-day high',points('breakout',15)],
@@ -372,7 +373,7 @@ async function loadIntraday(){
     x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
     Number.isFinite(x.pace_ratio)?x.pace_ratio.toFixed(2)+'×':
       Number.isInteger(x.pace_sessions)?x.pace_sessions+'/5 sessions':'—',
-    x.volume_watch?(signal?.filter_checks?.liquidity===false?'Confirmed · below $2M floor':'Confirmed'):
+    x.volume_watch?(signal?.filter_checks?.liquidity_10d===false?'Below 10-day $3M floor':signal?.filter_checks?.liquidity===false?'Below 15-day $2M floor':'Volume confirmed'):
       x.pace_strong?'Awaiting next scan':'—',
     x.trade_timestamp?new Date(x.trade_timestamp).toLocaleTimeString():'Unavailable'];
    for(const [index,value] of fields.entries()){
@@ -474,6 +475,9 @@ async function loadSignals(){
  const age=live?Date.now()-Date.parse(live.generated_at):NaN;
  const fresh=Number.isFinite(age)&&age>=0&&age<=20*60000;
  const snapshot=fresh?live:close;
+ if(fresh&&live.signals?.some(s=>s.entry_standard?.version!==2)){
+  byId('updated').textContent='Waiting for a scan using the updated entry checks.';return;
+ }
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
@@ -481,15 +485,7 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting two-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. The 10-session liquidity trial is separate.';
- if(fresh&&(snapshot.signals||[]).some(signal=>signal.liquidity_trial)){
-  const measured=snapshot.signals.filter(signal=>signal.liquidity_trial);
-  const names=rows=>rows.map(x=>x.ticker).join(', ')||'0';
-  const added=measured.filter(x=>x.liquidity_trial.qualified&&!x.qualified);
-  const removed=measured.filter(x=>x.qualified&&!x.liquidity_trial.qualified);
-  byId('updated').textContent+=' | 10-session $3M trial: '+measured.filter(x=>x.liquidity_trial.qualified).length+
-   ' qualified vs. '+measured.filter(x=>x.qualified).length+' current | Added: '+names(added)+' | Removed: '+names(removed);
- }
+ if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required.';
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const contextChecks=signal=>{
@@ -498,8 +494,8 @@ async function loadSignals(){
   return {
    ema50:compare(reading.ema50,value=>signal.price>value),
    slope:compare(reading.ema20_change_5_sessions_pct,value=>value>0),
-   gap:compare(reading.gap_to_prior_high_pct,value=>value>=-1&&value<=3),
-   atr:compare(reading.atr_pct_previous_close,value=>value>=2&&value<=8),
+   gap:compare(reading.gap_to_prior_high_pct,value=>value>=-2&&value<=2),
+   atr:compare(reading.atr_pct_previous_close,value=>value>=2.5&&value<=6.5),
   };
  };
  const assessments=new Map(signalRows.map(signal=>{
@@ -541,7 +537,7 @@ async function loadSignals(){
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
   const assessment=assessments.get(signal);
-  const status=!fresh?'Daily signal':assessment.unknown
+  const status=!fresh?'Daily only · unverified':assessment.unknown
    ?[assessment.failed?assessment.failed+' left':'',assessment.unknown+' unverified'].filter(Boolean).join(' · ')
    :assessment.failed?assessment.failed+' left'
    :signal.entry_standard
@@ -549,18 +545,17 @@ async function loadSignals(){
     :'Qualified';
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
-   check('projected_rvol',observed(signal.rvol)+'×'),
+   check('projected_rvol',checks.projected_rvol===false&&signal.rvol===0.95?'<0.95×':observed(signal.rvol)+'×'),
    check('liquidity',Number.isFinite(signal.avg_iex_daily_dollar_volume)?wholeDollars(signal.avg_iex_daily_dollar_volume):'—'),
-   [fresh&&Number.isFinite(signal.liquidity_trial?.avg_dollar_volume_10d)
-     ?wholeDollars(signal.liquidity_trial.avg_dollar_volume_10d)+' · '+
-       (signal.liquidity_trial.avg_dollar_volume_10d>=3000000?'Pass':'Below floor'):'—'],
+   check('liquidity_10d',fresh&&Number.isFinite(signal.avg_iex_daily_dollar_volume_10d)
+     ?wholeDollars(Math.floor(signal.avg_iex_daily_dollar_volume_10d))+(checks.liquidity_10d?'':' · Below floor'):'—'),
    check('ema20_trend',money(signal.price)+' / '+ema),
    check('rsi',observed(signal.rsi,1)),
    check('macd_positive_or_improving',observed(reading.macd_histogram,4)+' / '+observed(reading.prior_macd_histogram,4)),
    context(reading.ema50,value=>money(signal.price)+' / '+money(value),assessment.context.ema50),
    context(reading.ema20_change_5_sessions_pct,value=>pct(value)+' / >0%',assessment.context.slope),
-   context(reading.gap_to_prior_high_pct,value=>pct(value)+' / −1% to +3%',assessment.context.gap),
-   context(reading.atr_pct_previous_close,value=>pct(value)+' / 2%–8%',assessment.context.atr),
+   context(reading.gap_to_prior_high_pct,value=>pct(value)+' / −2% to +2%',assessment.context.gap),
+   context(reading.atr_pct_previous_close,value=>pct(value)+' / 2.5%–6.5%',assessment.context.atr),
    [status],
   ];
   const tr=document.createElement('tr');
@@ -568,14 +563,15 @@ async function loadSignals(){
   const definitions=[
    ['price','Share price',money(signal.price),'Configured price range'],
    ['liquidity','15-day average dollars traded',fields[5][0],'At least $2 million'],
-   ['projected_rvol','Expected trading volume',fields[4][0],'At least 90% of usual'],
+   ['liquidity_10d','10-day average dollars traded',fields[6][0],'At least $3 million'],
+   ['projected_rvol','Expected trading volume',fields[4][0],'At least 95% of usual'],
    ['ema20_trend','Price vs. 20-day average',fields[7][0],'Above the average'],
    ['rsi','Price strength score',fields[8][0],'40 to 75'],
    ['macd_positive_or_improving','Price momentum',fields[9][0],'Positive or improving'],
    ['ema50','Price vs. 50-day average',fields[10][0],'Above the average'],
    ['slope','Five-day change in the 20-day average',fields[11][0],'Rising'],
-   ['gap','Distance from 20-session high',fields[12][0],'−1% to +3%'],
-   ['atr','Typical daily price swing',fields[13][0],'2% to 8%'],
+   ['gap','Distance from 20-session high',fields[12][0],'−2% to +2%'],
+   ['atr','Typical daily price swing',fields[13][0],'2.5% to 6.5%'],
   ];
   const details=standard?definitions.map(([key,name,reading,target])=>{
    const item=standard.checks[key];
