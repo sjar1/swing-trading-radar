@@ -1,4 +1,18 @@
 # Bot 2 · Day Trader
+### New Year validation · December 17 through January 15
+
+[Automatic scan at 11:30 a.m. Central](https://github.com/sjar1/swing-trading-radar/actions/runs/50114600192) passed 92 tests. Both reports recorded zero orders. Today's partial session contributed no training results. No exit rule is selected.
+
+The recovery comparison tests a maximum holding time while preserving earlier stops, targets and session exits. Historical simulations across 206 eligible sessions gave the following results.
+
+| Exit | Completed | Net | Extra 2¢ per share | Worst stressed result excluding best day or best stock |
+|---|---:|---:|---:|---:|
+| Standard | 12 | +$8.64 | +$3.10 | −$20.60 |
+| 10 minutes | 13 | +$6.25 | +$0.21 | −$6.61 |
+| 20 minutes | 12 | +$8.95 | +$3.41 | −$12.25 |
+
+Each rule had three unresolved cases. December 1–16 added no completed examples. The new research comparison starts fresh on December 17. Each scan rebuilds results using closed SIP sessions once each. Before each day, the comparison requires 20 completed examples, no unresolved observations, positive stressed results in each half of active days and positive stressed results after removing the best day and best stock separately. The strongest remaining result determines the simulated choice only. The model abstains if none qualifies. January 15 is a review date, with no automatic switch to trading.
+
 ### December 17 · 11:23 a.m. Central
 
 [Verified automatic run](https://github.com/sjar1/swing-trading-radar/actions/runs/50112510994) · 90 tests passed · Zero orders · No qualified entries
@@ -146,7 +160,7 @@ A separate local stress check generated 225,000 synthetic sessions of 200 entry 
 
 ### December forward testing
 
-[Open the latest read-only runs](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-strategy-validation.yml) and select a scheduled run for its session summary. Scans are scheduled at 15-minute intervals on December 17, 18, 21, 22, 23 and 28. Current IEX observations and delayed SIP replays overlap. Each scan rebuilds the session, so use the latest snapshot without adding prior snapshots.
+[Open the latest read-only runs](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-strategy-validation.yml) and select a scheduled run for its session summary. Scans are scheduled at 15-minute intervals on December 17–18, 21–23, 28–31 and January 4–8 and 11–15. A backup trigger can also start scans. Current IEX observations and delayed SIP replays overlap. Each scan rebuilds the session, so use the latest snapshot without adding prior snapshots.
 
 [December 1–16 cross-check](https://github.com/sjar1/swing-trading-radar/actions/runs/50044023605) · 12 sessions, 280 patterns, 136 passed pressure, 48 had sufficient bars, 43 passed risk, 3 passed breakout and confirmation. One lacked market context, one lacked a quote and one failed the market filter. No qualified outcomes. Profitability remains unverified. The research list was fixed on December 16.
 
