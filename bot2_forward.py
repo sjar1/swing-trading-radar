@@ -569,6 +569,30 @@ def screen_report(result):
     return out
 
 
+def recovering(c):
+    """Exploratory recovery below the open. No effect on eligibility or position sizing."""
+    ctx=c.get("context_test")
+    return bool(c.get("signal")=="qualified" and ctx and ctx["R"]
+                and ctx["move"]<=0 and ctx["volume_ratio"]>1
+                and c.get("trial") in (None,*PATTERNS))
+
+
+def recovery_report(result):
+    out=["","### Recovery watch · research only","",
+         "Above-average opening volume, at least one percentage point stronger than IWM over 15 minutes and still at or below the open. Each feed is a separate reconstruction. Snapshots overlap. No execution or training changes.","",
+         "| Session | Qualified | Closed | Net | Extra 2¢ | Unresolved |","|---|---:|---:|---:|---:|---:|"]
+    for key,d in result["days"].items():
+        if "activity_rank" not in d:
+            continue
+        pool=[c for c in d["rows"]+d.get("trials",[]) if recovering(c)]
+        ledger=portfolio(dict(rows=pool))
+        rows=ledger["closed"]
+        net=sum(round(c["net"]*100) for c in rows)
+        stress=net-2*sum(c["qty"] for c in rows)
+        out.append(f"| {key} | {len(pool)} | {len(rows)} | {money(net) if rows else '—'} | {money(stress) if rows else '—'} | {ledger['counts'].get('unknown',0)} |")
+    return out
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
@@ -612,7 +636,7 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
-    out += coverage_report(result)
+    out += coverage_report(result) + recovery_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
