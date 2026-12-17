@@ -173,7 +173,80 @@ def time_exits(c,series,stamp):
                                   net=round((price-c["entry"]-c["cost"])*c["qty"],2))
 
 
-def observe(start, now, feed, history, historical=False):
+def profile(data,start):
+    """Separate same-clock, open-to-close moves for each symbol and session."""
+    moves={}
+    for name,series in data.items():
+        if start in series and series[start]["o"]>0:
+            moves[name]={t.time():b["c"]/series[start]["o"]-1 for t,b in series.items()}
+    return opening_volume(data,start),moves
+
+
+def annotate(record,current,past):
+    if len(past)!=14:
+        return
+    volumes,moves=current
+    ratios={}
+    for name,v in volumes.items():
+        prior=[p[0].get(name) for p in past]
+        if all(prior):
+            ratios[name]=14*v/sum(prior)
+    ranked=sorted((s for s,v in ratios.items() if v>1),key=lambda s:(-ratios[s],s))[:20]
+    record["activity_rank"]=ranked
+    for c in record["rows"]+record.get("trials",[]):
+        if c["signal"]!="qualified":
+            continue
+        name=c["symbol"]
+        stamp=datetime.fromisoformat(c["decision"]).astimezone(r.NY)
+        if stamp.time()<time(9,35):
+            continue
+        key=(stamp-timedelta(minutes=1)).time()
+        earlier=[p[1].get(name,{}).get(key) for p in past]
+        move=moves.get(name,{}).get(key)
+        if name not in ratios or None in earlier or move is None:
+            continue
+        noise=sum(abs(v) for v in earlier)/14
+        c["context_test"]=dict(volume_ratio=ratios[name],move=move,noise=noise,
+            A=name in ranked,R=c["market"]["relative"]>=.01,V=move>noise>0)
+
+
+def warm(start,feed):
+    dates=[]
+    day=start
+    while len(dates)<14:
+        day-=timedelta(days=1)
+        if day.weekday()<5 and day.date().isoformat() not in ("2026-11-26","2026-11-27","2026-12-24","2026-12-25"):
+            dates.append(day)
+    return [profile(bars(d,d+timedelta(minutes=343),feed),d) for d in reversed(dates)]
+
+
+def comparison(days,flags):
+    def keep(c):
+        ctx=c.get("context_test")
+        return ctx is not None and all(ctx[k] for k in flags)
+    return [portfolio({k:[c for c in d.get(k,[]) if keep(c)] for k in ("rows","trials")},PATTERNS)
+            for d in days]
+
+
+def priority_report(result):
+    out=["","### Matched entry comparisons","",
+         "A = top 20 above usual opening volume. R = 15-minute lead over IWM of at least one percentage point. V = rise from open above the mean absolute move at that minute over 14 earlier sessions. Only complete inputs enter any row. Stress adds 2¢ per share.","",
+         "| Feed | Rules | Sessions | Closed | Net | Stress | Unknown |","|---|---|---:|---:|---:|---:|---:|"]
+    for feed in ("SIP","IEX"):
+        days=[d for k,d in result["days"].items() if k.endswith(feed) and "activity_rank" in d]
+        if not days:
+            continue
+        for flags in ("","A","R","V","AR","AV","RV","ARV"):
+            ledgers=comparison(days,flags)
+            rows=[c for x in ledgers for c in x["closed"]]
+            net=sum(round(c["net"]*100) for c in rows)
+            stress=net-2*sum(c["qty"] for c in rows)
+            unknown=sum(x["counts"].get("unknown",0) for x in ledgers)
+            out.append(f"| {feed} | {flags or 'Matched'} | {len(days)} | {len(rows)} | {money(net) if rows else '—'} | {money(stress) if rows else '—'} | {unknown} |")
+    return out
+
+
+def observe(start, now, feed, history, historical=False, past=None):
     close = start + timedelta(minutes=390)
     cutoff = now - timedelta(minutes=20 if feed=="sip" else 0)
     end = min(close,cutoff.replace(second=0,microsecond=0))-timedelta(minutes=1)
@@ -187,6 +260,8 @@ def observe(start, now, feed, history, historical=False):
     record = dict(status="closed" if complete else "partial",through=end.isoformat(),
                   available=available,current=current,rows=[])
     if not available or not all(indexes.values()):
+        if past is not None:
+            past.clear()
         record["status"]="missing_data"
         return record
     record["opening_volume"]=opening_volume(data,start)
@@ -224,6 +299,12 @@ def observe(start, now, feed, history, historical=False):
                 time_exits(c,data[c["symbol"]],stamp)
             if "trial" not in c and "gross_r" in c and c["market"]:
                 updates.append((group,(1+c["gross_r"])*(c["entry"]-c["stop"])/(c["target"]-c["stop"])))
+    if past is not None:
+        current=profile(data,start)
+        if end>=start+timedelta(minutes=4):
+            annotate(record,current,past)
+        if complete:
+            past[:]=past[-13:]+[current]
     if complete and feed=="sip":
         for group,value in updates:
             history[group][0]+=1
@@ -237,13 +318,16 @@ def run(now, check=False):
     now=now.astimezone(r.NY)
     history=[list(x) for x in SEED]
     days={}
+    prior=None
     for day in CHECK if check else WINDOW:
         start=datetime(2026,12,day,9,30,tzinfo=r.NY)
         if start.date()>now.date():
             continue
         if not check and start.date()==now.date():
-            days[f"{day} IEX"]=observe(start,now,"iex",history)
-        days[f"{day} SIP"]=observe(start,now,"sip",history)
+            days[f"{day} IEX"]=observe(start,now,"iex",history,past=warm(start,"iex") if now>=start+timedelta(minutes=23) else None)
+        if prior is None and now>=start+timedelta(minutes=43):
+            prior=warm(start,"sip")
+        days[f"{day} SIP"]=observe(start,now,"sip",history,past=prior)
     return dict(mode="PAPER_DRY_RUN",orders_submitted=0,as_of=now.isoformat(),
                 window="December cross-check" if check else "December forward test",
                 days=days,history=history)
@@ -254,6 +338,7 @@ def extended(now):
     if os.getenv("INTRADAY_PAPER_ORDERS")!="0":
         raise ValueError("Dry run only")
     days={}
+    prior=[]
     history=[[0,0.],[0,0.]]
     for month,end,holiday in ((1,31,19),(2,28,16),(3,27,0),(4,29,3),(5,31,25),
                               (6,29,19),(7,29,3),(8,28,0),(9,29,7),(10,30,0),(11,30,26)):
@@ -261,7 +346,7 @@ def extended(now):
             start=datetime(2026,month,number,9,30,tzinfo=r.NY)
             if start.weekday()>=5 or number==holiday or (month,number) in ((1,1),(11,27)):
                 continue
-            days[start.date().isoformat()+" SIP"]=observe(start,now,"sip",history,True)
+            days[start.date().isoformat()+" SIP"]=observe(start,now,"sip",history,True,prior)
     return dict(mode="PAPER_DRY_RUN",orders_submitted=0,as_of=now.isoformat(),
                 window="Historical pattern comparison",days=days,history=history)
 
@@ -479,7 +564,7 @@ def dashboard(result):
         for reason,n in totals.most_common():
             if reason.startswith(("bars_","failed_")) and reason!="bars_recovered":
                 out.append(f"| {feed} | {reason.replace('_',' ')} | {n} |")
-    out += turnover(result) + screen_report(result)
+    out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
 
