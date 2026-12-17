@@ -412,11 +412,11 @@ def label_reversal(trade, rows):
     return False
 
 
-def quote_pair(symbol, stamp):
+def quote_pair(symbol, stamp, feed="sip"):
     # Score on the last quote strictly before the decision. The first update
     # after it is reserved for fill sensitivity, never for signal selection.
     params = dict(start=(stamp-timedelta(seconds=5)).isoformat(),
-                  end=(stamp+timedelta(seconds=2)).isoformat(), feed="sip",
+                  end=(stamp+timedelta(seconds=2)).isoformat(), feed=feed,
                   limit=10000, sort="asc")
     try:
         data = historical_get(f"/v2/stocks/{symbol}/quotes?" + urlencode(params))
@@ -977,10 +977,10 @@ def simulate(start, market, use_pullback, staggered=False,
                 return_pct=round(100 * pnl / STARTING_EQUITY, 3))
 
 
-def history_batch(symbols, timeframe, start, end):
+def history_batch(symbols, timeframe, start, end, feed="sip"):
     params = dict(symbols=",".join(sorted(symbols)), timeframe=timeframe,
                   start=start.isoformat(), end=end.isoformat(), limit=10000,
-                  feed="sip", adjustment="raw")
+                  feed=feed, adjustment="raw")
     data = historical_get("/v2/stocks/bars?" + urlencode(params))
     if data.get("next_page_token"):
         raise ValueError("Incomplete indicator history")
