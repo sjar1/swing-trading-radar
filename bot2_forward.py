@@ -48,7 +48,9 @@ def score(c, history):
     return group
 
 
-PATTERNS = ("vwap_reclaim","higher_low","opening_range")
+FIRST = ("vwap_reclaim","higher_low","opening_range")
+PATTERNS = FIRST + ("failed_breakdown","tight_range")
+ALTERNATIVES = PATTERNS + ("retest",)
 
 
 def setups(bars, vwap, opening):
@@ -71,6 +73,15 @@ def setups(bars, vwap, opening):
         tags.append("higher_low")
     if opening and prev["c"]<=opening<price and price>vwap:
         tags.append("opening_range")
+    floor=min(b["l"] for b in bars[-11:-1])
+    if last["l"]<floor and price>prev["h"] and price>floor and price<vwap:
+        tags.append("failed_breakdown")
+    tight=bars[-6:-1]
+    width=max(b["h"] for b in tight)-min(b["l"] for b in tight)
+    earlier=sum(b["h"]-b["l"] for b in bars[-21:-6])/15
+    if (0<width<=2*earlier and price>max(b["h"] for b in tight)
+            and price>vwap and last["v"]>=1.5*mean):
+        tags.append("tight_range")
     return tags
 
 
@@ -109,6 +120,59 @@ def independent(start,data,by_time,counts):
             dollars+=bar["v"]*(bar["h"]+bar["l"]+bar["c"])/3
 
 
+def retests(start,data,by_time,counts):
+    """First valid retest 2–5 minutes after original setup, as an alternative entry."""
+    for decision, batch in sorted(by_time.items()):
+        for original in list(batch):
+            if original.get("trial") not in PATTERNS:
+                continue
+            name = original["symbol"]
+            series = data[name]
+            level = series[decision-timedelta(minutes=2)]["c"]
+            history = [b for ts,b in sorted(series.items()) if ts < decision]
+            for delay in range(2,6):
+                when = decision+timedelta(minutes=delay-1)
+                bar = series.get(when-timedelta(minutes=1))
+                if (when.time()>time(15,14) or not bar or bar["l"]<=original["stop"]
+                        or bar["h"]>=original["target"]):
+                    break
+                history.append(bar)
+                if not (bar["l"]<=level<bar["c"]<=original["entry"] and bar["c"]>bar["o"]
+                        and bar["v"]>0 and r.compression_pass("pressure",history,None)):
+                    continue
+                if r.completed_session_bars({"bars":history},start,when)[1]!="usable":
+                    break
+                if any(c["symbol"]==name for c in by_time.get(when,[])):
+                    counts["retest_overlap"]+=1
+                    break
+                entry=round(bar["c"],2)
+                if entry<=original["stop"] or round(entry-original["stop"],6)<.04:
+                    break
+                by_time.setdefault(when,[]).append(dict(
+                    original,decision=when.isoformat(),entry=entry,trial="retest",
+                    origin=original["decision"],delay=delay,
+                    target=r.exit_target(entry,original["stop"],None,history,"volatility")))
+                break
+
+
+def time_exits(c,series,stamp):
+    """Counterfactual time stops use the next open and preserve adverse opening gaps."""
+    if "net" not in c and c["outcome"] not in ("missing_bar","pending_or_gap"):
+        return
+    for minutes in (10,20):
+        cutoff = stamp+timedelta(minutes=minutes)
+        if "exit_minute" in c and datetime.fromisoformat(c["exit_minute"])<cutoff:
+            continue
+        if (cutoff.time()>time(15,30) or
+                any(stamp+timedelta(minutes=i) not in series for i in range(minutes+1))):
+            continue
+        price=min(c["target"],series[cutoff]["o"])
+        if price<=0:
+            continue
+        c[f"cap_{minutes}"]=dict(exit_minute=cutoff.isoformat(),outcome="time_limit",
+                                  net=round((price-c["entry"]-c["cost"])*c["qty"],2))
+
+
 def observe(start, now, feed, history, historical=False):
     close = start + timedelta(minutes=390)
     cutoff = now - timedelta(minutes=20 if feed=="sip" else 0)
@@ -130,6 +194,7 @@ def observe(start, now, feed, history, historical=False):
     record["counts"]=r.Counter()
     by_time=r.opportunities(start,data,record["counts"],not historical)
     independent(start,data,by_time,record["counts"])
+    retests(start,data,by_time,record["counts"])
     for stamp,batch in sorted(by_time.items()):
         if stamp+timedelta(seconds=2)>cutoff:
             continue
@@ -154,6 +219,8 @@ def observe(start, now, feed, history, historical=False):
             c.update(r.shadow_result(c,data[c["symbol"]],stamp,post))
             if c["outcome"]=="missing_bar" and not complete:
                 c["outcome"]="pending_or_gap"
+            if c["signal"]=="qualified":
+                time_exits(c,data[c["symbol"]],stamp)
             if "trial" not in c and "gross_r" in c and c["market"]:
                 updates.append((group,(1+c["gross_r"])*(c["entry"]-c["stop"])/(c["target"]-c["stop"])))
     if complete and feed=="sip":
@@ -268,14 +335,14 @@ def supported(history):
 
 def prior_only(days):
     """Rebuild each alternative independently. Today's results cannot select today's tags."""
-    history = {p:[] for p in PATTERNS}
+    history = {p:[] for p in ALTERNATIVES}
     ledgers = []
     for day in sorted(days,key=lambda d:d["through"]):
-        labels = tuple(p for p in PATTERNS if supported(history[p]))
+        labels = tuple(p for p in ALTERNATIVES if supported(history[p]))
         ledger = portfolio(day,labels)
         ledger["included"] = labels
         ledgers.append(ledger)
-        for p in PATTERNS:
+        for p in ALTERNATIVES:
             history[p].extend(c for c in portfolio(day,(p,))["closed"] if c.get("trial")==p)
     return ledgers
 
@@ -291,13 +358,13 @@ def turnover(result):
         days=[d for k,d in result["days"].items() if k.endswith(feed) and d["status"]=="closed"]
         if not days:
             continue
-        for labels in [(),*((p,) for p in PATTERNS),PATTERNS,None]:
+        for labels in [(),*((p,) for p in ALTERNATIVES),FIRST,PATTERNS,None]:
             ledgers=prior_only(days) if labels is None else [portfolio(d,labels) for d in days]
             closed=[c for ledger in ledgers for c in ledger["closed"]]
             n=len(closed)
             high=max(len(x["closed"]) for x in ledgers)
             unknown=sum(x["counts"].get("unknown",0) for x in ledgers)
-            label="all three" if labels==PATTERNS else (labels[0] if labels else "none")
+            label="first three" if labels==FIRST else "all five" if labels==PATTERNS else (labels[0] if labels else "none")
             if labels is None:
                 label="prior only"
             nets=" | ".join(money(sum(round(c["net"]*100)-i*c["qty"] for c in closed)) if n else "—"
@@ -335,7 +402,7 @@ def dashboard(result):
         sessions=[d for k,d in result["days"].items() if k.endswith(feed)]
         if not sessions:
             continue
-        for label in ("coverage","breakout","both","second_minute")+PATTERNS:
+        for label in ("coverage","breakout","both","second_minute")+ALTERNATIVES:
             rows=[c for d in sessions for c in d.get("trials",[]) if c["trial"]==label]
             q=[c for c in rows if c["signal"]=="qualified"]
             v=[round(c["net"]*100) for c in q if "net" in c]
