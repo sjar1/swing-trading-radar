@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T12:40:31.051596+00:00",
+  "generated_at": "2026-12-17T12:45:23.238040+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -2580,62 +2580,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "RIOT",
-      "price": 16.73,
-      "trade_timestamp": "2026-12-16T20:59:58.098452832Z",
-      "previous_20d_high": 21.07,
-      "gap_to_breakout_pct": 20.56,
-      "ema20": 17.4,
-      "ema50": 17.55,
-      "rsi_previous_close": 47.1,
-      "macd_hist_previous_close": -0.3071,
-      "iex_day_volume": 712322,
-      "previous_close_rvol": 0.58,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 8.93,
-      "ema20_change_5_sessions_pct": -2.71,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 313924837.646815,
-      "readiness_limits": {
-        "min_price": 0.85,
-        "max_price": 55.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.0,
-        "atr_pct_max": 8.0
-      },
-      "context_date": "2026-12-16",
-      "readiness_score": 0,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "WULF",
       "price": 10.26,
       "trade_timestamp": "2026-12-16T21:47:12.400660809Z",
@@ -3196,7 +3140,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "RIOT: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
