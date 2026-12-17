@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T14:45:36.841677+00:00",
+  "generated_at": "2026-12-17T14:50:31.485251+00:00",
   "positions_at_scan": {},
   "recent_filled_sells": [
     {
@@ -174,31 +174,68 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 0,
-    "available": 705.878
+    "total": 205.33999999999997,
+    "available": 500.53800000000007
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-17T14:45:35.732031+00:00",
-  "equity": 7058.78,
-  "cash": 7058.78,
-  "buying_power": 14117.56,
-  "positions": [],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "signal_scan_at": "2026-12-17T14:50:30.571089+00:00",
+  "equity": 7058.69,
+  "cash": 6897.08,
+  "buying_power": 13199.19,
+  "positions": [
+    {
+      "ticker": "IONQ",
+      "shares": "5",
+      "entry": 32.34,
+      "market_value": 161.605,
+      "unrealized_pl": -0.095
+    }
+  ],
+  "orders_submitted_this_run": [
+    {
+      "ticker": "IONQ",
+      "id": "59eb07a4-1e95-4fe0-9d0c-e6bd80b8d97c",
+      "client_order_id": "radar-20261217-IONQ",
+      "submitted_at": "2026-12-17T14:50:31.485251+00:00",
+      "qty": 14,
+      "limit": 32.63,
+      "stop": 25.46,
+      "target": 44.11
+    },
+    {
+      "ticker": "RGTI",
+      "id": "ff126a29-40bb-4d96-a89f-a2b48c1d839a",
+      "client_order_id": "radar-20261217-RGTI",
+      "submitted_at": "2026-12-17T14:50:31.485251+00:00",
+      "qty": 41,
+      "limit": 11.29,
+      "stop": 8.73,
+      "target": 15.39
+    }
+  ],
+  "entry_metadata_summary": {
+    "IONQ": {
+      "status": "filled",
+      "original_stop": 25.46,
+      "original_3r_target": 44.11,
+      "entry_filled_at": "2026-12-17T14:50:35.600982623Z"
+    },
+    "RGTI": {
+      "status": "partially_filled",
+      "original_stop": 8.73,
+      "original_3r_target": 15.39,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 53,
-    "qualified_momentum_signals": 0,
+    "signals_seen": 54,
+    "qualified_momentum_signals": 8,
     "awaiting_entry_confirmation": [
-      "AMC",
-      "BILI",
-      "CIFR",
-      "IONQ",
-      "NU",
-      "QBTS",
-      "RGTI",
-      "RIOT"
+      "CCL",
+      "UPST",
+      "WULF"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
@@ -219,8 +256,75 @@
       "account_separation_verified": true,
       "reason": "fresh_separate_paper_accounts_verified"
     },
-    "execution_reason": "awaiting_second_qualifying_scan",
-    "candidate_decisions": []
+    "execution_reason": "evaluating_candidates",
+    "candidate_decisions": [
+      {
+        "ticker": "IONQ",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 14,
+        "standard_shares": 14,
+        "planned_risk": 100.38,
+        "portfolio_risk_available": 705.88,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "ticker": "RGTI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 41,
+        "standard_shares": 41,
+        "planned_risk": 104.96,
+        "portfolio_risk_available": 605.5,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "ticker": "QBTS",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "AMC",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "CIFR",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "RIOT",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "BILI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "NU",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
+      }
+    ]
   },
   "position_lifecycle_audit": [],
   "bracket_relationship_audit": [],
