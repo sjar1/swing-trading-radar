@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
-from swing_universe_limits import LIQUIDITY_SESSIONS, MAX_UNIVERSE_SYMBOLS, meets_universe_limits
+from swing_universe_limits import LIQUIDITY_SESSIONS, MAX_UNIVERSE_SYMBOLS, MIN_PRICE, MAX_PRICE, MIN_AVERAGE_DOLLAR_VOLUME, meets_universe_limits
 import yfinance as yf
 
 OUT=Path("docs/data/universe.json")
@@ -19,7 +19,9 @@ POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BL
       "U SOUN RBLX SNAP PINS ROKU SHOP NET DDOG CRWD ZS CFLT "
       "CELH CAVA TOST DUOL APP CVNA WOLF ENVX MVST KULR "
       "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
-      "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR").split()
+      "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR "
+      "BAC C INTC PFE T VZ F GM WBD NOK SIRI ABEV VALE KHC KMI "
+      "CLF UEC BTBT UUUU ACHR RUM ACHV BITF SLDP STEM PLUG CAN BNGO CRKN OPTT TLRY CGC").split()
 def choose(data):
     ranked=[]
     for ticker,df in data.items():
@@ -128,7 +130,8 @@ def main():
             ticker, data[ticker], company_metadata.get(ticker, {}), today), tickers)
         company_metadata.update(zip(tickers, profiles))
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
-      "selection_method":"Curated candidate pool; price $1-$40, 15-session dollar volume >=$4m, range/return/liquidity ranking",
+      "selection_method":(f"Curated candidate pool; price ${MIN_PRICE:.2f}–${MAX_PRICE:.2f}; "
+        f"{LIQUIDITY_SESSIONS}-session dollar volume >= ${MIN_AVERAGE_DOLLAR_VOLUME:,}; range/return/liquidity ranking"),
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
       "company_metadata":company_metadata,
       "pool_size":len(set(POOL)),"errors":errors}
