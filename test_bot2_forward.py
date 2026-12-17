@@ -264,3 +264,31 @@ class Coverage(unittest.TestCase):
                                 "17 SIP":dict(day,shared_usable=["B","C","D"])}))
         self.assertIn("1 only on IEX and 2 only on delayed SIP",report)
         self.assertEqual(report.count("Recovery watch"),1)
+
+class NewYear(unittest.TestCase):
+    def test_dates(self):
+        with patch.dict(f.os.environ,INTRADAY_PAPER_ORDERS="0"), patch.object(f,"warm",return_value=[]), patch.object(f,"observe",return_value={}):
+            days=f.run(f.datetime(2027,1,4,11,tzinfo=f.r.NY))["days"]
+            self.assertEqual(len(days),11)
+            self.assertIn("2027-01-04 SIP",days)
+            self.assertNotIn("2027-01-01 SIP",days)
+            self.assertEqual(len(set(f.WINDOW)),19)
+
+    def test_rebuild_and_abstention(self):
+        days={}
+        for i in range(21):
+            date=(f.datetime(2026,10,1)+f.timedelta(days=i)).date().isoformat()
+            c=dict(symbol="AB"[i%2],decision=date+"T10:00:00-04:00",exit_minute=date+"T10:03:00-04:00",
+                   net=2,entry=20,stop=19.9,target=20.3,qty=10,cost=.02,signal="qualified",
+                   context_test=dict(R=True,move=-.01,volume_ratio=2))
+            days[date+" SIP"]=dict(rows=[c],through=date,status="closed",activity_rank=[])
+        days["other IEX"]=days[date+" SIP"]
+        days["other SIP"]=dict(days[date+" SIP"],status="partial")
+        result=f.recovery_learning(days)
+        self.assertEqual(result["selected"],1)
+        self.assertEqual(result["arms"]["0"]["n"],21)
+        self.assertEqual(result,f.recovery_learning(days))
+        c["net"]=-100
+        result=f.recovery_learning(days)
+        self.assertEqual(result["choices"][date],0)
+        self.assertIsNone(result["next_exit"])
