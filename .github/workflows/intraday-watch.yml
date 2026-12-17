@@ -22,6 +22,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
+      - name: Refresh Bot 1 candidates on a new date or screening change
+        timeout-minutes: 3
+        continue-on-error: true
+        run: python refresh_universe.py --if-needed
       - name: Read-only intraday market scan
         env:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
@@ -49,6 +53,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data/intraday.json
+          if [ -f docs/data/universe.json ]; then git add docs/data/universe.json; fi
           if [ -f docs/data/trading_activity.json ]; then git add docs/data/trading_activity.json; fi
           if [ -f docs/data/intraday_signals.json ]; then git add docs/data/intraday_signals.json; fi
           if [ -f docs/data/alpaca_paper.json ]; then git add docs/data/alpaca_paper.json; fi

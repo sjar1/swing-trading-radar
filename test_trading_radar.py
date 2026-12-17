@@ -6,6 +6,18 @@ from backtest import compare_breakouts
 from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_refresh_on_screen_change(self):
+        from datetime import datetime, timezone, timedelta
+        from refresh_universe import current_rotation, screening_config, POOL
+        now = datetime.now(timezone.utc)
+        previous = dict(generated_at=now.isoformat(), tickers=sorted(set(POOL))[:57], pool_size=84)
+        self.assertFalse(current_rotation(previous, now))
+        previous.update(screening=screening_config(), pool_size=len(set(POOL)))
+        self.assertTrue(current_rotation(previous, now))
+        self.assertFalse(current_rotation(previous, now + timedelta(days=1)))
+        previous["screening"]["min_price"] = 1
+        self.assertFalse(current_rotation(previous, now))
+
     def test_paper_asset_screen(self):
         from alpaca_paper import paper_asset_screen, paper_buy_available
         good = dict(symbol="F", status="active", tradable=True, **{"class": "us_equity"})

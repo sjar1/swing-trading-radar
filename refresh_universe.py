@@ -4,7 +4,7 @@ Ranks all eligible stocks by volatility, momentum and liquidity from a transpare
 curated candidate pool. Does not place orders. Falls back to previous verified
 universe on data outages; never invents missing market data.
 """
-import json, math, os
+import json, math, os, sys
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -91,15 +91,41 @@ def research_profile(ticker, daily, cached, today):
     return profile
 
 
-def main():
+def screening_config():
+    return {"symbols": sorted(set(POOL)), "min_price": MIN_PRICE, "max_price": MAX_PRICE,
+            "sessions": LIQUIDITY_SESSIONS, "min_dollar_volume": MIN_AVERAGE_DOLLAR_VOLUME}
+
+
+def current_rotation(previous, now):
+    if not isinstance(previous, dict) or previous.get("screening") != screening_config():
+        return False
+    try:
+        generated = datetime.fromisoformat(previous["generated_at"].replace("Z", "+00:00"))
+        tickers = previous["tickers"]
+        return (isinstance(tickers, list) and 15 <= len(tickers) == len(set(tickers))
+                and set(tickers).issubset(POOL) and generated.tzinfo is not None
+                and generated.astimezone(timezone.utc).date() == now.date() and generated <= now)
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+
+
+def main(if_needed=False):
     previous=None
     if OUT.exists():
         try:previous=json.loads(OUT.read_text())
         except (ValueError,OSError):pass
+    if if_needed and current_rotation(previous, datetime.now(timezone.utc)):
+        print("Current rotation:", len(previous["tickers"]), "of", len(set(POOL)))
+        return
     data={};errors=[]
+    if if_needed:
+        # Avoid serial downloads or profile lookups in the five-minute workflow.
+        batch=yf.download(list(dict.fromkeys(POOL)),period="6mo",interval="1d",
+                          auto_adjust=True,progress=False,group_by="ticker",threads=8)
     for ticker in dict.fromkeys(POOL):
         try:
-            df=yf.download(ticker,period="1y",interval="1d",auto_adjust=True,progress=False,threads=False)
+            df=(batch[ticker].dropna(subset=["High","Low","Close","Volume"]) if if_needed else
+                yf.download(ticker,period="1y",interval="1d",auto_adjust=True,progress=False,threads=False))
             if isinstance(df.columns,pd.MultiIndex):df.columns=df.columns.get_level_values(0)
             if df.empty:raise ValueError("empty history")
             # Drop current unfinished session to avoid ranking from partial data.
@@ -116,17 +142,18 @@ def main():
     company_metadata = dict((previous or {}).get("company_metadata", {}))
     today = datetime.now(timezone.utc).date().isoformat()
     tickers = [row["ticker"] for row in selected]
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        profiles = pool.map(lambda ticker: research_profile(
-            ticker, data[ticker], company_metadata.get(ticker, {}), today), tickers)
-        company_metadata.update(zip(tickers, profiles))
+    if not if_needed:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            profiles = pool.map(lambda ticker: research_profile(
+                ticker, data[ticker], company_metadata.get(ticker, {}), today), tickers)
+            company_metadata.update(zip(tickers, profiles))
     result={"generated_at":datetime.now(timezone.utc).isoformat(),
       "selection_method":(f"Curated candidate pool; price ${MIN_PRICE:.2f}–${MAX_PRICE:.2f}; "
         f"{LIQUIDITY_SESSIONS}-session dollar volume >= ${MIN_AVERAGE_DOLLAR_VOLUME:,}; range/return/liquidity ranking"),
       "tickers":[x["ticker"] for x in selected],"candidates":selected,
       "company_metadata":company_metadata,
-      "pool_size":len(set(POOL)),"errors":errors}
+      "screening":screening_config(),"pool_size":len(set(POOL)),"errors":errors}
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(result,indent=2)+"\n")
     print("Universe refreshed:",len(selected),"of",len(set(POOL)),"candidates;",len(errors),"data errors")
-if __name__=="__main__":main()
+if __name__=="__main__":main("--if-needed" in sys.argv)
