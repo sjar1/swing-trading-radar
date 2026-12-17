@@ -492,7 +492,27 @@ def rank_batch(batch, history):
         c["rank"] = i
 
 
-def opportunities(start, market, counts=None):
+def coverage_trial(status,bars,start,stamp):
+    # Research only. Never insert synthetic prices or bypass malformed timestamps.
+    if status not in ("gapped_recent_signal_window","insufficient_opening_range_coverage"):
+        return False
+    times = [datetime.fromisoformat(b["t"]) for b in bars]
+    elapsed = int((stamp-start).total_seconds()/60)
+    if len(times)<23 or times[-1]!=stamp or (len(times)-1)*5 < elapsed*4:
+        return False
+    if times[-6]!=stamp-timedelta(minutes=5):
+        return False
+    if status=="insufficient_opening_range_coverage":
+        return times[-23]==stamp-timedelta(minutes=22) and sum(t<start+timedelta(minutes=15) for t in times)>=10
+    return times[-23]>=stamp-timedelta(minutes=23)
+
+
+def breakout_trial_pass(checks,bar):
+    return (bar["c"]>checks["level"] and
+            sum(bool(checks[k]) for k in ("hold","finish","volume"))>=2)
+
+
+def opportunities(start, market, counts=None, compare=False):
     counts = counts if counts is not None else Counter()
     # Independent of holdings, capacity, future fills and portfolio decisions.
     by_time = {}
@@ -510,22 +530,36 @@ def opportunities(start, market, counts=None):
                 continue
             counts["pressure"] += 1
             decision = stamp + timedelta(minutes=1)
-            if completed_session_bars({"bars":bars},start,decision)[1] != "usable":
-                continue
-            if completed_session_bars({"bars":bars[:-1]},start,stamp)[1] != "usable":
-                continue
-            counts["coverage"] += 1
+            status = completed_session_bars({"bars":bars},start,decision)[1]
+            if status == "usable":
+                status = completed_session_bars({"bars":bars[:-1]},start,stamp)[1]
+            covered = status == "usable"
+            if not covered:
+                counts["bars_"+status] += 1
+                if not compare or not coverage_trial(status,bars,start,stamp):
+                    continue
+                counts["bars_recovered"] += 1
+            else:
+                counts["coverage"] += 1
             signal = common_risk(signal,bars[:-1])
             if not signal:
                 continue
-            counts["risk"] += 1
-            if not breakout_checks(bars)["combined"]:
+            checks = breakout_checks(bars)
+            if covered:
+                counts["risk"] += 1
+                if not checks["combined"]:
+                    failed = [k for k in ("hold","finish","volume") if not checks[k]]
+                    counts["failed_"+"_".join(failed)] += 1
+            if not checks["combined"] and not (compare and breakout_trial_pass(checks,bars[-1])):
                 continue
-            counts["breakout"] += 1
+            baseline = covered and checks["combined"]
+            if baseline:
+                counts["breakout"] += 1
             confirmed = follow_through((0,signal),1,bars)
             if not confirmed:
                 continue
-            counts["confirmation"] += 1
+            if baseline:
+                counts["confirmation"] += 1
             order = plan(confirmed,STARTING_EQUITY,MAX_EXPOSURE/5)
             if not order:
                 continue
@@ -536,6 +570,9 @@ def opportunities(start, market, counts=None):
             target = exit_target(entry,stop,None,bars,"volatility")
             by_time.setdefault(decision,[]).append(dict(symbol=symbol,decision=decision.isoformat(),
                                                        entry=entry,stop=stop,target=target,qty=order["qty"]))
+            if not baseline:
+                by_time[decision][-1]["trial"] = ("breakout" if covered else
+                    "coverage" if checks["combined"] else "both")
     return by_time
 
 
