@@ -1,4 +1,30 @@
 # Bot 2 · Day Trader
+### Combined signal results · December 17
+
+**Read-only testing continues. No configuration passed the profitability check.** [January–November replay](https://github.com/sjar1/swing-trading-radar/actions/runs/50066936977) · [December replay](https://github.com/sjar1/swing-trading-radar/actions/runs/50066906823) · [Reproducible sensitivity analysis](bot2_sensitivity.py)
+
+After 14 warm-up dates, 206 sessions remained. All comparisons below require matching historical data. The first row uses the expanded five-pattern portfolio plus baseline. Stress adds 2¢ per share. Unresolved outcomes are excluded from net.
+
+| Added filter | Closed | Net | Stress | Unknown |
+|---|---:|---:|---:|---:|
+| None | 283 | −$171.87 | −$298.67 | 41 |
+| Activity | 95 | −$98.12 | −$138.26 | 14 |
+| Relative strength | 151 | −$59.67 | −$129.85 | 24 |
+| Time-adjusted move | 113 | −$66.07 | −$116.21 | 16 |
+| Activity + strength | 44 | −$42.06 | −$61.46 | 9 |
+| Activity + move | 39 | −$42.38 | −$58.32 | 7 |
+| Strength + move | 61 | −$35.79 | −$63.63 | 7 |
+| All three | 18 | −$33.16 | −$40.66 | 4 |
+
+Activity selects the top 20 above normal opening volume. Strength requires a one-point percentage lead over IWM over 15 minutes. The move must exceed the mean absolute change from the open at the same minute in 14 earlier sessions. All three together closed zero simulations in the 12 December sessions.
+
+**Parameter tests**  
+The initial 1,458 settings yielded 1,374 distinct completed trade histories. The expanded grid spans 13,122 settings and 6,815 distinct histories. The grids overlap. They vary relative strength, breadth, cost, advancing indices, market volatility, holding time, payoff, volume and time-adjusted movement. The volume grid uses ratios directly without a top-20 rank. Adjacent tests change one parameter. These tests reuse the same opportunities.
+
+Of 2,083 settings with 30 or more trades in the first 156 dates, 42 made money under cost stress. None also produced a stressed gain with ten or more trades over the final 50 dates. These periods have informed prior research.
+
+At 75, 110 and 156 dates the analysis chose the best qualifying stressed result after removing the best positive day and applied it to the next block. Subsequent results were +$7.13, +$2.66 and +$1.01. The 30 completed trades returned +$10.80 with four unknown outcomes. Adding 2¢ cost reduced net to −$0.82. Excluding August 19 left +$0.26. Excluding NVTS instead left −$1.32. The final setting produced no December trades.
+
 ### Entry research · December 17
 
 **No promotion.** All five individual filters lost money after costs on the 220-session replay. Each screen independently filters the baseline plus five patterns before allocating capital. These are exploratory tests of our rules using [January–November](https://github.com/sjar1/swing-trading-radar/actions/runs/50053535901) and [December 1–16](https://github.com/sjar1/swing-trading-radar/actions/runs/50053568677). They do not replicate the papers below.
@@ -32,7 +58,7 @@ The links include journal abstracts, working papers, code and practitioner descr
 | [Overnight anomaly](https://www.quantconnect.com/research/15296/overnight-anomaly/) | Exclude overnight exposure. Use as a warning against attributing overnight gains to a day-only strategy. |
 
 **Implemented for research**  
-The opening-volume screen ranks up to 20 names exceeding their own mean volume over the first five minutes of 14 earlier study sessions. It requires all five bars, uses the same feed and only filters existing entries. It does not bypass our minimum history or trade at 9:35 ET. The saved replays lacked these volumes. A fresh extended replay is required. The six scheduled forward dates alone cannot supply the warm-up.
+The opening-volume screen ranks up to 20 names exceeding their own mean volume over the first five minutes of 14 earlier study sessions. It requires all five bars, uses the same feed and only filters existing entries. It does not bypass our minimum history or trade at 9:35 ET. The new replay includes these volumes. Forward checks request historical bars separately for each feed.
 
 ### Practitioner videos
 
