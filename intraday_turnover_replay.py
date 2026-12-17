@@ -512,6 +512,26 @@ def breakout_trial_pass(checks,bar):
             sum(bool(checks[k]) for k in ("hold","finish","volume"))>=2)
 
 
+def second_confirmation(bars, signal, second):
+    # Compare the second close to the original breakout. Both minutes must hold.
+    if not second or bars[-1]["l"] < breakout_checks(bars)["level"]:
+        return None
+    if not breakout_checks(bars[:-1]+[second])["combined"]:
+        return None
+    full = bars+[second]
+    confirmed = follow_through((0,signal),2,full,delay=2)
+    if not confirmed or second["c"] <= bars[-1]["c"]:
+        return None
+    order = plan(confirmed, STARTING_EQUITY, MAX_EXPOSURE/5)
+    if not order:
+        return None
+    entry = round(confirmed["price"],2)
+    stop = float(order["stop_loss"]["stop_price"])
+    if entry > stop:
+        return dict(entry=entry, stop=stop, qty=order["qty"], trial="second_minute",
+                    target=exit_target(entry,stop,None,full,"volatility"))
+
+
 def opportunities(start, market, counts=None, compare=False):
     counts = counts if counts is not None else Counter()
     # Independent of holdings, capacity, future fills and portfolio decisions.
@@ -550,6 +570,11 @@ def opportunities(start, market, counts=None, compare=False):
                 if not checks["combined"]:
                     failed = [k for k in ("hold","finish","volume") if not checks[k]]
                     counts["failed_"+"_".join(failed)] += 1
+                    if compare and decision.time()<time(15,14):
+                        delayed = second_confirmation(bars,signal,rows.get(decision))
+                        if delayed:
+                            later = decision + timedelta(minutes=1)
+                            by_time.setdefault(later,[]).append(dict(delayed,symbol=symbol,decision=later.isoformat()))
             if not checks["combined"] and not (compare and breakout_trial_pass(checks,bars[-1])):
                 continue
             baseline = covered and checks["combined"]
