@@ -219,3 +219,22 @@ class Turnover(unittest.TestCase):
         f.annotate(d,p(130,.01),[p(100,-.02)]*14)
         self.assertFalse(f.comparison([d],"V")[0]["closed"])
         self.assertEqual(f.comparison([d],"AR")[0]["closed"],[c])
+
+class Coverage(unittest.TestCase):
+    def test_recover(self):
+        start=f.datetime(2026,12,17,9,30,tzinfo=f.r.NY)
+        times=[start+f.timedelta(minutes=i) for i in range(25)]
+        def bar(t):
+            return dict(t=t.isoformat(),o=1,h=2,l=1,c=2,v=10)
+        original={t:bar(t) for t in times[:22]}
+        data={"A":dict(original),"B":{},**{s:dict(original) for s in f.r.PROXIES}}
+        retry={s:{} for s in data}
+        retry["A"]={times[0]:dict(bar(times[0]),v=5),times[22]:bar(times[22]),
+                    times[23]:dict(bar(times[23]),v=0),times[24]:bar(times[24])}
+        with patch.object(f,"NAMES",["A","B"]),patch.object(f,"bars",return_value=retry) as fetch:
+            c=f.coverage(data,start,times[23],"iex")
+            self.assertEqual(fetch.call_args.args[2],"iex")
+            self.assertEqual(c["absent"],["B"])
+            self.assertEqual(c["recovered"],{"A":[times[22].isoformat()]})
+            self.assertEqual(data["A"][times[0]]["v"],10)
+            self.assertEqual(c["after"]["current"],0)
