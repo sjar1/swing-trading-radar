@@ -1,4 +1,4 @@
-"""December 2026 observation window. No broker calls or execution handoff."""
+"""December 2026 to January 2027 observation window. No broker calls or execution handoff."""
 from datetime import datetime, time, timedelta
 from pathlib import Path
 from math import ceil
@@ -9,7 +9,8 @@ from bot2_validation_report import combined_market, money
 
 # Fixed run 31 research cohort, never used for execution eligibility.
 NAMES = """BOX GTLB HIMS PUBM SHAK UPST ACHR AI ALKT AMBA APPS ARRY BBAI BL BRZE CARG CLSK CRNC CRSR DLO DOCN DV EOLS FIVN FLNC FOUR GDRX INOD IOVA KLIC LZ MARA NABL NCNO NVTS OPEN PAYO PD PLUG PRCT PTON QDEL RAMP RIOT RUN RXRX SOUN SPT STNE TDOC TMDX VERX VICR WULF YEXT ZETA""".split()
-WINDOW = (17,18,21,22,23,28)
+WINDOW = ([(2026,12,d) for d in (17,18,21,22,23,28,29,30,31)]
+          + [(2027,1,d) for d in (4,5,6,7,8,11,12,13,14,15)])
 CHECK = (1,2,3,4,7,8,9,10,11,14,15,16)
 # Run 31 one-cent simulation through November 30: count and sum of
 # normalized exit positions for non-combined and combined conditions.
@@ -260,7 +261,7 @@ def warm(start,feed):
     day=start
     while len(dates)<14:
         day-=timedelta(days=1)
-        if day.weekday()<5 and day.date().isoformat() not in ("2026-11-26","2026-11-27","2026-12-24","2026-12-25"):
+        if day.weekday()<5 and day.date().isoformat() not in ("2026-11-26","2026-11-27","2026-12-24","2026-12-25","2027-01-01"):
             dates.append(day)
     return [profile(bars(d,d+timedelta(minutes=343),feed),d) for d in reversed(dates)]
 
@@ -382,8 +383,10 @@ def run(now, check=False):
     history=[list(x) for x in SEED]
     days={}
     prior=None
-    for day in CHECK if check else WINDOW:
-        start=datetime(2026,12,day,9,30,tzinfo=r.NY)
+    dates=[(2026,12,d) for d in CHECK] if check else WINDOW
+    for year,month,number in dates:
+        start=datetime(year,month,number,9,30,tzinfo=r.NY)
+        day=number if check else start.date().isoformat()
         if start.date()>now.date():
             continue
         if not check and start.date()==now.date():
@@ -392,7 +395,7 @@ def run(now, check=False):
             prior=warm(start,"sip")
         days[f"{day} SIP"]=observe(start,now,"sip",history,past=prior)
     return dict(mode="PAPER_DRY_RUN",orders_submitted=0,as_of=now.isoformat(),
-                window="December cross-check" if check else "December forward test",
+                window="December cross-check" if check else "December–January forward test",
                 days=days,history=history)
 
 
@@ -608,6 +611,64 @@ def recovery_report(result):
     return out
 
 
+def recovery_learning(days):
+    """Compare fixed exits chronologically. Rebuild from closed SIP days only."""
+    histories={cap:[] for cap in (0,10,20)}
+    unknown={cap:0 for cap in histories}
+    selected=[]
+    choices={}
+    def report(cap):
+        rows=histories[cap]
+        dates,names=r.Counter(),r.Counter()
+        net=0
+        for c in rows:
+            net+=round(100*c["net"])
+            stressed=round(100*c["net"])-2*c["qty"]
+            names[c["symbol"]]+=stressed
+            dates[c["decision"][:10]]+=stressed
+        stress=sum(dates.values())
+        floor=stress-max(0,max(names.values(),default=0),max(dates.values(),default=0))
+        return dict(n=len(rows),net=net,stress=stress,floor=floor,
+                    unknown=unknown[cap],eligible=supported(rows) and not unknown[cap])
+    def choose():
+        reports={cap:report(cap) for cap in histories}
+        return max((c for c in histories if reports[c]["eligible"]),
+                   key=lambda c:reports[c]["floor"],default=None)
+    sessions=sorted((d for k,d in days.items() if k.endswith(" SIP")
+                     and d["status"]=="closed" and "activity_rank" in d),key=lambda d:d["through"])
+    for d in sessions:
+        date=d["through"][:10]
+        if date in choices:
+            raise ValueError("Duplicate session")
+        chosen=choose()
+        choices[date]=chosen
+        pool=[c for c in d["rows"]+d.get("trials",[]) if recovering(c)]
+        for cap in histories:
+            ledger=portfolio(dict(rows=[dict(c,**c.get(f"cap_{cap}",{})) for c in pool]))
+            histories[cap].extend(ledger["closed"])
+            unknown[cap]+=ledger["counts"].get("unknown",0)
+            if chosen==cap:
+                selected.extend(ledger["closed"])
+    return dict(choices=choices,next_exit=choose(),arms={str(c):report(c) for c in histories},
+                selected=len(selected),selected_net=sum(round(100*c["net"]) for c in selected))
+
+
+def learning_report(result):
+    study=result.get("recovery_learning") or recovery_learning(result["days"])
+    out=["","### Recovery exit comparison","",
+         "Each closed SIP session counts once. Partial sessions and IEX snapshots do not train the comparison. A simulated exit rule must pass the prior-session evidence screen with zero unresolved cases. No orders or automatic deployment.",
+         "", "| Exit | Closed | Net | Stress | Worst after removing best day or symbol under stress | Unknown |",
+         "|---|---:|---:|---:|---:|---:|"]
+    for cap,v in study["arms"].items():
+        label="Standard" if cap=="0" else cap+" min"
+        cells=" | ".join(money(v[k]) if v["n"] else "—" for k in ("net","stress","floor"))
+        out.append(f"| {label} | {v['n']} | {cells} | {v['unknown']} |")
+    next_cap=study["next_exit"]
+    next_label={None:"abstain",0:"standard",10:"10 minutes",20:"20 minutes"}[next_cap]
+    out.extend(["",f"Completed sessions {len(study['choices'])}. Prior-selected simulations {study['selected']}. Next research choice — {next_label}."])
+    return out
+
+
 def dashboard(result):
     out=["## Bot 2 · "+result["window"],"",result["as_of"],
          "", "Read-only simulations using the December 16 research list. IEX uses completed bars available at scan time. SIP trails by 20 minutes. The feeds overlap and should never be added together.",
@@ -659,13 +720,14 @@ def dashboard(result):
         if sip.get("shared_cutoff")==iex["shared_cutoff"]:
             a,b=set(iex["shared_usable"]),set(sip["shared_usable"])
             out.extend(["",f"At {iex['shared_cutoff']}, {len(a & b)} symbols had usable bars on both feeds, {len(a-b)} only on IEX and {len(b-a)} only on delayed SIP. No signals use mixed feeds."])
-    out += recovery_report(result)
+    out += recovery_report(result) + learning_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
 
 
 if __name__=="__main__":
     result=extended(datetime.now(r.NY)) if os.getenv("EXTENDED")=="true" else run(datetime.now(r.NY),os.getenv("CROSS_CHECK")=="true")
+    result["recovery_learning"]=recovery_learning(result["days"])
     path=Path("docs/data/bot2_forward.json")
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(json.dumps(result,sort_keys=True))
