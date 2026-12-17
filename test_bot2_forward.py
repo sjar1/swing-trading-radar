@@ -20,7 +20,7 @@ class Forward(unittest.TestCase):
         t=self.start+f.timedelta(hours=1)
         market=dict(advancing=4,returns={"IWM":.01},breadth=.6,relative=.1,volatility=.001)
         def data(*args):
-            return {s:{t:1} for s in ["A",*f.r.PROXIES]}
+            return {s:{t:dict(v=1,h=10,l=10,c=10)} for s in ["A",*f.r.PROXIES]}
         def candidates(*args):
             return {t:[dict(symbol="A",entry=10,stop=9.9,target=10.2,qty=10)]}
         with patch.object(f,"bars",side_effect=data) as fetch, patch.object(f.r,"opportunities",side_effect=candidates), patch.object(f.r,"decision_context",return_value=market), patch.object(f.r,"quote_pair",return_value=({"bp":9.99,"ap":10},None,"ok")), patch.object(f.r,"shadow_result",return_value=dict(outcome="target",gross_r=2,net=1.8)):
@@ -60,3 +60,25 @@ class Forward(unittest.TestCase):
         self.assertIsNone(check(bars[:-1]+[dict(wait,l=9.99)],signal,later))
         with patch.object(f.r,"plan",return_value={"qty":5,"stop_loss":{"stop_price":9.95}}):
             self.assertEqual(check(bars,signal,later)["entry"],10.1)
+
+    def test_patterns(self):
+        bars=[dict(c=10,h=10.01,l=9.96,v=100,o=9.98) for i in range(22)]
+        bars[-1].update(c=10.1,h=10.11,l=10,v=200)
+        self.assertEqual(f.setups(bars,10.04,10.05),["vwap_reclaim","opening_range"])
+        bars[-1]["v"]=90
+        self.assertFalse(f.setups(bars,10.04,10.05))
+        bars[-1]["v"]=200
+        bars[-9]["l"]=9.90
+        self.assertEqual(f.setups(bars,9.95,None),["higher_low"])
+
+    def test_independent_overlap(self):
+        rows={self.start+f.timedelta(minutes=i):dict(t=(self.start+f.timedelta(minutes=i)).isoformat(),
+              c=10,h=10.01,l=9.96,v=100,o=9.98) for i in range(23)}
+        rows[self.start+f.timedelta(minutes=21)].update(c=10.1,h=10.11,l=10,v=200)
+        rows[self.start+f.timedelta(minutes=22)].update(c=10.12,h=10.13,l=10.08)
+        batches={}
+        counts=f.r.Counter()
+        f.independent(self.start,{"A":rows},batches,counts)
+        f.independent(self.start,{"A":rows},batches,counts)
+        self.assertEqual(counts["overlap"],1)
+        self.assertEqual(len(batches[self.start+f.timedelta(minutes=23)]),1)
