@@ -862,7 +862,10 @@ def main():
         ) else set()
     except (OSError, AttributeError, KeyError, TypeError, ValueError):
         confirmed = set()
-    candidates = [s for s in payload.get("signals", []) if market_open
+    entries_paused = datetime.now(timezone.utc) < datetime(2026, 12, 17, 16, 45, tzinfo=timezone.utc)
+    if entries_paused:
+        print("Bot 1 PAPER buys paused for portfolio reset until 10:45 a.m. Central")
+    candidates = [s for s in payload.get("signals", []) if market_open and not entries_paused
                   if s.get("qualified") is True and s.get("strategy") in ("momentum", "momentum_pullback")
                   and fresh_signal(s, now.date())]
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
@@ -887,6 +890,7 @@ def main():
         "account_separation_audit": slot_audit,
         "execution_reason": (
             "market_closed" if not market_open else
+            "manual_portfolio_reset_pause" if entries_paused else
             "position_capacity_reached" if len(used) >= effective_max_positions else
             "awaiting_second_qualifying_scan" if not candidates and awaiting_confirmation else
             "no_qualified_momentum_signals" if not candidates else
