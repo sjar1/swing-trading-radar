@@ -64,7 +64,8 @@ def observe(start, now, feed, history):
         record["status"]="missing_data"
         return record
     updates = []
-    for stamp,batch in sorted(r.opportunities(start,data).items()):
+    record["counts"]=r.Counter()
+    for stamp,batch in sorted(r.opportunities(start,data,record["counts"]).items()):
         if stamp+timedelta(seconds=2)>cutoff:
             continue
         for c in batch:
@@ -122,6 +123,17 @@ def dashboard(result):
         closed=[c for c in q if "net" in c]
         net=money(sum(round(c["net"]*100) for c in closed)) if closed else "—"
         out.append(f"| {key} | {d['status']} | {d.get('current',0)}/{len(NAMES)} | {len(q)} | {len(closed)} | {net} | {sum(bool(c.get('adaptive')) for c in d['rows'])} |")
+    out += ["","### Entry checks","","Counts show how many setups survived each successive check. SIP and IEX are separate. Days are rebuilt from the open on every scan.","",
+            "| Dec | Pattern | Pressure | Bars | Risk | Breakout | Confirmed | Scored or skipped |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for key,d in result["days"].items():
+        counts=d.get("counts",{})
+        cells=" | ".join(str(counts.get(k,0)) for k in ("pattern","pressure","coverage","risk","breakout","confirmation"))
+        out.append(f"| {key} | {cells} | {len(d['rows'])} |")
+    out += ["", "### Decisions", "", "| Session | Symbol | Filter | Simulated outcome |", "|---|---|---|---|"]
+    for key,d in result["days"].items():
+        for c in d["rows"]:
+            out.append(f"| {key} | {c['symbol']} | {c['signal']} | {c['outcome']} |")
     return "\n".join(out)
 
 
