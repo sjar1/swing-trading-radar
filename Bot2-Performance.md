@@ -1,4 +1,28 @@
 # Bot 2 · Day Trader
+### December 17 · 11:03 a.m. Central
+
+**Read-only collection verified. No strategy approved for trading.** The [recovery scan](https://github.com/sjar1/swing-trading-radar/actions/runs/50103664756) and [automatic follow-up](https://github.com/sjar1/swing-trading-radar/actions/runs/50108201119) both completed. The second run used the successful completion of Intraday Early Warning on main as a trigger. It reads its own data. The separate 15-minute timer remains unverified. Each scan rebuilds the session so snapshots overlap.
+
+| Feed | Through CT | Current bars | Baseline patterns | Qualified |
+|---|---|---:|---:|---:|
+| IEX | 11:00 | 35/56 | 6 | 0 |
+| Delayed SIP | 10:40 | 46/56 | 15 | 0 |
+
+Both feeds observed 54 symbols during the session. The six SIP baseline setups passing buying pressure had four recent gaps and two insufficient opening windows. The six-symbol engine and 56-symbol forward research are separate dry runs. Both reported zero orders.
+
+### Additional [robustness tests](bot2_robustness.py)
+
+Each row covers 13,122 settings. The first repeats the previous comparison. The three new rows add 39,366 parameter tests using the same historical sessions. The time split is 10:30 Central. First per symbol keeps the first qualified opportunity with context before applying the extra screens.
+
+| Rule | At least 30 earlier trades | Positive with stress | Still positive excluding best day or ticker separately | Repeated with 10+ later trades under stress |
+|---|---:|---:|---:|---:|
+| Full session | 2,083 | 42 | 4 | 0 |
+| Before split | 810 | 33 | 1 | 0 |
+| From split | 789 | 0 | 0 | 0 |
+| First per symbol | 1,647 | 19 | 0 | 0 |
+
+The strongest earlier morning setting lost $27.45 on seven later trades before extra stress. The strongest earlier full-session setting lost $0.16 on three later trades. The December cross-check had just one completion for each of those settings. No risk or data requirements were relaxed.
+
 ### Combined signal results · December 17
 
 **Read-only testing continues. No configuration passed the profitability check.** [January–November replay](https://github.com/sjar1/swing-trading-radar/actions/runs/50066936977) · [December replay](https://github.com/sjar1/swing-trading-radar/actions/runs/50066906823) · [Reproducible sensitivity analysis](bot2_sensitivity.py)
