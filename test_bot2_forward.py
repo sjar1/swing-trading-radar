@@ -31,3 +31,18 @@ class Forward(unittest.TestCase):
             self.assertEqual(day["rows"][0]["history_count"],60)
             self.assertEqual(day["rows"][0]["signal"],"qualified")
             self.assertEqual(self.history[1][0],61)
+
+    def test_older_gap_only(self):
+        stamp=self.start+f.timedelta(minutes=30)
+        def check(skip):
+            bars=[dict(t=(self.start+f.timedelta(minutes=i)).isoformat()) for i in range(31) if i not in skip]
+            return f.r.coverage_trial("gapped_recent_signal_window",bars,self.start,stamp)
+        self.assertTrue(check({18}))
+        self.assertFalse(check({28}))
+        self.assertFalse(check({18,19}))
+
+    def test_breakout_requires_two_and_close(self):
+        checks=dict(level=10,hold=True,volume=True,finish=False)
+        self.assertTrue(f.r.breakout_trial_pass(checks,dict(c=10.01)))
+        self.assertFalse(f.r.breakout_trial_pass(checks,dict(c=10)))
+        self.assertFalse(f.r.breakout_trial_pass(dict(checks,volume=False),dict(c=11)))
