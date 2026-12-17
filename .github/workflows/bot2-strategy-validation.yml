@@ -43,9 +43,10 @@ on:
         description: Check Bot 2 market-data permissions only
         type: boolean
         default: false
-  push:
+  workflow_run:
+    workflows: ["Intraday Early Warning"]
+    types: [completed]
     branches: [main]
-    paths: ['.github/workflows/bot2-strategy-validation.yml']
   schedule:
     - cron: '7,22,37,52 14-21 * * 1-5'
 
@@ -58,6 +59,7 @@ concurrency:
 
 jobs:
   scan:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 70
     steps:
@@ -67,7 +69,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           day="$(TZ=America/New_York date +%F)"
-          if [ "$EVENT_NAME" = push ]; then EVENT_NAME=schedule; fi
+          if [ "$EVENT_NAME" = workflow_run ]; then
+            hour="$(TZ=America/New_York date +%H)"
+            if (( 10#$hour < 9 || 10#$hour > 16 )); then exit 0; fi
+            EVENT_NAME=schedule
+          fi
           case "$EVENT_NAME:$day" in
             schedule:2026-12-15|schedule:2026-12-16|schedule:2026-12-17|schedule:2026-12-18|schedule:2026-12-21|schedule:2026-12-22|schedule:2026-12-23|schedule:2026-12-28|workflow_dispatch:*)
               echo 'scan=true' >> "$GITHUB_OUTPUT" ;;
@@ -253,7 +259,7 @@ jobs:
           print(json.dumps(result, sort_keys=True))
           PY
       - name: Record fixed strategy observations without execution
-        if: steps.window.outputs.scan == 'true' && (github.event_name == 'schedule' || github.event_name == 'push' || inputs.forward_check == true)
+        if: steps.window.outputs.scan == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_run' || inputs.forward_check == true)
         env:
           INTRADAY_PAPER_ORDERS: '0'
           EXTENDED: ${{ inputs.forward_check == true && inputs.learning_trial == true }}
