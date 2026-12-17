@@ -1,4 +1,54 @@
 # Bot 2 · Day Trader
+### Entry research · December 17
+
+**No promotion.** All five individual filters lost money after costs on the 220-session replay. Each screen independently filters the baseline plus five patterns before allocating capital. These are exploratory tests of our rules using [January–November](https://github.com/sjar1/swing-trading-radar/actions/runs/50053535901) and [December 1–16](https://github.com/sjar1/swing-trading-radar/actions/runs/50053568677). They do not replicate the papers below.
+
+| Filter | Closed | Net | +2¢ cost | Positive 55-day blocks |
+|---|---:|---:|---:|---:|
+| Unfiltered | 330 | −$212.94 | −$360.26 | 1/4 |
+| Cost ≤10% of stop distance | 91 | −$62.28 | −$101.64 | 1/4 |
+| Four rising proxies, ≥65% breadth | 211 | −$116.55 | −$212.17 | 2/4 |
+| Beat IWM by ≥1 percentage point in 15 minutes | 179 | −$85.68 | −$169.28 | 2/4 |
+| Ask at or below original limit | 195 | −$196.39 | −$294.13 | 0/4 |
+| At least 1.5 to 1 after stressed costs | 12 | −$43.10 | −$47.92 | 1/4 |
+
+The relative leader screen reduced average loss from $0.65 to $0.48 per completed simulation. The low-cost screen averaged a $0.68 loss despite reducing the total loss. December yielded just one to three completions per screen. No choice here is independently validated.
+
+### Published models and research queue
+
+The links include journal abstracts, working papers, code and practitioner descriptions. Interpret each test idea as a proposed adaptation. The original instruments, short-selling permissions, liquidity and execution assumptions differ.
+
+| Evidence | Bot 2 experiment |
+|---|---|
+| [Opening range paper](https://concretumgroup.com/wp-content/uploads/2026/02/A-Profitable-Day-Trading-Strategy-For-The-U.S.-Equity-Market.pdf) and [QuantConnect implementation](https://www.quantconnect.com/research/18444/opening-range-breakout-for-stocks-in-play/p1) | Rank unusually active stocks before looking for an entry. Compare fixed opening ranges with identical exits. |
+| [SPY momentum model](https://concretumgroup.com/wp-content/uploads/2026/02/Beat-the-Market.pdf) and [disclosed algorithm](https://www.quantconnect.com/league/18102/2024-q4/intraday-momentum/) | Require a move beyond the normal range for that minute, adjusting for overnight gaps. Compare a VWAP exit separately. |
+| [VWAP trend model](https://concretumgroup.com/wp-content/uploads/2026/02/Volume-Weighted-Average-Price.pdf) | Test long-only persistent VWAP strength and limit repeated crossings. Our reclaim test only captures a crossing. |
+| [Gao et al., Journal of Financial Economics](https://doi.org/10.1016/j.jfineco.2018.05.009) | Use first-half-hour index direction as context. The paper’s final half-hour trade conflicts with our flatten time. |
+| [Heston, Korajczyk and Sadka](https://www.bauer.uh.edu/departments/finance/documents/Heston_Korajczyk_Sadka_paper_UH.pdf) | Compare same-clock continuation with short-term reversal. Retest using executable quotes to exclude spread bounce. |
+| [Day and night signals, Review of Financial Studies](https://doi.org/10.1093/rfs/hhag036) | Separate gap returns from regular-session moves as features. Avoid assuming a daily result transfers to minutes. |
+| [High-frequency pairs](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1611623) and [ETF arbitrage code](https://www.quantconnect.com/research/9268/intraday-arbitrage-between-index-etfs/p1) | Measure industry-relative dislocations. Defer actual paired legs because both legs must fill and incur costs. |
+| [Order flow imbalance](https://arxiv.org/abs/1011.6402) and [queue imbalance](https://arxiv.org/abs/1512.03492) | Separate best-quote changes from displayed size imbalance. Neither can be reconstructed from minute candles. |
+| [DeepLOB](https://arxiv.org/abs/1808.03668) | Defer depth-based classification until synchronized book data and executable labels exist. |
+| [Overnight anomaly](https://www.quantconnect.com/research/15296/overnight-anomaly/) | Exclude overnight exposure. Use as a warning against attributing overnight gains to a day-only strategy. |
+
+**Implemented for research**  
+The opening-volume screen ranks up to 20 names exceeding their own mean volume over the first five minutes of 14 earlier study sessions. It requires all five bars, uses the same feed and only filters existing entries. It does not bypass our minimum history or trade at 9:35 ET. The saved replays lacked these volumes. A fresh extended replay is required. The six scheduled forward dates alone cannot supply the warm-up.
+
+### Practitioner videos
+
+Video descriptions and search excerpts provide hypotheses only. No creator return claims were used.
+
+- [SMB Capital · opening range](https://www.youtube.com/watch?v=KFqSicS7HOo) — compare volume confirmation and level retention.
+- [SMB Capital · second-day trade](https://www.youtube.com/watch?v=AYYOdhznnbk) — test the first dip to prior-session support after an unusually active day.
+- [Brian Shannon on TraderLion · anchored VWAP](https://www.youtube.com/watch?v=F5y_UnQxHaM) — predefine an event anchor and test its first successful retest.
+- [Lance Breitstein on TraderLion · trend alignment](https://www.youtube.com/watch?v=R215f4fj7V8) — test a rising stock and sector together before a pullback.
+- [SMB Capital · short scalping](https://www.youtube.com/watch?v=7PftvV20cJo) — investigate exhaustion as a long-entry veto only.
+- [Warrior Trading · micro pullback](https://www.youtube.com/watch?v=5X_ZcifasBg) — lower-confidence comparison only. See the [FTC record](https://www.ftc.gov/enforcement/refunds/warrior-trading-refunds).
+
+### Validation standard
+
+Compare on identical eligible dates after warm-up. Freeze the rules before new sessions. Count unfilled and unresolved attempts separately. Require positive incremental results after stress across time periods, then test without the best day and symbol. No automatic promotion.
+
 ### High-turnover review · December 17
 
 **Research only. No new pattern qualified for deployment.** All four read-only replays completed with zero orders. The expanded runs passed 83 tests each.
