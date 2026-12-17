@@ -94,7 +94,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <div id="scan-health" class="health health-idle" role="status" aria-live="polite">Checking intraday scanner freshness...</div>
 <section class="panel"><h2>Intraday early warnings <span class="muted" style="font-size:13px">(informational only)</span></h2>
 <p id="intraday-status" class="muted">Waiting for first intraday scan.</p>
-<p class="muted">CronJob requests a scan every two minutes on weekdays. This page checks for new snapshots every two minutes. IEX-only prices can differ from consolidated quotes; EMA, RSI and MACD use previous daily close.</p>
+<p class="muted">Only stocks marked active and tradable by Alpaca appear here. CronJob requests a scan every two minutes on weekdays. This page checks for new snapshots every two minutes. IEX-only prices can differ from consolidated quotes; EMA, RSI and MACD use previous daily close.</p>
 <table class="early-warnings-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Company name">Company</th><th>Industry</th><th title="Latest share price">Price</th><th title="Highest price in the past 20 sessions">20-day high</th><th title="Positive means below the high; negative means above it.">Gap to high</th><th title="Setup score">Setup score</th><th title="Score change since last scan">Score change</th><th title="What the scan found">Signal</th><th title="Trading pace vs. last 5 sessions">Volume pace</th><th title="Unusually fast trading">Volume alert</th><th title="Time of last price">Price time</th></tr></thead><tbody id="intraday-rows"></tbody></table>
 </section>
 <section class="panel"><h2>Intraday paper-trade confirmations</h2><p id="confirm-status" class="muted">Waiting for intraday execution scan.</p>
@@ -154,7 +154,23 @@ const whole=value=>value!==null&&value!==undefined&&value!==''&&Number.isFinite(
  ?wholeNumberFormat.format(Number(value)):'—';
 const wholeDollars=value=>whole(value)==='—'?'—':'$'+whole(value);
 const money=value=>'$'+centsFormat.format(Number(value||0));
+let screenRequest,screenRequestedAt=0;
 async function getData(name){
+ if(!['intraday','intraday_signals','signals'].includes(name))return readSnapshot(name);
+ if(!screenRequest||Date.now()-screenRequestedAt>5000){
+  screenRequestedAt=Date.now();
+  screenRequest=readSnapshot('alpaca_paper').catch(()=>null);
+ }
+ const [data,account]=await Promise.all([readSnapshot(name),screenRequest]);
+ const screen=account?.asset_screen;
+ const age=Date.now()-Date.parse(screen?.checked_at);
+ const verified=account?.mode==='ALPACA_PAPER_ONLY'&&screen?.verified===true&&
+  Array.isArray(screen.symbols)&&age>=0&&age<=20*60000;
+ const allowed=new Set(verified?screen.symbols:[]);
+ const key=name==='intraday'?'items':'signals';
+ return {...data,assetVerified:verified,[key]:(data[key]||[]).filter(x=>allowed.has(x.ticker))};
+}
+async function readSnapshot(name){
  const response=await fetch('data/'+name+'.json?v='+Date.now(),{cache:'no-store'});
  if(!response.ok)throw new Error('HTTP '+response.status);
  return response.json();
@@ -325,6 +341,12 @@ async function loadIntraday(){
  try{
   const [data,universe,signals]=await Promise.all([
    getData('intraday'),getData('universe').catch(()=>null),getData('intraday_signals').catch(()=>null)]);
+  rows.replaceChildren();
+  if(!data.assetVerified){
+   status.textContent='Suggestions paused until Alpaca tradability is verified.';
+   updateScanHealth(data.generated_at);
+   return;
+  }
   const matchingSignals=Math.abs(Date.parse(data.generated_at)-Date.parse(signals?.generated_at))<=180000
    ?signals.signals||[]:[];
   const signalsByTicker=new Map(matchingSignals.map(item=>[item.ticker,item]));
@@ -367,8 +389,8 @@ async function loadIntraday(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No in-range stocks scored 20/100 or higher in this scan.';
- }catch(error){status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
+  if(!rows.children.length)status.textContent='No Alpaca-verified in-range stocks scored 20/100 or higher in this scan.';
+ }catch(error){rows.replaceChildren();status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
  const status=byId('confirm-status'),rows=byId('confirm-rows');
@@ -401,6 +423,7 @@ async function loadDiagnostics(){
  const status=byId('diagnostic-status');
  try{
   const data=await getData('intraday_signals');
+  if(!data.assetVerified){status.textContent='Awaiting Alpaca tradability check.';return;}
   const items=(data.signals||[]).filter(x=>inCandidatePriceRange(x.price));
   const qualified=items.filter(qualifiedCandidate);
   status.textContent='Last scan: '+new Date(data.generated_at).toLocaleString()+
@@ -453,6 +476,7 @@ async function loadSignals(){
  const snapshot=fresh?live:close;
  if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
+ if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
  if(fresh){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting two-scan entry confirmation';
@@ -636,7 +660,7 @@ async function loadPurchasePlan(){
   const [signals,account]=await Promise.all([getData('intraday_signals'),getData('alpaca_paper')]);
   const age=Date.now()-Date.parse(signals.generated_at);
   const diagnostics=account.execution_diagnostics||{};
-  planFresh=account.mode==='ALPACA_PAPER_ONLY'&&account.scan_type==='intraday'&&
+  planFresh=signals.assetVerified&&account.mode==='ALPACA_PAPER_ONLY'&&account.scan_type==='intraday'&&
    account.signal_scan_at===signals.generated_at&&age>=0&&age<=20*60000;
   if(planFresh){
    const qualified=new Set((signals.signals||[]).filter(qualifiedCandidate).map(signal=>signal.ticker));

@@ -48,6 +48,34 @@ def request(method, path, payload=None):
         raise RuntimeError(f"Alpaca paper API {method} {path.split('?')[0]} returned HTTP {error.code}") from None
 
 
+def active_equity(asset):
+    return (isinstance(asset, dict) and asset.get("class") == "us_equity"
+            and asset.get("status") == "active" and asset.get("tradable") is True
+            and isinstance(asset.get("symbol"), str) and bool(asset["symbol"]))
+
+
+def paper_asset_screen():
+    from swing_universe_limits import POOL
+    checked = datetime.now(timezone.utc).isoformat()
+    try:
+        assets = request("GET", "/v2/assets?status=active&asset_class=us_equity")
+        if not isinstance(assets, list) or not assets:
+            raise ValueError("No asset directory")
+        allowed = set(POOL).intersection(a["symbol"] for a in assets if active_equity(a))
+    except (RuntimeError, OSError, ValueError, TypeError):
+        print("Alpaca asset directory unavailable. Blocking new entries.")
+        return {"checked_at": checked, "verified": False, "symbols": []}
+    return {"checked_at": checked, "verified": True, "symbols": sorted(allowed)}
+
+
+def paper_buy_available(ticker):
+    try:
+        asset = request("GET", "/v2/assets/" + quote(ticker, safe=""))
+        return active_equity(asset) and asset["symbol"] == ticker
+    except (RuntimeError, OSError, ValueError, TypeError):
+        return False
+
+
 def fresh_signal(signal, today):
     try:
         age = (today - date.fromisoformat(signal["date"])).days
@@ -865,6 +893,8 @@ def main():
     candidates = [s for s in payload.get("signals", []) if market_open
                   if s.get("qualified") is True and s.get("strategy") in ("momentum", "momentum_pullback")
                   and fresh_signal(s, now.date())]
+    asset_screen = paper_asset_screen()
+    candidates = [s for s in candidates if s.get("ticker") in asset_screen["symbols"]]
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
     candidates = [s for s in candidates if s.get("ticker") in confirmed]
     candidates.sort(key=lambda s: float(s.get("score", 0)), reverse=True)
@@ -966,6 +996,10 @@ def main():
         except RuntimeError as error:
             if "HTTP 404" not in str(error):
                 raise
+        if not paper_buy_available(ticker):
+            decision.update(execution_status="BLOCKED", reason="alpaca_tradability_unverified")
+            asset_screen["symbols"] = [s for s in asset_screen["symbols"] if s != ticker]
+            continue
         submitted = request("POST", "/v2/orders", order)
         decision.update(execution_status="SUBMITTED", reason="paper_bracket_submitted")
         new_orders.append({"ticker": ticker, "id": submitted.get("id"), "client_order_id": client_id, "submitted_at": now.isoformat(), "qty": plan["qty"],
@@ -998,6 +1032,7 @@ def main():
         },
         "mode": "ALPACA_PAPER_ONLY",
         "scan_type": "intraday" if intraday else "daily",
+        "asset_screen": asset_screen,
         "signal_scan_at": payload["generated_at"],
         "equity": float(account_after["equity"]),
         "cash": float(account_after["cash"]),

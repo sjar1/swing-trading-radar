@@ -6,6 +6,22 @@ from backtest import compare_breakouts
 from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_paper_asset_screen(self):
+        from alpaca_paper import paper_asset_screen, paper_buy_available
+        good = dict(symbol="F", status="active", tradable=True, **{"class": "us_equity"})
+        with patch("alpaca_paper.request", return_value=[
+                good, dict(good, symbol="AMC", tradable=False),
+                dict(good, symbol="SOFI", status="inactive"),
+                dict(good, symbol="T", tradable="true"),
+                dict(good, symbol="GM", **{"class": "crypto"}), None]):
+            self.assertEqual(paper_asset_screen()["symbols"], ["F"])
+        with patch("alpaca_paper.request", return_value=good):
+            self.assertTrue(paper_buy_available("F"))
+            self.assertFalse(paper_buy_available("GM"))
+        with patch("alpaca_paper.request", side_effect=RuntimeError("offline")):
+            self.assertFalse(paper_asset_screen()["verified"])
+            self.assertFalse(paper_buy_available("F"))
+
     def test_rotation_keeps_full_eligible_pool(self):
         from refresh_universe import choose, POOL
         from swing_universe_limits import MAX_UNIVERSE_SYMBOLS
