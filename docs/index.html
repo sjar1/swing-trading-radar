@@ -180,7 +180,7 @@ function updateScanHealth(generatedAt){
   ?'⚠ INTRADAY SCANNER OVERDUE — last published scan '+Math.max(0,Math.round(age))+' minutes ago. Check GitHub Actions.'
   :'✓ Intraday scanner current — last published scan '+Math.max(0,Math.round(age))+' minutes ago.';
 }
-const minimumCandidatePrice=0.85,maximumCandidatePrice=55;
+const minimumCandidatePrice=0.50,maximumCandidatePrice=55;
 function inCandidatePriceRange(price){
  return Number.isFinite(price)&&price>=minimumCandidatePrice&&price<=maximumCandidatePrice;
 }
@@ -455,7 +455,7 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting two-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Required checks must pass. One secondary miss is allowed. The 10-session liquidity trial is separate.';
+ if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. The 10-session liquidity trial is separate.';
  if(fresh&&(snapshot.signals||[]).some(signal=>signal.liquidity_trial)){
   const measured=snapshot.signals.filter(signal=>signal.liquidity_trial);
   const names=rows=>rows.map(x=>x.ticker).join(', ')||'0';
@@ -517,9 +517,10 @@ async function loadSignals(){
   const assessment=assessments.get(signal);
   const status=!fresh?'Daily signal':assessment.unknown
    ?[assessment.failed?assessment.failed+' left':'',assessment.unknown+' unverified'].filter(Boolean).join(' · ')
-   :signal.entry_standard&&signal.qualified
-    ?(signal.entry_confirmation==='confirmed'?'Confirmed':'Awaiting second scan')
-    :assessment.failed?assessment.failed+' left':signal.entry_standard?'Blocked':'Qualified';
+   :assessment.failed?assessment.failed+' left'
+   :signal.entry_standard
+    ?(signal.qualified?(signal.entry_confirmation==='confirmed'?'Confirmed':'Awaiting second scan'):'Blocked')
+    :'Qualified';
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',observed(signal.rvol)+'×'),
