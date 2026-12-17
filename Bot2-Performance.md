@@ -1,4 +1,36 @@
 # Bot 2 · Day Trader
+### High-turnover review · December 17
+
+**Research only. No new pattern qualified for deployment.** All four read-only replays completed with zero orders. The expanded runs passed 83 tests each.
+
+[220 sessions from January through November](https://github.com/sjar1/swing-trading-radar/actions/runs/50053535901) · [12 sessions from December 1–16](https://github.com/sjar1/swing-trading-radar/actions/runs/50053568677)
+
+Each row starts with the same baseline. Net includes modeled trading costs. Stress adds another 2¢ per share to completed trades. These are alternative simulations of one $5,000 account. Do not add rows together.
+
+| Added entry | Closed | Net | Stress |
+|---|---:|---:|---:|
+| None | 27 | +$7.19 | −$3.83 |
+| VWAP reclaim | 103 | −$48.74 | −$94.06 |
+| Higher low | 199 | −$92.75 | −$180.57 |
+| Opening range | 47 | −$3.65 | −$24.19 |
+| Failed breakdown | 27 | +$7.19 | −$3.83 |
+| Tight range | 70 | −$42.12 | −$72.16 |
+| All five | 330 | −$212.94 | −$360.26 |
+| Delayed retest instead | 67 | −$17.24 | −$47.30 |
+
+Failed breakdown added no qualified trades. The retest waits for the first qualifying return to the setup level two to five minutes after the signal. Multiple patterns at one time count once, with the first matching label receiving credit. VWAP is estimated from one-minute bars.
+
+**What limited turnover**  
+The five-pattern simulation completed trades on 149 of 220 days, averaging 1.50 per day with a maximum of seven. It excluded 30 overlapping attempts in the same symbol, 85 failed fill checks and 67 unresolved observations. Unresolved cases reserve capacity through close and contribute no profit or loss. No candidate was rejected for portfolio capacity or loss budget. Peak reserved capital reached $1,932.75 across up to five slots.
+
+**What limited profitability**  
+Simulated losses totaled $43.97 before $168.97 of modeled costs. The four consecutive 55-session periods returned −$195.23, +$27.49, −$16.69 and −$28.51. Capping holding time at 10 or 20 minutes still lost $154.88 and $159.56 respectively. Those comparisons reapply the portfolio rules after each exit.
+
+December produced five completed simulations with a net gain of $0.06, a loss of $1.90 under stress and three unresolved observations. The fixed December 16 symbol list and repeated use of these dates can bias results. Independent forward observations remain necessary.
+
+**Safety and selection**  
+The research ledger permits repeated entries after exit without a daily trade quota. It reserves up to $400 per entry, $2,000 total, $25 planned risk per entry and a $100 daily loss budget including stressed costs. Actual gaps can exceed planned losses. The prior-session screen requires 20 completed examples, positive stressed results in both halves of active days and resilience to removing either the best symbol or best day. It added no completed trades. Neither it nor the replay can submit orders.
+
 ### December forward testing
 
 [Open the latest read-only runs](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-strategy-validation.yml) and select a scheduled run for its session summary. Scans are scheduled at 15-minute intervals on December 17, 18, 21, 22, 23 and 28. Current IEX observations and delayed SIP replays overlap. Each scan rebuilds the session, so use the latest snapshot without adding prior snapshots.
