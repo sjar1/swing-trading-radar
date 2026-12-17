@@ -1,7 +1,9 @@
 {
-  "generated_at": "2026-12-17T15:00:37.432558+00:00",
+  "generated_at": "2026-12-17T15:05:26.999587+00:00",
   "positions_at_scan": {
+    "AMC": "176",
     "IONQ": "15",
+    "QBTS": "47",
     "RGTI": "42"
   },
   "recent_filled_sells": [
@@ -177,85 +179,109 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 419.855994,
-    "available": 286.05100600000003
+    "total": 423.95998899999995,
+    "available": 281.984011
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
-  "signal_scan_at": "2026-12-17T15:00:36.429855+00:00",
-  "equity": 7057.26,
-  "cash": 6102.48,
-  "buying_power": 11469.01,
+  "signal_scan_at": "2026-12-17T15:05:26.414001+00:00",
+  "equity": 7059.9,
+  "cash": 5027.81,
+  "buying_power": 11386.77,
   "positions": [
+    {
+      "ticker": "AMC",
+      "shares": "176",
+      "entry": 3.5,
+      "market_value": 622.16,
+      "unrealized_pl": 6.16
+    },
     {
       "ticker": "IONQ",
       "shares": "15",
       "entry": 32.343333,
-      "market_value": 484.5,
-      "unrealized_pl": -0.649995
+      "market_value": 482.925,
+      "unrealized_pl": -2.224995
+    },
+    {
+      "ticker": "QBTS",
+      "shares": "49",
+      "entry": 9.360612,
+      "market_value": 458.15,
+      "unrealized_pl": -0.519988
     },
     {
       "ticker": "RGTI",
       "shares": "42",
       "entry": 11.217857,
-      "market_value": 469.35,
-      "unrealized_pl": -1.799994
+      "market_value": 468.93,
+      "unrealized_pl": -2.219994
     }
   ],
   "orders_submitted_this_run": [
     {
       "ticker": "QBTS",
-      "id": "d845de4a-0747-478a-9bf9-4e5dada15da4",
-      "client_order_id": "radar-20261217-QBTS",
-      "submitted_at": "2026-12-17T15:00:37.432558+00:00",
-      "qty": 47,
-      "limit": 9.46,
-      "stop": 7.21,
+      "id": "97bfd22e-2f5c-4955-9fed-7b5d5799b19b",
+      "client_order_id": "radar-addon-20261217-QBTS",
+      "submitted_at": "2026-12-17T15:05:26.999587+00:00",
+      "qty": 2,
+      "limit": 9.44,
+      "stop": 7.18,
       "target": 13.06
     },
     {
       "ticker": "AMC",
-      "id": "12d9d4bf-6184-463d-997e-d1c1b70fb5bb",
-      "client_order_id": "radar-20261217-AMC",
-      "submitted_at": "2026-12-17T15:00:37.432558+00:00",
-      "qty": 176,
-      "limit": 3.54,
-      "stop": 2.94,
-      "target": 4.5
+      "id": "1209b008-ab95-431e-89a5-dff4281d7109",
+      "client_order_id": "radar-addon-20261217-AMC",
+      "submitted_at": "2026-12-17T15:05:26.999587+00:00",
+      "qty": 11,
+      "limit": 3.58,
+      "stop": 2.96,
+      "target": 4.58
     }
   ],
   "entry_metadata_summary": {
     "QBTS": {
-      "status": "pending_new",
-      "original_stop": 7.21,
+      "status": "filled",
+      "original_stop": 7.18,
       "original_3r_target": 13.06,
-      "entry_filled_at": null
+      "entry_filled_at": "2026-12-17T15:05:31.568841175Z"
     },
     "AMC": {
-      "status": "pending_new",
-      "original_stop": 2.94,
-      "original_3r_target": 4.5,
+      "status": "new",
+      "original_stop": 2.96,
+      "original_3r_target": 4.58,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 53,
-    "qualified_momentum_signals": 9,
+    "signals_seen": 52,
+    "qualified_momentum_signals": 10,
     "awaiting_entry_confirmation": [
-      "XPEV"
+      "OKLO"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 2,
+    "occupied_position_slots": 4,
     "open_risk_ledger": {
-      "total": 208.505994,
+      "total": 412.619989,
       "positions": [
         {
+          "ticker": "AMC",
+          "reserved_risk": 103.84,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
           "ticker": "IONQ",
-          "reserved_risk": 104.066,
+          "reserved_risk": 103.239995,
           "source": "broker_verified_split_stops"
+        },
+        {
+          "ticker": "QBTS",
+          "reserved_risk": 101.1,
+          "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "RGTI",
@@ -263,10 +289,10 @@
           "source": "broker_verified_split_stops"
         }
       ],
-      "budget": 705.91
+      "budget": 705.94
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 497.4,
+    "available_risk_budget": 293.32,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -288,12 +314,12 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:00:46.451904+00:00",
+            "timestamp": "2026-12-17T15:05:28.249010+00:00",
             "status": "verified",
-            "bid": 32.31,
-            "ask": 33.0
+            "bid": 31.05,
+            "ask": 32.27
           },
-          "available_portfolio_risk": 497.4
+          "available_portfolio_risk": 293.32
         }
       },
       {
@@ -307,37 +333,61 @@
           "eligible_shares": 0,
           "quote": {
             "source": "alpaca_iex_latest",
-            "timestamp": "2026-12-17T15:00:54.925554+00:00",
+            "timestamp": "2026-12-17T15:05:30.503769+00:00",
             "status": "verified",
-            "bid": 11.18,
-            "ask": 11.19
+            "bid": 11.16,
+            "ask": 11.17
           },
-          "available_portfolio_risk": 497.4
+          "available_portfolio_risk": 293.32
         }
       },
       {
         "ticker": "QBTS",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 47,
-        "standard_shares": 47,
-        "planned_risk": 105.75,
-        "portfolio_risk_available": 497.4,
-        "downsized_for_portfolio_risk": false
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 2,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T15:05:30.617238+00:00",
+            "status": "verified",
+            "bid": 9.34,
+            "ask": 9.35
+          },
+          "available_portfolio_risk": 293.32
+        },
+        "planned_shares": 2,
+        "standard_shares": 46,
+        "planned_risk": 4.52,
+        "portfolio_risk_available": 293.32,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "AMC",
         "signal_qualified": true,
-        "held_at_scan": false,
+        "held_at_scan": true,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
-        "planned_shares": 176,
-        "standard_shares": 176,
-        "planned_risk": 105.6,
-        "portfolio_risk_available": 391.65,
-        "downsized_for_portfolio_risk": false
+        "add_on_preview": {
+          "coverage": "verified",
+          "eligible_shares": 11,
+          "quote": {
+            "source": "alpaca_iex_latest",
+            "timestamp": "2026-12-17T15:05:30.884825+00:00",
+            "status": "verified",
+            "bid": 3.53,
+            "ask": 3.54
+          },
+          "available_portfolio_risk": 288.8
+        },
+        "planned_shares": 11,
+        "standard_shares": 170,
+        "planned_risk": 6.82,
+        "portfolio_risk_available": 288.8,
+        "downsized_for_portfolio_risk": true
       },
       {
         "ticker": "CIFR",
@@ -373,14 +423,35 @@
         "held_at_scan": false,
         "execution_status": "PENDING_PREFLIGHT",
         "reason": "eligible_for_order_planning"
+      },
+      {
+        "ticker": "XPEV",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "PENDING_PREFLIGHT",
+        "reason": "eligible_for_order_planning"
       }
     ]
   },
   "position_lifecycle_audit": [
     {
+      "ticker": "AMC",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
       "ticker": "IONQ",
       "protective_sell_order_visible": false,
       "open_sell_orders": 2,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "QBTS",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
       "action": "review_only"
     },
@@ -394,7 +465,19 @@
   ],
   "bracket_relationship_audit": [
     {
+      "ticker": "AMC",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "IONQ",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "QBTS",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
       "action": "READ_ONLY"
@@ -408,6 +491,17 @@
   ],
   "protective_coverage": [
     {
+      "ticker": "AMC",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 3.02,
+      "entry_risk_dollars": 84.48,
+      "risk_budget_dollars": 105.89,
+      "status": "sell_order_requires_review"
+    },
+    {
       "ticker": "IONQ",
       "mode": "READ_ONLY",
       "order_submitted": false,
@@ -415,6 +509,17 @@
       "sell_order_conflict": true,
       "suggested_stop": 24.42,
       "entry_risk_dollars": 118.85,
+      "risk_budget_dollars": 105.89,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "QBTS",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 6.93,
+      "entry_risk_dollars": 114.26,
       "risk_budget_dollars": 105.89,
       "status": "sell_order_requires_review"
     },
@@ -441,7 +546,21 @@
   },
   "legacy_stop_plans": [
     {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.89,
+      "status": "original_stop_reference_required"
+    },
+    {
       "ticker": "IONQ",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.89,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "QBTS",
       "action": "review_only",
       "order_submitted": false,
       "maximum_risk_dollars": 105.89,
@@ -457,6 +576,21 @@
   ],
   "atr_stop_recommendations": [
     {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 3.49,
+      "atr14": 0.2362,
+      "suggested_stop": 3.02,
+      "quantity": 176.0,
+      "entry_risk_dollars": 84.48,
+      "current_price_to_stop_dollars": 82.72,
+      "maximum_entry_risk_dollars": 105.89,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
       "ticker": "IONQ",
       "action": "review_only",
       "order_submitted": false,
@@ -468,6 +602,21 @@
       "quantity": 15.0,
       "entry_risk_dollars": 118.85,
       "current_price_to_stop_dollars": 83.25,
+      "maximum_entry_risk_dollars": 105.89,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "QBTS",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 8.69,
+      "atr14": 0.881,
+      "suggested_stop": 6.93,
+      "quantity": 47.0,
+      "entry_risk_dollars": 114.26,
+      "current_price_to_stop_dollars": 82.72,
       "maximum_entry_risk_dollars": 105.89,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
@@ -489,12 +638,28 @@
   ],
   "protective_stop_dry_run": [
     {
+      "ticker": "AMC",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
       "ticker": "IONQ",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
       "status": "existing_sell_order_review_required",
       "visible_sell_orders": 2
+    },
+    {
+      "ticker": "QBTS",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
     },
     {
       "ticker": "RGTI",
