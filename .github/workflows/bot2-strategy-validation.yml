@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
       learning_trial:
-        description: Compare candidate scores and record daily learning
+        description: Compare candidate scores (with December check also selected, run 220-session pattern test)
         type: boolean
         default: false
       score_trial:
@@ -56,7 +56,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 70
     steps:
       - name: Check scheduled validation dates
         id: window
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.window.outputs.scan == 'true'
         with:
-          ref: c58533a23c598f998e254bd76ee85822ba3ce7e4
+          ref: 7a4aea347fb02664e2470868e9fc4a3d081ba351
           persist-credentials: false
           sparse-checkout: |
             intraday_engine.py
@@ -252,6 +252,7 @@ jobs:
         if: steps.window.outputs.scan == 'true' && (github.event_name == 'schedule' || inputs.forward_check == true)
         env:
           INTRADAY_PAPER_ORDERS: '0'
+          EXTENDED: ${{ inputs.forward_check == true && inputs.learning_trial == true }}
           CROSS_CHECK: ${{ inputs.forward_check }}
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
