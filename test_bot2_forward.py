@@ -238,3 +238,12 @@ class Coverage(unittest.TestCase):
             self.assertEqual(c["recovered"],{"A":[times[22].isoformat()]})
             self.assertEqual(data["A"][times[0]]["v"],10)
             self.assertEqual(c["after"]["current"],0)
+
+    def test_recovery_requires_context_and_existing_qualification(self):
+        ctx=dict(R=True,volume_ratio=1.01,move=0)
+        c=dict(signal="qualified",context_test=ctx)
+        self.assertTrue(f.recovering(c))
+        for change in (dict(signal="market_filter"),dict(context_test=None),dict(trial="retest"),
+                       dict(context_test=dict(ctx,R=False)),dict(context_test=dict(ctx,move=.01)),
+                       dict(context_test=dict(ctx,volume_ratio=1))):
+            self.assertFalse(f.recovering(dict(c,**change)))
