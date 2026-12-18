@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T14:45:43.636237+00:00",
+  "generated_at": "2026-12-18T14:50:46.808397+00:00",
   "positions_at_scan": {},
   "recent_filled_sells": [
     {
@@ -244,13 +244,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 0,
-    "available": 699.965
+    "total": 208.08,
+    "available": 491.885
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-18T14:45:47.719864+00:00",
+    "checked_at": "2026-12-18T14:50:49.236428+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -456,26 +456,60 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-18T14:45:41.553680+00:00",
-  "equity": 6999.65,
-  "cash": 6999.65,
-  "buying_power": 13999.3,
-  "positions": [],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "signal_scan_at": "2026-12-18T14:50:45.198860+00:00",
+  "equity": 6999.49,
+  "cash": 5998.1,
+  "buying_power": 11768.91,
+  "positions": [
+    {
+      "ticker": "CCL",
+      "shares": "33",
+      "entry": 30.35,
+      "market_value": 1001.385,
+      "unrealized_pl": -0.165
+    }
+  ],
+  "orders_submitted_this_run": [
+    {
+      "ticker": "CCL",
+      "id": "f5901329-401e-424c-aaad-d7187c4cd9cd",
+      "client_order_id": "radar-20261218-CCL",
+      "submitted_at": "2026-12-18T14:50:46.808397+00:00",
+      "qty": 36,
+      "limit": 30.62,
+      "stop": 27.74,
+      "target": 34.22
+    },
+    {
+      "ticker": "WEN",
+      "id": "575fd5be-6fcf-4004-95ae-701904fc8deb",
+      "client_order_id": "radar-20261218-WEN",
+      "submitted_at": "2026-12-18T14:50:46.808397+00:00",
+      "qty": 116,
+      "limit": 9.8,
+      "stop": 8.9,
+      "target": 10.92
+    }
+  ],
+  "entry_metadata_summary": {
+    "CCL": {
+      "status": "partially_filled",
+      "original_stop": 27.74,
+      "original_3r_target": 34.22,
+      "entry_filled_at": null
+    },
+    "WEN": {
+      "status": "new",
+      "original_stop": 8.9,
+      "original_3r_target": 10.92,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "signals_seen": 155,
-    "qualified_momentum_signals": 0,
-    "awaiting_entry_confirmation": [
-      "AMC",
-      "BEAM",
-      "CCL",
-      "NCLH",
-      "RUN",
-      "VKTX",
-      "WEN"
-    ],
+    "qualified_momentum_signals": 6,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
@@ -496,8 +530,85 @@
       "reason": "fresh_separate_paper_accounts_verified"
     },
     "buy_pause_until": null,
-    "execution_reason": "awaiting_second_qualifying_scan",
-    "candidate_decisions": []
+    "execution_reason": "evaluating_candidates",
+    "candidate_decisions": [
+      {
+        "priority_rank": 1,
+        "entry_score": 100,
+        "projected_rvol": 6.19,
+        "avg_iex_daily_dollar_volume": 34380277.27,
+        "ticker": "CCL",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 36,
+        "standard_shares": 36,
+        "planned_risk": 103.68,
+        "portfolio_risk_available": 699.97,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 2,
+        "entry_score": 100,
+        "projected_rvol": 2.51,
+        "avg_iex_daily_dollar_volume": 3968989.65,
+        "ticker": "WEN",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 116,
+        "standard_shares": 116,
+        "planned_risk": 104.4,
+        "portfolio_risk_available": 596.29,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 3,
+        "entry_score": 90,
+        "projected_rvol": 2.55,
+        "avg_iex_daily_dollar_volume": 15312031.23,
+        "ticker": "NCLH",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 4,
+        "entry_score": 90,
+        "projected_rvol": 1.37,
+        "avg_iex_daily_dollar_volume": 10378155.48,
+        "ticker": "VKTX",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 90,
+        "projected_rvol": 1.22,
+        "avg_iex_daily_dollar_volume": 3418137.44,
+        "ticker": "AMC",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 6,
+        "entry_score": 90,
+        "projected_rvol": 1.17,
+        "avg_iex_daily_dollar_volume": 3272574.02,
+        "ticker": "BEAM",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      }
+    ]
   },
   "position_lifecycle_audit": [],
   "bracket_relationship_audit": [],
