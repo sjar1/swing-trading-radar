@@ -108,7 +108,18 @@ def fresh_signal(signal, today):
     return 0 <= age <= 4
 
 
-def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
+def entry_dollar_target(equity, last_equity=None):
+    """Equal dollars per slot using the prior close, independent of purchase order."""
+    try:
+        base = float(last_equity)
+    except (ValueError, TypeError, OverflowError):
+        base = equity
+    if not math.isfinite(base) or base <= 0:
+        base = equity
+    return (Decimal(str(base)) / MAX_OPEN_POSITIONS).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+
+
+def trade_plan(signal, equity, buying_power, *, remaining_risk=None, last_equity=None):
     price = float(signal["price"])
     stop = round(float(signal["stop_reference"]), 2)
     if not all(map(math.isfinite, (price, stop, equity, buying_power))):
@@ -132,11 +143,10 @@ def trade_plan(signal, equity, buying_power, *, remaining_risk=None):
         risk_budget = min(risk_budget, Decimal(str(remaining_risk)))
     if risk_budget < per_share_risk:
         return None
-    qty = math.floor(min(
-        int(risk_budget // per_share_risk),
-        equity * MAX_ACCOUNT_ALLOCATION / limit,
-        buying_power / limit,
-    ))
+    dollars = min(entry_dollar_target(equity, last_equity),
+                  Decimal(str(equity)) * Decimal(str(MAX_ACCOUNT_ALLOCATION)),
+                  Decimal(str(buying_power)))
+    qty = min(int(risk_budget // per_share_risk), int(dollars // entry))
     if qty < 1:
         return None
     target = float(round(entry + NEW_ENTRY_TARGET_MULTIPLIER * base_distance, 2))
@@ -860,6 +870,7 @@ def main():
     if account.get("status") != "ACTIVE" or account.get("trading_blocked") or account.get("account_blocked"):
         raise RuntimeError("Paper account is not active or is blocked")
     equity = float(account["equity"])
+    last_equity = account.get("last_equity")
     cash = max(0.0, float(account["cash"]))
     buying_power = max(0.0, min(float(account["buying_power"]), cash))
     if equity < MIN_EQUITY:
@@ -927,6 +938,7 @@ def main():
     new_orders = []
     diagnostics = {
         "market_open": market_open,
+        "entry_target_dollars": float(entry_dollar_target(equity, last_equity)),
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
         "awaiting_entry_confirmation": sorted(awaiting_confirmation),
@@ -996,8 +1008,8 @@ def main():
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
-        full_plan = trade_plan(signal, equity, buying_power)
-        plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk)
+        full_plan = trade_plan(signal, equity, buying_power, last_equity=last_equity)
+        plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk, last_equity=last_equity)
         if plan is None:
             decision.update(execution_status="BLOCKED", reason=(
                 "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
@@ -1009,7 +1021,7 @@ def main():
                                 scanned_entry_limit=full_plan["limit"], planned_stop=full_plan["stop"],
                                 max_entry_at_fixed_stop=float(max_entry) if max_entry > stop else None)
             continue
-        decision.update(planned_shares=plan["qty"], standard_shares=full_plan["qty"],
+        decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
         client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]

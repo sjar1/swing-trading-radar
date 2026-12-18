@@ -43,6 +43,21 @@ class FasterPaperEntryTests(unittest.TestCase):
             self.assertEqual(automatic_buys_paused(
                 datetime.fromisoformat("2026-12-18T" + local + "-06:00")), paused)
 
+    def test_same_daily_target_across_prices_and_cash_levels(self):
+        from alpaca_paper import entry_dollar_target
+        self.assertEqual(float(entry_dollar_target(7019.65)), 584.97)
+        for price, stop, equity, cash in [(9.9, 9.4, 7200, 7200), (19.8, 18.8, 7100, 920)]:
+            plan = trade_plan(dict(price=price, stop_reference=stop), equity, cash, last_equity="7200")
+            self.assertEqual(plan["qty"] * plan["limit"], 600)
+
+    def test_equal_target_respects_cash_whole_shares_and_risk(self):
+        signal = dict(price=9.9, stop_reference=9.4)
+        self.assertEqual(trade_plan(signal, 7200, 99)["qty"], 9)
+        self.assertIsNone(trade_plan(signal, 7200, 9))
+        self.assertEqual(trade_plan(signal, 7200, 7200, remaining_risk=6)["qty"], 8)
+        wide = trade_plan(dict(price=9.9, stop_reference=8), 7200, 7200)
+        self.assertEqual((wide["qty"], wide["risk"]), (45, 108))
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)
@@ -56,7 +71,7 @@ class FasterPaperEntryTests(unittest.TestCase):
     def test_new_entry_scales_target_and_stop_from_original_distance(self):
         plan = trade_plan({"price": 9.90, "stop_reference": 9.00}, 5000, 5000)
         self.assertEqual((plan["limit"], plan["stop"], plan["target"]), (10.00, 8.80, 11.50))
-        self.assertEqual((plan["qty"], plan["risk"]), (62, 74.40))
+        self.assertEqual((plan["qty"], plan["risk"]), (41, 49.20))
 
     def test_widened_stop_must_remain_positive(self):
         self.assertIsNone(trade_plan({"price": 10, "stop_reference": 1}, 5000, 5000))
