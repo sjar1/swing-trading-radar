@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T05:00:50.982511+00:00",
+  "generated_at": "2026-12-18T05:05:26.434560+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -953,62 +953,6 @@
       },
       "context_date": "2026-12-16",
       "readiness_score": 45,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "WEN",
-      "price": 9.63,
-      "trade_timestamp": "2026-12-17T20:59:59.73889888Z",
-      "previous_20d_high": 9.89,
-      "gap_to_breakout_pct": 2.63,
-      "ema20": 9.16,
-      "ema50": 8.42,
-      "rsi_previous_close": 64.1,
-      "macd_hist_previous_close": -0.0603,
-      "iex_day_volume": 576953,
-      "previous_close_rvol": 0.98,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 3.52,
-      "ema20_change_5_sessions_pct": 2.52,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": false,
-        "macd": false,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 57925333.19172541,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-17",
-      "readiness_score": 43,
       "readiness_delta": 0
     },
     {
@@ -8852,7 +8796,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "WEN: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
