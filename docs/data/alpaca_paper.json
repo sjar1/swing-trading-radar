@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T17:58:55.731558+00:00",
+  "generated_at": "2026-12-18T17:59:46.102265+00:00",
   "positions_at_scan": {
     "AMC": "178",
     "BEAM": "26",
@@ -252,13 +252,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 716.0899999999999,
+    "total": 716.74,
     "available": 0
   },
   "mode": "ALPACA_PAPER_ONLY",
-  "scan_type": "daily",
+  "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-18T17:58:58.758183+00:00",
+    "checked_at": "2026-12-18T17:59:48.587616+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -464,52 +464,52 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-18T17:58:54.622863+00:00",
-  "equity": 7017.27,
+  "signal_scan_at": "2026-12-18T17:59:44.815149+00:00",
+  "equity": 7019.65,
   "cash": 1196.96,
-  "buying_power": 7588.08,
+  "buying_power": 7590.85,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "178",
       "entry": 3.58,
-      "market_value": 626.1506,
-      "unrealized_pl": -11.0894
+      "market_value": 625.759,
+      "unrealized_pl": -11.481
     },
     {
       "ticker": "BEAM",
       "shares": "26",
       "entry": 28.06,
-      "market_value": 704.34,
-      "unrealized_pl": -25.22
+      "market_value": 704.6,
+      "unrealized_pl": -24.96
     },
     {
       "ticker": "CCL",
       "shares": "36",
       "entry": 30.348333,
-      "market_value": 1132.5132,
-      "unrealized_pl": 39.973212
+      "market_value": 1132.74,
+      "unrealized_pl": 40.200012
     },
     {
       "ticker": "NCLH",
       "shares": "51",
       "entry": 19.02,
-      "market_value": 989.145,
-      "unrealized_pl": 19.125
+      "market_value": 990.1701,
+      "unrealized_pl": 20.1501
     },
     {
       "ticker": "SNAP",
       "shares": "133",
       "entry": 5.63,
-      "market_value": 744.8,
-      "unrealized_pl": -3.99
+      "market_value": 745.465,
+      "unrealized_pl": -3.325
     },
     {
       "ticker": "VKTX",
       "shares": "13",
       "entry": 38.5,
-      "market_value": 505.7,
-      "unrealized_pl": 5.2
+      "market_value": 506.2915,
+      "unrealized_pl": 5.7915
     },
     {
       "ticker": "WEN",
@@ -523,35 +523,15 @@
   "entry_metadata_summary": {},
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 158,
-    "qualified_momentum_signals": 0,
-    "awaiting_entry_confirmation": [
-      "BEAM",
-      "WOLF"
-    ],
-    "momentum_rejection_counts": {
-      "breakout": 154,
-      "relative_volume": 138,
-      "macd_positive": 89,
-      "rsi": 128,
-      "trend": 131
-    },
-    "pullback_rejection_counts": {
-      "trend": 143,
-      "atr": 68,
-      "macd": 89,
-      "recovery": 30,
-      "relative_volume": 85,
-      "recent_ema20_test": 4,
-      "rsi": 96
-    },
-    "qualified_strategy_counts": {
-      "momentum": 1,
-      "momentum_pullback": 1
-    },
+    "signals_seen": 150,
+    "qualified_momentum_signals": 7,
+    "awaiting_entry_confirmation": [],
+    "momentum_rejection_counts": {},
+    "pullback_rejection_counts": {},
+    "qualified_strategy_counts": {},
     "occupied_position_slots": 7,
     "open_risk_ledger": {
-      "total": 716.0899999999999,
+      "total": 716.74,
       "positions": [
         {
           "ticker": "AMC",
@@ -565,12 +545,12 @@
         },
         {
           "ticker": "CCL",
-          "reserved_risk": 133.74,
+          "reserved_risk": 133.56,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "NCLH",
-          "reserved_risk": 113.47,
+          "reserved_risk": 114.23,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -580,7 +560,7 @@
         },
         {
           "ticker": "VKTX",
-          "reserved_risk": 78.78,
+          "reserved_risk": 78.85,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -589,7 +569,7 @@
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 701.72
+      "budget": 701.85
     },
     "unverified_risk_coverage": false,
     "available_risk_budget": 0,
@@ -602,8 +582,86 @@
       "reason": "fresh_separate_paper_accounts_verified"
     },
     "buy_pause_until": null,
-    "execution_reason": "awaiting_second_qualifying_scan",
-    "candidate_decisions": []
+    "execution_reason": "aggregate_risk_budget_exhausted",
+    "candidate_decisions": [
+      {
+        "priority_rank": 1,
+        "entry_score": 100,
+        "projected_rvol": 1.97,
+        "avg_iex_daily_dollar_volume": 15312031.23,
+        "ticker": "NCLH",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 2,
+        "entry_score": 95,
+        "projected_rvol": 1.38,
+        "avg_iex_daily_dollar_volume": 26946578.35,
+        "ticker": "NOK",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "aggregate_risk_budget_exhausted"
+      },
+      {
+        "priority_rank": 3,
+        "entry_score": 90,
+        "projected_rvol": 3.07,
+        "avg_iex_daily_dollar_volume": 34380277.27,
+        "ticker": "CCL",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 4,
+        "entry_score": 90,
+        "projected_rvol": 1.54,
+        "avg_iex_daily_dollar_volume": 3968989.65,
+        "ticker": "WEN",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 90,
+        "projected_rvol": 1.39,
+        "avg_iex_daily_dollar_volume": 5690019.47,
+        "ticker": "XPEV",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "aggregate_risk_budget_exhausted"
+      },
+      {
+        "priority_rank": 6,
+        "entry_score": 90,
+        "projected_rvol": 1.11,
+        "avg_iex_daily_dollar_volume": 12398563.83,
+        "ticker": "SNAP",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 7,
+        "entry_score": 90,
+        "projected_rvol": 1.02,
+        "avg_iex_daily_dollar_volume": 4344726.49,
+        "ticker": "LI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "aggregate_risk_budget_exhausted"
+      }
+    ]
   },
   "position_lifecycle_audit": [
     {
@@ -709,7 +767,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.17,
       "entry_risk_dollars": 72.98,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -720,7 +778,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 25.31,
       "entry_risk_dollars": 71.5,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -731,7 +789,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 27.32,
       "entry_risk_dollars": 109.02,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -742,7 +800,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 16.7,
       "entry_risk_dollars": 118.32,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -753,7 +811,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 4.95,
       "entry_risk_dollars": 90.44,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -764,7 +822,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 35.03,
       "entry_risk_dollars": 45.11,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     },
     {
@@ -775,7 +833,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 8.94,
       "entry_risk_dollars": 87.0,
-      "risk_budget_dollars": 105.26,
+      "risk_budget_dollars": 105.28,
       "status": "sell_order_requires_review"
     }
   ],
@@ -793,49 +851,49 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "BEAM",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CCL",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NCLH",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "SNAP",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "VKTX",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "WEN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 105.26,
+      "maximum_risk_dollars": 105.28,
       "status": "original_stop_reference_required"
     }
   ],
@@ -852,7 +910,7 @@
       "quantity": 178.0,
       "entry_risk_dollars": 72.98,
       "current_price_to_stop_dollars": 85.44,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -867,7 +925,7 @@
       "quantity": 26.0,
       "entry_risk_dollars": 71.5,
       "current_price_to_stop_dollars": 86.06,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -882,7 +940,7 @@
       "quantity": 36.0,
       "entry_risk_dollars": 109.02,
       "current_price_to_stop_dollars": 72.72,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -897,7 +955,7 @@
       "quantity": 51.0,
       "entry_risk_dollars": 118.32,
       "current_price_to_stop_dollars": 78.54,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -912,7 +970,7 @@
       "quantity": 133.0,
       "entry_risk_dollars": 90.44,
       "current_price_to_stop_dollars": 83.79,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -927,7 +985,7 @@
       "quantity": 13.0,
       "entry_risk_dollars": 45.11,
       "current_price_to_stop_dollars": 62.53,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -942,7 +1000,7 @@
       "quantity": 116.0,
       "entry_risk_dollars": 87.0,
       "current_price_to_stop_dollars": 78.88,
-      "maximum_entry_risk_dollars": 105.26,
+      "maximum_entry_risk_dollars": 105.28,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
@@ -1019,23 +1077,11 @@
   },
   "ford_protective_stop_submission": {
     "ticker": "F",
-    "execution_enabled": false,
-    "order_submitted": false,
-    "status": "authorization_not_enabled"
+    "status": "intraday_execution_excluded",
+    "order_submitted": false
   },
   "ford_protective_order_status": {
     "ticker": "F",
-    "source": "alpaca_paper",
-    "status": "filled",
-    "order_id": "b3e4f341-7408-472b-8d68-b7e3168b4d00",
-    "client_order_id": "radar-protect-f-20261130",
-    "quantity": "14",
-    "filled_quantity": "14",
-    "stop_price": "11.62",
-    "submitted_at": "2026-11-30T15:22:28.203151Z",
-    "filled_at": "2026-12-02T17:09:05.911095Z",
-    "canceled_at": null,
-    "rejected_at": null,
-    "checked_at": "2026-12-18T17:59:00.097229+00:00"
+    "status": "not_checked_intraday"
   }
 }
