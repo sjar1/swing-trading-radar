@@ -1,6 +1,9 @@
 {
-  "generated_at": "2026-12-18T14:50:46.808397+00:00",
-  "positions_at_scan": {},
+  "generated_at": "2026-12-18T14:55:41.077429+00:00",
+  "positions_at_scan": {
+    "CCL": "36",
+    "WEN": "116"
+  },
   "recent_filled_sells": [
     {
       "ticker": "BEAM",
@@ -244,13 +247,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 208.08,
-    "available": 491.885
+    "total": 401.21000000000004,
+    "available": 299.543
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-18T14:50:49.236428+00:00",
+    "checked_at": "2026-12-18T14:55:43.230430+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -456,71 +459,91 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-18T14:50:45.198860+00:00",
-  "equity": 6999.49,
-  "cash": 5998.1,
-  "buying_power": 11768.91,
+  "signal_scan_at": "2026-12-18T14:55:39.603702+00:00",
+  "equity": 7007.53,
+  "cash": 4783.07,
+  "buying_power": 10077.92,
   "positions": [
     {
       "ticker": "CCL",
-      "shares": "33",
-      "entry": 30.35,
-      "market_value": 1001.385,
-      "unrealized_pl": -0.165
+      "shares": "36",
+      "entry": 30.348333,
+      "market_value": 1099.1664,
+      "unrealized_pl": 6.626412
+    },
+    {
+      "ticker": "WEN",
+      "shares": "116",
+      "entry": 9.69,
+      "market_value": 1125.2,
+      "unrealized_pl": 1.16
     }
   ],
   "orders_submitted_this_run": [
     {
-      "ticker": "CCL",
-      "id": "f5901329-401e-424c-aaad-d7187c4cd9cd",
-      "client_order_id": "radar-20261218-CCL",
-      "submitted_at": "2026-12-18T14:50:46.808397+00:00",
-      "qty": 36,
-      "limit": 30.62,
-      "stop": 27.74,
-      "target": 34.22
+      "ticker": "NCLH",
+      "id": "92cdc7ef-4dd9-436a-83db-9916fbb08742",
+      "client_order_id": "radar-20261218-NCLH",
+      "submitted_at": "2026-12-18T14:55:41.077429+00:00",
+      "qty": 51,
+      "limit": 19.2,
+      "stop": 17.17,
+      "target": 21.74
     },
     {
-      "ticker": "WEN",
-      "id": "575fd5be-6fcf-4004-95ae-701904fc8deb",
-      "client_order_id": "radar-20261218-WEN",
-      "submitted_at": "2026-12-18T14:50:46.808397+00:00",
-      "qty": 116,
-      "limit": 9.8,
-      "stop": 8.9,
-      "target": 10.92
+      "ticker": "BEAM",
+      "id": "92afa4aa-b5c1-4f75-a3d2-faf3b8467ece",
+      "client_order_id": "radar-20261218-BEAM",
+      "submitted_at": "2026-12-18T14:55:41.077429+00:00",
+      "qty": 26,
+      "limit": 28.21,
+      "stop": 24.2,
+      "target": 33.22
     }
   ],
   "entry_metadata_summary": {
-    "CCL": {
-      "status": "partially_filled",
-      "original_stop": 27.74,
-      "original_3r_target": 34.22,
+    "NCLH": {
+      "status": "new",
+      "original_stop": 17.17,
+      "original_3r_target": 21.74,
       "entry_filled_at": null
     },
-    "WEN": {
+    "BEAM": {
       "status": "new",
-      "original_stop": 8.9,
-      "original_3r_target": 10.92,
+      "original_stop": 24.2,
+      "original_3r_target": 33.22,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
-    "signals_seen": 155,
+    "signals_seen": 156,
     "qualified_momentum_signals": 6,
-    "awaiting_entry_confirmation": [],
+    "awaiting_entry_confirmation": [
+      "SNAP"
+    ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 0,
+    "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 0,
-      "positions": [],
-      "budget": 699.97
+      "total": 193.42000000000002,
+      "positions": [
+        {
+          "ticker": "CCL",
+          "reserved_risk": 100.62,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "WEN",
+          "reserved_risk": 92.8,
+          "source": "broker_verified_linked_held_bracket_stop"
+        }
+      ],
+      "budget": 700.75
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 699.97,
+    "available_risk_budget": 507.33,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -535,50 +558,61 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 6.19,
+        "projected_rvol": 5.69,
         "avg_iex_daily_dollar_volume": 34380277.27,
         "ticker": "CCL",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 36,
-        "standard_shares": 36,
-        "planned_risk": 103.68,
-        "portfolio_risk_available": 699.97,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 2,
         "entry_score": 100,
-        "projected_rvol": 2.51,
+        "projected_rvol": 2.04,
         "avg_iex_daily_dollar_volume": 3968989.65,
         "ticker": "WEN",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_shares": 116,
-        "standard_shares": 116,
-        "planned_risk": 104.4,
-        "portfolio_risk_available": 596.29,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 3,
         "entry_score": 90,
-        "projected_rvol": 2.55,
+        "projected_rvol": 2.52,
         "avg_iex_daily_dollar_volume": 15312031.23,
         "ticker": "NCLH",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 51,
+        "standard_shares": 51,
+        "planned_risk": 103.53,
+        "portfolio_risk_available": 507.33,
+        "downsized_for_portfolio_risk": false
       },
       {
         "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 1.37,
+        "projected_rvol": 1.26,
+        "avg_iex_daily_dollar_volume": 3272574.02,
+        "ticker": "BEAM",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_shares": 26,
+        "standard_shares": 26,
+        "planned_risk": 104.26,
+        "portfolio_risk_available": 403.8,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 90,
+        "projected_rvol": 1.22,
         "avg_iex_daily_dollar_volume": 10378155.48,
         "ticker": "VKTX",
         "signal_qualified": true,
@@ -587,22 +621,11 @@
         "reason": "order_limit_reached"
       },
       {
-        "priority_rank": 5,
-        "entry_score": 90,
-        "projected_rvol": 1.22,
-        "avg_iex_daily_dollar_volume": 3418137.44,
-        "ticker": "AMC",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
-      },
-      {
         "priority_rank": 6,
         "entry_score": 90,
-        "projected_rvol": 1.17,
-        "avg_iex_daily_dollar_volume": 3272574.02,
-        "ticker": "BEAM",
+        "projected_rvol": 1.2,
+        "avg_iex_daily_dollar_volume": 3418137.44,
+        "ticker": "AMC",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
@@ -610,9 +633,60 @@
       }
     ]
   },
-  "position_lifecycle_audit": [],
-  "bracket_relationship_audit": [],
-  "protective_coverage": [],
+  "position_lifecycle_audit": [
+    {
+      "ticker": "CCL",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "WEN",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    }
+  ],
+  "bracket_relationship_audit": [
+    {
+      "ticker": "CCL",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "WEN",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    }
+  ],
+  "protective_coverage": [
+    {
+      "ticker": "CCL",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 27.32,
+      "entry_risk_dollars": 109.02,
+      "risk_budget_dollars": 105.11,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "WEN",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 8.94,
+      "entry_risk_dollars": 87.0,
+      "risk_budget_dollars": 105.11,
+      "status": "sell_order_requires_review"
+    }
+  ],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -622,9 +696,72 @@
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
-  "legacy_stop_plans": [],
-  "atr_stop_recommendations": [],
-  "protective_stop_dry_run": [],
+  "legacy_stop_plans": [
+    {
+      "ticker": "CCL",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.11,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "WEN",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 105.11,
+      "status": "original_stop_reference_required"
+    }
+  ],
+  "atr_stop_recommendations": [
+    {
+      "ticker": "CCL",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "exceeds_entry_risk_budget",
+      "reference_price": 29.34,
+      "atr14": 1.0123,
+      "suggested_stop": 27.32,
+      "quantity": 36.0,
+      "entry_risk_dollars": 109.02,
+      "current_price_to_stop_dollars": 72.72,
+      "maximum_entry_risk_dollars": 105.11,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "WEN",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 9.62,
+      "atr14": 0.3385,
+      "suggested_stop": 8.94,
+      "quantity": 116.0,
+      "entry_risk_dollars": 87.0,
+      "current_price_to_stop_dollars": 78.88,
+      "maximum_entry_risk_dollars": 105.11,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    }
+  ],
+  "protective_stop_dry_run": [
+    {
+      "ticker": "CCL",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "WEN",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    }
+  ],
   "ford_protective_execution_readiness": {
     "ticker": "F",
     "mode": "PAPER_PREPARATION_ONLY",
