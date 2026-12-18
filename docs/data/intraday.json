@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T00:10:37.920998+00:00",
+  "generated_at": "2026-12-18T00:15:24.727297+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -561,7 +561,7 @@
       },
       "context_date": "2026-12-17",
       "readiness_score": 55,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "CELH",
@@ -2397,62 +2397,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 7511478.161722739,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-17",
-      "readiness_score": 22,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "SOUN",
-      "price": 2.62,
-      "trade_timestamp": "2026-12-17T20:59:58.931717796Z",
-      "previous_20d_high": 3.3,
-      "gap_to_breakout_pct": 20.76,
-      "ema20": 2.86,
-      "ema50": 3.66,
-      "rsi_previous_close": 37.5,
-      "macd_hist_previous_close": 0.0224,
-      "iex_day_volume": 1427163,
-      "previous_close_rvol": 1.36,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 8.65,
-      "ema20_change_5_sessions_pct": -8.11,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": true,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 43659104.79917221,
       "readiness_limits": {
         "min_price": 0.4,
         "max_price": 60.0,
@@ -8852,7 +8796,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "SOUN: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
