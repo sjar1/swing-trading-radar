@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T21:50:52.779683+00:00",
+  "generated_at": "2026-12-18T21:55:29.520870+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -3261,7 +3261,7 @@
       "ema50": 2.95,
       "rsi_previous_close": 43.1,
       "macd_hist_previous_close": 0.0344,
-      "iex_day_volume": 3089127,
+      "iex_day_volume": 3089189,
       "previous_close_rvol": 0.54,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -5268,6 +5268,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "BAC",
+      "price": 46.57,
+      "trade_timestamp": "2026-12-18T20:59:59.532044842Z",
+      "previous_20d_high": 49.04,
+      "gap_to_breakout_pct": 5.03,
+      "ema20": 46.71,
+      "ema50": 49.3,
+      "rsi_previous_close": 41.4,
+      "macd_hist_previous_close": -0.0478,
+      "iex_day_volume": 3185274,
+      "previous_close_rvol": 1.18,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 2.51,
+      "ema20_change_5_sessions_pct": -2.34,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": false,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 2201840252.5527954,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-17",
+      "readiness_score": 8,
+      "readiness_delta": null
+    },
+    {
       "ticker": "AAL",
       "price": 12.34,
       "trade_timestamp": "2026-12-18T20:59:56.776559238Z",
@@ -6285,7 +6341,7 @@
       "ema50": 50.6,
       "rsi_previous_close": 31.3,
       "macd_hist_previous_close": -0.4386,
-      "iex_day_volume": 326742,
+      "iex_day_volume": 326792,
       "previous_close_rvol": 0.79,
       "early_warning": false,
       "breakout_above_prior_high": false,
@@ -8404,62 +8460,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "SHLS",
-      "price": 6.93,
-      "trade_timestamp": "2026-12-18T20:59:59.512619727Z",
-      "previous_20d_high": 8.53,
-      "gap_to_breakout_pct": 18.76,
-      "ema20": 7.17,
-      "ema50": 7.52,
-      "rsi_previous_close": 47.8,
-      "macd_hist_previous_close": -0.0371,
-      "iex_day_volume": 378129,
-      "previous_close_rvol": 0.97,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 8.37,
-      "ema20_change_5_sessions_pct": -3.84,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 29979471.522846222,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-17",
-      "readiness_score": 0,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "FUBO",
       "price": 5.34,
       "trade_timestamp": "2026-12-18T20:59:57.197546686Z",
@@ -8797,7 +8797,7 @@
     }
   ],
   "errors": [
-    "BAC: insufficient historical daily bars"
+    "SHLS: insufficient historical daily bars"
   ],
   "volume_pace_sessions": {
     "2026-12-11": {
