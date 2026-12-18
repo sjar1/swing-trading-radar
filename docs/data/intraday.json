@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T12:25:34.758459+00:00",
+  "generated_at": "2026-12-18T12:30:42.794543+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -4876,62 +4876,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "BAC",
-      "price": 46.14,
-      "trade_timestamp": "2026-12-17T20:59:59.621078895Z",
-      "previous_20d_high": 49.04,
-      "gap_to_breakout_pct": 5.91,
-      "ema20": 46.71,
-      "ema50": 49.29,
-      "rsi_previous_close": 41.4,
-      "macd_hist_previous_close": -0.0478,
-      "iex_day_volume": 3866855,
-      "previous_close_rvol": 1.18,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 2.51,
-      "ema20_change_5_sessions_pct": -2.34,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 2201746188.1515503,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-17",
-      "readiness_score": 8,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "F",
       "price": 11.63,
       "trade_timestamp": "2026-12-17T20:59:59.475260973Z",
@@ -8852,7 +8796,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "BAC: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
