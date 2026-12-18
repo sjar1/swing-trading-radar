@@ -1,4 +1,19 @@
 # Bot 2 · Day Trader
+### December 18 · Offline spread comparison
+
+[Study](bot2_spread_study.py) · [Tests](test_bot2_spread_study.py) · [Historical](https://github.com/sjar1/swing-trading-radar/actions/runs/50066936977) · [December](https://github.com/sjar1/swing-trading-radar/actions/runs/50066906823) · [December 17 close](https://github.com/sjar1/swing-trading-radar/actions/runs/50167024897)
+
+Inspired by [Dayri and Rosenbaum](https://arxiv.org/abs/1207.6325). Our proxy uses qualified quotes, which do not measure the entire trading day. Freeze AI, CLSK, MARA and WULF from 170 sessions through September 16 with at least five observations and a penny spread at least 90% of the time. Excluding retests from selection gave the same list. Compare before portfolio allocation over 62 reused sessions September 17 through December 16.
+
+| Screen | Completed | Unknown | Net | Extra 2¢ | Stressed change vs base |
+|---|---:|---:|---:|---:|---:|
+| Base plus five patterns | 40 | 18 | −$9.16 | −$27.88 | — |
+| Entry spread ≤1¢ | 27 | 5 | $8.86 | −$6.22 | +$21.66 |
+| Frozen list | 9 | 1 | $41.53 | $35.89 | +$63.77 |
+| Both | 9 | 1 | $41.53 | $35.89 | +$63.77 |
+
+Unknown outcomes excluded. Frozen stressed net falls to $4.68 without WULF or $24.42 without November 6. The incremental stressed advantage over base falls to $16.69 without RIOT or $52.25 without November 9. These exclusions use booked contributions without reallocating. December 17 had no completed portfolio trades and predates the recorded hypothesis. Evaluate from December 18 separately. Research only, no promotion.
+
 ### New Year validation · December 17 through January 15
 
 [Automatic scan at 11:30 a.m. Central](https://github.com/sjar1/swing-trading-radar/actions/runs/50114600192) passed 92 tests. Both reports recorded zero orders. Today's partial session contributed no training results. No exit rule is selected.
