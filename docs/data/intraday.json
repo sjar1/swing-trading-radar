@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T04:30:37.505769+00:00",
+  "generated_at": "2026-12-18T04:35:33.672971+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -3194,6 +3194,62 @@
       "context_date": "2026-12-16",
       "readiness_score": 12,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "CIFR",
+      "price": 7.44,
+      "trade_timestamp": "2026-12-17T20:59:59.203816147Z",
+      "previous_20d_high": 8.07,
+      "gap_to_breakout_pct": 7.81,
+      "ema20": 6.79,
+      "ema50": 8.56,
+      "rsi_previous_close": 45.7,
+      "macd_hist_previous_close": 0.1329,
+      "iex_day_volume": 5964575,
+      "previous_close_rvol": 0.78,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 13.41,
+      "ema20_change_5_sessions_pct": -1.63,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 325295388.8670985,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-16",
+      "readiness_score": 12,
+      "readiness_delta": null
     },
     {
       "ticker": "INTC",
@@ -8796,9 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "CIFR: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
