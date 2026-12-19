@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T09:55:28.019033+00:00",
+  "generated_at": "2026-12-19T10:00:48.919719+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -4372,6 +4372,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "NNE",
+      "price": 8.06,
+      "trade_timestamp": "2026-12-18T20:59:59.447835192Z",
+      "previous_20d_high": 10.67,
+      "gap_to_breakout_pct": 24.46,
+      "ema20": 8.31,
+      "ema50": 10.5,
+      "rsi_previous_close": 43.2,
+      "macd_hist_previous_close": 0.0355,
+      "iex_day_volume": 131317,
+      "previous_close_rvol": 2.19,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 10.32,
+      "ema20_change_5_sessions_pct": -8.83,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 23216826.57072385,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 22,
+      "readiness_delta": null
+    },
+    {
       "ticker": "BTBT",
       "price": 0.57,
       "trade_timestamp": "2026-12-18T20:59:35.658511637Z",
@@ -6948,6 +7004,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "HIMS",
+      "price": 13.32,
+      "trade_timestamp": "2026-12-18T20:59:59.448054108Z",
+      "previous_20d_high": 15.96,
+      "gap_to_breakout_pct": 16.54,
+      "ema20": 14.77,
+      "ema50": 19.18,
+      "rsi_previous_close": 33.1,
+      "macd_hist_previous_close": 0.2901,
+      "iex_day_volume": 324520,
+      "previous_close_rvol": 1.04,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 7.83,
+      "ema20_change_5_sessions_pct": -8.56,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 148960628.0876541,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 12,
+      "readiness_delta": null
+    },
+    {
       "ticker": "IREN",
       "price": 14.18,
       "trade_timestamp": "2026-12-18T21:00:00.216797365Z",
@@ -8740,10 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "NNE: insufficient historical daily bars",
-    "HIMS: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
