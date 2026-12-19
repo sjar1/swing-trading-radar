@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T11:50:38.217475+00:00",
+  "generated_at": "2026-12-19T11:55:28.671514+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -2018,6 +2018,62 @@
       "context_date": "2026-12-18",
       "readiness_score": 46,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "TME",
+      "price": 10.36,
+      "trade_timestamp": "2026-12-18T20:59:59.89807389Z",
+      "previous_20d_high": 10.79,
+      "gap_to_breakout_pct": 3.99,
+      "ema20": 10.06,
+      "ema50": 9.5,
+      "rsi_previous_close": 61.2,
+      "macd_hist_previous_close": -0.0114,
+      "iex_day_volume": 526815,
+      "previous_close_rvol": 0.98,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 3.08,
+      "ema20_change_5_sessions_pct": 2.45,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": false,
+        "macd": false,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 117274974.1381963,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 43,
+      "readiness_delta": null
     },
     {
       "ticker": "WEN",
@@ -4538,6 +4594,62 @@
       "context_date": "2026-12-18",
       "readiness_score": 22,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "AAL",
+      "price": 12.34,
+      "trade_timestamp": "2026-12-18T20:59:56.776559238Z",
+      "previous_20d_high": 13.07,
+      "gap_to_breakout_pct": 5.59,
+      "ema20": 12.4,
+      "ema50": 12.71,
+      "rsi_previous_close": 48.5,
+      "macd_hist_previous_close": 0.0096,
+      "iex_day_volume": 2056027,
+      "previous_close_rvol": 0.87,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 4.47,
+      "ema20_change_5_sessions_pct": -0.58,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 745970465.4660225,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 20,
+      "readiness_delta": null
     },
     {
       "ticker": "PBR",
@@ -8740,10 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "TME: insufficient historical daily bars",
-    "AAL: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
