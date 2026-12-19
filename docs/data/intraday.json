@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T09:05:26.650319+00:00",
+  "generated_at": "2026-12-19T09:10:33.736748+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -7060,6 +7060,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "IREN",
+      "price": 14.18,
+      "trade_timestamp": "2026-12-18T21:00:00.216797365Z",
+      "previous_20d_high": 17.17,
+      "gap_to_breakout_pct": 17.41,
+      "ema20": 14.46,
+      "ema50": 20.26,
+      "rsi_previous_close": 44.3,
+      "macd_hist_previous_close": 0.4939,
+      "iex_day_volume": 4128663,
+      "previous_close_rvol": 1.01,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 12.53,
+      "ema20_change_5_sessions_pct": -7.16,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 1085752836.3860195,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 12,
+      "readiness_delta": null
+    },
+    {
       "ticker": "FUBO",
       "price": 5.34,
       "trade_timestamp": "2026-12-18T20:59:57.197546686Z",
@@ -8796,9 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "IREN: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
