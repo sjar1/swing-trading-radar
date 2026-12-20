@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T01:25:34.093567+00:00",
+  "generated_at": "2026-12-20T01:30:32.485614+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -5884,62 +5884,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "KEY",
-      "price": 17.91,
-      "trade_timestamp": "2026-12-18T20:59:59.648098415Z",
-      "previous_20d_high": 20.39,
-      "gap_to_breakout_pct": 12.15,
-      "ema20": 18.78,
-      "ema50": 19.69,
-      "rsi_previous_close": 33.3,
-      "macd_hist_previous_close": -0.1286,
-      "iex_day_volume": 698536,
-      "previous_close_rvol": 1.52,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 2.7,
-      "ema20_change_5_sessions_pct": -3.82,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": true,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 353446047.8865814,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-18",
-      "readiness_score": 18,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "BROS",
       "price": 33.29,
       "trade_timestamp": "2026-12-18T20:59:59.475176483Z",
@@ -8796,7 +8740,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "KEY: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
