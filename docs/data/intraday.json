@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-20T01:05:29.144148+00:00",
+  "generated_at": "2026-12-20T01:10:29.547766+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -2970,6 +2970,62 @@
       "context_date": "2026-12-18",
       "readiness_score": 30,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "PAAS",
+      "price": 33.86,
+      "trade_timestamp": "2026-12-18T20:59:59.866029524Z",
+      "previous_20d_high": 36.91,
+      "gap_to_breakout_pct": 8.26,
+      "ema20": 34.85,
+      "ema50": 37.69,
+      "rsi_previous_close": 41.9,
+      "macd_hist_previous_close": 0.1326,
+      "iex_day_volume": 352369,
+      "previous_close_rvol": 1.49,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 4.5,
+      "ema20_change_5_sessions_pct": -2.28,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": true,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 178437127.66810098,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 30,
+      "readiness_delta": null
     },
     {
       "ticker": "CDE",
@@ -5996,62 +6052,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "USB",
-      "price": 52.4,
-      "trade_timestamp": "2026-12-18T20:59:59.504126236Z",
-      "previous_20d_high": 59.7,
-      "gap_to_breakout_pct": 12.23,
-      "ema20": 54.74,
-      "ema50": 56.99,
-      "rsi_previous_close": 34.4,
-      "macd_hist_previous_close": -0.4299,
-      "iex_day_volume": 374294,
-      "previous_close_rvol": 2.41,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 2.57,
-      "ema20_change_5_sessions_pct": -3.77,
-      "readiness_checks": {
-        "trend": false,
-        "near_high": false,
-        "macd": false,
-        "rsi": false,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": true,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 500382711.3801829,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-18",
-      "readiness_score": 18,
-      "readiness_delta": 0
-    },
-    {
       "ticker": "UBER",
       "price": 59.82,
       "trade_timestamp": "2026-12-18T20:59:59.852458174Z",
@@ -8741,7 +8741,7 @@
     }
   ],
   "errors": [
-    "PAAS: insufficient historical daily bars"
+    "USB: insufficient historical daily bars"
   ],
   "volume_pace_sessions": {
     "2026-12-11": {
