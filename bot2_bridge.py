@@ -124,7 +124,6 @@ def exit_comparison(events,data,minutes,flat,cutoff):
     for s,t,b,m,v,pattern,q,post in sorted(events,key=lambda e:e[1]):
         c=x.candidate(s,t,b,m,v,pattern,q,True)
         if not c:
-            counts['entry_screen']+=1
             continue
         # Compare only the first admissible entry per stock, even after a no-fill.
         if not any(a['symbol']==s for a in attempts):
@@ -136,9 +135,9 @@ def exit_comparison(events,data,minutes,flat,cutoff):
     book=x.f.portfolio(dict(rows=attempts))
     trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in book['closed']]
     coarse=Counter(a['outcome'] for a in attempts)
-    return dict(signals=len(events),trades=trades,counts=book['counts'],minute_outcomes=counts,
+    return dict(signals=len(events),trades=trades,counts=book['counts'],unpriced=book['unpriced'],minute_outcomes=counts,
                 coarse_outcomes=coarse,paired_attempts=len(paired),
-                matched_minute_counts=reference["counts"],
+                matched_minute_counts=reference["counts"],matched_unpriced=reference["unpriced"],
                 matched_minute_trades=[(a["symbol"],round(a["net"]*100),a["qty"]) for a in reference["closed"]],
                 costs_cents=x.sensitivity(sum(n for _,n,_ in trades),sum(q for _,_,q in trades)))
 
@@ -287,7 +286,7 @@ def evaluate(data,minutes,prior,watch,sector,start,cutoff,end,flat,feed):
         if grid['2']!=book['stress_cents'] or sum(v for _,v,_ in trades)!=grid['0']:
             raise ValueError('Bridge reconciliation')
         out[label]=dict(signals=len(events),trades=trades,costs_cents=grid,
-                        filters=book['filters'],counts=book['counts'])
+                        filters=book['filters'],counts=book['counts'],unpriced=book['unpriced'])
     out['five_minute_exit']=exit_comparison(groups['native'],data,minutes,flat,cutoff)
     return dict(stages=counts,models=out)
 
