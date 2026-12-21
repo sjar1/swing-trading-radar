@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4c6c5a8e03581bef7359698bdec383ba7c861a6a
+          ref: 1abd57591fb00d984f11d9ed34a6da1a1afbad99
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -147,6 +147,10 @@ jobs:
           print('|---|---:|---:|---:|---:|')
           for k,v in r['variants'].items():
               print('|',k,'|',v['completed'],'|',v['counts'].get('unknown',0),'|',v['net_cents']/100,'|',v['stress_cents']/100,'|')
+          print('\n| RVOL % | Quoted | Completed | Net cents | Stress cents |')
+          print('|---|---:|---:|---:|---:|')
+          for k,v in r['volume_probe']['levels'].items():
+              print('|',k,'|',v['stages'].get('quoted',0),'|',v['completed'],'|',v['net']['0'],'|',v['net']['2'],'|')
           t=r['timing']
           print('\n### Entry timing study · simulation only')
           print('First signals',len(t['episodes']))
