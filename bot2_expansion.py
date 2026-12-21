@@ -47,13 +47,47 @@ def discover():
     return universe(quotes, e.api(e.PAPER, '/v2/assets?status=active&asset_class=us_equity'))
 
 
+def paged(symbols, timeframe, start, end, feed):
+    from urllib.parse import urlencode
+    params = dict(symbols=','.join(sorted(symbols)),timeframe=timeframe,
+                  start=start.isoformat(),end=end.isoformat(),feed=feed,
+                  adjustment='raw',limit=10000)
+    rows = {s:[] for s in symbols}
+    tokens = set()
+    while True:
+        page = r.historical_get('/v2/stocks/bars?'+urlencode(params))
+        for s, values in (page['bars'] or {}).items():
+            rows[s].extend(values)
+        token = page.get('next_page_token')
+        if not token:
+            return rows
+        if token in tokens or len(tokens)>=50:
+            raise ValueError('Invalid pagination')
+        tokens.add(token)
+        params['page_token'] = token
+
+
+def minutes(start, end, feed, symbols):
+    result = {}
+    for i in range(0,len(symbols),20):
+        for s, bars in paged(symbols[i:i+20],'1Min',start,end,feed).items():
+            rows = {}
+            for b in bars:
+                stamp = parse(b['t']).astimezone(e.NY)
+                if not start<=stamp<=end or stamp in rows or (stamp-start)%M:
+                    raise ValueError('Invalid minute bar')
+                rows[stamp] = b
+            result[s]=rows
+    return result
+
+
 def history(symbols, opens, feed):
     # A full session is 78 five-minute bins. Keep requests below 10,000 bars.
     out = {s:[] for s in symbols}
     for start in opens:
         for i in range(0,len(symbols),100):
             batch = symbols[i:i+100]
-            raw = r.history_batch(batch,'5Min',start,start+385*M,feed)
+            raw = paged(batch,'5Min',start,start+385*M,feed)
             for s in batch:
                 bins = {}
                 for bar in raw.get(s,[]):
@@ -268,7 +302,7 @@ def scan(frozen, now):
     cutoff = min(clock.replace(second=0,microsecond=0),close)-M
     if cutoff<start+4*M:
         raise ValueError('Await five completed minutes')
-    data = f.bars(start,cutoff,feed,list(prior)+list(r.PROXIES))
+    data = minutes(start,cutoff,feed,list(prior)+list(r.PROXIES))
     for s, rows in data.items():
         data[s] = {t:b for t,b in rows.items() if valid(b)}
     indexes = {s:data.pop(s) for s in r.PROXIES}
