@@ -213,8 +213,42 @@ def context(data,spy,stamp,feed,cache):
                 volatility=vol,as_of=(stamp-M).isoformat(),quote_proxies=fallback),peers
 
 
+def quote_window(symbol,stamp,feed):
+    """One historical request. Preserve the first update in the reference arm."""
+    from urllib.parse import urlencode
+    from urllib.error import HTTPError
+    if feed not in ('iex','sip') or not symbol.isalpha():
+        raise ValueError('Unexpected market data query')
+    params=dict(start=(stamp-timedelta(seconds=5)).isoformat(),
+                end=(stamp+timedelta(seconds=2)).isoformat(),feed=feed,limit=10000,sort='asc')
+    try:
+        payload=x.r.historical_get('/v2/stocks/'+symbol+'/quotes?'+urlencode(params))
+    except HTTPError as exc:
+        if exc.code==403:
+            return None,None,'historical_quotes_denied',None
+        raise
+    if payload.get('next_page_token'):
+        return None,None,'truncated',None
+    return split_window(payload.get('quotes') or [],stamp)
+
+
+def split_window(rows,stamp):
+    times=[x.parse(q['t']) for q in rows]
+    if times!=sorted(times):
+        return None,None,'unordered',None
+    pre,post,status=x.r.split_quotes(rows,stamp)
+    if not pre or post:
+        return pre,post,status,post
+    later=[q for q,t in zip(rows,times) if stamp<t<=stamp+timedelta(seconds=2)]
+    for candidate in later[1:]:
+        _,valid,_=x.r.split_quotes([pre,candidate],stamp)
+        if valid:
+            return pre,None,'later_valid_update',valid
+    return pre,None,'invalid_updates' if later else 'no_update',None
+
+
 def evaluate(data,minutes,prior,watch,sector,start,cutoff,end,flat,feed):
-    groups={k:[] for k in ('native','adx','compression','sector','complete_minutes','quote_free')}
+    groups={k:[] for k in ('native','first_valid_update','adx','compression','sector','complete_minutes','quote_free')}
     counts=Counter()
     cache={}
     for n in range(5,1+int((cutoff+M-start)/STEP)):
@@ -252,12 +286,14 @@ def evaluate(data,minutes,prior,watch,sector,start,cutoff,end,flat,feed):
             if not pattern:
                 counts['market_or_pattern']+=1
                 continue
-            pre,post,status=x.r.quote_pair(s,stamp,feed)
+            pre,post,status,alternate=quote_window(s,stamp,feed)
             if not pre:
                 counts[status]+=1
                 continue
             event=(s,stamp,bars,market,rv,pattern,pre,post)
             groups['native'].append(event)
+            groups['first_valid_update'].append((*event[:-1],alternate))
+            counts['update_'+status]+=1
             if not base['quote_proxies']:
                 groups['quote_free'].append(event)
             prefix=[minutes[s].get(stamp-i*M) for i in range(41,0,-1)]
