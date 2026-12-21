@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T03:05:33.153139+00:00",
+  "generated_at": "2026-12-21T03:10:37.612076+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -437,62 +437,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 284940139.12165326,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-18",
-      "readiness_score": 67,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "CZR",
-      "price": 29.57,
-      "trade_timestamp": "2026-12-18T20:59:55.572597622Z",
-      "previous_20d_high": 29.7,
-      "gap_to_breakout_pct": 0.42,
-      "ema20": 29.39,
-      "ema50": 29.36,
-      "rsi_previous_close": 60.6,
-      "macd_hist_previous_close": 0.0139,
-      "iex_day_volume": 242525,
-      "previous_close_rvol": 1.47,
-      "early_warning": true,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 0.61,
-      "ema20_change_5_sessions_pct": 0.16,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": true,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": false,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 91002495.40835063,
       "readiness_limits": {
         "min_price": 0.4,
         "max_price": 60.0,
@@ -7956,6 +7900,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "GRAB",
+      "price": 2.71,
+      "trade_timestamp": "2026-12-18T20:59:59.484291736Z",
+      "previous_20d_high": 2.98,
+      "gap_to_breakout_pct": 9.06,
+      "ema20": 2.81,
+      "ema50": 2.94,
+      "rsi_previous_close": 39.7,
+      "macd_hist_previous_close": -0.0043,
+      "iex_day_volume": 5922246,
+      "previous_close_rvol": 0.85,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 3.94,
+      "ema20_change_5_sessions_pct": -2.09,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": false,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 189756333.981843,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 8,
+      "readiness_delta": null
+    },
+    {
       "ticker": "DB",
       "price": 31.17,
       "trade_timestamp": "2026-12-18T20:59:55.661981133Z",
@@ -8797,7 +8797,7 @@
     }
   ],
   "errors": [
-    "GRAB: insufficient historical daily bars"
+    "CZR: insufficient historical daily bars"
   ],
   "volume_pace_sessions": {
     "2026-12-11": {
