@@ -48,12 +48,26 @@ def choose(day,rule,cap,eligible):
     return result
 
 
+def daily_risk(trades):
+    totals={}
+    for d,_,n,q in trades:
+        totals[d]=totals.get(d,0)+n-2*q
+    value=peak=drawdown=0
+    for d in sorted(totals):
+        value+=totals[d]
+        peak=max(peak,value)
+        drawdown=max(drawdown,peak-value)
+    return dict(active_days=len(totals),positive_days=sum(v>0 for v in totals.values()),
+                symbols=len({s for _,s,_,_ in trades}),stressed_close_drawdown=drawdown)
+
+
 def run(days,config,cohort):
     rule,cap,restrict=config
     selected={d:choose(v,rule,cap,cohort if restrict else None) for d,v in days.items()}
     result,trades=sub.replay(selected,sub.LABELS)
     del result['labels']
     result['config']=config
+    result.update(daily_risk(trades))
     result['score']=min(result['stress'],result['without_day'] or 0,
                         result['without_symbol'] or 0,result['missing_stop_scenario'])
     return result,trades
