@@ -53,17 +53,31 @@ def review(report):
                 add(group+'/'+k,b)
     bridge=report.get('bridge',{})
     complete=[]
+    exit_checks={}
     for feed,groups in bridge.get('feeds',{}).items():
         if 'error' in groups:
             continue
         for watch in ('original','quality'):
             for k,b in groups[watch]['models'].items():
-                add('/'.join((feed,watch,k)),b)
+                name='/'.join((feed,watch,k))
+                add(name,b)
+                if 'matched_minute_trades' in b:
+                    rows=b['matched_minute_trades']
+                    grid={str(i):sum(n-i*q for _,n,q in rows) for i in (0,1,2,3,5)}
+                    ref=metrics(rows,grid,b['matched_minute_counts'].get('unknown',0))
+                    output[name+'/minute_reference']=ref
+                    if any(sum(b[t].values())!=b['paired_attempts']
+                           for t in ('minute_outcomes','coarse_outcomes')):
+                        raise ValueError('Exit attempts disagree')
+                    exit_checks[name]=dict(attempts=b['paired_attempts'],
+                        minute=b['minute_outcomes'],five=b['coarse_outcomes'],
+                        net_change=output[name]['net']-ref['net'],
+                        stress_change=output[name]['stress']-ref['stress'])
         complete.append(feed)
     paired=(set(complete)=={'iex','sip'} and report['status']==bridge.get('status')=='closed'
             and bridge.get('through')==report['through'])
     return dict(through=report['through'],paired_close=paired,feeds=complete,
-                matched_through=bridge.get('through'),portfolios=output)
+                matched_through=bridge.get('through'),portfolios=output,exit_checks=exit_checks)
 
 
 def render(result):
