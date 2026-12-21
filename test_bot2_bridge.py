@@ -39,7 +39,7 @@ class Bridge(unittest.TestCase):
         minutes['A'][T+25*M]=bar(10.2,10.2)
         minutes['A'][T+26*M]=bar(11.2,10.2)
         with patch.object(b,'prior_mid',side_effect=[10,10.01]),patch.object(
-                b.x.r,'quote_pair',return_value=(PRE,PRE,'ok')):
+                b,'quote_window',return_value=(PRE,PRE,'ok',PRE)):
             out=b.evaluate(data,minutes,{'A':[[10000]*78]*14},['A'],
                            {s:'sector' for s in names},T,T+29*M,T+345*M,T+360*M,'iex')
         m=out['models']
