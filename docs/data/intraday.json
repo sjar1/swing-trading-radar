@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T21:12:30.756704+00:00",
+  "generated_at": "2026-12-21T21:14:32.531137+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -1850,6 +1850,62 @@
       "context_date": "2026-12-18",
       "readiness_score": 50,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "LCID",
+      "price": 3.13,
+      "trade_timestamp": "2026-12-21T20:59:55.868359843Z",
+      "previous_20d_high": 3.16,
+      "gap_to_breakout_pct": 0.95,
+      "ema20": 2.84,
+      "ema50": 3.17,
+      "rsi_previous_close": 55.9,
+      "macd_hist_previous_close": 0.0736,
+      "iex_day_volume": 852436,
+      "previous_close_rvol": 1.34,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 9.2,
+      "ema20_change_5_sessions_pct": 1.1,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": true,
+        "macd": true,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": false,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 35648649.76930618,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 49,
+      "readiness_delta": null
     },
     {
       "ticker": "ERIC",
@@ -8796,9 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "LCID: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-14": {
       "GME": {
@@ -62821,5 +62875,5 @@
       }
     }
   },
-  "cycle_started_at": 1797887545
+  "cycle_started_at": 1797887665
 }
