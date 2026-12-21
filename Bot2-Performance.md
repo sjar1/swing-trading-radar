@@ -1,4 +1,17 @@
 # Bot 2 · Day Trader
+### December 21 · [Prior quote availability](bot2_quote_cohort.py)
+
+Hypothesis: stocks with reliable prior updates reduce unresolved outcomes while retaining stressed profitability. Freeze 13 symbols with at least five unique qualifying decision times and 80% valid post-decision quotes across 170 earlier SIP sessions through September 16. Use baseline plus five patterns and unchanged portfolio constraints on 62 reused sessions September 17–December 16.
+
+| Portfolio | Completed | Unknown | No fill | Net | Extra 2¢ per share |
+|---|---:|---:|---:|---:|---:|
+| Control | 40 | 18 | 18 | −$9.16 | −$27.88 |
+| Prior coverage | 34 | 11 | 10 | $3.28 | −$12.82 |
+
+Incremental +$12.44 and +$15.06 stressed. Removing UPST or November 9 separately leaves stressed increments of −$0.60 or +$7.62. Screened stressed totals excluding WULF or November 6 separately are −$44.03 or −$24.29. December 17–18 had no completions. Reject as an entry rule. Dropping opportunities cannot recover missing quotes.
+
+[Snapshot](https://github.com/sjar1/swing-trading-radar/actions/runs/50869945189) through 12:30 Central with matched data through 12:10. No confirmed exits. New research code separates unresolved admitted attempts from candidates, and reports pending, missing bar and missing quote update reasons when available. Existing snapshots remain unspecified. No workflow changes in this batch.
+
 ### December 21 · [Prior-only ranking](bot2_subset_review.py)
 
 Retain baseline and replay all 64 subsets of the six recorded trial labels. Duplicate signals retain their archived labels. Freeze ranking on 170 closed SIP sessions through September 16. Require 30 completions and score by the lowest of stressed net, stressed net excluding the best ticker or day separately, and stressed net charging every unresolved attempt its stop plus costs. The last scenario is hypothetical and gaps could be worse. Two subsets lacked enough trades. All 62 remaining subsets lost money even before extra stress. No promotion.
