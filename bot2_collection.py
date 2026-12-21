@@ -15,6 +15,8 @@ def collect(snapshot, directory):
         frozen['timing_history'] = previous(
             json.loads(Path(os.environ['BOT2_PREVIOUS_REPORT']).read_text()),frozen)
     result = x.scan(frozen,x.datetime.now(x.e.NY))
+    from bot2_audit import audit
+    result["audit"] = audit(result)
     result['prior'] = frozen['prior']
     result['frozen_at'] = frozen['frozen_at']
     directory.mkdir(exist_ok=True,parents=True)
