@@ -112,6 +112,13 @@ def render(result):
               '|',fmt('stress5'),'|',fmt('without_best'),'|')
 
 
+    print('\n### Unresolved portfolio attempts')
+    print('Earlier snapshots without reason codes are marked unspecified. Portfolios overlap.')
+    for name,book in result['portfolios'].items():
+        if book['unpriced']:
+            print('-',name,'·',', '.join(f"{key} {n}" for key,n in sorted(book['unpriced'].items())))
+
+
 if __name__=='__main__':
     path,=Path('reports').glob('*.json')
     report=json.loads(path.read_text())
