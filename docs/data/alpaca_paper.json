@@ -1,6 +1,9 @@
 {
-  "generated_at": "2026-12-21T14:50:38.750440+00:00",
-  "positions_at_scan": {},
+  "generated_at": "2026-12-21T14:55:37.850130+00:00",
+  "positions_at_scan": {
+    "BILI": "44",
+    "RIVN": "44"
+  },
   "recent_filled_sells": [
     {
       "ticker": "AMC",
@@ -279,13 +282,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 133.76,
-    "available": 558.5160000000001
+    "total": 281.98,
+    "available": 410.56399999999996
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-21T14:50:39.809485+00:00",
+    "checked_at": "2026-12-21T14:55:40.175953+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -491,44 +494,59 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-21T14:50:36.895420+00:00",
-  "equity": 6922.76,
-  "cash": 6922.76,
-  "buying_power": 12106.17,
-  "positions": [],
-  "orders_submitted_this_run": [
-    {
-      "ticker": "RIVN",
-      "id": "25113220-4a16-4b42-b8a4-e9f612d2c6aa",
-      "client_order_id": "radar-20261221-RIVN",
-      "submitted_at": "2026-12-21T14:50:38.750440+00:00",
-      "qty": 44,
-      "limit": 13.12,
-      "stop": 11.38,
-      "target": 15.3
-    },
+  "signal_scan_at": "2026-12-21T14:55:36.477873+00:00",
+  "equity": 6925.42,
+  "cash": 5771.32,
+  "buying_power": 9805.94,
+  "positions": [
     {
       "ticker": "BILI",
-      "id": "50132c55-75e7-4e9f-b2ba-2a533f2b6e2b",
-      "client_order_id": "radar-20261221-BILI",
-      "submitted_at": "2026-12-21T14:50:38.750440+00:00",
-      "qty": 44,
-      "limit": 13.29,
-      "stop": 11.99,
-      "target": 14.91
+      "shares": "44",
+      "entry": 13.17,
+      "market_value": 579.7,
+      "unrealized_pl": 0.22
+    },
+    {
+      "ticker": "RIVN",
+      "shares": "44",
+      "entry": 12.999092,
+      "market_value": 574.398,
+      "unrealized_pl": 2.437952
+    }
+  ],
+  "orders_submitted_this_run": [
+    {
+      "ticker": "LUMN",
+      "id": "cf34bec2-dd92-40fe-ad60-28e3632e8f52",
+      "client_order_id": "radar-20261221-LUMN",
+      "submitted_at": "2026-12-21T14:55:37.850130+00:00",
+      "qty": 108,
+      "limit": 5.37,
+      "stop": 4.51,
+      "target": 6.45
+    },
+    {
+      "ticker": "NOK",
+      "id": "d4bd9bc7-c628-4128-bbda-6c0b9ca2604e",
+      "client_order_id": "radar-20261221-NOK",
+      "submitted_at": "2026-12-21T14:55:37.850130+00:00",
+      "qty": 69,
+      "limit": 8.38,
+      "stop": 7.46,
+      "target": 9.54
     }
   ],
   "entry_metadata_summary": {
-    "RIVN": {
+    "LUMN": {
       "status": "new",
-      "original_stop": 11.38,
-      "original_3r_target": 15.3,
+      "original_stop": 4.51,
+      "original_3r_target": 6.45,
       "entry_filled_at": null
     },
-    "BILI": {
-      "status": "new",
-      "original_stop": 11.99,
-      "original_3r_target": 14.91,
+    "NOK": {
+      "status": "partially_filled",
+      "original_stop": 7.46,
+      "original_3r_target": 9.54,
       "entry_filled_at": null
     }
   },
@@ -536,22 +554,30 @@
     "market_open": true,
     "entry_target_dollars": 585.31,
     "signals_seen": 154,
-    "qualified_momentum_signals": 9,
-    "awaiting_entry_confirmation": [
-      "CHWY",
-      "LI"
-    ],
+    "qualified_momentum_signals": 10,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 0,
+    "occupied_position_slots": 2,
     "open_risk_ledger": {
-      "total": 0,
-      "positions": [],
-      "budget": 692.28
+      "total": 125.62,
+      "positions": [
+        {
+          "ticker": "BILI",
+          "reserved_risk": 52.14,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "RIVN",
+          "reserved_risk": 73.48,
+          "source": "broker_verified_linked_held_bracket_stop"
+        }
+      ],
+      "budget": 692.54
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 692.28,
+    "available_risk_budget": 566.92,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -566,63 +592,63 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 2.66,
+        "projected_rvol": 2.56,
         "avg_iex_daily_dollar_volume": 18623878.61,
         "ticker": "RIVN",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_dollars": 577.28,
-        "planned_shares": 44,
-        "standard_shares": 44,
-        "planned_risk": 76.56,
-        "portfolio_risk_available": 692.28,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 2,
         "entry_score": 100,
-        "projected_rvol": 2.47,
+        "projected_rvol": 2.22,
         "avg_iex_daily_dollar_volume": 3984607.52,
         "ticker": "BILI",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_dollars": 584.76,
-        "planned_shares": 44,
-        "standard_shares": 44,
-        "planned_risk": 57.2,
-        "portfolio_risk_available": 615.72,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
         "priority_rank": 3,
         "entry_score": 100,
-        "projected_rvol": 2.25,
+        "projected_rvol": 2.1,
         "avg_iex_daily_dollar_volume": 3620675.84,
         "ticker": "LUMN",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 579.96,
+        "planned_shares": 108,
+        "standard_shares": 108,
+        "planned_risk": 92.88,
+        "portfolio_risk_available": 566.92,
+        "downsized_for_portfolio_risk": false
       },
       {
         "priority_rank": 4,
         "entry_score": 100,
-        "projected_rvol": 1.53,
+        "projected_rvol": 2.04,
         "avg_iex_daily_dollar_volume": 28151648.37,
         "ticker": "NOK",
         "signal_qualified": true,
         "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "order_limit_reached"
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 578.22,
+        "planned_shares": 69,
+        "standard_shares": 69,
+        "planned_risk": 63.48,
+        "portfolio_risk_available": 474.04,
+        "downsized_for_portfolio_risk": false
       },
       {
         "priority_rank": 5,
         "entry_score": 100,
-        "projected_rvol": 1.48,
+        "projected_rvol": 1.37,
         "avg_iex_daily_dollar_volume": 39452511.0,
         "ticker": "CCL",
         "signal_qualified": true,
@@ -633,7 +659,7 @@
       {
         "priority_rank": 6,
         "entry_score": 100,
-        "projected_rvol": 1.21,
+        "projected_rvol": 1.07,
         "avg_iex_daily_dollar_volume": 16974777.77,
         "ticker": "NCLH",
         "signal_qualified": true,
@@ -644,7 +670,7 @@
       {
         "priority_rank": 7,
         "entry_score": 90,
-        "projected_rvol": 5.52,
+        "projected_rvol": 4.97,
         "avg_iex_daily_dollar_volume": 6087637.46,
         "ticker": "XPEV",
         "signal_qualified": true,
@@ -655,7 +681,7 @@
       {
         "priority_rank": 8,
         "entry_score": 90,
-        "projected_rvol": 2.25,
+        "projected_rvol": 2.88,
         "avg_iex_daily_dollar_volume": 3641975.83,
         "ticker": "AMC",
         "signal_qualified": true,
@@ -666,7 +692,18 @@
       {
         "priority_rank": 9,
         "entry_score": 90,
-        "projected_rvol": 1.02,
+        "projected_rvol": 1.92,
+        "avg_iex_daily_dollar_volume": 4316666.59,
+        "ticker": "LI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 10,
+        "entry_score": 90,
+        "projected_rvol": 0.95,
         "avg_iex_daily_dollar_volume": 56930030.57,
         "ticker": "NU",
         "signal_qualified": true,
@@ -676,9 +713,60 @@
       }
     ]
   },
-  "position_lifecycle_audit": [],
-  "bracket_relationship_audit": [],
-  "protective_coverage": [],
+  "position_lifecycle_audit": [
+    {
+      "ticker": "BILI",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "RIVN",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    }
+  ],
+  "bracket_relationship_audit": [
+    {
+      "ticker": "BILI",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
+      "ticker": "RIVN",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    }
+  ],
+  "protective_coverage": [
+    {
+      "ticker": "BILI",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 11.73,
+      "entry_risk_dollars": 63.36,
+      "risk_budget_dollars": 103.88,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "RIVN",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 11.23,
+      "entry_risk_dollars": 77.84,
+      "risk_budget_dollars": 103.88,
+      "status": "sell_order_requires_review"
+    }
+  ],
   "strategy_operations_audit": {
     "swing_mode": "ALPACA_PAPER_ONLY",
     "intraday_mode": "DRY_RUN_BY_SEPARATE_WORKFLOW",
@@ -688,9 +776,72 @@
     "intraday_execution_verified": false,
     "note": "Independent PAPER account audit controls slot reservation; intraday execution remains disabled."
   },
-  "legacy_stop_plans": [],
-  "atr_stop_recommendations": [],
-  "protective_stop_dry_run": [],
+  "legacy_stop_plans": [
+    {
+      "ticker": "BILI",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 103.88,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "RIVN",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 103.88,
+      "status": "original_stop_reference_required"
+    }
+  ],
+  "atr_stop_recommendations": [
+    {
+      "ticker": "BILI",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 12.68,
+      "atr14": 0.4726,
+      "suggested_stop": 11.73,
+      "quantity": 44.0,
+      "entry_risk_dollars": 63.36,
+      "current_price_to_stop_dollars": 41.8,
+      "maximum_entry_risk_dollars": 103.88,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "RIVN",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 12.57,
+      "atr14": 0.6681,
+      "suggested_stop": 11.23,
+      "quantity": 44.0,
+      "entry_risk_dollars": 77.84,
+      "current_price_to_stop_dollars": 58.96,
+      "maximum_entry_risk_dollars": 103.88,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    }
+  ],
+  "protective_stop_dry_run": [
+    {
+      "ticker": "BILI",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "RIVN",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    }
+  ],
   "ford_protective_execution_readiness": {
     "ticker": "F",
     "mode": "PAPER_PREPARATION_ONLY",
