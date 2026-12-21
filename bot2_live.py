@@ -21,6 +21,42 @@ def summarize(names, quotes, trades):
                 benchmark_quotes=sorted(quotes.intersection(PROXIES)))
 
 
+class QuoteWindows:
+    """Aggregate fixed two-second receipt windows after subscription confirmation."""
+    def __init__(self,names):
+        self.names=set(names)
+        self.start=None
+        self.first={}
+        self.good=set()
+
+    def accept(self,m,elapsed,received):
+        if self.start is None or m.get('T')!='q' or m.get('S') not in self.names:
+            return
+        bucket=int((elapsed-self.start)//2)
+        if bucket<0 or bucket>=15:
+            return
+        key=(bucket,m['S'])
+        try:
+            age=(received-datetime.fromisoformat(m['t'])).total_seconds()
+            valid=(0<=age<=2 and 0<m['bp']<m['ap'] and min(m['bs'],m['as'])>0)
+        except (TypeError,KeyError,ValueError):
+            valid=False
+        self.first.setdefault(key,valid)
+        if valid:
+            self.good.add(key)
+
+    def finish(self,elapsed):
+        n=0 if self.start is None else min(15,max(0,int((elapsed-self.start)//2)))
+        def group(names):
+            first={k:v for k,v in self.first.items() if k[0]<n and k[1] in names}
+            good=sum(k in self.good for k in first)
+            return dict(expected=len(names)*n,absent=len(names)*n-len(first),
+                        invalid_only=len(first)-good,first_valid=sum(first.values()),
+                        recovered=good-sum(first.values()))
+        return dict(complete_windows=n,stocks=group(self.names-set(PROXIES)),
+                    benchmarks=group(self.names.intersection(PROXIES)))
+
+
 def sample(names):
     from websockets.sync.client import connect
     with connect('wss://stream.data.alpaca.markets/v2/iex',open_timeout=8,close_timeout=3) as ws:
@@ -35,17 +71,25 @@ def sample(names):
         ws.send(json.dumps(dict(action='subscribe',quotes=names,trades=names)))
         quotes,trades=set(),set()
         subscribed=False
+        windows=QuoteWindows(names)
         end=time.monotonic()+30
         while time.monotonic()<end:
             try:
                 messages=json.loads(ws.recv(timeout=max(.01,end-time.monotonic())))
             except TimeoutError:
                 break
+            received=datetime.now(ZoneInfo('UTC'))
+            elapsed=time.monotonic()
+            if elapsed>=end:
+                break
             for m in messages:
                 if m['T']=='error':
                     return dict(status='stream_error',code=m.get('code'))
                 if m['T']=='subscription':
                     subscribed=set(m['quotes'])==set(names)==set(m['trades'])
+                    if subscribed and windows.start is None:
+                        windows.start=elapsed
+                windows.accept(m,elapsed,received)
                 if m.get('S') not in names:
                     continue
                 if m['T']=='q' and 0<m['bp']<m['ap']:
@@ -53,7 +97,7 @@ def sample(names):
                 if m['T']=='t' and m['p']>0:
                     trades.add(m['S'])
         return dict(status='subscribed' if subscribed else 'unconfirmed',
-                    duration_seconds=30,**summarize(names,quotes,trades))
+                    duration_seconds=30,two_second=windows.finish(min(end,time.monotonic())),**summarize(names,quotes,trades))
 
 
 def main():
