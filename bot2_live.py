@@ -10,7 +10,7 @@ PROXIES=('SPY','IWM','QQQ','DIA')
 
 
 def select(watch):
-    return list(PROXIES)+sorted(set(watch)-set(PROXIES),key=lambda s:(-watch[s],s))[:26]
+    return list(PROXIES)+sorted(set(watch)-set(PROXIES),key=lambda s:(-watch[s],s))[:6]
 
 
 def summarize(names, quotes, trades):
