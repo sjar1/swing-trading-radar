@@ -25,11 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7cf2219f501e02aa5b6d1c1bb23c158456a35633
+          ref: 4c6c5a8e03581bef7359698bdec383ba7c861a6a
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_expansion.py
+            /bot2_audit.py
+            /test_bot2_audit.py
             /bot2_collection.py
             /bot2_timing.py
             /bot2_technicals.py
@@ -48,7 +50,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
+      - run: python -m unittest test_bot2_audit test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
       - name: Locate same-session snapshot
         id: plan
         env:
@@ -139,6 +141,7 @@ jobs:
           import json,glob,os
           r=json.load(open(glob.glob('reports/*.json')[0]))
           assert r['orders_submitted']==0 and len(r['variants'])==24
+          print('Reconciled',r['audit']['portfolios'],'simulation portfolios and',r['audit']['cost_checks'],'cost totals.')
           print(r['through'],r['status'],r['available'],'of',r['screened'],'available,',len(r['watch']),'watched')
           print('\n| Model | Trades | Unknown | Net USD | Extra 2¢ USD |')
           print('|---|---:|---:|---:|---:|')
