@@ -1,4 +1,12 @@
 # Bot 2 · Day Trader
+### December 21 · First forward session
+
+[December 18 closing archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50396506142) · [December 17 archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50167024897)
+
+Friday's closed SIP snapshot had 54 of 56 symbols current. DV and RAMP were absent. Four of six logged setups failed the market screen, UPST lacked market context and HIMS failed the payoff screen. The HIMS hypothetical stop was excluded. None of the six were in the frozen list. All four comparisons had zero completed trades and zero unresolved outcomes. No estimate of profitability yet.
+
+The forward report now distinguishes absent setups from rejections. The offline study reconciles overlapping archives by ignoring only three same-day coverage fields. Revisions to decisions or outcomes still stop the replay. The combined replay reproduced all prior historical metrics. Keep the December 18 cutoff and frozen list unchanged.
+
 ### December 18 · Offline spread comparison
 
 [Study](bot2_spread_study.py) · [Tests](test_bot2_spread_study.py) · [Historical](https://github.com/sjar1/swing-trading-radar/actions/runs/50066936977) · [December](https://github.com/sjar1/swing-trading-radar/actions/runs/50066906823) · [December 17 close](https://github.com/sjar1/swing-trading-radar/actions/runs/50167024897)
