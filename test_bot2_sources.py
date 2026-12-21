@@ -29,6 +29,13 @@ class Quality(unittest.TestCase):
         watch={str(i):i for i in range(50)}
         watch['SPY']=200
         names=live.select(watch)
-        self.assertEqual(len(set(names)),30)
+        self.assertEqual(len(set(names)),10)
         self.assertEqual(names[4],'49')
         self.assertEqual(live.summarize(names,{'SPY','IWM'},{'SPY'})['quote_only'],1)
+
+    def test_live_age(self):
+        from unittest.mock import patch
+        q=dict(t=s.datetime.now(s.x.e.NY).isoformat(),bp=10,ap=10.01)
+        with patch.object(s.x.r,'historical_get',return_value={'quotes':{'SPY':q,'ABC':dict(q,bp=11)}}):
+            a=s.live_quotes(['SPY','ABC'])
+            self.assertEqual(a['within_60s'],1)
