@@ -765,6 +765,9 @@ def dashboard(result):
         if sip.get("shared_cutoff")==iex["shared_cutoff"]:
             a,b=set(iex["shared_usable"]),set(sip["shared_usable"])
             out.extend(["",f"At {iex['shared_cutoff']}, {len(a & b)} symbols had usable bars on both feeds, {len(a-b)} only on IEX and {len(b-a)} only on delayed SIP. No signals use mixed feeds."])
+    if result.get("window") == "December–January forward test":
+        from bot2_spread_study import forward_summary
+        out += forward_summary(result)
     out += recovery_report(result) + learning_report(result) + cost_report(result)
     out += turnover(result) + screen_report(result) + priority_report(result)
     return "\n".join(out)
