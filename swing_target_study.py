@@ -64,6 +64,9 @@ def advance(previous, signals, paper):
         case["last_price"] = price
         risk = case["entry"] - case["stop"]
         move = (price - case["entry"]) / risk
+        if "1.25" not in case["outcomes"]:
+            case["best_sampled_r"] = max(case.get("best_sampled_r", 0), round(move, 4))
+            case["worst_sampled_r"] = min(case.get("worst_sampled_r", 0), round(move, 4))
         final = (len(sessions) >= 5 and sessions[-5] == case["day"]
                  and local >= (time(12, 30) if early_close else time(15, 30)))
         for ratio in RATIOS:
@@ -81,6 +84,12 @@ def advance(previous, signals, paper):
         s = rows.get(ticker, {})
         if (ticker not in active and s.get("entry_standard", {}).get("version") == 2
                 and s.get("entry_confirmation") == "confirmed" and 0 < order["stop"] < order["limit"]):
-            active[ticker] = dict(day=day, start=stamp, last=s["signal_trade_at"],
+            context = deepcopy(s.get("swing_context") or {})
+            if "cost_per_share" in context:
+                fraction = context["cost_per_share"] / (order["limit"] - order["stop"])
+                context["cost_fraction"] = round(fraction, 5)
+                context["tight_quote"] = (context["ask"] <= order["limit"]
+                                          and context["spread"] <= .01 and fraction <= .2 + 1e-9)
+            active[ticker] = dict(context=context, day=day, start=stamp, last=s["signal_trade_at"],
                                   limit=order["limit"], stop=order["stop"])
     return state

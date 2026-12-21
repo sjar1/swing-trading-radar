@@ -121,7 +121,7 @@ def evaluate_bars(ticker,bars,now):
     stop=round(price-2*float(x.atr),2)
     qualified=bool(standard["passed"] and 0<stop<price)
     return {"ticker":ticker,"date":str(local_date),"price":round(price,2),
-       "rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
+       "projected_rvol_raw":rvol,"rvol":round(rvol,2),"rsi":round(float(x.rsi),1),
        "score":standard["score"],"entry_standard":standard,"strategy":"momentum" if qualified else "watch",
        "qualified":qualified,"stop_reference":stop if qualified else None,
        "avg_iex_daily_dollar_volume_10d":recent_dollar_volume,
@@ -170,6 +170,59 @@ def completed_bars_by_symbol(tickers, start, end):
     return history, errors
 
 
+def pressure(window):
+    """Bot 2 volume-weighted close location on completed daily bars."""
+    total = weight = 0.0
+    for bar in window:
+        h, l, c, v = (num(bar.get(k)) for k in ("h", "l", "c", "v"))
+        if None in (h, l, c, v) or not 0 < l <= c <= h or v <= 0:
+            return None
+        weight += v
+        total += v * ((2*c-h-l)/(h-l) if h > l else 0)
+    return total / weight if weight else None
+
+
+def swing_context(item, bars, spy, quote, now):
+    """Read-only. Never modify scores, order plans, or confirmation history."""
+    out = {}
+    points = item.get("entry_observations", [])
+    if len(points) == 3 and all(num(p.get("rvol")) is not None for p in points):
+        out["min_rvol"] = round(min(float(p["rvol"]) for p in points), 4)
+        out["sustained_volume"] = out["min_rvol"] >= 1.25
+    if isinstance(quote, dict) and quote.get("t"):
+        bid, ask = num(quote.get("bp")), num(quote.get("ap"))
+        age = (now - datetime.fromisoformat(quote["t"].replace("Z", "+00:00"))).total_seconds()
+        if 0 <= age <= 60 and bid and ask and 0 < bid < ask:
+            spread = round(ask-bid, 6)
+            out.update(spread=spread, ask=ask, quote_age=round(age, 1),
+                       cost_per_share=max(.02, round(spread+.01, 6)))
+    today = now.astimezone(EASTERN).date()
+    def completed(series):
+        result = {}
+        for bar in series:
+            d = datetime.fromisoformat(bar["t"].replace("Z", "+00:00")).date()
+            if d < today:
+                result[d] = bar
+        return result
+    market = completed(spy)
+    days = sorted(market)[-10:]
+    if len(days) != 10 or (today-days[-1]).days > 4:
+        return out
+    stock = completed(bars)
+    if any(d not in stock for d in days):
+        return out
+    window = [stock[d] for d in days]
+    old, recent = pressure(window[:5]), pressure(window[5:])
+    if old is not None and recent is not None:
+        out.update(pressure_5d=round(recent, 4), prior_pressure=round(old, 4),
+                   accelerating=recent > 0 and recent > old + 1e-10)
+    closes = [num(series[d].get("c")) for series in (stock,market) for d in (days[-6],days[-1])]
+    if all(x and x > 0 for x in closes):
+        a,b,c,d = closes
+        out["vs_spy_pp"] = round(100*(b/a-d/c), 3)
+    return out
+
+
 def benchmark_regime(bars, session):
     """Price-only market regime using completed SPY closes."""
     completed = {}
@@ -193,7 +246,8 @@ def entry_confirmation(signal, previous, scan_at, trade_time):
     if not signal.get("qualified") or signal.get("entry_standard", {}).get("passed") is not True:
         return "not_qualified"
     point = {"scan": scan_at.isoformat(), "trade": trade_time.isoformat(),
-             "ema20": signal["signal_readings"]["ema20"], "price": signal["price"]}
+             "ema20": signal["signal_readings"]["ema20"], "price": signal["price"],
+             "rvol": signal.get("projected_rvol_raw")}
     signal["entry_observations"] = [point]
     previous = previous or {}
     if (previous.get("qualified") is not True or previous.get("date") != signal.get("date")
@@ -282,6 +336,13 @@ def main():
     if errors:print("Data issues (first 10):","; ".join(errors[:10]))
     if not results:
         raise RuntimeError("No valid intraday IEX bars; no orders")
+    for item in results:
+        symbol = item["ticker"]
+        try:
+            item["swing_context"] = swing_context(item, history[symbol], benchmark.get("SPY", []),
+                                                  (snapshots.get(symbol) or {}).get("latestQuote"), now)
+        except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError):
+            item["swing_context"] = {}
     payload={"generated_at":now.isoformat(),"mode":"intraday_iex",
       "symbols_requested":len(tickers), "symbols_evaluated":len(results),
       "swing_research_market_regime":market_regime,

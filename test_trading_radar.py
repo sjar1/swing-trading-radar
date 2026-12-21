@@ -6,6 +6,40 @@ from backtest import compare_breakouts
 from swing_universe_limits import meets_universe_limits
 
 class RadarTests(unittest.TestCase):
+    def test_swing_observations(self):
+        from intraday_execute import swing_context
+        from datetime import datetime, timezone
+        from copy import deepcopy
+        now = datetime(2026, 12, 21, 16, tzinfo=timezone.utc)
+        days = [7,8,9,10,11,14,15,16,17,18]
+        bars = [dict(t=f"2026-12-{d:02}T05:00:00Z", h=12, l=8, c=10 if d<14 else 11, v=100)
+                for d in days]
+        spy = [dict(b,c=10) for b in bars]
+        item = dict(qualified=True, score=95, entry_observations=[dict(rvol=v) for v in (1.5,1.25,1.4)])
+        copy = deepcopy(item)
+        quote = dict(t=now.isoformat(),bp=11,ap=11.01)
+        result = swing_context(item,bars,spy,quote,now)
+        self.assertEqual(item, copy)
+        self.assertTrue(result["accelerating"] and result["sustained_volume"])
+        self.assertEqual((result["pressure_5d"],result["vs_spy_pp"],result["cost_per_share"]),(.5,10,.02))
+        for q in (dict(quote,bp=12),dict(quote,t="2026-12-21T15:58:00Z"),{}):
+            self.assertEqual(swing_context({},bars[:-1],spy,q,now), {})
+
+    def test_swing_research_follows_paper_sample(self):
+        from swing_target_study import advance
+        def sample(minute,price,state):
+            stamp=f"2026-12-21T16:{minute:02}:00+00:00"
+            s=dict(ticker="TEST",price=price,signal_trade_at=stamp,entry_standard={"version":2},
+                   entry_confirmation="confirmed",swing_context=dict(cost_per_share=.02,ask=10,spread=.01))
+            return advance(state,dict(generated_at=stamp,signals=[s]),
+                           dict(orders_submitted_this_run=[] if minute else [dict(ticker="TEST",limit=10,stop=9)]))
+        state={}
+        for i,p in enumerate([10,10,9.5,11.3,12]):
+            state=sample(i*2,p,state)
+        case=state["completed"][0]
+        self.assertTrue(case["context"]["tight_quote"])
+        self.assertEqual((case["worst_sampled_r"],case["best_sampled_r"]),(-.5,1.3))
+
     def test_competing_entries(self):
         from alpaca_paper import ranked_entries
         rows = [{"ticker": name, "score": 100-i} for i, name in enumerate("ABCDEF")]

@@ -253,6 +253,21 @@ function showStockResearch(quote,company,volume,signalDetails){
    add('small','Every required check must pass. Only one secondary check may miss. Three consecutive qualifying scans are needed before a buy.');
   }else add('p','Weighted checks will appear with a fresh intraday scan.');
  }
+ if(signalDetails && quote.swing_context){
+  const x=quote.swing_context;
+  const show=(value,unit='',digits=2)=>Number.isFinite(value)?value.toFixed(digits)+unit:'Unavailable';
+  add('h3','Swing research · observation only');
+  table(['Measure','Reading','Comparison','Interpretation'],[
+   ['Buying pressure',show(x.pressure_5d),'Prior 5 sessions: '+show(x.prior_pressure),
+    x.accelerating==null?'Insufficient history':x.accelerating?'Positive and rising':'Not both positive and rising'],
+   ['5-session return vs. SPY',show(x.vs_spy_pp,' pp'),'Same completed sessions','Positive means the stock outperformed SPY'],
+   ['Lowest projected volume',show(x.min_rvol,'×'),'Last 3 qualifying scans',
+    x.sustained_volume==null?'Needs 3 observations':x.sustained_volume?'Held at least 1.25×':'Dipped below 1.25×'],
+   ['IEX bid–ask spread',show(x.spread*100,'¢',2),'Quote age at scan: '+show(x.quote_age,' s',1),
+    'Modeled cost per share: '+show(x.cost_per_share*100,'¢',2)]
+  ]);
+  add('small','Pressure estimates where prices closed within daily ranges, weighted by volume. These readings do not affect orders.');
+ }
  add('h3','Quarterly EPS');
  const quarters=company.quarterly_eps||[];
  if(quarters.length)table(['Reported','Actual','Estimate','Result','Surprise %'],quarters.map(q=>{
