@@ -54,3 +54,39 @@ class SpreadStudy(unittest.TestCase):
     def test_concentration(self):
         m = s.metrics([('1','A',100,10), ('2','A',20,5), ('2','B',-10,2)])
         self.assertEqual((m['stress'],m['without_day'],m['without_symbol']), (76,-4,-14))
+
+
+    def test_telemetry_only_change(self):
+        self.day.update(coverage_check={'absent':['DV']}, shared_cutoff='now', shared_usable=[])
+        rebuilt = dict(self.data, days={'2026-12-17 SIP':dict(
+            status='closed', through=self.day['through'], rows=[], trials=[])})
+        self.assertEqual(len(s.closed_sessions([self.data, rebuilt])), 1)
+        rebuilt['days']['2026-12-17 SIP']['rows'].append(dict(signal='missing_market'))
+        with self.assertRaises(ValueError):
+            s.closed_sessions([self.data, rebuilt])
+
+    def test_outcome_revision_fails(self):
+        self.day['rows'] = [dict(net=1)]
+        revised = dict(self.data, days={'17 SIP':dict(self.day, rows=[dict(net=-1)])})
+        with self.assertRaises(ValueError):
+            s.closed_sessions([self.data, revised])
+
+    def test_no_evidence_before_cutoff(self):
+        self.assertEqual(s.forward_summary(self.data), [])
+        self.data['days']['18 SIP'] = dict(self.day, status='partial')
+        self.assertEqual(s.forward_summary(self.data), [])
+
+    def test_forward_rejections(self):
+        self.data['days']['18 SIP'] = dict(self.day, through='2026-12-18',
+            trials=[dict(symbol='AI', signal='market_filter'),
+                    dict(symbol='HIMS', signal='payoff_filter', net=-3.60)])
+        lines = s.forward_summary(self.data)
+        self.assertIn('Frozen stocks · market filter 1', lines)
+        self.assertIn('| historical | 0 | 0 | 0 | — | — |', lines)
+        self.assertIn('1 without eligible candidates', '\n'.join(lines))
+
+    def test_exploratory_only(self):
+        self.day['trials'] = [dict(symbol='AI', trial='retest', signal='qualified')]
+        self.assertEqual(s.diagnostics(self.load())['no_portfolio_candidates'], ['2026-12-17'])
+        self.day['trials'][0]['trial'] = 'higher_low'
+        self.assertFalse(s.diagnostics(self.load())['no_portfolio_candidates'])
