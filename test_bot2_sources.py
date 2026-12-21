@@ -39,3 +39,14 @@ class Quality(unittest.TestCase):
         with patch.object(s.x.r,'historical_get',return_value={'quotes':{'SPY':q,'ABC':dict(q,bp=11)}}):
             a=s.live_quotes(['SPY','ABC'])
             self.assertEqual(a['within_60s'],1)
+
+    def test_native_volume(self):
+        snap=dict(volumes={'ABC':[[100]*78 for _ in range(14)]})
+        b=bar(v=150)
+        b['t']=(T+20*M).isoformat()
+        report=dict(watch={'ABC':1},through=(T+24*M).isoformat())
+        from unittest.mock import patch
+        with patch.object(s.x,'paged',return_value={'ABC':[b]}),patch.object(s.x,'minutes',return_value={'ABC':{}}):
+            a=s.native(snap,report,T)
+            self.assertEqual(a['extra_usable'],1)
+            self.assertEqual(a['extra_above_125'],1)
