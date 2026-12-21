@@ -1,0 +1,57 @@
+import unittest
+from unittest.mock import patch
+from test_bot2_expansion import T,M,bar,PRE
+import bot2_bridge as b
+
+
+class Bridge(unittest.TestCase):
+    def test_indicators(self):
+        rising=[bar(10+i*.05,10+i*.05) for i in range(41)]
+        self.assertIsNone(b.directional(rising[:27]))
+        self.assertEqual(b.directional(rising)['adx'],100)
+        self.assertEqual(b.directional(rising[::-1])['plus'],0)
+        self.assertTrue(b.compression([bar()]*40+[bar(11)]))
+        self.assertFalse(b.compression([bar()]*41))
+
+    def test_quality(self):
+        p={'A':[[10000]*78]*14}
+        d={'A':{T:bar(v=20000)}}
+        q=b.quality(d,T,p)
+        self.assertTrue(q)
+        d['A'][T+5*M]=bar(v=9999999)
+        self.assertEqual(q,b.quality(d,T,p))
+
+    def test_quote_age(self):
+        q=dict(PRE,t=(T-M).isoformat())
+        with patch.object(b.x.r,'quote_pair',return_value=(q,None,'ok')):
+            self.assertIsNone(b.prior_mid('DIA',T,'iex'))
+            q['t']=(T-b.timedelta(seconds=2)).isoformat()
+            self.assertAlmostEqual(b.prior_mid('DIA',T,'iex'),10.195)
+
+    def test_recovery(self):
+        names=list(b.P)+list('ABCDEFGH')
+        data={s:{T+i*5*M:bar(10.1+i*.001,10.1+i*.001,20000)
+                 for i in range(5)} for s in names}
+        data['A'][T+20*M]=bar(10.2,10.1,20000)
+        del data['DIA'][T+20*M]
+        minutes={s:{T+i*M:bar() for i in range(31)} for s in names}
+        del minutes['A'][T+21*M]
+        minutes['A'][T+25*M]=bar(10.2,10.2)
+        minutes['A'][T+26*M]=bar(11.2,10.2)
+        with patch.object(b,'prior_mid',side_effect=[10,10.01]),patch.object(
+                b.x.r,'quote_pair',return_value=(PRE,PRE,'ok')):
+            out=b.evaluate(data,minutes,{'A':[[10000]*78]*14},['A'],
+                           {s:'sector' for s in names},T,T+29*M,T+345*M,T+360*M,'iex')
+        m=out['models']
+        self.assertEqual(m['native']['signals'],1)
+        self.assertEqual(len(m['native']['trades']),1)
+        self.assertEqual(m['complete_minutes']['signals'],0)
+        self.assertEqual(m['quote_free']['signals'],0)
+        self.assertEqual(m['sector']['signals'],1)
+
+    def test_rotation(self):
+        import bot2_live
+        w={str(i):i for i in range(50)}
+        windows=[bot2_live.select(w,i) for i in range(9)]
+        self.assertEqual(set.union(*map(set,windows)),set(w)|set(b.P))
+        self.assertTrue(all(len(set(a))==10 for a in windows))
