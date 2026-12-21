@@ -417,7 +417,7 @@ def extended(now):
                 window="Historical pattern comparison",days=days,history=history)
 
 
-def portfolio(day, include=()):
+def portfolio(day, include=(), *, unresolved=None):
     """Single-day simulation. Reserve before observing fills, release after exit minute."""
     from intraday_engine import MAX_POSITIONS, RISK
     pool = day["rows"] + [c for c in day.get("trials",[]) if c.get("trial") in include]
@@ -463,6 +463,8 @@ def portfolio(day, include=()):
                 rejected["no_fill"] += 1
             else:
                 rejected["unknown"] += 1
+                if unresolved is not None:
+                    unresolved.append(c)
             active[symbol] = (until,value,risk,c)
             peak = max(peak,committed+value)
             peak_slots = max(peak_slots,len(active))
