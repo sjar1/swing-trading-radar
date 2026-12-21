@@ -439,7 +439,7 @@ def scan(frozen, now):
         book = arm(subset,data,parse(w['flatten_start']),cutoff,True,False,False)
         trades = book['closed']
         comparisons[k]=dict(stages=tally,entry_rejections=book['filters'],
-             portfolio=book['counts'],completed=len(trades),
+             portfolio=book['counts'],unpriced=book['unpriced'],completed=len(trades),
              net=sensitivity(book['net_cents'],sum(c['qty'] for c in trades)),
              trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in trades])
     results = combinations(events,data,parse(w['flatten_start']),cutoff)
