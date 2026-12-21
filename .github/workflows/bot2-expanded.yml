@@ -176,7 +176,8 @@ jobs:
       - name: Prepare WebSocket client
         if: steps.report.outputs.label != '' && steps.report.outputs.label != 'closed'
         continue-on-error: true
-        run: python -m pip install --only-binary=:all: websockets==15.0.1
+        run: |
+          python -m pip install --only-binary=:all: websockets==15.0.1
       - name: Sample real-time IEX
         if: steps.report.outputs.label != '' && steps.report.outputs.label != 'closed'
         continue-on-error: true
