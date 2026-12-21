@@ -99,6 +99,60 @@ def paper_buy_available(ticker):
         return False
 
 
+def entry_cycle(ticker, evidence, history, now):
+    """One stable order ID per symbol/day or verified same-day sale."""
+    base = f"radar-{now:%Y%m%d}-{ticker}"
+    fills = []
+    for root in history:
+        for item in (root, *(root.get("legs") or [])):
+            if item.get("symbol") != ticker or item.get("status") != "filled":
+                continue
+            try:
+                stamp = datetime.fromisoformat(item["filled_at"].replace("Z", "+00:00"))
+                if stamp.tzinfo is None or stamp > now:
+                    return None, "unverified_exit"
+                stamp = stamp.astimezone(timezone.utc)
+                if stamp.date() != now.date():
+                    continue
+                qty = float(item["filled_qty"])
+                if not item.get("id") or not math.isfinite(qty) or qty <= 0:
+                    return None, "unverified_exit"
+                fills.append((stamp, item["side"]))
+            except (KeyError, TypeError, AttributeError, ValueError):
+                return None, "unverified_exit"
+    exits = [stamp for stamp, side in fills if side == "sell"]
+    if not exits:
+        return (None, "unverified_exit") if fills else (base, None)
+    last = max(exits)
+    if any(stamp >= last and side != "sell" for stamp, side in fills):
+        return None, "unverified_exit"
+    try:
+        first = datetime.fromisoformat(evidence["first_signal_trade_at"])
+        second = datetime.fromisoformat(evidence["signal_trade_at"])
+        if evidence.get("entry_confirmation") != "confirmed" or not last < first < second <= now:
+            return None, "awaiting_post_exit_confirmation"
+    except (KeyError, TypeError, ValueError):
+        return None, "awaiting_post_exit_confirmation"
+    return f"{base}-r{last:%H%M%S%f}", None
+
+
+def reentry_clear(ticker, evidence, client_id, now):
+    """Recheck the exit, open orders and position just before a repeat buy."""
+    try:
+        history = request("GET", "/v2/orders?status=all&limit=500&nested=true&direction=desc&symbols=" + quote(ticker))
+        if not isinstance(history, list) or len(history) >= 500:
+            return False
+        if entry_cycle(ticker, evidence, history, now) != (client_id, None):
+            return False
+        pending = request("GET", "/v2/orders?status=open&limit=500&nested=false&symbols=" + quote(ticker))
+        if pending != []:
+            return False
+        positions = request("GET", "/v2/positions")
+        return isinstance(positions, list) and all(p["symbol"] != ticker for p in positions)
+    except (KeyError, TypeError, AttributeError, RuntimeError, OSError, ValueError):
+        return False
+
+
 def fresh_signal(signal, today):
     try:
         age = (today - date.fromisoformat(signal["date"])).days
@@ -1023,7 +1077,11 @@ def main():
         decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
-        client_id = f"radar-{signal['date'].replace('-', '')}-{ticker}"[:48]
+        client_id, block = entry_cycle(ticker, confirmed[ticker], order_history, now)
+        if block:
+            decision.update(execution_status="BLOCKED", reason=block)
+            continue
+        decision["same_day_reentry"] = "-r" in client_id
         order = {
             "symbol": ticker, "qty": str(plan["qty"]), "side": "buy",
             "type": "limit", "time_in_force": "gtc",
@@ -1049,6 +1107,10 @@ def main():
         if not paper_buy_available(ticker):
             decision.update(execution_status="BLOCKED", reason="alpaca_tradability_unverified")
             asset_screen["symbols"] = [s for s in asset_screen["symbols"] if s != ticker]
+            continue
+        if decision["same_day_reentry"] and not reentry_clear(
+                ticker, confirmed[ticker], client_id, datetime.now(timezone.utc)):
+            decision.update(execution_status="BLOCKED", reason="reentry_not_clear")
             continue
         submitted = request("POST", "/v2/orders", order)
         decision.update(execution_status="SUBMITTED", reason="paper_bracket_submitted")

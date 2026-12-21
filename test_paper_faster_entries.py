@@ -58,6 +58,42 @@ class FasterPaperEntryTests(unittest.TestCase):
         wide = trade_plan(dict(price=9.9, stop_reference=8), 7200, 7200)
         self.assertEqual((wide["qty"], wide["risk"]), (45, 108))
 
+    def test_same_day_entry_cycles(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from alpaca_paper import entry_cycle, reentry_clear
+        def at(minute):
+            return f"2026-12-21T16:{minute:02}:00+00:00"
+        now = datetime.fromisoformat(at(50))
+        evidence = dict(entry_confirmation="confirmed", first_signal_trade_at=at(35),
+                        signal_trade_at=at(40))
+        def cycle(history, signal=evidence):
+            return entry_cycle("XPEV", signal, history, now)
+        buy = dict(symbol="XPEV", side="buy", id="buy", status="filled",
+                   filled_qty="57", filled_at=at(10))
+        sale = dict(buy, side="sell", id="sell", filled_at=at(25))
+        self.assertEqual(cycle([]), ("radar-20261221-XPEV", None))
+        self.assertIsNone(cycle([buy])[0])
+        history = [buy, sale]
+        key, reason = cycle(history)
+        self.assertIsNone(reason)
+        self.assertNotEqual(key, cycle([])[0])
+        self.assertEqual(key, cycle([dict(buy, legs=[sale])])[0])
+        self.assertEqual(key, cycle([sale, buy])[0])
+        self.assertNotEqual(key, cycle(history + [dict(sale, filled_at=at(31), id="exit2")])[0])
+        self.assertIsNone(cycle(history + [dict(buy, filled_at=at(32))])[0])
+        self.assertIsNone(cycle(history, dict(evidence, first_signal_trade_at=at(25)))[0])
+        self.assertIsNone(cycle(history, {})[0])
+        self.assertIsNone(cycle([buy, dict(sale, status="partially_filled")])[0])
+        for responses, expected in [
+                ([history, [], [{"symbol":"F"}]], True),
+                ([history, [], [{"symbol":"XPEV"}]], False),
+                ([history, [{"side":"buy"}]], False),
+                ([history, [{"side":"sell"}]], False),
+                ([[]], False), ([RuntimeError("offline")], False)]:
+            with patch("alpaca_paper.request", side_effect=responses):
+                self.assertEqual(reentry_clear("XPEV", evidence, key, now), expected)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)

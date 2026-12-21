@@ -263,6 +263,8 @@ def main():
                 item["signal_trade_at"] = trade_time.isoformat()
                 item["entry_confirmation"] = entry_confirmation(
                     item, previous.get(ticker), (now-prior_stamp).total_seconds(), trade_time)
+                if item["entry_confirmation"] == "confirmed":
+                    item["first_signal_trade_at"] = previous[ticker]["signal_trade_at"]
                 results.append(item)
         except Exception as exc:
             errors.append(ticker+": "+type(exc).__name__)
