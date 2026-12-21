@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T22:18:30.468698+00:00",
+  "generated_at": "2026-12-21T22:20:31.496768+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -6948,6 +6948,62 @@
       "readiness_delta": 0
     },
     {
+      "ticker": "FUBO",
+      "price": 5.62,
+      "trade_timestamp": "2026-12-21T20:59:55.606811483Z",
+      "previous_20d_high": 6.47,
+      "gap_to_breakout_pct": 13.11,
+      "ema20": 5.51,
+      "ema50": 6.64,
+      "rsi_previous_close": 43.5,
+      "macd_hist_previous_close": 0.0459,
+      "iex_day_volume": 73997,
+      "previous_close_rvol": 1.14,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 9.2,
+      "ema20_change_5_sessions_pct": -7.03,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": false,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": false,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 10728651.351970037,
+      "readiness_limits": {
+        "min_price": 0.4,
+        "max_price": 60.0,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-18",
+      "readiness_score": 12,
+      "readiness_delta": null
+    },
+    {
       "ticker": "HIMS",
       "price": 13.51,
       "trade_timestamp": "2026-12-21T20:59:59.992863248Z",
@@ -8796,9 +8852,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "FUBO: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-14": {
       "GME": {
@@ -62821,5 +62875,5 @@
       }
     }
   },
-  "cycle_started_at": 1797891505
+  "cycle_started_at": 1797891625
 }
