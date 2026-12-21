@@ -1,4 +1,25 @@
 # Bot 2 · Day Trader
+### December 21 · Expanded universe research
+
+[Scanner](bot2_expansion.py) · [Tests](test_bot2_expansion.py). Separate experiment, outside the pinned workflow and the 56-stock benchmark. No deployment or orders. The 500-symbol end-to-end test uses generated bars and mocked quotes. Provider discovery, live coverage and throughput still need validation.
+
+In a Bot 2 read-only environment with yfinance and existing intraday credentials, set INTRADAY_PAPER_ORDERS=0. Before the session opens run `python bot2_expansion.py prepare SESSION.json --feed iex` using a fresh dated filename. This checks the PAPER calendar and tradability, selects 300–500 US equities with market caps from $300M to under $10B ranked by average volume and freezes 14 prior full sessions of five-minute volume. Use sip instead for a separate delayed snapshot. Do not combine feeds.
+
+Run `python bot2_expansion.py scan SESSION.json` for each observation using the same snapshot. This is a point-in-time scan, not a streaming service. Keep the last closed report per session. IEX uses completed bars, SIP subtracts 20 minutes. The first five minutes determine up to 50 names with at least average relative volume and $100k approximate turnover. Recheck matching five-minute volume against 14 sessions, requiring 1.25×. Existing market and payoff gates remain. Strong breadth and four rising indexes route to a 15-minute breakout, other passing conditions to a VWAP reclaim.
+
+Compare each variant against the new scanner's fixed-exit reference on the same candidates. Tight quotes require a spread at most 1¢, ask within limit and cost at most 20% of stop distance. Trail after a close one initial risk unit above entry, effective next minute. Allow one new signal after a profitable exit, at least 15 minutes later and above the previous exit. Combined applies all three. Each portfolio enforces the same exposure, loss and slot budgets. Unknown outcomes retain reservations. Partial reports are provisional.
+
+#### Historical quote screen only
+
+Run `bot2_expansion.replay_execution(paths)` on the January–November and December dry-run archives. These reused dates cannot validate the expanded universe or new signals.
+
+| Period | Base net | Tight net | Tight stressed | Completed base → tight | Unknown base → tight |
+|---|---:|---:|---:|---:|---:|
+| Jan 2–Sep 16 | −$203.72 | −$97.56 | −$186.34 | 295 → 185 | 52 → 9 |
+| Sep 17–Dec 16 | −$9.16 | +$10.54 | −$2.74 | 40 → 24 | 18 → 4 |
+
+Later stressed net without WULF was −$36.95 and without November 6 was −$14.21. No promotion. Compare future dates separately from December 22. Require fresh expanded data before drawing conclusions about trade frequency.
+
 ### December 21 · First forward session
 
 [December 18 closing archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50396506142) · [December 17 archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50167024897)
