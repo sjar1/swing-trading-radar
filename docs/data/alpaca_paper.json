@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T14:45:41.176638+00:00",
+  "generated_at": "2026-12-21T14:50:38.750440+00:00",
   "positions_at_scan": {},
   "recent_filled_sells": [
     {
@@ -279,13 +279,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 0,
-    "available": 692.2760000000001
+    "total": 133.76,
+    "available": 558.5160000000001
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-21T14:45:42.797334+00:00",
+    "checked_at": "2026-12-21T14:50:39.809485+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -491,28 +491,55 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-21T14:45:39.613542+00:00",
+  "signal_scan_at": "2026-12-21T14:50:36.895420+00:00",
   "equity": 6922.76,
   "cash": 6922.76,
-  "buying_power": 13845.52,
+  "buying_power": 12106.17,
   "positions": [],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "RIVN",
+      "id": "25113220-4a16-4b42-b8a4-e9f612d2c6aa",
+      "client_order_id": "radar-20261221-RIVN",
+      "submitted_at": "2026-12-21T14:50:38.750440+00:00",
+      "qty": 44,
+      "limit": 13.12,
+      "stop": 11.38,
+      "target": 15.3
+    },
+    {
+      "ticker": "BILI",
+      "id": "50132c55-75e7-4e9f-b2ba-2a533f2b6e2b",
+      "client_order_id": "radar-20261221-BILI",
+      "submitted_at": "2026-12-21T14:50:38.750440+00:00",
+      "qty": 44,
+      "limit": 13.29,
+      "stop": 11.99,
+      "target": 14.91
+    }
+  ],
+  "entry_metadata_summary": {
+    "RIVN": {
+      "status": "new",
+      "original_stop": 11.38,
+      "original_3r_target": 15.3,
+      "entry_filled_at": null
+    },
+    "BILI": {
+      "status": "new",
+      "original_stop": 11.99,
+      "original_3r_target": 14.91,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "entry_target_dollars": 585.31,
-    "signals_seen": 156,
-    "qualified_momentum_signals": 0,
+    "signals_seen": 154,
+    "qualified_momentum_signals": 9,
     "awaiting_entry_confirmation": [
-      "AMC",
-      "BILI",
-      "CCL",
-      "LUMN",
-      "NCLH",
-      "NOK",
-      "NU",
-      "RIVN",
-      "XPEV"
+      "CHWY",
+      "LI"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
@@ -534,8 +561,120 @@
       "reason": "account_audit_stale"
     },
     "buy_pause_until": null,
-    "execution_reason": "awaiting_second_qualifying_scan",
-    "candidate_decisions": []
+    "execution_reason": "evaluating_candidates",
+    "candidate_decisions": [
+      {
+        "priority_rank": 1,
+        "entry_score": 100,
+        "projected_rvol": 2.66,
+        "avg_iex_daily_dollar_volume": 18623878.61,
+        "ticker": "RIVN",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 577.28,
+        "planned_shares": 44,
+        "standard_shares": 44,
+        "planned_risk": 76.56,
+        "portfolio_risk_available": 692.28,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 2,
+        "entry_score": 100,
+        "projected_rvol": 2.47,
+        "avg_iex_daily_dollar_volume": 3984607.52,
+        "ticker": "BILI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 584.76,
+        "planned_shares": 44,
+        "standard_shares": 44,
+        "planned_risk": 57.2,
+        "portfolio_risk_available": 615.72,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 3,
+        "entry_score": 100,
+        "projected_rvol": 2.25,
+        "avg_iex_daily_dollar_volume": 3620675.84,
+        "ticker": "LUMN",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 4,
+        "entry_score": 100,
+        "projected_rvol": 1.53,
+        "avg_iex_daily_dollar_volume": 28151648.37,
+        "ticker": "NOK",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 100,
+        "projected_rvol": 1.48,
+        "avg_iex_daily_dollar_volume": 39452511.0,
+        "ticker": "CCL",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 6,
+        "entry_score": 100,
+        "projected_rvol": 1.21,
+        "avg_iex_daily_dollar_volume": 16974777.77,
+        "ticker": "NCLH",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 7,
+        "entry_score": 90,
+        "projected_rvol": 5.52,
+        "avg_iex_daily_dollar_volume": 6087637.46,
+        "ticker": "XPEV",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 8,
+        "entry_score": 90,
+        "projected_rvol": 2.25,
+        "avg_iex_daily_dollar_volume": 3641975.83,
+        "ticker": "AMC",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      },
+      {
+        "priority_rank": 9,
+        "entry_score": 90,
+        "projected_rvol": 1.02,
+        "avg_iex_daily_dollar_volume": 56930030.57,
+        "ticker": "NU",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "order_limit_reached"
+      }
+    ]
   },
   "position_lifecycle_audit": [],
   "bracket_relationship_audit": [],
