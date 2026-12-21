@@ -9,8 +9,10 @@ from zoneinfo import ZoneInfo
 PROXIES=('SPY','IWM','QQQ','DIA')
 
 
-def select(watch):
-    return list(PROXIES)+sorted(set(watch)-set(PROXIES),key=lambda s:(-watch[s],s))[:6]
+def select(watch,slot=0):
+    ranked=sorted(set(watch)-set(PROXIES),key=lambda s:(-watch[s],s))
+    offset=(slot*6)%max(len(ranked),1)
+    return list(PROXIES)+(ranked[offset:]+ranked[:offset])[:6]
 
 
 def summarize(names, quotes, trades):
@@ -64,10 +66,19 @@ def main():
         raise ValueError('Read-only IEX only')
     if not datetime.fromisoformat(w['open'])<=now<datetime.fromisoformat(w['close']):
         return
-    try:
-        result=sample(select(r['watch']))
-    except Exception as exc:
-        result=dict(status='unavailable',reason=type(exc).__name__)
+    names=select(r['watch'],(now.hour*60+now.minute-570)//30)
+    for attempt in range(2):
+        try:
+            result=sample(names)
+            break
+        except (TimeoutError,OSError,EOFError) as exc:
+            result=dict(status='unavailable',reason=type(exc).__name__)
+            if attempt==0:
+                time.sleep(2)
+        except Exception as exc:
+            result=dict(status='unavailable',reason=type(exc).__name__)
+            break
+    result.update(attempts=attempt+1,symbols=names)
     result['start']=now.isoformat()
     r['iex_stream']=result
     tmp=path.with_suffix('.tmp')
