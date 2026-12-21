@@ -202,3 +202,25 @@ class Expansion(unittest.TestCase):
     def test_discovery_fallback(self):
         with patch.object(x.e,'api',return_value=[]),patch.object(x,'yahoo',side_effect=OSError),patch.object(x,'nasdaq',return_value=[]),patch.object(x,'universe',return_value=SYM):
             self.assertEqual(x.discover()[0],SYM)
+
+    def test_pressure(self):
+        self.assertEqual(x.pressure([dict(h=10,l=10,c=10,v=5)]),0)
+        self.assertAlmostEqual(x.pressure([dict(h=11,l=10,c=11,v=3),
+                                           dict(h=11,l=10,c=10,v=1)]),.5)
+
+    def test_persistence(self):
+        bars = [bar()]*20+[bar(10.2)]*5
+        rows = {T+i*M:b for i,b in enumerate(bars)}
+        rows[T+25*M]=bar(10.2,10.2)
+        rows[T+26*M]=bar(11,10.2)
+        event=('ABC',T+25*M,bars,CTX,2,'trend_break',PRE,PRE)
+        history=[[10000]*78 for _ in range(14)]
+        def run():
+            return x.persistence_trial([event],{'ABC':rows},{'ABC':history},T,T+360*M,T+26*M)
+        self.assertEqual(run()['both']['completed'],1)
+        for d in history:
+            d[3]=25000
+        self.assertEqual(run()['fresh']['completed'],1)
+        self.assertEqual(run()['both']['completed'],0)
+        history[0][3]=None
+        self.assertEqual(run()['missing'],1)
