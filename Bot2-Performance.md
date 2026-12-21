@@ -1,4 +1,20 @@
 # Bot 2 · Day Trader
+### December 21 · [Reversal study](bot2_reversal.py) and [independent minute-bar detector](bot2_reversal_bars.py)
+
+[Heston, Korajczyk and Sadka](https://arxiv.org/abs/1005.3535) link short-term reversal to liquidity imbalances and bid-ask bounce. Our proxy asks whether extra qualified setups after a deep intraday decline increase both completions and net per trade under the same execution checks. Undo the trailing 15-minute stock return from the current move since open. Require the earlier move to be at least one mean absolute same-clock move below open, measured over 14 prior observations at the decision clock, then a positive 15-minute recovery. Keep the existing reference and allow extra eligible symbols beyond its 13 names.
+
+Compare partial recovery below open, reclaimed open or either with five exit rules. On 170 sessions through September 16, four of 15 settings improved activity, net totals and per-trade results, including stress, yet none passed all risk tests. Zero earlier extras reclaimed the open. The original sort picked either recovery and the tied partial-only setting is shown separately. Both use the minute-10 stressed mark to schedule a minute-20 exit if nonpositive, preserving earlier stops and targets. Results on 62 reused later dates, not independent forward evidence.
+
+| Arm | Trades / active dates | Unknown | Net | Net/trade | +2¢ total | +2¢/trade | +5¢ total |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Reference | 3 / 3 | 1 | $8.35 | $2.78 | $6.57 | $2.19 | $3.90 |
+| Either | 11 / 9 | 1 | $16.47 | $1.50 | $10.09 | $0.92 | $0.52 |
+| Partial only | 10 / 9 | 1 | $23.97 | $2.40 | $18.19 | $1.82 | $9.52 |
+
+Reject promotion. Primary incremental +$8.12 net and +$3.52 stressed. Paired five-date block resampling gave −$25.82 to +$36.99 for the central 95% of stressed changes. Rerunning before allocation without WULF or November 6 separately left stressed changes of −$14.22 or −$7.95. Assigning the unknown a stop leaves $3.37 stressed total. Partial-only incremental +$15.62 net and +$11.62 stressed, falling to −$6.12 or +$0.15 stressed increment after the same exclusions. One RIOT trade explains the difference between tied settings. December 17–18 yielded zero completions.
+
+The separate raw-bar detector requires continuous bars, prior volume, a partial recovery, a shift from nonpositive to positive volume-weighted close location and a close above the prior high. This measures a price-volume proxy. Synthetic tests only. Validate on new aligned minute bars and quotes before considering changes. No workflow or trading changes.
+
 ### December 21 · [Joint profit and frequency test](bot2_joint.py) · [Tests](test_bot2_joint.py)
 
 Keep the same quote screen and position limits. Compare the reference with extra leaders across 90 settings. Require stressed target profit of $0, $5 or $7.50 minimum and stressed reward/risk of at least 1, 1.25 or 1.5. Apply to all candidates or additions only. Keep original exits, schedule a 10- or 20-minute exit, or check stressed mark at minute 10 and schedule minute 20 if positive or nonpositive. Earlier stops and targets take precedence. An initial prototype used same-open decisions and fills. Discarded and replaced before reporting.
