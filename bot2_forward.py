@@ -422,6 +422,7 @@ def portfolio(day, include=(), *, unresolved=None):
     from intraday_engine import MAX_POSITIONS, RISK
     pool = day["rows"] + [c for c in day.get("trials",[]) if c.get("trial") in include]
     active, closed, rejected = {}, [], r.Counter()
+    unpriced = r.Counter()
     peak = peak_slots = losses = 0
     def release(when):
         nonlocal losses
@@ -463,13 +464,14 @@ def portfolio(day, include=(), *, unresolved=None):
                 rejected["no_fill"] += 1
             else:
                 rejected["unknown"] += 1
+                unpriced[c['outcome']] += 1
                 if unresolved is not None:
                     unresolved.append(c)
             active[symbol] = (until,value,risk,c)
             peak = max(peak,committed+value)
             peak_slots = max(peak_slots,len(active))
     release(datetime.max.replace(tzinfo=r.NY))
-    return dict(closed=closed,counts=dict(rejected),peak=peak,slots=peak_slots)
+    return dict(closed=closed,counts=dict(rejected),unpriced=dict(unpriced),peak=peak,slots=peak_slots)
 
 
 def supported(history):
