@@ -52,6 +52,84 @@ def sectors():
     return {r['symbol']:r['sector'] for r in rows if r.get('sector') not in (None,'','N/A','--','n/a')}
 
 
+def holding_sectors(text):
+    import csv
+    rows=csv.reader(text.splitlines())
+    for row in rows:
+        if 'Ticker' in row and 'Sector' in row:
+            i,j=row.index('Ticker'),row.index('Sector')
+            return {v[i].strip():v[j].strip() for v in rows if len(v)>max(i,j)
+                    and v[i].strip().isalpha() and v[j].strip() not in ('','-','Cash and/or Derivatives')}
+    return {}
+
+
+def industry_map():
+    try:
+        labels=sectors()
+        if labels:
+            return labels,'nasdaq'
+    except Exception:
+        pass
+    labels={}
+    for number,symbol,slug in [('239710','IWM','ishares-russell-2000-etf'),
+                               ('239718','IWR','ishares-russell-midcap-etf')]:
+        try:
+            url=(f'https://www.ishares.com/us/products/{number}/{slug}/1464253357814.ajax'
+                 f'?fileType=csv&fileName={symbol}_holdings&dataType=fund')
+            with urllib.request.urlopen(url,timeout=10) as r:
+                labels.update(holding_sectors(r.read(4000000).decode('utf-8-sig')))
+        except Exception:
+            continue
+    return labels,'ishares' if labels else 'unavailable'
+
+
+def coarse_exit(c,rows,post,flat,cutoff):
+    # Separate conservative scenario. No high credited on the entry block.
+    stamp=x.parse(c['decision'])
+    if not post:
+        return dict(outcome='missing_update')
+    if not c['stop']<post['ap']<=c['entry']:
+        return dict(outcome='ask_outside_limit')
+    t=stamp
+    while t+STEP<=cutoff+M:
+        b=rows.get(t)
+        if not b:
+            return dict(outcome='missing_bar')
+        if t==stamp and not c['stop']<b['o']<=c['entry']:
+            return dict(outcome='open_outside_limit')
+        reason,price=x.r.exit_on_bar(b['o'],b['l'],c['entry'] if t==stamp else b['h'],
+                                     c['stop'],c['target'],False,t>=flat)
+        if reason:
+            return dict(outcome=reason,exit_minute=(t+4*M).isoformat(),
+                        net=round((price-c['entry']-c['cost'])*c['qty'],2))
+        t+=STEP
+    return dict(outcome='pending')
+
+
+def exit_comparison(events,data,minutes,flat,cutoff):
+    counts=Counter()
+    attempts=[]
+    paired=[]
+    for s,t,b,m,v,pattern,q,post in sorted(events,key=lambda e:e[1]):
+        c=x.candidate(s,t,b,m,v,pattern,q,True)
+        if not c:
+            counts['entry_screen']+=1
+            continue
+        # Compare only the first admissible entry per stock, even after a no-fill.
+        if not any(a['symbol']==s for a in attempts):
+            minute=x.simulate(c,minutes[s],post,flat,cutoff,False)
+            counts[minute["outcome"]]+=1
+            paired.append({**c,**minute})
+            attempts.append(dict(c,**coarse_exit(c,data[s],post,flat,cutoff)))
+    reference=x.f.portfolio(dict(rows=paired))
+    book=x.f.portfolio(dict(rows=attempts))
+    trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in book['closed']]
+    return dict(signals=len(events),trades=trades,counts=book['counts'],minute_outcomes=counts,
+                matched_minute_counts=reference["counts"],
+                matched_minute_trades=[(a["symbol"],round(a["net"]*100),a["qty"]) for a in reference["closed"]],
+                costs_cents=x.sensitivity(sum(n for _,n,_ in trades),sum(q for _,_,q in trades)))
+
+
 def five(symbols,start,end,feed):
     data={}
     for i in range(0,len(symbols),100):
@@ -197,6 +275,7 @@ def evaluate(data,minutes,prior,watch,sector,start,cutoff,end,flat,feed):
             raise ValueError('Bridge reconciliation')
         out[label]=dict(signals=len(events),trades=trades,costs_cents=grid,
                         filters=book['filters'],counts=book['counts'])
+    out['five_minute_exit']=exit_comparison(groups['native'],data,minutes,flat,cutoff)
     return dict(stages=counts,models=out)
 
 
@@ -217,13 +296,10 @@ def run(frozen,baseline,now):
     pool=sorted(set(watch)|set(original))
     if not pool:
         raise ValueError('No opening candidates')
-    try:
-        sector=sectors()
-    except Exception:
-        sector={}
+    sector,source=industry_map()
     result=dict(status='closed' if cutoff==close-M else 'partial',through=cutoff.isoformat(),
                 watch=watch,replacements=len(set(watch)-set(original)),
-                sector_labels=sum(s in sector for s in pool),feeds={})
+                sector_provider=source,sector_labels=sum(s in sector for s in pool),feeds={})
     opens=[x.parse(t) for t in frozen['prior']]
     if len(set(opens))!=14 or max(opens)>=start:
         raise ValueError('Invalid history')
