@@ -218,6 +218,43 @@ def valid(b):
             b['l']<=min(b['o'],b['c'])<=max(b['o'],b['c'])<=b['h'])
 
 
+def leaders(data, start):
+    # Rank once after the opening five minutes, never by full-session activity.
+    turnover = {}
+    for s, rows in data.items():
+        opening = [rows.get(start+i*M) for i in range(5)]
+        if all(opening):
+            turnover[s] = sum(b['v']*b['c'] for b in opening)
+    return sorted(turnover,key=lambda s:(-turnover[s],s))[:21]
+
+
+def impulse(symbol, stamp, data, ranked):
+    # Earlier five-minute block ends before the candidate confirmation block.
+    first, last = stamp-11*M, stamp-6*M
+    peers = [s for s in ranked if s!=symbol][:20]
+    moves = [data[s][last]['c']/data[s][first]['c']-1 for s in peers
+             if first in data[s] and last in data[s]]
+    if len(moves)<16:
+        return None
+    own = data[symbol][last]['c']/data[symbol][first]['c']-1
+    from statistics import median
+    return sum(m>0 for m in moves)>=.7*len(moves) and median(moves)-own>=.001
+
+
+def lead_trial(events,data,start,flatten,cutoff):
+    ranked = leaders(data,start)
+    groups = {'confirmed':[], 'other':[]}
+    missing = 0
+    for event in events:
+        flag = impulse(event[0],event[1],data,ranked)
+        if flag is None:
+            missing += 1
+        else:
+            groups['confirmed' if flag else 'other'].append(event)
+    return dict(missing=missing, leaders=ranked,
+                **{k:arm(v,data,flatten,cutoff,True,False,False) for k,v in groups.items()})
+
+
 def scan(frozen, now):
     w, feed, prior = frozen['window'],frozen['feed'],frozen['volumes']
     start, close = parse(w['open']),parse(w['close'])
@@ -274,6 +311,7 @@ def scan(frozen, now):
                 status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
+                lead_trial=lead_trial(events,data,start,parse(w['flatten_start']),cutoff),
                 variants=results)
 
 
