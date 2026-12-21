@@ -172,3 +172,19 @@ class Expansion(unittest.TestCase):
                       dict(r,screened=400)]:
             with self.assertRaises(ValueError):
                 runner.compare([r,other])
+
+    def test_lag_uses_earlier_peers(self):
+        ranked=SYM[:21]
+        d={s:{T:bar(),T+5*M:bar(10.2),T+6*M:bar(9)} for s in ranked}
+        d[SYM[0]][T+5*M]=bar()
+        self.assertTrue(x.impulse(SYM[0],T+11*M,d,ranked))
+        for s in ranked[1:6]:
+            del d[s][T]
+        self.assertIsNone(x.impulse(SYM[0],T+11*M,d,ranked))
+
+    def test_flat_leaders(self):
+        d={s:{T+i*M:bar() for i in range(6)} for s in SYM[:22]}
+        d[SYM[21]][T+5*M]=bar(v=999999)
+        ranked=x.leaders(d,T)
+        self.assertNotIn(SYM[21],ranked)
+        self.assertFalse(x.impulse(SYM[0],T+11*M,d,ranked))
