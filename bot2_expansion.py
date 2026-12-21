@@ -32,7 +32,7 @@ def universe(quotes, assets):
     return sorted(ranks, key=lambda x: (-ranks[x], x))[:500]
 
 
-def discover():
+def yahoo():
     import yfinance as yf
     Q = yf.EquityQuery
     query = Q('and', [Q('eq',['region','us']),
@@ -44,7 +44,41 @@ def discover():
         quotes.extend(page)
         if len(page) < 250:
             break
-    return universe(quotes, e.api(e.PAPER, '/v2/assets?status=active&asset_class=us_equity'))
+    return quotes
+
+
+def nasdaq():
+    import urllib.request
+    url = 'https://api.nasdaq.com/api/screener/stocks?tableonly=true&limit=10000&offset=0&download=true'
+    with urllib.request.urlopen(url, timeout=25) as response:
+        raw = json.load(response)['data']['rows']
+    for row in raw:
+        try:
+            cap = float(str(row['marketCap']).replace(',',''))
+            volume = float(str(row['volume']).replace(',',''))
+        except (ValueError,KeyError,TypeError):
+            continue
+        name = row['name'].lower()
+        if not any(k in name for k in ('common stock','ordinary shares','common shares')):
+            continue
+        if any(k in name for k in ('warrant','preferred','depositary','rights to')):
+            continue
+        yield dict(symbol=row['symbol'],marketCap=cap,averageVolume=volume,
+                   quoteType='EQUITY',currency='USD')
+
+
+def discover():
+    assets = e.api(e.PAPER, '/v2/assets?status=active&asset_class=us_equity')
+    for source in (yahoo,nasdaq):
+        try:
+            symbols = universe(source(),assets)
+        except Exception as exc:
+            print(source.__name__,type(exc).__name__,file=__import__('sys').stderr)
+            continue
+        if len(symbols)>=300:
+            return symbols,source.__name__
+        print(source.__name__,len(symbols),'eligible',file=__import__('sys').stderr)
+    raise ValueError('No source returned 300 eligible stocks')
 
 
 def paged(symbols, timeframe, start, end, feed):
@@ -110,17 +144,17 @@ def prepare(now, path, feed):
                     if d['open']=='09:30' and d['close']=='16:00' and d['date']<today['date']})[-14:]
     if len(opens)!=14:
         raise ValueError('Incomplete prior calendar')
-    symbols = discover()
+    symbols, provider = discover()
     if len(symbols)<300:
         raise ValueError(f'Only {len(symbols)} verified symbols')
-    frozen = dict(window=today, feed=feed, prior=[t.isoformat() for t in opens],
+    frozen = dict(provider=provider,window=today, feed=feed, prior=[t.isoformat() for t in opens],
                   volumes=history(symbols,opens,feed))
     ready = datetime.now(e.NY)
     if ready >= start:
         raise ValueError('Preparation crossed open')
     with path.open('x') as file:
         json.dump(dict(frozen, frozen_at=ready.isoformat()),file)
-    return dict(prepared=len(symbols),session=today['date'],feed=feed)
+    return dict(provider=provider,prepared=len(symbols),session=today['date'],feed=feed)
 
 
 def ratio(rows, start, n, prior):
@@ -342,7 +376,7 @@ def scan(frozen, now):
             events.append((symbol,stamp,bars,market,rv,pattern,pre,post))
     results = combinations(events,data,parse(w['flatten_start']),cutoff)
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
-                status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
+                provider=frozen.get('provider'),status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
                 lead_trial=lead_trial(events,data,start,parse(w['flatten_start']),cutoff),
