@@ -25,12 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 56eccb515ca5fad2b04a1353c798cdbed9232023
+          ref: 7cf2219f501e02aa5b6d1c1bb23c158456a35633
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_expansion.py
             /bot2_collection.py
+            /bot2_timing.py
+            /bot2_technicals.py
+            /bot2_lead_review.py
+            /test_bot2_timing.py
+            /test_bot2_lead_review.py
             /bot2_forward.py
             /bot2_validation_report.py
             /bot2_spread_study.py
@@ -43,7 +48,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest test_bot2_expansion test_bot2_forward test_bot2_spread_study
+      - run: python -m unittest test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
       - name: Locate same-session snapshot
         id: plan
         env:
@@ -101,6 +106,26 @@ jobs:
           path: snapshot/session.json
           retention-days: 7
           if-no-files-found: error
+      - name: Restore prior closed timing history
+        if: steps.plan.outputs.action == 'scan'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          for lag in {1..10}; do
+            prior=$(date -d "$lag days ago" +%F)
+            [[ "$prior" < "2026-12-21" ]] && break
+            name="bot2-closed-$prior-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
+            id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
+            if [[ -n "$id" ]]; then
+              [[ "$(gh api "$api/runs/$id" --jq .path)" == ".github/workflows/bot2-expanded.yml" ]]
+              gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$name" -D history
+              test -s "history/$prior-iex-closed.json"
+              echo "BOT2_PREVIOUS_REPORT=history/$prior-iex-closed.json" >> "$GITHUB_ENV"
+              break
+            fi
+          done
       - name: Replay completed IEX bars
         id: report
         if: steps.plan.outputs.action == 'scan'
@@ -119,6 +144,16 @@ jobs:
           print('|---|---:|---:|---:|---:|')
           for k,v in r['variants'].items():
               print('|',k,'|',v['completed'],'|',v['counts'].get('unknown',0),'|',v['net_cents']/100,'|',v['stress_cents']/100,'|')
+          t=r['timing']
+          print('\n### Entry timing study · simulation only')
+          print('First signals',len(t['episodes']))
+          for e in t['episodes']:
+              print('-',e['symbol'],e['first'],e['screened_state'],'·',e['selected'],'· prior examples',e['profile']['observations'])
+          print('\n| Timing | Trades | Unknown | Extra 2¢ USD | Technical USD stressed | Top pick USD stressed |')
+          print('|---|---:|---:|---:|---:|---:|')
+          for k,b in t['portfolios'].items():
+              tech=t['screens'][k]
+              print('|',k,'|',b['completed'],'|',b['unknown'],'|',b['cost_grid_cents']['2']/100,'|',tech['technical']['cost_grid_cents']['2']/100,'|',tech['top_pick']['cost_grid_cents']['2']/100,'|')
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               print('label='+('closed' if r['status']=='closed' else 'partial-'+os.environ['GITHUB_RUN_ID']),file=f)
           PY
