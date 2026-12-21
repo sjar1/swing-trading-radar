@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T01:01:00.217760+00:00",
+  "generated_at": "2026-12-21T01:10:40.557270+00:00",
   "source": "Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -2241,7 +2241,7 @@
       },
       "context_date": "2026-12-18",
       "readiness_score": 39,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "QBTS",
@@ -2297,62 +2297,6 @@
       },
       "context_date": "2026-12-18",
       "readiness_score": 39,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "EPD",
-      "price": 37.01,
-      "trade_timestamp": "2026-12-18T20:59:54.485896757Z",
-      "previous_20d_high": 37.84,
-      "gap_to_breakout_pct": 2.19,
-      "ema20": 36.55,
-      "ema50": 36.69,
-      "rsi_previous_close": 53.2,
-      "macd_hist_previous_close": -0.0363,
-      "iex_day_volume": 490082,
-      "previous_close_rvol": 2.3,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 1.94,
-      "ema20_change_5_sessions_pct": -0.66,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": false,
-        "macd": false,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": false,
-        "ema_slope": false,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 124712082.28141785,
-      "readiness_limits": {
-        "min_price": 0.4,
-        "max_price": 60.0,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-18",
-      "readiness_score": 38,
       "readiness_delta": 0
     },
     {
@@ -8852,7 +8796,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "EPD: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-11": {
       "GME": {
