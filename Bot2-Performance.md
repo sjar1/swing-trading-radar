@@ -1,4 +1,12 @@
 # Bot 2 · Day Trader
+### December 21 · Volume persistence versus a fresh spike
+
+[Probe](bot2_volume_probe.py) · [500-stock source](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) · [Workflow verification](https://github.com/sjar1/swing-trading-radar/actions/runs/50817148282)
+
+December 10–18, IEX. Each volume ratio uses the same five-minute block on seven earlier sessions. When the current ratio was at least 1.25, next-block volume remained elevated in 9,315/16,205 sustained cases (preceding ratio also ≥1.25) and 6,922/18,579 fresh cases. The ordering held all seven days and in each current-volume band (1.25–1.5, 1.5–2, ≥2). Assigning all 2,293 missing sustained labels as failures and 2,766 fresh missing labels as successes gives 50.4% vs 45.4%. Missing predictors excluded. The points overlap, and December 21 membership was selected later. Volume only, no price or profit conclusion.
+
+Forward research uses the scanner's existing 14-session baseline. Separately compare sustained, fresh, rising positive [volume-weighted close location](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/chaikin-money-flow-cmf) and the intersection of sustained and rising pressure. Compare each against the tight-spread portfolio via bot2_lead_review.review(reports, "persistence", group). Check unknowns, incremental net and stress, and concentration before drawing conclusions. No change to the 24 reference portfolios.
+
 ### December 21 · Automated collection connected
 
 [Successful preparation](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) · [Read-only workflow](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-expanded.yml). Supersedes the manual-only status below. The separate job pins the tested scanner and uses IEX. Yahoo supplied 500 eligible stocks at 07:55 Central. All have 14 prior session records. Only 329 had usable volume in every historical opening block. Missing comparisons cannot qualify. Nasdaq fallback uses reported volume instead of three-month average, so track provider changes separately.
