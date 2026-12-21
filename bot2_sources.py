@@ -97,6 +97,22 @@ def paired(frozen,through):
     return result
 
 
+def live_quotes(names):
+    from urllib.parse import urlencode
+    # Never use later quotes to reconstruct a past decision.
+    replies={}
+    for i in range(0,len(names),100):
+        params=urlencode(dict(symbols=','.join(names[i:i+100]),feed='iex'))
+        replies.update(x.r.historical_get('/v2/stocks/quotes/latest?'+params)['quotes'])
+    now=datetime.now(x.e.NY)
+    ages={s:(now-x.parse(q['t'])).total_seconds() for s,q in replies.items()
+          if 0<q.get('bp',0)<q.get('ap',0) and q.get('t')}
+    return dict(as_of=now.isoformat(),requested=len(names),valid=len(ages),
+                within_60s=sum(0<=a<=60 for a in ages.values()),
+                within_5s=sum(0<=a<=5 for a in ages.values()),
+                benchmark_age_seconds={k:ages.get(k) for k in x.r.PROXIES})
+
+
 def main():
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Read only')
@@ -105,7 +121,8 @@ def main():
     frozen=json.loads(Path('snapshot/session.json').read_text())
     if report['mode']!='PAPER_DRY_RUN' or report['orders_submitted'] or report['session']!=frozen['window']['date']:
         raise ValueError('Invalid session')
-    sources=dict(paired=optional(paired,frozen,report['through']),
+    sources=dict(iex_quotes=optional(live_quotes,sorted(frozen['volumes'])+list(x.r.PROXIES)),
+                 paired=optional(paired,frozen,report['through']),
                  finra=optional(finra,frozen['prior'][-1],set(frozen['volumes'])),
                  fintel_archive=optional(archive),fintel_public_schema=optional(catalog))
     report['source_quality']=sources
@@ -120,6 +137,7 @@ def main():
         b=d.get(feed,{}).get('data')
         if b:
             print('-',feed,d['through'],b['full22'],'complete 22-minute histories.',b['peer_pairs'],'peer pairs. Index gaps',b['proxy_missing'])
+    print('IEX valid quotes within 60 seconds',sources['iex_quotes'].get('data',{}).get('within_60s','unavailable'))
     print('FINRA matches',sources['finra'].get('data',{}).get('matched','unavailable'))
     print('Fintel archive only. No account credits requested.')
 
