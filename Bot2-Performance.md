@@ -1,4 +1,17 @@
 # Bot 2 · Day Trader
+### December 21 · Intraday coverage and whole-dollar test
+
+[Snapshot](https://github.com/sjar1/swing-trading-radar/actions/runs/50860271654) through 11:38 Central, matched through 11:19. Of 500 screened, the quality watchlist replaced 12 stocks. IEX setups rose from 3 to 5 with 2 versus 3 unknown outcomes. Delayed SIP rose from 1 to 2 with 0 versus 1 unknown. No confirmed exits. These are overlapping simulations. Keep collecting. Verify sector coverage before evaluating the sector filter.
+
+[Bhattacharya et al.](https://papers.ssrn.com/abstract%3D1569922) report excess selling just above round numbers. [Offline test](bot2_round_level.py) rejects longs whose target reaches at least one cent above the next strictly higher dollar. This is a price proxy for order flow. No fitting or selection on later outcomes. Reused September 17–December 16 SIP sessions after September 16 cutoff, same base plus five patterns and portfolio limits. December 17 separately had no trades.
+
+| 62 sessions | Closed | Unknown | Net after costs | Extra 2¢ per share round trip |
+|---|---:|---:|---:|---:|
+| Baseline | 40 | 18 | −$9.16 | −$27.88 |
+| Filter | 32 | 9 | −$16.54 | −$30.86 |
+
+Reject. Incremental net −$7.38 and stressed −$2.98. Removing the strongest incremental symbol (RIOT) or day (October 23) separately left stressed changes of −$15.56 and −$10.52. Unknown outcomes remain unpriced. Next compare one-minute and five-minute exits on paired first attempts with missing observations explicit.
+
 ### December 21 · Timing and simultaneous stock selection
 
 [Workflow check](https://github.com/sjar1/swing-trading-radar/actions/runs/50818545483) passed 69 tests before market open. [Timing](bot2_timing.py) and [technical filters](bot2_technicals.py) run in the expanded simulation. No trading authorization. The five states describe simulated decisions at the indicated time. BUY READY does not establish a fill, capacity or current eligibility.
