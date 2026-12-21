@@ -1,0 +1,131 @@
+name: Bot 2 expanded research
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/bot2-expanded.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 11-13 * * 1-5'
+    - cron: '12,42 14-21 * * 1-5'
+    - cron: '18 22 * * 1-5'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bot2-expanded-read-only
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      TZ: America/New_York
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f7655245bf9161944d17644b9f232650e64b7994
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_expansion.py
+            /bot2_collection.py
+            /bot2_forward.py
+            /bot2_validation_report.py
+            /bot2_spread_study.py
+            /intraday_calendar.py
+            /intraday_engine.py
+            /intraday_turnover_replay.py
+            /test_bot2_expansion.py
+            /test_bot2_spread_study.py
+            /test_bot2_forward.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest test_bot2_expansion test_bot2_forward test_bot2_spread_study
+      - name: Locate same-session snapshot
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          day=$(date +%F)
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          api="repos/$GITHUB_REPOSITORY/actions"
+          for kind in closed frozen; do
+            name="bot2-$kind-$day-f7655245bf9161944d17644b9f232650e64b7994"
+            id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
+            if [[ -n "$id" ]]; then
+              workflow=$(gh api "$api/runs/$id" --jq .path)
+              [[ "$workflow" == ".github/workflows/bot2-expanded.yml" ]]
+              if [[ "$kind" == closed ]]; then
+                echo "Already closed for $day" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+              gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$name" -D snapshot
+              if [[ "$(date +%H%M)" > "0934" ]]; then
+                echo "action=scan" >> "$GITHUB_OUTPUT"
+              fi
+              exit 0
+            fi
+          done
+          echo "action=prepare" >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs.action == 'prepare'
+        run: python -m pip install 'yfinance>=0.2.65,<2'
+      - name: Check session and prepare before open
+        if: steps.plan.outputs.action == 'prepare'
+        id: prep
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p snapshot
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import os
+          import bot2_expansion as x
+          now=x.datetime.now(x.e.NY)
+          day=now.date().isoformat()
+          if not x.e.api(x.e.PAPER, f'/v2/calendar?start={day}&end={day}'):
+              print('Market closed',day)
+          else:
+              print(x.prepare(now,x.Path('snapshot/session.json'),'iex'))
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+                  print('ready=yes',file=f)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.prep.outputs.ready == 'yes'
+        with:
+          name: bot2-frozen-${{ steps.plan.outputs.day }}-f7655245bf9161944d17644b9f232650e64b7994
+          path: snapshot/session.json
+          retention-days: 7
+          if-no-files-found: error
+      - name: Replay completed IEX bars
+        id: report
+        if: steps.plan.outputs.action == 'scan'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          python bot2_collection.py collect snapshot/session.json reports
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json,glob,os
+          r=json.load(open(glob.glob('reports/*.json')[0]))
+          assert r['orders_submitted']==0 and len(r['variants'])==24
+          print(r['through'],r['status'],r['available'],'of',r['screened'],'available,',len(r['watch']),'watched')
+          print('\n| Model | Trades | Unknown | Net USD | Extra 2¢ USD |')
+          print('|---|---:|---:|---:|---:|')
+          for k,v in r['variants'].items():
+              print('|',k,'|',v['completed'],'|',v['counts'].get('unknown',0),'|',v['net_cents']/100,'|',v['stress_cents']/100,'|')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('label='+('closed' if r['status']=='closed' else 'partial-'+os.environ['GITHUB_RUN_ID']),file=f)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.report.outputs.label != ''
+        with:
+          name: bot2-${{ steps.report.outputs.label }}-${{ steps.plan.outputs.day }}-f7655245bf9161944d17644b9f232650e64b7994
+          path: reports/*.json
+          retention-days: 30
+          if-no-files-found: error
