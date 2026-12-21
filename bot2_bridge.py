@@ -63,7 +63,18 @@ def holding_sectors(text):
     return {}
 
 
-def industry_map():
+def dated_holdings(text,session):
+    import csv
+    for row in csv.reader(text.splitlines()):
+        if len(row)>1 and row[0].strip()=='Fund Holdings as of':
+            asof=datetime.strptime(row[1].strip(),'%b %d, %Y').date()
+            if 1<=(session-asof).days<=7:
+                return holding_sectors(text)
+            break
+    return {}
+
+
+def industry_map(session):
     try:
         labels=sectors()
         if labels:
@@ -72,12 +83,12 @@ def industry_map():
         pass
     labels={}
     for number,symbol,slug in [('239710','IWM','ishares-russell-2000-etf'),
-                               ('239718','IWR','ishares-russell-midcap-etf')]:
+                               ('239718','IWR','ishares-russell-mid-cap-etf')]:
         try:
-            url=(f'https://www.ishares.com/us/products/{number}/{slug}/1464253357814.ajax'
-                 f'?fileType=csv&fileName={symbol}_holdings&dataType=fund')
+            url=(f'https://www.ishares.com/us/products/{number}/{slug}/latest-holdings.csv'
+)
             with urllib.request.urlopen(url,timeout=10) as r:
-                labels.update(holding_sectors(r.read(4000000).decode('utf-8-sig')))
+                labels.update(dated_holdings(r.read(4000000).decode('utf-8-sig'),session))
         except Exception:
             continue
     return labels,'ishares' if labels else 'unavailable'
@@ -124,7 +135,9 @@ def exit_comparison(events,data,minutes,flat,cutoff):
     reference=x.f.portfolio(dict(rows=paired))
     book=x.f.portfolio(dict(rows=attempts))
     trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in book['closed']]
+    coarse=Counter(a['outcome'] for a in attempts)
     return dict(signals=len(events),trades=trades,counts=book['counts'],minute_outcomes=counts,
+                coarse_outcomes=coarse,paired_attempts=len(paired),
                 matched_minute_counts=reference["counts"],
                 matched_minute_trades=[(a["symbol"],round(a["net"]*100),a["qty"]) for a in reference["closed"]],
                 costs_cents=x.sensitivity(sum(n for _,n,_ in trades),sum(q for _,_,q in trades)))
@@ -296,7 +309,7 @@ def run(frozen,baseline,now):
     pool=sorted(set(watch)|set(original))
     if not pool:
         raise ValueError('No opening candidates')
-    sector,source=industry_map()
+    sector,source=industry_map(start.date())
     result=dict(status='closed' if cutoff==close-M else 'partial',through=cutoff.isoformat(),
                 watch=watch,replacements=len(set(watch)-set(original)),
                 sector_provider=source,sector_labels=sum(s in sector for s in pool),feeds={})
