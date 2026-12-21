@@ -55,3 +55,18 @@ class Bridge(unittest.TestCase):
         windows=[bot2_live.select(w,i) for i in range(9)]
         self.assertEqual(set.union(*map(set,windows)),set(w)|set(b.P))
         self.assertTrue(all(len(set(a))==10 for a in windows))
+
+    def test_coarse_exit(self):
+        c=dict(decision=T.isoformat(),qty=10,cost=.02,stop=10,entry=10.2,target=10.6)
+        rows={T:bar(11,10.2),T+5*M:dict(o=10.3,l=9,h=11,c=10.4)}
+        def scan(n):
+            return b.coarse_exit(c,rows,PRE,T+360*M,T+n*M)
+        self.assertEqual(scan(8)['outcome'],'pending')
+        self.assertEqual(scan(9)['outcome'],'stop')
+        self.assertEqual(scan(9)['net'],-2.2)
+        del rows[T]
+        self.assertEqual(scan(9)['outcome'],'missing_bar')
+
+    def test_sector_csv(self):
+        rows='as of yesterday\nTicker,Name,Sector\nABC,"Test, Inc",Technology\nUSD,Cash,Cash and/or Derivatives'
+        self.assertEqual(b.holding_sectors(rows),{'ABC':'Technology'})
