@@ -224,3 +224,23 @@ class Expansion(unittest.TestCase):
         self.assertEqual(run()['both']['completed'],0)
         history[0][3]=None
         self.assertEqual(run()['missing'],1)
+
+    def test_lower_volume_probe(self):
+        def fake(start,end,feed,symbols):
+            data = {s:{T+i*M:bar(10.1+i*.0002,10.1+i*.0002) for i in range(32)}
+                    for s in symbols}
+            data[SYM[0]].update({T+24*M:bar(10.2),T+25*M:bar(10.2,10.2),T+26*M:bar(10.9,10.2)})
+            del data[SYM[1]][T+21*M]
+            return data
+        snap=frozen()
+        for d in snap['volumes'][SYM[0]]:
+            d[4]=20000
+        with patch.object(x,'minutes',fake),patch.object(x.r,'quote_pair',return_value=(PRE,PRE,'ok')):
+            a=x.scan(snap,T+32*M)
+        levels=a['volume_probe']['levels']
+        self.assertEqual(a['events'],0)
+        self.assertEqual(levels['125']['completed'],0)
+        self.assertEqual(levels['100']['completed'],1)
+        self.assertEqual(levels['0']['stages']['missing_current_volume'],1)
+        for level in levels.values():
+            self.assertEqual(sum(level['stages'].values()),100)
