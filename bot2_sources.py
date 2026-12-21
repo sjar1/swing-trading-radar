@@ -113,6 +113,39 @@ def live_quotes(names):
                 benchmark_age_seconds={k:ages.get(k) for k in x.r.PROXIES})
 
 
+def native(frozen,report,start):
+    # Compare exactly the same completed blocks. No forward filling.
+    names=sorted(report['watch'])
+    end=x.parse(report['through'])
+    count=int((end+x.M-start)/(5*x.M))
+    if count<5 or not names:
+        return dict(waiting=True)
+    end=start+count*5*x.M-x.M
+    raw=x.paged(names,'5Min',start,end,'iex')
+    minutes=x.minutes(start,end,'iex',names)
+    out=dict(extra_usable=0,extra_above_125=0,comparable=0,disagree=0,missing_native=0)
+    for symbol in names:
+        native_rows={x.parse(b['t']):b for b in raw[symbol] if x.valid(b)}
+        prior=frozen['volumes'][symbol]
+        for j in range(4,min(count,68)):
+            sample=[d[j] for d in prior]
+            if not all(sample):
+                continue
+            row=native_rows.get(start+j*5*x.M)
+            if not row:
+                out['missing_native']+=1
+                continue
+            rv=x.ratio(minutes[symbol],start,5*(j+1),prior)
+            native_rv=row['v']*len(sample)/sum(sample)
+            if rv is None:
+                out['extra_usable']+=1
+                out['extra_above_125']+=int(native_rv>=1.25)
+            else:
+                out['comparable']+=1
+                out['disagree']+=int(abs(rv-native_rv)>1e-8)
+    return out
+
+
 def main():
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Read only')
@@ -121,7 +154,8 @@ def main():
     frozen=json.loads(Path('snapshot/session.json').read_text())
     if report['mode']!='PAPER_DRY_RUN' or report['orders_submitted'] or report['session']!=frozen['window']['date']:
         raise ValueError('Invalid session')
-    sources=dict(iex_quotes=optional(live_quotes,sorted(frozen['volumes'])+list(x.r.PROXIES)),
+    sources=dict(native_volume=optional(native,frozen,report,x.parse(frozen['window']['open'])),
+                 iex_quotes=optional(live_quotes,sorted(frozen['volumes'])+list(x.r.PROXIES)),
                  paired=optional(paired,frozen,report['through']),
                  finra=optional(finra,frozen['prior'][-1],set(frozen['volumes'])),
                  fintel_archive=optional(archive),fintel_public_schema=optional(catalog))
