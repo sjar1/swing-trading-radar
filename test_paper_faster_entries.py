@@ -38,7 +38,7 @@ class FasterPaperEntryTests(unittest.TestCase):
     def test_bot1_buy_resume_central(self):
         from datetime import datetime
         from alpaca_paper import automatic_buys_paused
-        for local, paused in [("08:30:00", True), ("08:44:59", True),
+        for local, paused in [("08:30:00", False), ("08:44:59", False),
                               ("08:45:00", False), ("09:00:00", False)]:
             self.assertEqual(automatic_buys_paused(
                 datetime.fromisoformat("2026-12-21T" + local + "-06:00")), paused)

@@ -99,7 +99,7 @@ explanation = " | ".join(activity) if activity else (
     "No Automatic Trading Occurred" if same_scan else "Execution details unavailable for this scan")
 
 if same_scan and paper.get("execution_diagnostics", {}).get("buy_pause_until"):
-    reason = "Automatic PAPER buys paused until Dec 21 at 8:45 AM Central"
+    reason = "Automatic PAPER buys paused until " + paper["execution_diagnostics"]["buy_pause_until"]
     explanation = reason + (" | " + explanation if activity else "")
 
 entry={"timestamp":signals.get("generated_at",datetime.now(timezone.utc).isoformat()),

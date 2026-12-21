@@ -58,12 +58,11 @@ def entry_priority(signal):
             signal["ticker"])
 
 
-# One-time Bot 1 reset. 08:45 Central on December 21, 2026.
-BUY_RESUME_AT = datetime(2026, 12, 21, 14, 45, tzinfo=timezone.utc)
+BUY_RESUME_AT = None
 
 
 def automatic_buys_paused(now):
-    return now < BUY_RESUME_AT
+    return BUY_RESUME_AT is not None and now < BUY_RESUME_AT
 
 
 def ranked_entries(candidates, confirmed):
