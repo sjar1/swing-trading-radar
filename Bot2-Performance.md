@@ -1,4 +1,10 @@
 # Bot 2 · Day Trader
+### December 21 · [1:02 p.m. Central scan](https://github.com/sjar1/swing-trading-radar/actions/runs/50875898228)
+
+Four overlapping reports checked, latest only counted. Matched through 12:42 Central. Quality watchlists produced 10 IEX and 7 SIP setups, five unresolved on each feed, zero completed on either. ADX passed 1 of 1 measurable IEX and 4 of 6 measurable SIP. Compression passed none with the same coverage. No sector observations. Reason codes and first-valid comparison are absent in this older collector version. No P&L inference.
+
+The historical diagnostic below traded five symbols on six of 62 dates, three positive after stress. Stressed daily close drawdown was $8.90 versus $42.74 for the more active control. Missing outcomes excluded. Lower activity limits direct risk comparison.
+
 ### December 21 · [Market leadership, entry timing and exits](bot2_rotation.py)
 
 [Lo and MacKinlay](https://www.nber.org/papers/w2977) discuss lead-lag relationships across stocks. Our own proxy compares trailing 15-minute IWM and SPY returns at the initial signal. It does not replicate their study. Retain baseline entries and vary added patterns across immediate, retest only, IWM ahead, IWM tied or behind, and both conditional choices with a retest when the immediate condition fails. Require an archived qualified origin before a retest. Cross with original, 10- or 20-minute exits and prior quote screen on/off. Reapply portfolio constraints each time.
