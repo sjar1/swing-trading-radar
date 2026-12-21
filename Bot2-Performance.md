@@ -1,4 +1,20 @@
 # Bot 2 · Day Trader
+### December 21 · [Joint profit and frequency test](bot2_joint.py) · [Tests](test_bot2_joint.py)
+
+Keep the same quote screen and position limits. Compare the reference with extra leaders across 90 settings. Require stressed target profit of $0, $5 or $7.50 minimum and stressed reward/risk of at least 1, 1.25 or 1.5. Apply to all candidates or additions only. Keep original exits, schedule a 10- or 20-minute exit, or check stressed mark at minute 10 and schedule minute 20 if positive or nonpositive. Earlier stops and targets take precedence. An initial prototype used same-open decisions and fills. Discarded and replaced before reporting.
+
+On 170 sessions through September 16, 20 settings increased completions, active dates and average net per trade both before and after added costs. Only three also improved net totals at both costs. Each increased stressed close-to-close drawdown to $93.96–$100.77 versus $62.72. Zero qualified at all four earlier-data-only selection checkpoints. The 13-stock cohort remained frozen. No settings promoted.
+
+The diagnostic below ranked improved settings by worst stressed result across ordinary stress, removing best day or stock separately and marking unresolved outcomes to stop. It required 1.25 reward/risk and $5 potential stressed profit on additions with a fixed 10-minute exit. Same 62 reused later dates, September 17–December 16. This is a failed candidate shown for comparison.
+
+| Arm | Trades / active dates | Unknown | Net | Net per trade | +2¢ total | +2¢ per trade |
+|---|---:|---:|---:|---:|---:|---:|
+| Reference | 3 / 3 | 1 | $8.35 | $2.78 | $6.57 | $2.19 |
+| Extra leaders | 21 / 18 | 1 | $11.78 | $0.56 | $0.02 | <$0.01 |
+| Diagnostic | 4 / 4 | 1 | $2.63 | $0.66 | $0.33 | $0.08 |
+
+Incremental −$5.72 after modeled costs and −$6.24 at an extra 2¢ per share round trip, driven by one worse date and zero improved dates. Without WULF or November 12 separately the diagnostic lost $8.58 stressed. Charging the unresolved bar as a stop leaves −$6.39. December 17–18 produced zero completions. Keep the joint checks. Reject the extra-entry rule. Next measure executable follow-through on independent dates before fitting additional thresholds.
+
 ### December 21 · [Matched frequency replay](bot2_frequency.py) and [stream coverage](bot2_stream_review.py)
 
 Apply the expanded scanner's prior bid/ask, one-cent spread and cost-to-stop checks to every arm, keeping archived sizes and portfolio limits. This isolates the quote gate and does not reproduce the entire expanded scanner. Freeze the previously defined 13 stocks from 170 sessions through September 16. Reference keeps baseline plus qualified patterns when IWM trails or ties SPY. Allow extra patterns when the stock beats IWM, QQQ, DIA and SPY over the preceding 15 minutes. Separately allow leaders outside the cohort under the original market rule. The outside-cohort arm added no later completions and two more unknowns.
