@@ -198,3 +198,7 @@ class Expansion(unittest.TestCase):
         with patch.object(x.r,'historical_get',side_effect=[a,a]):
             with self.assertRaisesRegex(ValueError,'pagination'):
                 x.minutes(T,T+M,'iex',['ABC'])
+
+    def test_discovery_fallback(self):
+        with patch.object(x.e,'api',return_value=[]),patch.object(x,'yahoo',side_effect=OSError),patch.object(x,'nasdaq',return_value=[]),patch.object(x,'universe',return_value=SYM):
+            self.assertEqual(x.discover()[0],SYM)
