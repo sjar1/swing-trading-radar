@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9dfe9cd021b84979cf6698b79d3021634a806ce9
+          ref: faea8cb2a38c51a6c4204a55391bac29505b863c
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -55,11 +55,6 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest test_bot2_sources test_bot2_audit test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
-      - name: Verify nonbillable Fintel access
-        if: github.event_name == 'push' && github.run_attempt == 1
-        env:
-          FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
-        run: python bot2_fintel_check.py
       - name: Locate same-session snapshot
         id: plan
         env:
