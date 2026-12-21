@@ -323,6 +323,35 @@ def lead_trial(events,data,start,flatten,cutoff):
                 **{k:arm(v,data,flatten,cutoff,True,False,False) for k,v in groups.items()})
 
 
+def pressure(rows):
+    # Volume-weighted close location, a proxy rather than signed order flow.
+    def signed(b):
+        return ((2*b['c']-b['h']-b['l'])/(b['h']-b['l'])
+                if b['h']>b['l'] else 0)
+    return sum(b['v']*signed(b) for b in rows)/sum(b['v'] for b in rows)
+
+
+def persistence_trial(events, data, prior, start, flatten, cutoff):
+    groups = {k:[] for k in ('sustained','fresh','acceleration','both')}
+    missing = 0
+    for event in events:
+        symbol,stamp,bars = event[:3]
+        n = int((stamp-start)/M)
+        previous = ratio(data[symbol],start,n-5,prior[symbol])
+        if previous is None:
+            missing += 1
+            continue
+        stable = previous>=1.25
+        groups['sustained' if stable else 'fresh'].append(event)
+        recent = pressure(bars[-5:])
+        if recent>0 and recent>pressure(bars[-10:-5])+1e-10:
+            groups['acceleration'].append(event)
+            if stable:
+                groups['both'].append(event)
+    return dict(missing=missing,**{k:arm(v,data,flatten,cutoff,True,False,False)
+                                 for k,v in groups.items()})
+
+
 def scan(frozen, now):
     w, feed, prior = frozen['window'],frozen['feed'],frozen['volumes']
     start, close = parse(w['open']),parse(w['close'])
@@ -379,6 +408,7 @@ def scan(frozen, now):
                 provider=frozen.get('provider'),status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
+                persistence=persistence_trial(events,data,prior,start,parse(w["flatten_start"]),cutoff),
                 lead_trial=lead_trial(events,data,start,parse(w['flatten_start']),cutoff),
                 variants=results)
 
