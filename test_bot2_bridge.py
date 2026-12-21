@@ -86,3 +86,20 @@ class Bridge(unittest.TestCase):
         self.assertEqual(a['minute_outcomes'],{'missing_bar':1})
         self.assertEqual(a['coarse_outcomes'],{'pending':1})
         self.assertEqual(a['matched_minute_counts'],{'unknown':1})
+
+    def test_rejected_entry_is_not_an_exit_attempt(self):
+        event=('A',T,[],{},2,'test',PRE,None)
+        with patch.object(b.x,'candidate',return_value=None):
+            a=b.exit_comparison([event],{},{},T+360*M,T+9*M)
+        self.assertEqual(a['signals'],1)
+        self.assertEqual(a['paired_attempts'],0)
+        self.assertEqual(a['minute_outcomes'],{})
+        self.assertEqual(a['coarse_outcomes'],{})
+
+    def test_only_admitted_unknowns(self):
+        c=dict(symbol='ABC',signal='qualified',decision=T.isoformat(),qty=1,cost=.02,stop=10,entry=10.2,target=10.6)
+        events=[('ABC',T,[],{},2,'test',PRE,None),('ABC',T+5*M,[],{},2,'test',PRE,PRE)]
+        with patch.object(b.x,'candidate',side_effect=[c,dict(c,decision=(T+5*M).isoformat())]):
+            a=b.x.arm(events,{'ABC':{}},T+360*M,T+9*M,True,False,False)
+        self.assertEqual(a['counts'],{'unknown':1,'duplicate':1})
+        self.assertEqual(a['unpriced'],{'missing_update':1})
