@@ -83,3 +83,24 @@ class Timing(unittest.TestCase):
         self.assertEqual(out['results']['immediate']['incremental']['stress'],0)
         with self.assertRaises(ValueError):
             y.compare([a,dict(a,feed='sip')])
+
+    def test_technicals(self):
+        c=dict(entry=10.4,target=11,market=CTX,rvol=2)
+        series=[bar(10+i*.01+(.03 if i%2 else 0),10+i*.01) for i in range(36)]
+        q=y.tech.analyze(series,c)
+        self.assertFalse(q['reasons'])
+        self.assertGreater(q['ema9'],q['ema21'])
+        self.assertIn('extension',y.tech.analyze(series+[bar(13,10)],c)['reasons'])
+        self.assertIn('trend',y.tech.analyze(series[::-1],c)['reasons'])
+        series[5]['h']=10.55
+        self.assertAlmostEqual(y.tech.analyze(series,c)['room_to_target'],.25)
+        self.assertTrue(y.tech.analyze(series[:10],c)['reasons'])
+
+    def test_rank_never_uses_exit_or_later_candidate(self):
+        def item(s,t,score,net):
+            return dict(symbol=s,signal='qualified',decision=t,net=net,
+                        technicals=dict(score=score,reasons=[]))
+        rows=[item('A',1,60,100),item('B',1,70,-100),item('C',2,90,200)]
+        self.assertEqual([c['symbol'] for c in y.tech.screen(rows,True)],['B','C'])
+        rows[1]['technicals']['reasons']=['trend']
+        self.assertEqual(y.tech.screen(rows,True)[0]['symbol'],'A')
