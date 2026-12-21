@@ -1,4 +1,14 @@
 # Bot 2 · Day Trader
+### December 21 · Automated collection connected
+
+[Successful preparation](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) · [Read-only workflow](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-expanded.yml). Supersedes the manual-only status below. The separate job pins the tested scanner and uses IEX. Yahoo supplied 500 eligible stocks at 07:55 Central. All have 14 prior session records. Only 329 had usable volume in every historical opening block. Missing comparisons cannot qualify. Nasdaq fallback uses reported volume instead of three-month average, so track provider changes separately.
+
+The schedule attempts intraday snapshots roughly twice per hour. Only closed sessions count. Verify the first actual scan and close independently. No entry or exit rule has been promoted.
+
+[Huth and Abergel](https://arxiv.org/abs/1111.7103) motivated an exploratory lead-lag filter. Rank the opening five minutes by dollar turnover. For each setup take the top 20 other names and require at least 16 usable returns in the five-minute block preceding confirmation. Require at least 70% advancing and median return ahead of the candidate by at least 10 basis points. Compare the confirmed subset to the unrestricted tight-spread portfolio. This cross-stock proxy differs from the paper's high-frequency pairs.
+
+[Paired review](bot2_lead_review.py) uses one closed report per session. Inspect incremental net, extra 2¢, missing observations, and contributions of the best stock and session. Keep the 24 base comparisons unchanged. Do not infer a trading advantage from preparation or synthetic results.
+
 ### December 21 · Read-only cost sensitivity
 
 [Collection runner](bot2_collection.py) · [Scanner](bot2_expansion.py). The pinned workflow does not yet invoke these commands. Use the pre-open snapshot described below. Run `python bot2_collection.py collect SESSION.json reports` after completed five-minute intervals and after the close plus any feed delay. Preserve the snapshot and reports between jobs. Compare one feed at a time with `python bot2_collection.py compare reports/*-iex-closed.json`. Partial results are excluded. Closed duplicates count once and conflicting copies stop comparison.
