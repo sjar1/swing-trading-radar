@@ -40,3 +40,15 @@ class Archive(unittest.TestCase):
         self.assertEqual(winner([a,b]),b)
         with self.assertRaises(ValueError):
             winner([a])
+
+    def test_full_split(self):
+        import bot2_calendar_sensitivity as study
+        dates=c.regular()+['2026-12-%02d'%i for i in c.s.f.CHECK]
+        days={k:dict(rows=[],trials=[]) for k in dates}
+        with patch('bot2_monthly_review.winner',return_value=dict(config=('immediate',0,False))):
+            a=study.evaluate(days)
+            self.assertEqual(a['prior_sessions'],177)
+            self.assertEqual(a['available']['sessions'],63)
+            days.pop('2026-12-03')
+            with self.assertRaises(ValueError):
+                study.evaluate(days)
