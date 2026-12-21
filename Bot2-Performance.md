@@ -1,4 +1,17 @@
 # Bot 2 · Day Trader
+### December 21 · Read-only cost sensitivity
+
+[Collection runner](bot2_collection.py) · [Scanner](bot2_expansion.py). The pinned workflow does not yet invoke these commands. Use the pre-open snapshot described below. Run `python bot2_collection.py collect SESSION.json reports` after completed five-minute intervals and after the close plus any feed delay. Preserve the snapshot and reports between jobs. Compare one feed at a time with `python bot2_collection.py compare reports/*-iex-closed.json`. Partial results are excluded. Closed duplicates count once and conflicting copies stop comparison.
+
+Trend alone, reclaim alone and both each use every on/off combination of spread screening, trailing and retries. All 24 alternatives use the same account limits independently. Net amounts are cents. Cost scenarios reuse the same simulated fills, adding a single round-trip charge per share. The risk reservation still includes 2¢. No expanded market sessions have been verified yet.
+
+| Archived tight quote screen | 0¢ | 1¢ | 2¢ | 3¢ | 5¢ |
+|---|---:|---:|---:|---:|---:|
+| First 170 sessions | −$97.56 | −$141.95 | −$186.34 | −$230.73 | −$319.51 |
+| Later 62 sessions | $10.54 | $3.90 | −$2.74 | −$9.38 | −$22.66 |
+
+Later break-even extra cost was 1.59¢ across 664 shares. Keep 2¢ as the primary stress scenario. No selection or deployment based on these reused dates.
+
 ### December 21 · Expanded universe research
 
 [Scanner](bot2_expansion.py) · [Tests](test_bot2_expansion.py). Separate experiment, outside the pinned workflow and the 56-stock benchmark. No deployment or orders. The 500-symbol end-to-end test uses generated bars and mocked quotes. Provider discovery, live coverage and throughput still need validation.
