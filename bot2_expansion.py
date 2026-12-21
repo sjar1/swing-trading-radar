@@ -180,8 +180,8 @@ def watchlist(data, start, prior):
     return {s:ranks[s] for s in sorted(ranks,key=lambda x:(-ranks[x],x))[:50]}
 
 
-def setup(bars, market, rv):
-    if not f.combined_market(market) or rv is None or rv<1.25:
+def setup(bars, market, rv, minimum=1.25):
+    if not f.combined_market(market) or rv is None or rv<minimum:
         return None
     last = bars[-1]
     if last['c']<=last['o'] or last['c']<=bars[-2]['c']:
@@ -373,6 +373,9 @@ def scan(frozen, now):
         raise ValueError('Insufficient market coverage')
     watch = watchlist(data,start,prior)
     events, counts, latest = [],Counter(),{}
+    cohort = []
+    probes = {str(k):Counter() for k in (125,115,110,100,95,85,75,0)}
+    blocks = {}
     for n in range(5,1+int((cutoff+M-start)/M),5):
         stamp = start+n*M
         if stamp>=parse(w['entry_end']):
@@ -384,26 +387,64 @@ def scan(frozen, now):
             latest[symbol] = rv
             if n<25 or stamp<parse(w['entry_start']) or stamp+timedelta(seconds=2)>clock:
                 continue
-            if rv is None or rv<1.25:
-                counts['volume'] += 1
+            block = blocks.setdefault(stamp.isoformat(),Counter())
+            def record(stage):
+                block[stage] += 1
+                if rv is None or rv>=1.25:
+                    counts[stage] += 1
+                for k, tally in probes.items():
+                    if rv is None or 100*rv>=int(k):
+                        tally[stage] += 1
+            if rv is None:
+                sample = [d[n//5-1] for d in prior[symbol]]
+                record('missing_prior_volume' if not all(sample) else 'missing_current_volume')
                 continue
+            for k, tally in probes.items():
+                if 100*rv<int(k):
+                    tally['low_volume'] += 1
+            if rv<1.25:
+                counts['low_volume'] += 1
+            block['valid'] += 1
+            if rv>=1.25:
+                block['pass125'] += 1
             bars = [rows[start+i*M] for i in range(n) if start+i*M in rows]
-            if (len(bars)<.8*n or not 10<=bars[-1]['c']<=150 or
-                    sum(start+i*M in rows for i in range(15))<12 or
+            if not 10<=bars[-1]['c']<=150:
+                record('price')
+                continue
+            if (len(bars)<.8*n or sum(start+i*M in rows for i in range(15))<12 or
                     not all(stamp-i*M in rows for i in range(1,23))):
-                counts['coverage_or_price'] += 1
+                record('coverage')
                 continue
             market = r.decision_context(stamp-M,symbol,data,indexes)
-            pattern = setup(bars,market,rv)
+            pattern = setup(bars,market,rv,minimum=0)
             if not pattern:
-                counts['market_or_pattern' if market else 'missing_market'] += 1
+                record('missing_market' if not market else
+                       'market_filter' if not f.combined_market(market) else 'pattern')
+                if not market:
+                    block['missing_proxy'] += int(any(stamp-M not in b or stamp-16*M not in b
+                                                        for b in indexes.values()))
                 continue
             pre,post,status = r.quote_pair(symbol,stamp,feed)
             if not pre:
-                counts[status] += 1
+                record(status)
                 continue
-            events.append((symbol,stamp,bars,market,rv,pattern,pre,post))
+            event = (symbol,stamp,bars,market,rv,pattern,pre,post)
+            cohort.append(event)
+            if rv>=1.25:
+                events.append(event)
+            record('quoted')
+    comparisons = {}
+    for k,tally in probes.items():
+        subset = [ev for ev in cohort if 100*ev[4]>=int(k)]
+        book = arm(subset,data,parse(w['flatten_start']),cutoff,True,False,False)
+        trades = book['closed']
+        comparisons[k]=dict(stages=tally,entry_rejections=book['filters'],
+             portfolio=book['counts'],completed=len(trades),
+             net=sensitivity(book['net_cents'],sum(c['qty'] for c in trades)),
+             trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in trades])
     results = combinations(events,data,parse(w['flatten_start']),cutoff)
+    if comparisons['125']['net']!=results['spread']['cost_grid_cents']:
+        raise ValueError('Volume control mismatch')
     import bot2_timing
     timing = bot2_timing.report(events,data,indexes,frozen,cutoff,clock)
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
@@ -412,7 +453,7 @@ def scan(frozen, now):
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
                 persistence=persistence_trial(events,data,prior,start,parse(w["flatten_start"]),cutoff),
                 lead_trial=lead_trial(events,data,start,parse(w['flatten_start']),cutoff),
-                timing=timing,variants=results)
+                volume_probe=dict(blocks=blocks,levels=comparisons),timing=timing,variants=results)
 
 
 EXTRA_CENTS = (0, 1, 2, 3, 5)
