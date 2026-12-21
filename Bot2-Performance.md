@@ -1,4 +1,22 @@
 # Bot 2 · Day Trader
+### December 21 · [Market leadership, entry timing and exits](bot2_rotation.py)
+
+[Lo and MacKinlay](https://www.nber.org/papers/w2977) discuss lead-lag relationships across stocks. Our own proxy compares trailing 15-minute IWM and SPY returns at the initial signal. It does not replicate their study. Retain baseline entries and vary added patterns across immediate, retest only, IWM ahead, IWM tied or behind, and both conditional choices with a retest when the immediate condition fails. Require an archived qualified origin before a retest. Cross with original, 10- or 20-minute exits and prior quote screen on/off. Reapply portfolio constraints each time.
+
+All 36 had 30+ earlier completions. Two earned positive net after modeled costs and zero survived an extra 2¢ per share round trip. Rank on 170 sessions through September 16 by minimum stressed total across plain, best day removed, best symbol removed and unresolved marked to stop. The least negative setting used the 13-stock coverage list, IWM tied or behind for extra entries, and original exits. [Monthly re-ranking](bot2_monthly_review.py) retained this choice at four boundaries but qualified it at none. These are overlapping diagnostics. No trading promotion.
+
+| Sample | Completed | Missing quote / bar | Net | +1¢ | +2¢ | +3¢ | +5¢ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Earlier selection | 72 | 2 / 0 | $14.35 | −$1.71 | −$17.77 | −$33.83 | −$65.95 |
+| Later control | 40 | 16 / 2 | −$9.16 | −$18.52 | −$27.88 | −$37.24 | −$55.96 |
+| Later diagnostic | 7 | 2 / 1 | $6.45 | $4.87 | $3.29 | $1.71 | −$1.45 |
+
+On 62 reused dates September 17–December 16, incremental +$15.61 net and +$31.17 stressed. Removing RIOT or November 5 separately leaves −$4.69 or +$21.03 incremental stressed. Removing WULF or November 12 separately leaves −$2.62 or −$5.62 on the diagnostic itself. Assigning unresolved attempts the modeled stop and stressed costs leaves −$8.19. December 17–18 gave no completions.
+
+[Calendar check](bot2_calendar_review.py) against [NYSE](https://www.nyse.com/trade/hours-calendars) found 220 of 228 regular-length sessions January–November. Missing March 30–31, April 30, June 30, July 30–31, August 31 and September 30. Short November 27 handled separately and absent. [Excluding final two regular dates per completed month](bot2_calendar_sensitivity.py) left 57 later dates, the same seven completions and +$3.29 stressed. This cannot establish the missing returns. Rebuild 228 chronologically in isolation before comparing a 177/63 split with December through the 16th included. Only the simulated calendar rebuild has run.
+
+[Session checks](bot2_session_audit.py) keep one latest report per session. The experimental [quote comparison](bot2_bridge.py) tests the first valid update after an invalid first quote inside the same two seconds. It never replaces a valid unfavorable quote. The alternate uses the original bar execution assumptions and cannot verify a fill. No retrospective recovery is possible from aggregates alone.
+
 ### December 21 · [Prior quote availability](bot2_quote_cohort.py)
 
 Hypothesis: stocks with reliable prior updates reduce unresolved outcomes while retaining stressed profitability. Freeze 13 symbols with at least five unique qualifying decision times and 80% valid post-decision quotes across 170 earlier SIP sessions through September 16. Use baseline plus five patterns and unchanged portfolio constraints on 62 reused sessions September 17–December 16.
