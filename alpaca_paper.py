@@ -58,8 +58,8 @@ def entry_priority(signal):
             signal["ticker"])
 
 
-# One-time Bot 1 reset. 08:45 Central on December 18, 2026.
-BUY_RESUME_AT = datetime(2026, 12, 18, 14, 45, tzinfo=timezone.utc)
+# One-time Bot 1 reset. 08:45 Central on December 21, 2026.
+BUY_RESUME_AT = datetime(2026, 12, 21, 14, 45, tzinfo=timezone.utc)
 
 
 def automatic_buys_paused(now):

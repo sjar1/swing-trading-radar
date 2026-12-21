@@ -41,7 +41,7 @@ class FasterPaperEntryTests(unittest.TestCase):
         for local, paused in [("08:30:00", True), ("08:44:59", True),
                               ("08:45:00", False), ("09:00:00", False)]:
             self.assertEqual(automatic_buys_paused(
-                datetime.fromisoformat("2026-12-18T" + local + "-06:00")), paused)
+                datetime.fromisoformat("2026-12-21T" + local + "-06:00")), paused)
 
     def test_same_daily_target_across_prices_and_cash_levels(self):
         from alpaca_paper import entry_dollar_target
