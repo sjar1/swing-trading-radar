@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import timedelta
 import bot2_expansion as x
+import bot2_technicals as tech
 
 M = x.M
 DELAYS = (1,3,5,10,15,20,30,45,60)
@@ -116,6 +117,7 @@ def episode(event, data, indexes, frozen, cutoff, clock, history):
             c = x.candidate(symbol,at,prefix,context,vol,pattern,q,True)
             if not c:
                 return dict(outcome='rejected')
+        c = dict(c,technicals=tech.analyze(prefix if n else bars,c))
         result = dict(c,**x.simulate(c,rows,update,flat,cutoff,False))
         if 'net' in result:
             exit_time = x.parse(result['exit_minute'])
@@ -149,11 +151,14 @@ def episode(event, data, indexes, frozen, cutoff, clock, history):
         state = 'AVOID'
     if ended and state not in ('BUY READY','AVOID'):
         state = 'AVOID'
+    screened_state = state
+    if state=='BUY READY' and current['technicals']['reasons']:
+        screened_state = 'AVOID'
     training = dict(dip=True if dip else False if ended and not gap else None,
                     failed=True if failed else False if ended and not gap else None,
                     scores={k:label(v) for k,v in outcomes.items()})
     return dict(key=key,symbol=symbol,first=t.isoformat(),profile=p,selected=choice,
-                state=state,level=level,training=training,outcomes=outcomes)
+                state=state,screened_state=screened_state,level=level,training=training,outcomes=outcomes)
 
 
 def report(events,data,indexes,frozen,cutoff,clock):
@@ -171,8 +176,18 @@ def report(events,data,indexes,frozen,cutoff,clock):
             episodes.append(item)
             seen.add(event[0])
     portfolios = {}
+    screens = {}
     for rule in (*RULES,'personalized'):
         candidates = [e['outcomes'][e['selected'] if rule=='personalized' else rule] for e in episodes]
+        screens[rule] = {}
+        for name in ('technical','top_pick'):
+            picks = tech.screen(candidates,name=='top_pick')
+            result = x.f.portfolio(dict(rows=picks))
+            trades = [(c['symbol'],round(100*c['net']),c['qty']) for c in result['closed']]
+            screens[rule][name] = dict(qualified=len(picks),completed=len(trades),trades=trades,
+                rejected=dict(Counter(k for c in candidates if 'signal' in c for k in c['technicals']['reasons'])),
+                counts=result['counts'],cost_grid_cents=x.sensitivity(
+                    sum(v for _,v,_ in trades),sum(q for _,_,q in trades)))
         ledger = x.f.portfolio(dict(rows=[c for c in candidates if 'signal' in c]))
         trades = ledger['closed']
         net = sum(round(100*c['net']) for c in trades)
@@ -188,7 +203,7 @@ def report(events,data,indexes,frozen,cutoff,clock):
                                    for s,n,q in portfolios['immediate']['trades'])
     if clock>=x.parse(frozen['window']['close']):
         history = {**history,day:{e['key']:e['training'] for e in episodes}}
-    return dict(episodes=episodes,portfolios=portfolios,
+    return dict(screens=screens,episodes=episodes,portfolios=portfolios,
                 history={d:history[d] for d in sorted(history)[-120:]})
 
 
@@ -235,6 +250,14 @@ def compare(reports):
         results[rule] = dict(x.summary(trades),completed=len(trades),stops=stops,
                              adverse_cents_max=max(adverse,default=None),
                              unknown=unknown, missed_winners=missed,incremental=delta)
+        results[rule]['screens']={}
+        for name in ('technical','top_pick'):
+            books = [(day,r['timing']['screens'][rule][name]) for day,r in sorted(days.items())]
+            picks = [(day,*trade) for day,b in books for trade in b['trades']]
+            change = x.summary(picks+[(d,s,-v,-q) for d,s,v,q in trades])
+            del change['break_even_extra_cents']
+            results[rule]['screens'][name]=dict(x.summary(picks),completed=len(picks),
+                unknown=sum(b['counts'].get('unknown',0) for _,b in books),incremental=change)
     return dict(sessions=sorted(days),feed=feed,results=results)
 
 
