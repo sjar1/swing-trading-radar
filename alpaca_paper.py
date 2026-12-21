@@ -99,6 +99,25 @@ def paper_buy_available(ticker):
         return False
 
 
+def three_scan_confirmation(signal, generated):
+    """Reject legacy confirmations, missing observations and stale or repeated trades."""
+    try:
+        points = signal["entry_observations"]
+        if len(points) != 3 or signal.get("entry_confirmation") != "confirmed":
+            return False
+        scans = [datetime.fromisoformat(p["scan"]) for p in points]
+        trades = [datetime.fromisoformat(p["trade"]) for p in points]
+        return (scans[-1] == generated and signal["signal_trade_at"] == points[-1]["trade"]
+                and signal["first_signal_trade_at"] == points[0]["trade"]
+                and trades[0] < trades[1] < trades[2]
+                and all(s.date() == generated.date() == t.date() and 0 <= (s-t).total_seconds() <= 300
+                        for s, t in zip(scans, trades))
+                and all(90 <= (b-a).total_seconds() <= 180 for a, b in zip(scans, scans[1:]))
+                and all(points[i]["price"] > points[j]["ema20"] for i,j in ((1,0),(2,0),(2,1))))
+    except (KeyError, TypeError, ValueError, IndexError):
+        return False
+
+
 def entry_cycle(ticker, evidence, history, now):
     """One stable order ID per symbol/day or verified same-day sale."""
     base = f"radar-{now:%Y%m%d}-{ticker}"
@@ -964,19 +983,19 @@ def main():
     ford_stop_submission = submit_authorized_ford_paper_stop(ford_readiness, ford_broker_checks) if not intraday else {"ticker": "F", "status": "intraday_execution_excluded", "order_submitted": False}
     if not market_open:
         print("Market closed: account snapshot only; no new PAPER orders")
-    # Both automatic entry paths need a recent two-scan intraday confirmation.
+    # Both automatic entry paths need a recent three-scan intraday confirmation.
     try:
         confirmation = payload if intraday else json.loads((DATA / "intraday_signals.json").read_text())
         confirmation_at = datetime.fromisoformat(confirmation["generated_at"].replace("Z", "+00:00"))
         confirmed = {s["ticker"]: s for s in confirmation["signals"]
-                     if s.get("qualified") is True and s.get("entry_confirmation") == "confirmed"
+                     if s.get("qualified") is True and three_scan_confirmation(s, confirmation_at)
                      and s.get("entry_standard", {}).get("version") == 2
                      and s.get("filter_checks", {}).get("liquidity_10d") is True
                      and s.get("avg_iex_daily_dollar_volume_10d", 0) >= 3_000_000
                      and s["entry_standard"].get("passed") is True
                      and s.get("date") == now.date().isoformat()} if (
             confirmation.get("mode") == "intraday_iex" and confirmation_at.tzinfo is not None
-            and 0 <= (now - confirmation_at).total_seconds() <= 480
+            and 0 <= (now - confirmation_at).total_seconds() <= 180
         ) else {}
     except (OSError, AttributeError, KeyError, TypeError, ValueError):
         confirmed = {}

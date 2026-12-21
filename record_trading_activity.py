@@ -29,7 +29,7 @@ REASON_LABELS = {
     "aggregate_risk_budget_exhausted": "Portfolio risk budget is exhausted",
     "no_eligible_add_on_shares": "No additional shares fit the add-on checks",
     "existing_client_order": "An order already exists for this entry opportunity",
-    "awaiting_post_exit_confirmation": "Waiting for two qualifying scans after the sale",
+    "awaiting_post_exit_confirmation": "Waiting for three qualifying scans after the sale",
     "unverified_exit": "No verified full exit after the latest buy",
     "reentry_not_clear": "Re-entry blocked by position, open order or unverified broker state",
     "existing_position_or_pending_entry": "Existing holding or pending entry blocked this order",

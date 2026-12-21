@@ -187,25 +187,36 @@ def benchmark_regime(bars, session):
             "sma200": sma, "above_sma200": last > sma}
 
 
-def entry_confirmation(signal, previous, interval, trade_time):
-    """Require two qualifying scans and a new trade above the initial EMA20."""
-    if not signal.get("qualified"):
+def entry_confirmation(signal, previous, scan_at, trade_time):
+    """Keep the last three consecutive qualifying observations, never reuse a trade."""
+    signal["entry_observations"] = []
+    if not signal.get("qualified") or signal.get("entry_standard", {}).get("passed") is not True:
         return "not_qualified"
-    if (not previous or previous.get("qualified") is not True
+    point = {"scan": scan_at.isoformat(), "trade": trade_time.isoformat(),
+             "ema20": signal["signal_readings"]["ema20"], "price": signal["price"]}
+    signal["entry_observations"] = [point]
+    previous = previous or {}
+    if (previous.get("qualified") is not True or previous.get("date") != signal.get("date")
             or previous.get("entry_standard", {}).get("version") != 2
             or previous["entry_standard"].get("passed") is not True):
         return "awaiting_second_scan"
-    if previous.get("date") != signal.get("date") or not 240 <= interval <= 480:
-        return "awaiting_second_scan"
     try:
-        first_trade = datetime.fromisoformat(previous["signal_trade_at"])
-        trigger = num(previous["signal_readings"]["ema20"])
-    except (KeyError, TypeError, ValueError):
+        prior = previous["entry_observations"][-2:]
+        last = prior[-1]
+        elapsed = (scan_at - datetime.fromisoformat(last["scan"])).total_seconds()
+        if not 90 <= elapsed <= 180:
+            return "awaiting_second_scan"
+        if trade_time <= datetime.fromisoformat(last["trade"]):
+            signal["entry_observations"] = []
+            return "awaiting_fresh_trade"
+        if any(point["price"] <= p["ema20"] for p in prior):
+            return "lost_first_scan_trigger"
+    except (IndexError, KeyError, TypeError, ValueError):
         return "awaiting_second_scan"
-    if first_trade.tzinfo is None or trade_time <= first_trade or trigger is None:
-        return "awaiting_fresh_trade"
-    if signal["price"] <= trigger:
-        return "lost_first_scan_trigger"
+    signal["entry_observations"] = prior + [point]
+    if len(prior) < 2:
+        return "awaiting_third_scan"
+    signal["first_signal_trade_at"] = prior[0]["trade"]
     return "confirmed"
 
 
@@ -262,9 +273,7 @@ def main():
             if item:
                 item["signal_trade_at"] = trade_time.isoformat()
                 item["entry_confirmation"] = entry_confirmation(
-                    item, previous.get(ticker), (now-prior_stamp).total_seconds(), trade_time)
-                if item["entry_confirmation"] == "confirmed":
-                    item["first_signal_trade_at"] = previous[ticker]["signal_trade_at"]
+                    item, previous.get(ticker), now, trade_time)
                 results.append(item)
         except Exception as exc:
             errors.append(ticker+": "+type(exc).__name__)
@@ -277,7 +286,7 @@ def main():
       "symbols_requested":len(tickers), "symbols_evaluated":len(results),
       "swing_research_market_regime":market_regime,
       "signals":sorted(results,key=lambda s:s["score"],reverse=True),
-      "errors":errors,"execution_note":"Five-minute scan cadence. PAPER entry requires two qualifying scans; projected IEX volume is approximate."}
+      "errors":errors,"execution_note":"Two-minute scan target. PAPER entry requires three qualifying scans; projected IEX volume is approximate."}
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps(payload,indent=2)+"\n")
     print("Intraday confirmations:",sum(s["qualified"] for s in results),"of",len(results))

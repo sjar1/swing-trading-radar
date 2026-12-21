@@ -94,6 +94,33 @@ class FasterPaperEntryTests(unittest.TestCase):
             with patch("alpaca_paper.request", side_effect=responses):
                 self.assertEqual(reentry_clear("XPEV", evidence, key, now), expected)
 
+    def test_three_scan_confirmation(self):
+        from datetime import datetime, timedelta, timezone
+        from intraday_execute import entry_confirmation
+        from alpaca_paper import three_scan_confirmation
+        start = datetime(2026, 12, 21, 15, tzinfo=timezone.utc)
+        def scan(seconds, prior=None, lag=1, qualified=True, price=10):
+            now = start + timedelta(seconds=seconds)
+            trade = now - timedelta(seconds=lag)
+            s = dict(date="2026-12-21", qualified=qualified, price=price,
+                     signal_trade_at=trade.isoformat(), signal_readings={"ema20":9},
+                     entry_standard={"version":2,"passed":qualified})
+            s["entry_confirmation"] = entry_confirmation(s, prior, now, trade)
+            return s
+        one = scan(0)
+        two = scan(120, one)
+        three = scan(240, two)
+        self.assertEqual(one["entry_confirmation"], "awaiting_second_scan")
+        self.assertEqual(two["entry_confirmation"], "awaiting_third_scan")
+        self.assertFalse(three_scan_confirmation(dict(two, entry_confirmation="confirmed"), start+timedelta(seconds=120)))
+        self.assertTrue(three_scan_confirmation(three, start+timedelta(seconds=240)))
+        self.assertEqual(scan(360, three)["first_signal_trade_at"], two["signal_trade_at"])
+        for bad in [scan(240,two,lag=121), scan(240,two,qualified=False),
+                    scan(240,two,price=9), scan(301,two), scan(180,two),
+                    scan(240,scan(120,one,qualified=False))]:
+            self.assertNotEqual(bad["entry_confirmation"], "confirmed")
+        self.assertFalse(three_scan_confirmation(dict(three, entry_observations=[]), start+timedelta(seconds=240)))
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = trade_plan(signal, 7345.68, 9637.41)
