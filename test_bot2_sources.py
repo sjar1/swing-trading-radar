@@ -23,3 +23,12 @@ class Quality(unittest.TestCase):
         self.assertEqual(s.archived(rows,T)['X']['age_seconds'],60)
         self.assertEqual(s.archived(rows,T-M),{})
         self.assertEqual(s.optional(lambda:1/0)['status'],'unavailable')
+
+    def test_stream_budget(self):
+        import bot2_live as live
+        watch={str(i):i for i in range(50)}
+        watch['SPY']=200
+        names=live.select(watch)
+        self.assertEqual(len(set(names)),30)
+        self.assertEqual(names[4],'49')
+        self.assertEqual(live.summarize(names,{'SPY','IWM'},{'SPY'})['quote_only'],1)
