@@ -61,3 +61,7 @@ class Rotation(unittest.TestCase):
         self.c['cap_10']['exit_minute']=T.isoformat()
         with self.assertRaises(ValueError):
             r.choose(self.day,'lag',10,None)
+
+    def test_stressed_drawdown(self):
+        a=r.daily_risk([('D2','X',-10,5),('D1','X',20,5),('D2','Z',6,1),('D3','Y',-2,1)])
+        self.assertEqual(a,dict(active_days=3,positive_days=1,symbols=3,stressed_close_drawdown=20))
