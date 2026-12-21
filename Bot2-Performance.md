@@ -1,4 +1,20 @@
 # Bot 2 · Day Trader
+### December 21 · [Prior-only ranking](bot2_subset_review.py)
+
+Retain baseline and replay all 64 subsets of the six recorded trial labels. Duplicate signals retain their archived labels. Freeze ranking on 170 closed SIP sessions through September 16. Require 30 completions and score by the lowest of stressed net, stressed net excluding the best ticker or day separately, and stressed net charging every unresolved attempt its stop plus costs. The last scenario is hypothetical and gaps could be worse. Two subsets lacked enough trades. All 62 remaining subsets lost money even before extra stress. No promotion.
+
+The least negative score (−$61.66) added opening range only. Diagnostic on 62 reused later sessions September 17–December 16, net after modeled costs, with extra round-trip cents per share shown separately.
+
+| Portfolio | Closed | Missing quote / bar | Net | +1¢ | +2¢ | +3¢ | +5¢ | +2¢ and missing at stop |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 3 | 2 / 0 | $16.67 | $15.93 | $15.19 | $14.45 | $12.97 | $9.11 |
+| Add opening range | 7 | 5 / 0 | −$1.89 | −$3.46 | −$5.03 | −$6.60 | −$9.74 | −$28.80 |
+| All six | 43 | 19 / 2 | −$3.07 | −$13.32 | −$23.57 | −$33.82 | −$54.32 | −$106.15 |
+
+Opening range incremental −$18.56, stressed −$20.22. Removing WULF or November 12 separately leaves −$13.94 stressed on that portfolio. Three baseline trades cannot validate an edge. December 18 SIP separately produced zero completions with all six. Prioritize missing quote diagnostics over adding entries.
+
+[December 18 IWM](https://www.ishares.com/us/products/239710/ishares-russell-2000-etf/latest-holdings.csv) and [IWR](https://www.ishares.com/us/products/239718/ishares-russell-mid-cap-etf/latest-holdings.csv) holdings matched 45/50 original and 35/41 quality stocks (54/62 distinct) offline. Links roll forward. Require prior-dated holdings and five peers for fallback. No sector performance inference from coverage.
+
 ### December 21 · Intraday coverage and whole-dollar test
 
 [Snapshot](https://github.com/sjar1/swing-trading-radar/actions/runs/50860271654) through 11:38 Central, matched through 11:19. Of 500 screened, the quality watchlist replaced 12 stocks. IEX setups rose from 3 to 5 with 2 versus 3 unknown outcomes. Delayed SIP rose from 1 to 2 with 0 versus 1 unknown. No confirmed exits. These are overlapping simulations. Keep collecting. Verify sector coverage before evaluating the sector filter.
