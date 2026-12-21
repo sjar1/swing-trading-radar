@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8a7b19195702a3663a488ad869d580958c1f1d08
+          ref: 9dfe9cd021b84979cf6698b79d3021634a806ce9
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -34,6 +34,8 @@ jobs:
             /test_bot2_audit.py
             /bot2_collection.py
             /bot2_sources.py
+            /bot2_live.py
+            /bot2_fintel_check.py
             /test_bot2_sources.py
             /bot2_timing.py
             /bot2_technicals.py
@@ -53,6 +55,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m unittest test_bot2_sources test_bot2_audit test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
+      - name: Verify nonbillable Fintel access
+        if: github.event_name == 'push' && github.run_attempt == 1
+        env:
+          FINTEL_API_KEY: ${{ secrets.FINTEL_API_KEY }}
+        run: python bot2_fintel_check.py
       - name: Locate same-session snapshot
         id: plan
         env:
@@ -166,6 +173,17 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               print('label='+('closed' if r['status']=='closed' else 'partial-'+os.environ['GITHUB_RUN_ID']),file=f)
           PY
+      - name: Prepare WebSocket client
+        if: steps.report.outputs.label != '' && steps.report.outputs.label != 'closed'
+        continue-on-error: true
+        run: python -m pip install --only-binary=:all: websockets==15.0.1
+      - name: Sample real-time IEX
+        if: steps.report.outputs.label != '' && steps.report.outputs.label != 'closed'
+        continue-on-error: true
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: python bot2_live.py >> "$GITHUB_STEP_SUMMARY"
       - name: Read cached Fintel records
         if: steps.report.outputs.label != ''
         continue-on-error: true
