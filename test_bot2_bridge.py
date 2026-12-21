@@ -70,3 +70,19 @@ class Bridge(unittest.TestCase):
     def test_sector_csv(self):
         rows='as of yesterday\nTicker,Name,Sector\nABC,"Test, Inc",Technology\nUSD,Cash,Cash and/or Derivatives'
         self.assertEqual(b.holding_sectors(rows),{'ABC':'Technology'})
+
+    def test_dates(self):
+        text='Fund Holdings as of,"Dec 18, 2026"\nTicker,Name,Type,Sector,Asset Class\nA,Name,EQUITY,Industrials,Equity'
+        self.assertEqual(b.dated_holdings(text,T.date()),{'A':'Industrials'})
+        for d in (10,-3,-4):
+            self.assertFalse(b.dated_holdings(text,(T+b.timedelta(days=d)).date()))
+
+    def test_paired(self):
+        c=dict(symbol='ABC',signal='qualified',decision=T.isoformat(),qty=1,cost=.02,stop=10,entry=10.2,target=10.6)
+        e=('ABC',T,[],{},2,'test',PRE,PRE)
+        with patch.object(b.x,'candidate',return_value=c):
+            a=b.exit_comparison([e,e],{'ABC':{T:bar(10.3,10.2)}},{'ABC':{}},T+360*M,T+4*M)
+        self.assertEqual(a['paired_attempts'],1)
+        self.assertEqual(a['minute_outcomes'],{'missing_bar':1})
+        self.assertEqual(a['coarse_outcomes'],{'pending':1})
+        self.assertEqual(a['matched_minute_counts'],{'unknown':1})
