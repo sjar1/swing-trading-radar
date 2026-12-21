@@ -145,3 +145,30 @@ class Expansion(unittest.TestCase):
         before=x.watchlist(data,T,p)
         data[SYM[-1]][T+5*M]=bar(v=10000000)
         self.assertEqual(x.watchlist(data,T,p),before)
+
+    def test_cost_grid(self):
+        self.assertEqual(x.sensitivity(400,100),{'0':400,'1':300,'2':200,'3':100,'5':-100})
+        self.assertIsNone(x.summary([])['break_even_extra_cents'])
+
+    def test_matrix(self):
+        events = [('ABC',T,[bar(10.2)]*25,CTX,2,'trend_break',PRE,PRE)]
+        data = {'ABC':{T:bar(10.2,10.2),T+M:bar(11,10.2)}}
+        out = x.combinations(events,data,T+360*M,T+2*M)
+        self.assertEqual(len(out),24)
+        self.assertEqual(out['mixed_reclaim_reference']['completed'],0)
+        self.assertEqual(out['trend_break_reference']['completed'],1)
+        for row in out.values():
+            self.assertEqual(row['stress_cents'],row['cost_grid_cents']['2'])
+            self.assertEqual(row['net_cents'],row['cost_grid_cents']['0'])
+
+    def test_collection(self):
+        import bot2_collection as runner
+        r = dict(mode='PAPER_DRY_RUN',orders_submitted=0,status='closed',feed='iex',
+                 session='2026-12-21',variants=x.combinations([],{},T,T))
+        a = runner.compare([r,r,dict(r,status='partial')])
+        self.assertEqual(len(a['sessions']),1)
+        self.assertEqual(len(a['variants']),24)
+        for other in [dict(r,feed='sip'),dict(r,orders_submitted=1),dict(r,variants={}),
+                      dict(r,screened=400)]:
+            with self.assertRaises(ValueError):
+                runner.compare([r,other])
