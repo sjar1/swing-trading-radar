@@ -269,18 +269,49 @@ def scan(frozen, now):
                 counts[status] += 1
                 continue
             events.append((symbol,stamp,bars,market,rv,pattern,pre,post))
-    args = (events,data,parse(w['flatten_start']),cutoff)
-    variants = dict(reference=(False,False,False),spread=(True,False,False),
-                    trail=(False,True,False),retry=(False,False,True),combined=(True,True,True))
-    results = {name:arm(*args,*flags) for name,flags in variants.items()}
-    for result in results.values():
-        for key in ('completed','net_cents','stress_cents'):
-            result['delta_'+key] = result[key]-results['reference'][key]
+    results = combinations(events,data,parse(w['flatten_start']),cutoff)
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
                 status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
                 variants=results)
+
+
+EXTRA_CENTS = (0, 1, 2, 3, 5)
+
+
+def sensitivity(net_cents, shares):
+    """Round trip, applied once per share. Never feed back into sizing or selection."""
+    return {str(k):net_cents-k*shares for k in EXTRA_CENTS}
+
+
+def combinations(events, data, flatten, cutoff):
+    variants = dict(reference=(False,False,False),spread=(True,False,False),
+                    trail=(False,True,False),retry=(False,False,True),
+                    spread_trail=(True,True,False),spread_retry=(True,False,True),
+                    trail_retry=(False,True,True),combined=(True,True,True))
+    results = {}
+    for pattern in (None,'trend_break','mixed_reclaim'):
+        selected = [x for x in events if pattern is None or x[5]==pattern]
+        prefix = pattern+'_' if pattern else ''
+        for name, flags in variants.items():
+            result = arm(selected,data,flatten,cutoff,*flags)
+            shares = sum(c['qty'] for c in result['closed'])
+            result['shares'] = shares
+            result['cost_grid_cents'] = sensitivity(result['net_cents'],shares)
+            results[prefix+name] = result
+    for result in results.values():
+        for key in ('completed','net_cents','stress_cents'):
+            result['delta_'+key] = result[key]-results['reference'][key]
+    return results
+
+
+def summary(trades):
+    import bot2_spread_study as study
+    stats = study.metrics(trades)
+    shares = sum(q for _,_,_,q in trades)
+    return dict(stats,shares=shares,cost_grid_cents=sensitivity(stats['net'],shares),
+                break_even_extra_cents=stats['net']/shares if shares else None)
 
 
 def replay_execution(paths):
@@ -299,8 +330,8 @@ def replay_execution(paths):
         tight, filtered = study.replay(sample,lambda c:execution_ok(
             c['bid'],c['ask'],c['entry'],c['stop'],c['cost']))
         report[label] = dict(sessions=len(sample),through=max(sample),
-            base=dict(completed=len(base),unknown=counts['unknown'],**study.metrics(base)),
-            tight=dict(completed=len(tight),unknown=filtered['unknown'],**study.metrics(tight)),
+            base=dict(completed=len(base),unknown=counts['unknown'],**summary(base)),
+            tight=dict(completed=len(tight),unknown=filtered['unknown'],**summary(tight)),
             delta=study.metrics(tight+[(d,s,-n,-q) for d,s,n,q in base]))
     return report
 
