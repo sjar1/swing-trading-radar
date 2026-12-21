@@ -1,12 +1,14 @@
 {
-  "generated_at": "2026-12-21T15:05:52.392517+00:00",
+  "generated_at": "2026-12-21T15:10:37.986159+00:00",
   "positions_at_scan": {
+    "AMC": "162",
     "BILI": "44",
     "CCL": "18",
     "LUMN": "108",
     "NCLH": "30",
     "NOK": "69",
-    "RIVN": "44"
+    "RIVN": "44",
+    "XPEV": "57"
   },
   "recent_filled_sells": [
     {
@@ -286,13 +288,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 548.76,
-    "available": 144.41700000000014
+    "total": 657.76,
+    "available": 34.601
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-21T15:05:55.815147+00:00",
+    "checked_at": "2026-12-21T15:10:40.202936+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -498,24 +500,31 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-21T15:05:51.075954+00:00",
-  "equity": 6929.22,
-  "cash": 3294.35,
-  "buying_power": 6371.11,
+  "signal_scan_at": "2026-12-21T15:10:36.183288+00:00",
+  "equity": 6922.8,
+  "cash": 2334.97,
+  "buying_power": 4646.85,
   "positions": [
+    {
+      "ticker": "AMC",
+      "shares": "162",
+      "entry": 3.56,
+      "market_value": 571.05,
+      "unrealized_pl": -5.67
+    },
     {
       "ticker": "BILI",
       "shares": "44",
       "entry": 13.17,
-      "market_value": 579.48,
-      "unrealized_pl": 0.0
+      "market_value": 578.6,
+      "unrealized_pl": -0.88
     },
     {
       "ticker": "CCL",
       "shares": "18",
       "entry": 31.12,
-      "market_value": 560.61,
-      "unrealized_pl": 0.45
+      "market_value": 559.35,
+      "unrealized_pl": -0.81
     },
     {
       "ticker": "LUMN",
@@ -528,85 +537,85 @@
       "ticker": "NCLH",
       "shares": "30",
       "entry": 19.31,
-      "market_value": 580.65,
-      "unrealized_pl": 1.35
+      "market_value": 579.15,
+      "unrealized_pl": -0.15
     },
     {
       "ticker": "NOK",
       "shares": "69",
       "entry": 8.3,
-      "market_value": 570.975,
-      "unrealized_pl": -1.725
+      "market_value": 570.6369,
+      "unrealized_pl": -2.0631
     },
     {
       "ticker": "RIVN",
       "shares": "44",
       "entry": 12.999092,
-      "market_value": 583.66,
-      "unrealized_pl": 11.699952
+      "market_value": 587.5408,
+      "unrealized_pl": 15.580752
     },
     {
       "ticker": "XPEV",
-      "shares": "19",
+      "shares": "57",
       "entry": 10.07,
-      "market_value": 191.14,
-      "unrealized_pl": -0.19
+      "market_value": 573.42,
+      "unrealized_pl": -0.57
     }
   ],
   "orders_submitted_this_run": [
     {
-      "ticker": "XPEV",
-      "id": "f3c8e5b3-96fc-4f0a-a626-c59349789fdd",
-      "client_order_id": "radar-20261221-XPEV",
-      "submitted_at": "2026-12-21T15:05:52.392517+00:00",
-      "qty": 57,
-      "limit": 10.16,
-      "stop": 8.97,
-      "target": 11.64
+      "ticker": "LI",
+      "id": "4e834fdf-bd71-47c9-9d11-631509a13f53",
+      "client_order_id": "radar-20261221-LI",
+      "submitted_at": "2026-12-21T15:10:37.986159+00:00",
+      "qty": 48,
+      "limit": 12.15,
+      "stop": 10.89,
+      "target": 13.72
     },
     {
-      "ticker": "AMC",
-      "id": "9e9bc9e1-a6fe-4497-b06c-c0e661dd5ef7",
-      "client_order_id": "radar-20261221-AMC",
-      "submitted_at": "2026-12-21T15:05:52.392517+00:00",
-      "qty": 162,
-      "limit": 3.6,
-      "stop": 3.0,
-      "target": 4.35
+      "ticker": "NU",
+      "id": "838dd201-451a-474a-b44b-17e27ae90725",
+      "client_order_id": "radar-20261221-NU",
+      "submitted_at": "2026-12-21T15:10:37.986159+00:00",
+      "qty": 44,
+      "limit": 13.04,
+      "stop": 11.68,
+      "target": 14.74
     }
   ],
   "entry_metadata_summary": {
-    "XPEV": {
-      "status": "partially_filled",
-      "original_stop": 8.97,
-      "original_3r_target": 11.64,
+    "LI": {
+      "status": "new",
+      "original_stop": 10.89,
+      "original_3r_target": 13.72,
       "entry_filled_at": null
     },
-    "AMC": {
+    "NU": {
       "status": "new",
-      "original_stop": 3.0,
-      "original_3r_target": 4.35,
+      "original_stop": 11.68,
+      "original_3r_target": 14.74,
       "entry_filled_at": null
     }
   },
   "execution_diagnostics": {
     "market_open": true,
     "entry_target_dollars": 585.31,
-    "signals_seen": 154,
-    "qualified_momentum_signals": 8,
-    "awaiting_entry_confirmation": [
-      "CHWY",
-      "F",
-      "NU",
-      "SNAP"
-    ],
+    "signals_seen": 153,
+    "qualified_momentum_signals": 10,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
-    "occupied_position_slots": 6,
+    "occupied_position_slots": 8,
     "open_risk_ledger": {
-      "total": 383.73,
+      "total": 537.4399999999999,
       "positions": [
+        {
+          "ticker": "AMC",
+          "reserved_risk": 90.72,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
         {
           "ticker": "BILI",
           "reserved_risk": 51.92,
@@ -614,7 +623,7 @@
         },
         {
           "ticker": "CCL",
-          "reserved_risk": 47.07,
+          "reserved_risk": 45.72,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -624,7 +633,7 @@
         },
         {
           "ticker": "NCLH",
-          "reserved_risk": 57.0,
+          "reserved_risk": 54.9,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -634,14 +643,19 @@
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 83.38,
+          "reserved_risk": 87.12,
+          "source": "broker_verified_linked_held_bracket_stop"
+        },
+        {
+          "ticker": "XPEV",
+          "reserved_risk": 62.7,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 693.18
+      "budget": 692.36
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 309.45,
+    "available_risk_budget": 154.92,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -656,7 +670,7 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 2.02,
+        "projected_rvol": 1.83,
         "avg_iex_daily_dollar_volume": 3984607.52,
         "ticker": "BILI",
         "signal_qualified": true,
@@ -667,7 +681,7 @@
       {
         "priority_rank": 2,
         "entry_score": 100,
-        "projected_rvol": 1.64,
+        "projected_rvol": 1.47,
         "avg_iex_daily_dollar_volume": 3620675.84,
         "ticker": "LUMN",
         "signal_qualified": true,
@@ -678,18 +692,7 @@
       {
         "priority_rank": 3,
         "entry_score": 100,
-        "projected_rvol": 1.35,
-        "avg_iex_daily_dollar_volume": 39452511.0,
-        "ticker": "CCL",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_position_or_pending_entry"
-      },
-      {
-        "priority_rank": 4,
-        "entry_score": 100,
-        "projected_rvol": 1.04,
+        "projected_rvol": 1.1,
         "avg_iex_daily_dollar_volume": 16974777.77,
         "ticker": "NCLH",
         "signal_qualified": true,
@@ -698,26 +701,20 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 5,
+        "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 4.13,
+        "projected_rvol": 3.68,
         "avg_iex_daily_dollar_volume": 6087637.46,
         "ticker": "XPEV",
         "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "SUBMITTED",
-        "reason": "paper_bracket_submitted",
-        "planned_dollars": 579.12,
-        "planned_shares": 57,
-        "standard_shares": 57,
-        "planned_risk": 67.83,
-        "portfolio_risk_available": 309.45,
-        "downsized_for_portfolio_risk": false
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 6,
+        "priority_rank": 5,
         "entry_score": 90,
-        "projected_rvol": 2.59,
+        "projected_rvol": 2.58,
         "avg_iex_daily_dollar_volume": 18623878.61,
         "ticker": "RIVN",
         "signal_qualified": true,
@@ -726,28 +723,67 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 7,
+        "priority_rank": 6,
         "entry_score": 90,
-        "projected_rvol": 2.44,
+        "projected_rvol": 2.2,
         "avg_iex_daily_dollar_volume": 3641975.83,
         "ticker": "AMC",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 7,
+        "entry_score": 90,
+        "projected_rvol": 1.66,
+        "avg_iex_daily_dollar_volume": 4316666.59,
+        "ticker": "LI",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "SUBMITTED",
         "reason": "paper_bracket_submitted",
         "planned_dollars": 583.2,
-        "planned_shares": 162,
-        "standard_shares": 162,
-        "planned_risk": 97.2,
-        "portfolio_risk_available": 241.62,
+        "planned_shares": 48,
+        "standard_shares": 48,
+        "planned_risk": 60.48,
+        "portfolio_risk_available": 154.92,
         "downsized_for_portfolio_risk": false
       },
       {
         "priority_rank": 8,
         "entry_score": 90,
-        "projected_rvol": 1.73,
-        "avg_iex_daily_dollar_volume": 4316666.59,
-        "ticker": "LI",
+        "projected_rvol": 1.35,
+        "avg_iex_daily_dollar_volume": 56930030.57,
+        "ticker": "NU",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 573.76,
+        "planned_shares": 44,
+        "standard_shares": 44,
+        "planned_risk": 59.84,
+        "portfolio_risk_available": 94.44,
+        "downsized_for_portfolio_risk": false
+      },
+      {
+        "priority_rank": 9,
+        "entry_score": 90,
+        "projected_rvol": 1.28,
+        "avg_iex_daily_dollar_volume": 39452511.0,
+        "ticker": "CCL",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 10,
+        "entry_score": 90,
+        "projected_rvol": 0.99,
+        "avg_iex_daily_dollar_volume": 12855260.14,
+        "ticker": "SNAP",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
@@ -757,6 +793,13 @@
   },
   "position_lifecycle_audit": [
     {
+      "ticker": "AMC",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
       "ticker": "BILI",
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
@@ -793,6 +836,13 @@
     },
     {
       "ticker": "RIVN",
+      "protective_sell_order_visible": false,
+      "open_sell_orders": 1,
+      "review_reason": "no_visible_protective_stop",
+      "action": "review_only"
+    },
+    {
+      "ticker": "XPEV",
       "protective_sell_order_visible": false,
       "open_sell_orders": 1,
       "review_reason": "no_visible_protective_stop",
@@ -801,6 +851,12 @@
   ],
   "bracket_relationship_audit": [
     {
+      "ticker": "AMC",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
+    },
+    {
       "ticker": "BILI",
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
@@ -835,9 +891,26 @@
       "held_bracket_stop_verified": false,
       "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
       "action": "READ_ONLY"
+    },
+    {
+      "ticker": "XPEV",
+      "held_bracket_stop_verified": false,
+      "status": "BROKER_RELATIONSHIP_REVIEW_REQUIRED",
+      "action": "READ_ONLY"
     }
   ],
   "protective_coverage": [
+    {
+      "ticker": "AMC",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 3.19,
+      "entry_risk_dollars": 59.94,
+      "risk_budget_dollars": 103.85,
+      "status": "sell_order_requires_review"
+    },
     {
       "ticker": "BILI",
       "mode": "READ_ONLY",
@@ -846,7 +919,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.73,
       "entry_risk_dollars": 63.36,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     },
     {
@@ -857,7 +930,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 29.02,
       "entry_risk_dollars": 37.8,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     },
     {
@@ -868,7 +941,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 4.6,
       "entry_risk_dollars": 76.68,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     },
     {
@@ -879,7 +952,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 17.88,
       "entry_risk_dollars": 42.9,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     },
     {
@@ -890,7 +963,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 7.61,
       "entry_risk_dollars": 47.61,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     },
     {
@@ -901,7 +974,18 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.23,
       "entry_risk_dollars": 77.84,
-      "risk_budget_dollars": 103.98,
+      "risk_budget_dollars": 103.85,
+      "status": "sell_order_requires_review"
+    },
+    {
+      "ticker": "XPEV",
+      "mode": "READ_ONLY",
+      "order_submitted": false,
+      "protective_order_visible": false,
+      "sell_order_conflict": true,
+      "suggested_stop": 8.5,
+      "entry_risk_dollars": 89.49,
+      "risk_budget_dollars": 103.85,
       "status": "sell_order_requires_review"
     }
   ],
@@ -916,49 +1000,78 @@
   },
   "legacy_stop_plans": [
     {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 103.85,
+      "status": "original_stop_reference_required"
+    },
+    {
       "ticker": "BILI",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CCL",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "LUMN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NCLH",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NOK",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 103.98,
+      "maximum_risk_dollars": 103.85,
+      "status": "original_stop_reference_required"
+    },
+    {
+      "ticker": "XPEV",
+      "action": "review_only",
+      "order_submitted": false,
+      "maximum_risk_dollars": 103.85,
       "status": "original_stop_reference_required"
     }
   ],
   "atr_stop_recommendations": [
+    {
+      "ticker": "AMC",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 3.67,
+      "atr14": 0.2395,
+      "suggested_stop": 3.19,
+      "quantity": 162.0,
+      "entry_risk_dollars": 59.94,
+      "current_price_to_stop_dollars": 77.76,
+      "maximum_entry_risk_dollars": 103.85,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
     {
       "ticker": "BILI",
       "action": "review_only",
@@ -971,7 +1084,7 @@
       "quantity": 44.0,
       "entry_risk_dollars": 63.36,
       "current_price_to_stop_dollars": 41.8,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -986,7 +1099,7 @@
       "quantity": 18.0,
       "entry_risk_dollars": 37.8,
       "current_price_to_stop_dollars": 40.14,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -1001,7 +1114,7 @@
       "quantity": 108.0,
       "entry_risk_dollars": 76.68,
       "current_price_to_stop_dollars": 75.6,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -1016,7 +1129,7 @@
       "quantity": 30.0,
       "entry_risk_dollars": 42.9,
       "current_price_to_stop_dollars": 48.9,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -1031,7 +1144,7 @@
       "quantity": 69.0,
       "entry_risk_dollars": 47.61,
       "current_price_to_stop_dollars": 51.06,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -1046,11 +1159,34 @@
       "quantity": 44.0,
       "entry_risk_dollars": 77.84,
       "current_price_to_stop_dollars": 58.96,
-      "maximum_entry_risk_dollars": 103.98,
+      "maximum_entry_risk_dollars": 103.85,
+      "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
+    },
+    {
+      "ticker": "XPEV",
+      "action": "review_only",
+      "order_submitted": false,
+      "method": "2x_ATR14",
+      "status": "within_entry_risk_budget",
+      "reference_price": 9.35,
+      "atr14": 0.423,
+      "suggested_stop": 8.5,
+      "quantity": 57.0,
+      "entry_risk_dollars": 89.49,
+      "current_price_to_stop_dollars": 48.45,
+      "maximum_entry_risk_dollars": 103.85,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
   "protective_stop_dry_run": [
+    {
+      "ticker": "AMC",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
     {
       "ticker": "BILI",
       "mode": "DRY_RUN_ONLY",
@@ -1093,6 +1229,14 @@
     },
     {
       "ticker": "RIVN",
+      "mode": "DRY_RUN_ONLY",
+      "order_submitted": false,
+      "order_canceled": false,
+      "status": "existing_sell_order_review_required",
+      "visible_sell_orders": 1
+    },
+    {
+      "ticker": "XPEV",
       "mode": "DRY_RUN_ONLY",
       "order_submitted": false,
       "order_canceled": false,
