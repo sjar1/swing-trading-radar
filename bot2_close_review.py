@@ -29,6 +29,16 @@ def metrics(trades,grid,unknown):
                 stress5=net-5*qty,break_even_extra_cents=net/qty if qty else None)
 
 
+def classify(book):
+    # Count admitted attempts only. Earlier reports may lack reason codes.
+    total=book.get('counts',book.get('portfolio',{})).get('unknown',0)
+    reasons=book.get('unpriced',{'unspecified':total} if total else {})
+    if (any(type(n)!=int or n<0 for n in reasons.values()) or sum(reasons.values())!=total):
+        raise ValueError('Unpriced attempts do not reconcile')
+    return dict(unknown=total,unpriced=reasons,pending=reasons.get('pending',0),
+                missing=sum(v for k,v in reasons.items() if k.startswith('missing_')))
+
+
 def review(report):
     if report['mode']!='PAPER_DRY_RUN' or report['orders_submitted']!=0:
         raise ValueError('Expected dry run')
@@ -38,7 +48,10 @@ def review(report):
         if trades is None:
             trades=[(c['symbol'],round(c['net']*100),c['qty']) for c in b['closed']]
         output[key]=metrics(trades,b.get('cost_grid_cents',b.get('costs_cents',b.get('net'))),
-                            b.get('unknown',b.get('counts',b.get('portfolio',{})).get('unknown',0)))
+                            classify(b)['unknown'])
+        output[key].update(classify(b))
+        if 'unknown' in b:
+            output[key]['candidate_unknown']=b['unknown']
     for k,b in report['variants'].items():
         add('core/'+k,b)
     for k,b in report['volume_probe']['levels'].items():
@@ -65,6 +78,10 @@ def review(report):
                     rows=b['matched_minute_trades']
                     grid={str(i):sum(n-i*q for _,n,q in rows) for i in (0,1,2,3,5)}
                     ref=metrics(rows,grid,b['matched_minute_counts'].get('unknown',0))
+                    reference=dict(counts=b['matched_minute_counts'])
+                    if 'matched_unpriced' in b:
+                        reference['unpriced']=b['matched_unpriced']
+                    ref.update(classify(reference))
                     output[name+'/minute_reference']=ref
                     if any(sum(b[t].values())!=b['paired_attempts']
                            for t in ('minute_outcomes','coarse_outcomes')):
