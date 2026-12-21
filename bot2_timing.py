@@ -186,13 +186,13 @@ def report(events,data,indexes,frozen,cutoff,clock):
             trades = [(c['symbol'],round(100*c['net']),c['qty']) for c in result['closed']]
             screens[rule][name] = dict(qualified=len(picks),completed=len(trades),trades=trades,
                 rejected=dict(Counter(k for c in candidates if 'signal' in c for k in c['technicals']['reasons'])),
-                counts=result['counts'],cost_grid_cents=x.sensitivity(
+                counts=result['counts'],unpriced=result['unpriced'],cost_grid_cents=x.sensitivity(
                     sum(v for _,v,_ in trades),sum(q for _,_,q in trades)))
         ledger = x.f.portfolio(dict(rows=[c for c in candidates if 'signal' in c]))
         trades = ledger['closed']
         net = sum(round(100*c['net']) for c in trades)
         portfolios[rule] = dict(completed=len(trades),stops=sum(c['outcome']=='stop' for c in trades),
-            outcomes=dict(Counter(c['outcome'] for c in candidates)),counts=ledger['counts'],
+            outcomes=dict(Counter(c['outcome'] for c in candidates)),counts=ledger['counts'],unpriced=ledger['unpriced'],
             unknown=sum(label(c) is None for c in candidates),
             cost_grid_cents=x.sensitivity(net,sum(c['qty'] for c in trades)),
             adverse_cents=[c['adverse_cents_per_share'] for c in trades],
