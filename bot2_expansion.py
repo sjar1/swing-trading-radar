@@ -404,13 +404,15 @@ def scan(frozen, now):
                 continue
             events.append((symbol,stamp,bars,market,rv,pattern,pre,post))
     results = combinations(events,data,parse(w['flatten_start']),cutoff)
+    import bot2_timing
+    timing = bot2_timing.report(events,data,indexes,frozen,cutoff,clock)
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
                 provider=frozen.get('provider'),status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
                 watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
                 persistence=persistence_trial(events,data,prior,start,parse(w["flatten_start"]),cutoff),
                 lead_trial=lead_trial(events,data,start,parse(w['flatten_start']),cutoff),
-                variants=results)
+                timing=timing,variants=results)
 
 
 EXTRA_CENTS = (0, 1, 2, 3, 5)
