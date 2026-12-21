@@ -102,7 +102,7 @@ class Expansion(unittest.TestCase):
                     rows[T+26*M]=bar(10.9,10.2)
                 data[s]=rows
             return data
-        with patch.object(x.f,'bars',fake),patch.object(x.r,'quote_pair',return_value=(PRE,PRE,'ok')):
+        with patch.object(x,'minutes',fake),patch.object(x.r,'quote_pair',return_value=(PRE,PRE,'ok')):
             out = x.scan(frozen(),T+32*M)
         self.assertEqual(out['screened'],500)
         self.assertEqual(len(out['watch']),50)
@@ -130,7 +130,7 @@ class Expansion(unittest.TestCase):
         self.assertEqual(result['exit_minute'],flat.isoformat())
 
     def test_missing_index(self):
-        with patch.object(x.f,'bars',side_effect=lambda a,b,c,ss:{s:{} for s in ss}):
+        with patch.object(x,'minutes',side_effect=lambda a,b,c,ss:{s:{} for s in ss}):
             with self.assertRaisesRegex(ValueError,'coverage'):
                 x.scan(frozen(),T+30*M)
 
@@ -188,3 +188,13 @@ class Expansion(unittest.TestCase):
         ranked=x.leaders(d,T)
         self.assertNotIn(SYM[21],ranked)
         self.assertFalse(x.impulse(SYM[0],T+11*M,d,ranked))
+
+    def test_pagination(self):
+        a=dict(bars={'ABC':[dict(t=T.isoformat())]},next_page_token='next')
+        b=dict(bars={'ABC':[dict(t=(T+M).isoformat())]})
+        with patch.object(x.r,'historical_get',side_effect=[a,b]) as get:
+            self.assertEqual(len(x.minutes(T,T+M,'iex',['ABC'])['ABC']),2)
+            self.assertIn('page_token=next',get.call_args.args[0])
+        with patch.object(x.r,'historical_get',side_effect=[a,a]):
+            with self.assertRaisesRegex(ValueError,'pagination'):
+                x.minutes(T,T+M,'iex',['ABC'])
