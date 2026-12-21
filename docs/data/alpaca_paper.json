@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T17:44:33.172971+00:00",
+  "generated_at": "2026-12-21T17:46:31.006535+00:00",
   "positions_at_scan": {
     "AMC": "162",
     "F": "47",
@@ -330,13 +330,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 374.12,
-    "available": 322.37700000000007
+    "total": 429.67999999999995,
+    "available": 266.78100000000006
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-21T17:44:34.683826+00:00",
+    "checked_at": "2026-12-21T17:46:32.576451+00:00",
     "verified": true,
     "symbols": [
       "AA",
@@ -542,10 +542,10 @@
       "ZS"
     ]
   },
-  "signal_scan_at": "2026-12-21T17:44:31.964267+00:00",
-  "equity": 6965.24,
+  "signal_scan_at": "2026-12-21T17:46:29.805259+00:00",
+  "equity": 6964.86,
   "cash": 4063.41,
-  "buying_power": 9274.79,
+  "buying_power": 8692.18,
   "positions": [
     {
       "ticker": "AMC",
@@ -565,8 +565,8 @@
       "ticker": "RIVN",
       "shares": "44",
       "entry": 12.999092,
-      "market_value": 600.82,
-      "unrealized_pl": 28.859952
+      "market_value": 600.16,
+      "unrealized_pl": 28.199952
     },
     {
       "ticker": "SNAP",
@@ -579,30 +579,42 @@
       "ticker": "XPEV",
       "shares": "57",
       "entry": 10.11,
-      "market_value": 577.125,
-      "unrealized_pl": 0.855
+      "market_value": 577.41,
+      "unrealized_pl": 1.14
     }
   ],
-  "orders_submitted_this_run": [],
-  "entry_metadata_summary": {},
+  "orders_submitted_this_run": [
+    {
+      "ticker": "WEN",
+      "id": "2cc62f1e-7cf8-4d67-a882-15fbe037e0cf",
+      "client_order_id": "radar-20261221-WEN-r173812607390",
+      "submitted_at": "2026-12-21T17:46:31.006535+00:00",
+      "qty": 60,
+      "limit": 9.71,
+      "stop": 8.77,
+      "target": 10.88
+    }
+  ],
+  "entry_metadata_summary": {
+    "WEN": {
+      "status": "new",
+      "original_stop": 8.77,
+      "original_3r_target": 10.88,
+      "entry_filled_at": null
+    }
+  },
   "execution_diagnostics": {
     "market_open": true,
     "entry_target_dollars": 585.31,
-    "signals_seen": 151,
-    "qualified_momentum_signals": 0,
-    "awaiting_entry_confirmation": [
-      "AMC",
-      "F",
-      "RIVN",
-      "WEN",
-      "XPEV"
-    ],
+    "signals_seen": 150,
+    "qualified_momentum_signals": 5,
+    "awaiting_entry_confirmation": [],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 374.12,
+      "total": 373.28,
       "positions": [
         {
           "ticker": "AMC",
@@ -611,12 +623,12 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 47.0,
+          "reserved_risk": 46.76,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 100.32,
+          "reserved_risk": 99.44,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -626,14 +638,14 @@
         },
         {
           "ticker": "XPEV",
-          "reserved_risk": 63.56,
+          "reserved_risk": 63.84,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 696.5
+      "budget": 696.46
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 322.38,
+    "available_risk_budget": 323.18,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -643,8 +655,71 @@
       "reason": "account_audit_stale"
     },
     "buy_pause_until": null,
-    "execution_reason": "awaiting_second_qualifying_scan",
-    "candidate_decisions": []
+    "execution_reason": "evaluating_candidates",
+    "candidate_decisions": [
+      {
+        "priority_rank": 1,
+        "entry_score": 95,
+        "projected_rvol": 1.14,
+        "avg_iex_daily_dollar_volume": 30666396.05,
+        "ticker": "F",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 2,
+        "entry_score": 90,
+        "projected_rvol": 1.79,
+        "avg_iex_daily_dollar_volume": 18623878.61,
+        "ticker": "RIVN",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 3,
+        "entry_score": 90,
+        "projected_rvol": 1.61,
+        "avg_iex_daily_dollar_volume": 6087637.46,
+        "ticker": "XPEV",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 4,
+        "entry_score": 90,
+        "projected_rvol": 1.1,
+        "avg_iex_daily_dollar_volume": 4208379.79,
+        "ticker": "WEN",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "SUBMITTED",
+        "reason": "paper_bracket_submitted",
+        "planned_dollars": 582.6,
+        "planned_shares": 60,
+        "standard_shares": 60,
+        "planned_risk": 56.4,
+        "portfolio_risk_available": 323.18,
+        "downsized_for_portfolio_risk": false,
+        "same_day_reentry": true
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 90,
+        "projected_rvol": 1.1,
+        "avg_iex_daily_dollar_volume": 3641975.83,
+        "ticker": "AMC",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      }
+    ]
   },
   "position_lifecycle_audit": [
     {
