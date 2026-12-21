@@ -69,15 +69,15 @@ def nasdaq():
 
 def discover():
     assets = e.api(e.PAPER, '/v2/assets?status=active&asset_class=us_equity')
-    for source in (yahoo,nasdaq):
+    for label,source in [('yahoo',yahoo),('nasdaq',nasdaq)]:
         try:
             symbols = universe(source(),assets)
         except Exception as exc:
-            print(source.__name__,type(exc).__name__,file=__import__('sys').stderr)
+            print(label,type(exc).__name__,file=__import__('sys').stderr)
             continue
         if len(symbols)>=300:
-            return symbols,source.__name__
-        print(source.__name__,len(symbols),'eligible',file=__import__('sys').stderr)
+            return symbols,label
+        print(label,len(symbols),'eligible',file=__import__('sys').stderr)
     raise ValueError('No source returned 300 eligible stocks')
 
 
