@@ -1,4 +1,16 @@
 # Bot 2 · Day Trader
+### December 21 · Timing and simultaneous stock selection
+
+[Workflow check](https://github.com/sjar1/swing-trading-radar/actions/runs/50818545483) passed 69 tests before market open. [Timing](bot2_timing.py) and [technical filters](bot2_technicals.py) run in the expanded simulation. No trading authorization. The five states describe simulated decisions at the indicated time. BUY READY does not establish a fill, capacity or current eligibility.
+
+Track the first spread-qualified event per symbol each session. Compare immediate, 1/3/5/10/15/20/30/45/60 minutes, recovery after a half-risk pullback, a second breakout after a failed close, skip and personalized timing. Recheck market, price, latest completed five-minute relative volume, pressure, extension, quotes, sizing and payoff. Delayed entries must regain the trigger. Outcomes include missed winners, stops, adverse movement from observed lows before the exit bar plus execution price, unknowns and five cost scenarios. Partial reports do not train.
+
+Keep up to 120 closed sessions keyed by feed, stock, pattern and morning/afternoon. Require ten nonzero stressed outcomes, complete pairs, both chronological halves positive, and positive net and advantage after dropping each respective best contribution. If evidence is sparse, inconclusive or favors immediate entry, personalized timing skips. Ten is an exploratory minimum. Compare only on subsequent dates. No overnight positions or multi-day predictions.
+
+For each of 14 timing choices compare unscreened, screened and highest-scoring screened stock per simultaneous decision. Screen above estimated session VWAP and rising alignment (close above EMA9 above EMA21), RSI14 50–75, price within two ATR14 above EMA9, RVOL ≥1.25 and positive 15-minute relative strength against IWM. Score relative strength, five-minute dollar turnover, room to observed pivot resistance and RVOL equally with capped contributions. No known overhead pivot is treated as full room. Thresholds are research assumptions. Use python bot2_timing.py with closed JSON reports to compare.
+
+A separate historical proxy used only highest IWM-relative strength per simultaneous decision on the old five-pattern portfolio, with existing order on ties. In 170 earlier sessions stressed net moved from −$334.28 to −$322.78 (279 completions, 51 unknown). In 62 later sessions stressed net moved from −$27.88 to −$16.46 (37 completions, 18 unknown). Only four later decision times had multiple candidates. No evidence yet for the full ranking model.
+
 ### December 21 · Volume persistence versus a fresh spike
 
 [Probe](bot2_volume_probe.py) · [500-stock source](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) · [Workflow verification](https://github.com/sjar1/swing-trading-radar/actions/runs/50817148282)
