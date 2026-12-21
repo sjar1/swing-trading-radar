@@ -18,13 +18,22 @@ FROZEN = frozenset(('AI', 'CLSK', 'MARA', 'WULF'))
 
 
 def read_days(paths):
-    days = {}
+    return closed_sessions(_snapshots(paths))
+
+
+def _snapshots(paths):
     for path in paths:
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as archive:
                 data = json.loads(archive.read('bot2_forward.json'))
         else:
             data = json.loads(Path(path).read_text())
+        yield data
+
+
+def closed_sessions(snapshots):
+    days = {}
+    for data in snapshots:
         if data['mode'] != 'PAPER_DRY_RUN' or data['orders_submitted'] != 0:
             raise ValueError('Expected zero-order PAPER dry run')
         for key, day in data['days'].items():
@@ -33,6 +42,10 @@ def read_days(paths):
             stamp = date.fromisoformat(day["through"][:10]).isoformat()
             if key[:-4] not in (stamp, str(int(stamp[-2:]))):
                 raise ValueError('Wrong session date ' + key)
+            # Same-day telemetry disappears on later rebuilds. Keep every
+            # decision, price, outcome and session timestamp in the comparison.
+            day = {k:v for k,v in day.items()
+                   if k not in ('coverage_check', 'shared_cutoff', 'shared_usable')}
             if days.setdefault(stamp, day) != day:
                 raise ValueError('Conflicting snapshots ' + key)
     return dict(sorted(days.items()))
@@ -98,6 +111,46 @@ def compare(days, frozen=FROZEN):
     return output
 
 
+def diagnostics(days):
+    signals = Counter()
+    cohort = Counter()
+    inactive = []
+    for stamp, day in days.items():
+        rows = day['rows'] + day['trials']
+        signals.update(x['signal'] for x in rows)
+        cohort.update(x['signal'] for x in rows if x['symbol'] in FROZEN)
+        if not any(x['signal'] == 'qualified' and
+                   x.get('trial') in (None, *f.PATTERNS) for x in rows):
+            inactive.append(stamp)
+    return dict(all_setup_signals=dict(signals), frozen_setup_signals=dict(cohort),
+                no_portfolio_candidates=inactive)
+
+
+def forward_summary(data):
+    """Display closed sessions only. No current-day selection or training."""
+    days = {k:v for k,v in closed_sessions([data]).items() if k >= '2026-12-18'}
+    if not days:
+        return []
+    diag = diagnostics(days)
+    out = ['', '### Frozen spread comparison · closed SIP sessions',
+           '', f"From December 18 through {max(days)} · {len(days)} sessions · "
+           f"{len(diag['no_portfolio_candidates'])} without eligible candidates.",
+           'Research only. AI, CLSK, MARA and WULF were fixed before December 18. '
+           'Stress adds 2¢ per share. Unknown outcomes are excluded.',
+           '', '| Screen | Completed | Unknown | No fill | Net | Stressed |',
+           '|---|---:|---:|---:|---:|---:|']
+    for name, row in compare(days).items():
+        net, stress = (f.money(row[k]) if row['completed'] else '—'
+                       for k in ('net','stress'))
+        out.append(f"| {name} | {row['completed']} | {row['unknown']} | "
+                   f"{row['no_fill']} | {net} | {stress} |")
+    for label, key in [('All setups including exploratory trials','all_setup_signals'),
+                       ('Frozen stocks','frozen_setup_signals')]:
+        counts = ', '.join(f"{k.replace('_',' ')} {v}" for k,v in sorted(diag[key].items()))
+        out.extend(['', f"{label} · {counts or 'no setups'}"])
+    return out
+
+
 def report(days):
     out = {}
     train = [d for d in days if d <= CUT]
@@ -110,7 +163,7 @@ def report(days):
                               ('forward','2026-12-18','9999-12-31')]:
         sample = {k:v for k,v in days.items() if start <= k <= end}
         if sample:
-            out[label] = dict(sessions=len(sample), through=max(sample), **compare(sample))
+            out[label] = dict(sessions=len(sample), through=max(sample), diagnostics=diagnostics(sample), **compare(sample))
             if train and select(days, True) != FROZEN:
                 out[label]['eligible_only'] = compare(sample, select(days, True))['historical']
     if not any(k in out for k in ('replay','bridge','forward')):
