@@ -1,4 +1,17 @@
 # Bot 2 · Day Trader
+### December 21 · [Matched frequency replay](bot2_frequency.py) and [stream coverage](bot2_stream_review.py)
+
+Apply the expanded scanner's prior bid/ask, one-cent spread and cost-to-stop checks to every arm, keeping archived sizes and portfolio limits. This isolates the quote gate and does not reproduce the entire expanded scanner. Freeze the previously defined 13 stocks from 170 sessions through September 16. Reference keeps baseline plus qualified patterns when IWM trails or ties SPY. Allow extra patterns when the stock beats IWM, QQQ, DIA and SPY over the preceding 15 minutes. Separately allow leaders outside the cohort under the original market rule. The outside-cohort arm added no later completions and two more unknowns.
+
+| 62 reused later sessions | Completed | Unknown | Net | +1¢ | +2¢ | +3¢ | +5¢ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Reference | 3 | 1 | $8.35 | $7.46 | $6.57 | $5.68 | $3.90 |
+| Extra leaders | 21 | 1 | $11.78 | $5.90 | $0.02 | −$5.86 | −$17.62 |
+
+Reject. The 18 extra completions added $3.43 net and lost $6.55 incrementally at +2¢. The extra 499 shares erase the gain at about 0.69¢ per share. Stressed increment without WULF or November 6 separately was −$31.85 or −$18.02. Charging the missing bar as a stop leaves −$6.70 stressed total for the expanded arm. Earlier stressed increment −$122.33. December 17–18 had zero completions. The 62 later dates include seven improved, nine worse and 46 unchanged. Paired circular resampling of five consecutive archived dates, 10,000 draws, seed 21, gives a central 95% range of −$57.83 to +$42.26 for incremental stressed net. Reused dates, calendar gaps and concentration limit inference.
+
+[Latest checked snapshot](https://github.com/sjar1/swing-trading-radar/actions/runs/50875898228) and three earlier samples covered 24 distinct stocks with at least one uncrossed positive quote during each stock's 30-second sample. Separate 504-symbol snapshots had 212, 279, 288 and 309 quotes aged at most five seconds. Neither measure verifies fills. [Branch diagnostics](bot2_live.py) now count complete two-second receipt windows after subscription, splitting first valid, later valid, invalid only and absent. These windows are independent of decision times. All four legacy reports lack those data. No workflow changes.
+
 ### December 21 · [1:02 p.m. Central scan](https://github.com/sjar1/swing-trading-radar/actions/runs/50875898228)
 
 Four overlapping reports checked, latest only counted. Matched through 12:42 Central. Quality watchlists produced 10 IEX and 7 SIP setups, five unresolved on each feed, zero completed on either. ADX passed 1 of 1 measurable IEX and 4 of 6 measurable SIP. Compression passed none with the same coverage. No sector observations. Reason codes and first-valid comparison are absent in this older collector version. No P&L inference.
