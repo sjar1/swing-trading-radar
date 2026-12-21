@@ -1,4 +1,19 @@
 # Bot 2 · Day Trader
+### December 21 · [Shared portfolio](bot2_blend.py) · [Tests](test_bot2_blend.py)
+
+Freeze the 13-stock prior quote cohort from 170 sessions through September 16. Reapply the existing quote and risk checks to one combined ledger. Preserve reference signals. For overlapping additions prioritize partial recovery with the previously studied stall exit over momentum. The breadth variant uses recovery below 60% advancing peers and momentum otherwise. First attempt allows one qualifying attempt per stock per day, including unfilled attempts. All six arms lost money at +2¢ on the earlier dates. These comparisons reuse 62 later sessions through December 16. Each has one unresolved bar.
+
+| Arm | Trades | Net | +2¢ | +2¢ per trade |
+|---|---:|---:|---:|---:|
+| Reference | 3 | $8.35 | $6.57 | $2.19 |
+| Partial recovery plus reference | 10 | $23.97 | $18.19 | $1.82 |
+| Momentum plus reference | 21 | $11.78 | $0.02 | <$0.01 |
+| Combined | 21 | $13.52 | $1.76 | $0.08 |
+| First attempt | 20 | $21.02 | $9.86 | $0.49 |
+| Breadth | 19 | $10.10 | −$0.62 | −$0.03 |
+
+Reject the combined rule. Incremental +$5.17 net but −$4.81 stressed versus reference. Removing WULF or November 6 before allocation left −$32.45 or −$9.71 stressed totals, and −$30.11 or −$16.28 incremental. Scoring the missing bar at stop leaves −$4.96 stressed. Only two of four single-stock exclusions were positive. WULF and RIOT accounted for 19 of 21 completions. The first-attempt gain over combined disappears without October 26, when it skipped a single RIOT loss. Do not blacklist stocks from these outcomes. December 17–18 yielded no completions. Test exposure caps on fresh dates before any promotion.
+
 ### December 21 · [Reversal study](bot2_reversal.py) and [independent minute-bar detector](bot2_reversal_bars.py)
 
 [Heston, Korajczyk and Sadka](https://arxiv.org/abs/1005.3535) link short-term reversal to liquidity imbalances and bid-ask bounce. Our proxy asks whether extra qualified setups after a deep intraday decline increase both completions and net per trade under the same execution checks. Undo the trailing 15-minute stock return from the current move since open. Require the earlier move to be at least one mean absolute same-clock move below open, measured over 14 prior observations at the decision clock, then a positive 15-minute recovery. Keep the existing reference and allow extra eligible symbols beyond its 13 names.
