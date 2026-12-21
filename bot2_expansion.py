@@ -1,0 +1,326 @@
+"""Isolated read-only Bot 2 research. No submission or learning interface."""
+import json
+import os
+import re
+from collections import Counter
+from datetime import datetime, timedelta
+from math import ceil, isfinite
+from pathlib import Path
+from statistics import mean
+import intraday_engine as e
+import bot2_forward as f
+from intraday_calendar import session_window
+
+r = f.r
+M = timedelta(minutes=1)
+parse = datetime.fromisoformat
+
+
+def universe(quotes, assets):
+    allowed = {a['symbol'] for a in assets if a.get('tradable') is True
+               and a.get('status') == 'active' and a.get('class') == 'us_equity'
+               and a.get('exchange') in ('NYSE','NASDAQ','AMEX')}
+    ranks = {}
+    for q in quotes:
+        s = q.get('symbol','')
+        cap = q.get('marketCap') or 0
+        vol = q.get('averageDailyVolume3Month') or q.get('averageVolume') or 0
+        if (s in allowed and re.fullmatch('[A-Z]{1,5}', s)
+                and q.get('quoteType') == 'EQUITY' and q.get('currency') == 'USD'
+                and 300e6 <= cap < 10e9 and isfinite(vol) and vol > 0):
+            ranks[s] = vol
+    return sorted(ranks, key=lambda x: (-ranks[x], x))[:500]
+
+
+def discover():
+    import yfinance as yf
+    Q = yf.EquityQuery
+    query = Q('and', [Q('eq',['region','us']),
+                      Q('btwn',['intradaymarketcap',300000000,10000000000])])
+    quotes = []
+    for offset in range(0, 1000, 250):
+        page = yf.screen(query, size=250, offset=offset,
+                         sortField='avgdailyvol3m', sortAsc=False)['quotes']
+        quotes.extend(page)
+        if len(page) < 250:
+            break
+    return universe(quotes, e.api(e.PAPER, '/v2/assets?status=active&asset_class=us_equity'))
+
+
+def history(symbols, opens, feed):
+    # A full session is 78 five-minute bins. Keep requests below 10,000 bars.
+    out = {s:[] for s in symbols}
+    for start in opens:
+        for i in range(0,len(symbols),100):
+            batch = symbols[i:i+100]
+            raw = r.history_batch(batch,'5Min',start,start+385*M,feed)
+            for s in batch:
+                bins = {}
+                for bar in raw.get(s,[]):
+                    t = parse(bar['t'])
+                    if t in bins or not start <= t <= start+385*M or (t-start) % (5*M):
+                        raise ValueError('Bad historical bar')
+                    bins[t] = bar['v']
+                out[s].append([bins.get(start+i*5*M) for i in range(78)])
+    return out
+
+
+def prepare(now, path, feed):
+    calendar = e.api(e.PAPER, '/v2/calendar?start='+str(now.date()-timedelta(days=40))
+                     +'&end='+str(now.date()))
+    today = session_window(calendar[-1], now)
+    start = parse(today['open'])
+    if now >= start:
+        raise ValueError('Freeze the cohort before open')
+    opens = sorted({parse(d['date']+'T09:30').replace(tzinfo=e.NY) for d in calendar
+                    if d['open']=='09:30' and d['close']=='16:00' and d['date']<today['date']})[-14:]
+    if len(opens)!=14:
+        raise ValueError('Incomplete prior calendar')
+    symbols = discover()
+    if len(symbols)<300:
+        raise ValueError(f'Only {len(symbols)} verified symbols')
+    frozen = dict(window=today, feed=feed, prior=[t.isoformat() for t in opens],
+                  volumes=history(symbols,opens,feed))
+    ready = datetime.now(e.NY)
+    if ready >= start:
+        raise ValueError('Preparation crossed open')
+    with path.open('x') as file:
+        json.dump(dict(frozen, frozen_at=ready.isoformat()),file)
+    return dict(prepared=len(symbols),session=today['date'],feed=feed)
+
+
+def ratio(rows, start, n, prior):
+    # Last completed five-minute block against identical prior clock blocks.
+    if len(prior)!=14 or n<5 or n%5:
+        return None
+    sample = [d[n//5-1] for d in prior]
+    if not all(v and isfinite(v) and v>0 for v in sample):
+        return None
+    times = [start+i*M for i in range(n-5,n)]
+    if not all(t in rows and rows[t]['v']>0 for t in times):
+        return None
+    return sum(rows[t]['v'] for t in times)/mean(sample)
+
+
+def watchlist(data, start, prior):
+    ranks = {}
+    for s, rows in data.items():
+        rv = ratio(rows,start,5,prior[s])
+        if rv and rv>=1 and sum(rows[start+i*M]['v']*rows[start+i*M]['c']
+                               for i in range(5))>=100000:
+            ranks[s] = rv
+    return {s:ranks[s] for s in sorted(ranks,key=lambda x:(-ranks[x],x))[:50]}
+
+
+def setup(bars, market, rv):
+    if not f.combined_market(market) or rv is None or rv<1.25:
+        return None
+    last = bars[-1]
+    if last['c']<=last['o'] or last['c']<=bars[-2]['c']:
+        return None
+    if market['breadth']>=.6 and market['advancing']==4:
+        if last['c']>max(b['h'] for b in bars[-16:-1]):
+            return 'trend_break'
+    else:
+        # Construct VWAP as of each completed bar, using a typical-price proxy.
+        def vwap(seq):
+            return sum((b['h']+b['l']+b['c'])*b['v'] for b in seq)/(3*sum(b['v'] for b in seq))
+        if bars[-2]['c']<=vwap(bars[:-1])+1e-10 and last['c']>vwap(bars):
+            return 'mixed_reclaim'
+    return None
+
+
+def execution_ok(bid, ask, limit, stop, cost):
+    return (0 < bid < ask <= limit and round(ask-bid,6)<=.01
+            and cost<=.2*(limit-stop)+1e-9)
+
+
+def candidate(symbol, stamp, bars, market, rv, pattern, pre, tight):
+    bid, ask = pre['bp'],pre['ap']
+    spread = round(ask-bid,6)
+    price = bars[-1]['c']
+    stop = min(b['l'] for b in bars[-5:])
+    plan = e.plan(dict(price=price,stop=stop),5000,e.MAX_EXPOSURE/e.MAX_POSITIONS)
+    if not plan or not 0<bid<ask or spread<=0:
+        return None
+    limit = float(plan['limit_price'])
+    stop = float(plan['stop_loss']['stop_price'])
+    cost = max(.02,round(spread+.01,6))
+    if tight and not execution_ok(bid,ask,limit,stop,cost):
+        return None
+    risk = round(100*(limit-stop))+ceil(100*cost-1e-9)+2
+    qty = min(plan['qty'],int(100*e.RISK//risk))
+    c = dict(symbol=symbol,decision=stamp.isoformat(),market=market,pattern=pattern,
+             rvol=rv,entry=limit,stop=stop,target=float(plan['take_profit']['limit_price']),
+             qty=qty,cost=cost,bid=bid,ask=ask)
+    f.score(c,f.SEED)
+    return c if qty and c['signal']=='qualified' else None
+
+
+def simulate(c, rows, post, flatten, cutoff, adaptive):
+    t = parse(c['decision'])
+    entry, stop = c['entry'],c['stop']
+    if not post:
+        return dict(outcome='missing_update')
+    if not stop < post['ap'] <= entry:
+        return dict(outcome='ask_outside_limit')
+    first = True
+    while t<=cutoff:
+        if t not in rows:
+            return dict(outcome='missing_bar')
+        b = rows[t]
+        if first and not stop < b['o'] <= entry:
+            return dict(outcome='open_outside_limit')
+        reason, price = r.exit_on_bar(b['o'],b['l'],entry if first else b['h'],
+                                       stop,c['target'],False,t>=flatten)
+        if reason:
+            return dict(outcome=reason,exit_minute=t.isoformat(),exit_price=price,
+                        net=round((price-entry-c['cost'])*c['qty'],2))
+        if adaptive and b['c']>=entry+(entry-c['stop']):
+            # New stop applies next minute and never moves down.
+            stop = max(stop,entry,round(b['c']-(entry-c['stop']),2))
+        first = False
+        t += M
+    return dict(outcome='pending')
+
+
+def arm(events, data, flatten, cutoff, tight, adaptive, retry):
+    attempts, rejects = [], Counter()
+    for symbol, stamp, bars, market, rv, pattern, pre, post in events:
+        c = candidate(symbol,stamp,bars,market,rv,pattern,pre,tight)
+        if not c:
+            rejects['entry_screen'] += 1
+            continue
+        # Derive retry eligibility from admitted, already exited positions only.
+        ledger = f.portfolio(dict(rows=attempts))
+        prior = [x for x in ledger['closed'] if x['symbol']==symbol
+                 and parse(x['exit_minute'])<stamp]
+        if prior:
+            last = prior[-1]
+            if (not retry or len(prior)>=2 or last['net']<=0 or
+                    stamp < parse(last['exit_minute'])+15*M or
+                    bars[-1]['c']<=last['exit_price']):
+                rejects['repeat'] += 1
+                continue
+            c['reentry'] = True
+        c.update(simulate(c,data[symbol],post,flatten,cutoff,adaptive))
+        attempts.append(c)
+    book = f.portfolio(dict(rows=attempts))
+    closed = book['closed']
+    return dict(book,filters=dict(rejects),completed=len(closed),
+                net_cents=sum(round(100*c['net']) for c in closed),
+                stress_cents=sum(round(100*c['net'])-2*c['qty'] for c in closed))
+
+
+def valid(b):
+    return (all(isinstance(b.get(k),(int,float)) and isfinite(b[k]) and b[k]>0
+                for k in ('o','h','l','c','v')) and
+            b['l']<=min(b['o'],b['c'])<=max(b['o'],b['c'])<=b['h'])
+
+
+def scan(frozen, now):
+    w, feed, prior = frozen['window'],frozen['feed'],frozen['volumes']
+    start, close = parse(w['open']),parse(w['close'])
+    opens = [parse(t) for t in frozen['prior']]
+    if (feed not in ('sip','iex') or now.date().isoformat()!=w['date']
+            or not 300<=len(prior)<=500 or len(opens)!=14 or len({d.date() for d in opens})!=14 or max(opens)>=start
+            or not parse(frozen['frozen_at']).date()==start.date() or parse(frozen['frozen_at'])>=start or set(prior).intersection(r.PROXIES)
+            or any(not re.fullmatch('[A-Z]{1,5}', s) for s in prior)):
+        raise ValueError('Stale or invalid universe')
+    clock = now-(20*M if feed=='sip' else 0*M)
+    cutoff = min(clock.replace(second=0,microsecond=0),close)-M
+    if cutoff<start+4*M:
+        raise ValueError('Await five completed minutes')
+    data = f.bars(start,cutoff,feed,list(prior)+list(r.PROXIES))
+    for s, rows in data.items():
+        data[s] = {t:b for t,b in rows.items() if valid(b)}
+    indexes = {s:data.pop(s) for s in r.PROXIES}
+    if not all(indexes.values()) or sum(bool(v) for v in data.values()) < .75*len(prior):
+        raise ValueError('Insufficient market coverage')
+    watch = watchlist(data,start,prior)
+    events, counts, latest = [],Counter(),{}
+    for n in range(5,1+int((cutoff+M-start)/M),5):
+        stamp = start+n*M
+        if stamp>=parse(w['entry_end']):
+            break
+        latest = {}
+        for symbol in watch:
+            rows = data[symbol]
+            rv = ratio(rows,start,n,prior[symbol])
+            latest[symbol] = rv
+            if n<25 or stamp<parse(w['entry_start']) or stamp+timedelta(seconds=2)>clock:
+                continue
+            if rv is None or rv<1.25:
+                counts['volume'] += 1
+                continue
+            bars = [rows[start+i*M] for i in range(n) if start+i*M in rows]
+            if (len(bars)<.8*n or not 10<=bars[-1]['c']<=150 or
+                    sum(start+i*M in rows for i in range(15))<12 or
+                    not all(stamp-i*M in rows for i in range(1,23))):
+                counts['coverage_or_price'] += 1
+                continue
+            market = r.decision_context(stamp-M,symbol,data,indexes)
+            pattern = setup(bars,market,rv)
+            if not pattern:
+                counts['market_or_pattern' if market else 'missing_market'] += 1
+                continue
+            pre,post,status = r.quote_pair(symbol,stamp,feed)
+            if not pre:
+                counts[status] += 1
+                continue
+            events.append((symbol,stamp,bars,market,rv,pattern,pre,post))
+    args = (events,data,parse(w['flatten_start']),cutoff)
+    variants = dict(reference=(False,False,False),spread=(True,False,False),
+                    trail=(False,True,False),retry=(False,False,True),combined=(True,True,True))
+    results = {name:arm(*args,*flags) for name,flags in variants.items()}
+    for result in results.values():
+        for key in ('completed','net_cents','stress_cents'):
+            result['delta_'+key] = result[key]-results['reference'][key]
+    return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
+                status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
+                screened=len(data),available=sum(bool(v) for v in data.values()),
+                watch=watch,latest_entry_rvol=latest,skipped=counts,events=len(events),
+                variants=results)
+
+
+def replay_execution(paths):
+    """Apply just the quote filter to archived, previously qualified setups."""
+    import bot2_spread_study as study
+    days = study.read_days(paths)
+    report = {}
+    for label, start, end in [('early','2026-01-01','2026-09-16'),
+                              ('later','2026-09-17','2026-12-16'),
+                              ('observed','2026-12-17','2026-12-21'),
+                              ('new','2026-12-22','9999-12-31')]:
+        sample = {k:v for k,v in days.items() if start<=k<=end}
+        if not sample:
+            continue
+        base, counts = study.replay(sample,lambda c:True)
+        tight, filtered = study.replay(sample,lambda c:execution_ok(
+            c['bid'],c['ask'],c['entry'],c['stop'],c['cost']))
+        report[label] = dict(sessions=len(sample),through=max(sample),
+            base=dict(completed=len(base),unknown=counts['unknown'],**study.metrics(base)),
+            tight=dict(completed=len(tight),unknown=filtered['unknown'],**study.metrics(tight)),
+            delta=study.metrics(tight+[(d,s,-n,-q) for d,s,n,q in base]))
+    return report
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action',choices=['prepare','scan'])
+    parser.add_argument('snapshot',type=Path)
+    parser.add_argument('--feed',choices=['iex','sip'],default='iex')
+    args = parser.parse_args()
+    if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
+        raise ValueError('Explicit read-only mode required')
+    now = datetime.now(e.NY)
+    if args.action=='prepare':
+        report = prepare(now,args.snapshot,args.feed)
+    else:
+        report = scan(json.loads(args.snapshot.read_text()),now)
+    print(json.dumps(report,sort_keys=True,allow_nan=False))
+
+
+if __name__=='__main__':
+    main()
