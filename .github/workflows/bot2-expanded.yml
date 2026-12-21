@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
     paths: [.github/workflows/bot2-expanded.yml]
+  workflow_run:
+    workflows: ["Intraday Early Warning"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
   schedule:
     - cron: '17,47 11-13 * * 1-5'
@@ -16,22 +20,34 @@ concurrency:
   cancel-in-progress: false
 jobs:
   collect:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 28
     env:
       INTRADAY_PAPER_ORDERS: '0'
       TZ: America/New_York
     steps:
+      - name: Limit fallback to half-hour observation windows
+        id: gate
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            minute=$((10#$(date +%M)))
+            hour=$((10#$(date +%H)))
+            if (( hour < 6 || hour > 16 || minute % 30 >= 5 )); then exit 0; fi
+          fi
+          echo "run=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'yes'
         with:
-          ref: 01c903b8383f1577018307fd596ce36445a5ccdf
+          ref: 1defdc2589c14bd909666708cfe44958ab58c50e
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_expansion.py
             /bot2_audit.py
             /test_bot2_audit.py
+            /bot2_bridge.py
+            /test_bot2_bridge.py
             /bot2_collection.py
             /bot2_sources.py
             /bot2_live.py
@@ -52,10 +68,13 @@ jobs:
             /test_bot2_spread_study.py
             /test_bot2_forward.py
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'yes'
         with:
           python-version: '3.11'
-      - run: python -m unittest test_bot2_sources test_bot2_audit test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
+      - if: steps.gate.outputs.run == 'yes'
+        run: python -m unittest test_bot2_bridge test_bot2_sources test_bot2_audit test_bot2_timing test_bot2_lead_review test_bot2_expansion test_bot2_forward test_bot2_spread_study
       - name: Locate same-session snapshot
+        if: steps.gate.outputs.run == 'yes'
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -168,6 +187,14 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               print('label='+('closed' if r['status']=='closed' else 'partial-'+os.environ['GITHUB_RUN_ID']),file=f)
           PY
+      - name: Compare five-minute IEX and delayed SIP portfolios
+        if: steps.report.outputs.label != ''
+        timeout-minutes: 10
+        continue-on-error: true
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: python bot2_bridge.py >> "$GITHUB_STEP_SUMMARY"
       - name: Prepare WebSocket client
         if: steps.report.outputs.label != '' && steps.report.outputs.label != 'closed'
         continue-on-error: true
