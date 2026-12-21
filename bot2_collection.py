@@ -10,6 +10,10 @@ def collect(snapshot, directory):
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Read-only mode required')
     frozen = json.loads(snapshot.read_text())
+    if os.getenv('BOT2_PREVIOUS_REPORT'):
+        from bot2_timing import previous
+        frozen['timing_history'] = previous(
+            json.loads(Path(os.environ['BOT2_PREVIOUS_REPORT']).read_text()),frozen)
     result = x.scan(frozen,x.datetime.now(x.e.NY))
     result['prior'] = frozen['prior']
     result['frozen_at'] = frozen['frozen_at']
