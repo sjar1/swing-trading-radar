@@ -1,4 +1,29 @@
 # Bot 2 · Day Trader
+### December 22 · Early-open data reliability and repeatability
+
+Data priority, no strategy or order changes. [Updated authorized data-only workflow](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-data-quality.yml) · [cohort study](bot2_data_cohort.py) · [source-capture code](bot2_data_capture.py). New prior-only diagnostic cohort ranks the 500 frozen stocks by observed IEX native five-minute history in eligible entry blocks, requires 12 observed prior opening blocks, selects 26 by coverage (alphabetical ties; four potential stream slots reserved for benchmarks). This is **only a data-collection comparison**, not trading eligibility or a new strategy.
+
+[Dec 21 pre-open archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) used for selection; [Dec 22 frozen archive](https://github.com/sjar1/swing-trading-radar/actions/runs/51040580653) contained the later native IEX observations of Dec 21. No later volume used for membership. Observed 64 entry blocks per stock:
+
+| Group | Matching symbols | Native blocks present / matched | Missing matched | Unknown absent-symbol blocks | Fully covered symbols |
+|---|---:|---:|---:|---:|---:|
+| Prior quality cohort |26/26|1,663/1,664 (99.94%)|1|0|25|
+| All frozen names |497/500|29,905/31,808 (94.02%)|1,903|192|200|
+| First 26 names in frozen source order |25/26|1,560/1,600 (97.50%)|40|64|17|
+
+This is one subsequent full-session native-bar availability test, not proof of continuous minute bars, executable quotes, or profitable signals. Both snapshots shared 497 stocks and 13 earlier days; all 503,958 overlapping five-minute volume slots were identical, including 476,782 positive and 27,176 missing/nonpositive slots. This is encouraging repeatability of retrieved history, not a live feed validation. Freeze the same rule from the Dec 22 pre-open history; prospective observations kept separate.
+
+Live data-only pull now measures quote ages at each batch's response receipt, checks positive uncrossed bid/ask and sizes, and distinguishes invalid/missing, stale, future and request errors. During today's early market before delayed matched bars could be captured:
+
+| Verified live IEX snapshot (Central) | 500-stock valid responses | 500 within 2s | 500 within 5s | 26-name cohort within 5s | Benchmarks within 2s |
+|---|---:|---:|---:|---:|---:|
+| [8:42:22](https://github.com/sjar1/swing-trading-radar/actions/runs/51085398427) |500|254|359 (71.8%)|24 (92.3%)|4/4|
+| [8:44:29](https://github.com/sjar1/swing-trading-radar/actions/runs/51085963489) |500|248|358 (71.6%)|25 (96.2%)|4/4|
+
+Both workflow artifacts contain only aggregate quality summaries and zero submitted orders. Second snapshot temporary raw latest quote file 112,403 bytes, estimated gzip 12,839 bytes; not a full-session archive estimate. Timestamp age is not actual order fill quality, a unchanged quote can still represent a valid market, IEX is one venue, and two early-open snapshots are not independent sessions. Matched closed-window IEX/SIP capture is not yet available. No actual trades or P&L inferred.
+
+Bounded missing-minute diagnostic now scheduled: choose at most six distinct prior quality symbols and six other symbols where a native five-minute IEX bar exists but a minute is absent. Same-feed GET historical trades for exactly that minute; no reported trades vs reported trades vs truncated/provider failure. End inclusive API rows at next minute excluded. Reported trades do not prove bar eligibility due trade conditions. No imputation or revised trading rules. [Alpaca trade conditions and bar aggregation](https://docs.alpaca.markets/us/docs/market-data-faq) · [historical trades pagination](https://docs.alpaca.markets/us/reference/stocktrades-1) · [free data limits](https://docs.alpaca.markets/us/docs/about-market-data-api). Raw stays in temporary runner files; estimate compressed footprint before any storage plan. Existing private backup repo verified private via metadata only; cross-repo GITHUB_TOKEN is not sufficient ([GitHub scope](https://docs.github.com/en/actions/concepts/security/compromised-runners)). No credential or backup-repository change. Pending separate storage decision. Continue 9:27, 12:27 and 3:35 Central data quality checks. 148 available local tests passed; 15 data-boundary/cohort tests ran in the second successful GitHub job. Only authorized new data-only workflow updated on main; original collectors and Bot 1 unchanged.
+
 ### December 22 · Priority: reliable no-additional-cost market data
 
 **User-authorized separate data-only collector, not execution.** [Workflow](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-data-quality.yml) · [first successful run](https://github.com/sjar1/swing-trading-radar/actions/runs/51076915449) · [pinned capture](bot2_data_capture.py) · [tests](test_bot2_data_capture.py). Added only the new workflow on main (commit 044bc2dd8e08769fed9d17bf64270115c3be2c9b) and validation branch; no existing workflow changed. It uses existing Bot 2 market-data credential names, read-only permissions, a GET-only stock bars/quotes guard, same-day frozen universe and separate IEX and 20-minute-delayed SIP inputs at identical completed cutoff. It runs on weekdays around 9:27 a.m., 12:27 p.m. and 3:35 p.m. Central (GitHub schedules may lag); daylight-saving gates, no new subscription or account credentials. First pre-open run passed six data-only tests, restored the actual Dec 22 snapshot and returned waiting_for_matched_feed, zero orders. Actual intraday/closed feed capture remains to be verified. The repo is public: raw bars and sampled quote pairs are temporary runner files only, removed on exit; 14-day artifact contains aggregate diagnostics only. Persistent raw archives require a verified private storage destination and authorized access, or offline replay in the same runner. No order or strategy rule changed.
