@@ -89,6 +89,67 @@ class DataCapture(unittest.TestCase):
         with patch.object(a.x.r,'historical_get',return_value={'trades':{},'next_page_token':'a'}):
             self.assertEqual(a.trade_gap_status('ABC',T),'truncated')
 
+    def test_benchmark_gap_bounded_and_latest(self):
+        minute={s:{T+i*M:bar() for i in range(25)} for s in a.P}
+        native={s:{T+i*5*M:bar(v=500) for i in range(5)} for s in a.P}
+        minute['DIA'].pop(T+24*M); minute['DIA'].pop(T+9*M)
+        minute['SPY'][T+23*M]=bar(v=0)
+        with patch.object(a,'trade_gap_status',return_value='no_reported_trade') as probe:
+            r=a.benchmark_gap_audit(minute,native,T,T+24*M)
+        self.assertEqual(r['benchmarks']['DIA']['absent'],2)
+        self.assertEqual(r['benchmarks']['SPY']['invalid'],1)
+        self.assertEqual(r['benchmarks']['QQQ']['sampled'],0)
+        self.assertEqual(r['benchmarks']['DIA']['native_available'],True)
+        self.assertEqual(probe.call_count,2)
+        probe.assert_any_call('DIA',T+24*M)
+        probe.assert_any_call('SPY',T+23*M)
+
+    def test_benchmark_gap_no_recent_window(self):
+        with self.assertRaises(ValueError):
+            a.benchmark_gap_audit({}, {}, T, T+10*M)
+
+    def test_data_guard_exact_routes(self):
+        with patch.object(a.x.e,'api',return_value={}) as api:
+            for path in ('/v2/stocks/ABC/orders?path=/bars?',
+                         '//example.com/v2/stocks/bars?symbols=ABC',
+                         '/v2/stocks/bars/extra?symbols=ABC','/v2/stocks/bars?x=1#fragment'):
+                with self.assertRaisesRegex(ValueError,'Forbidden'):
+                    a.data_get_guard(a.x.e.DATA,path)
+            self.assertEqual(api.call_count,0)
+            for path in ('/v2/stocks/bars?symbols=ABC','/v2/stocks/ABC/quotes?start=x',
+                         '/v2/stocks/quotes/latest?symbols=ABC','/v2/stocks/trades?symbols=ABC'):
+                a.data_get_guard(a.x.e.DATA,path)
+            self.assertEqual(api.call_count,4)
+
+    def test_repeat_missing_changed_and_identical(self):
+        start=T;end=T+5*M
+        first={'ABC':{T:bar(),T+M:bar(),T+2*M:bar(),T+4*M:bar(v=0)}}
+        second={'ABC':{T:bar(),T+M:bar(v=2),T+3*M:bar()}}
+        r=a.repeated_rows(['ABC'],first,second,start,end,M)
+        self.assertEqual(r['expected'],6)
+        self.assertEqual(r['counts'],dict(identical_valid=1,revised_valid=1,lost=1,
+                                        recovered=1,invalid_either=1,both_absent=1))
+
+    def test_same_window_repeat_bounds_and_feed(self):
+        names=['ABC']; all_names=names+list(a.P)
+        minbars={s:{T:bar()} for s in all_names}
+        native={s:{T:bar()} for s in all_names}
+        with patch.object(a.x,'minutes',return_value=minbars) as m,patch.object(a.bridge,'five',return_value=native) as n:
+            r=a.same_window_repeat(names,minbars,native,T,T+4*M,'sip')
+            m.assert_called_once_with(T,T+4*M,'sip',all_names)
+            n.assert_called_once_with(all_names,T,T+4*M,'sip')
+        self.assertEqual(r['groups']['quality_cohort']['minute']['counts'],
+                         dict(identical_valid=1,both_absent=4))
+        self.assertEqual(r['groups']['benchmarks']['native']['expected'],4)
+        with self.assertRaises(ValueError):
+            a.same_window_repeat(list(a.P),minbars,native,T,T+4*M,'iex')
+
+    def test_repeat_out_of_window_or_missing_symbol(self):
+        with self.assertRaises(ValueError):
+            a.repeated_rows(['ABC'],{'ABC':{}},{},T,T,M)
+        with self.assertRaises(ValueError):
+            a.repeated_rows(['ABC'],{'ABC':{T+M:bar()}},{'ABC':{}},T,T,M)
+
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
             a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})
@@ -104,3 +165,4 @@ class DataCapture(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+

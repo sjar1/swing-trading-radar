@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import re
 from unittest.mock import patch
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 import bot2_data_cohort as cohort
 
 import bot2_expansion as x
@@ -289,6 +289,80 @@ def gap_audit(names,quality_names,minute,native,start,cutoff):
                 sample_max=12,groups=result)
 
 
+
+def benchmark_gap_audit(minute,native,start,cutoff):
+    """Diagnose required market endpoints without replacing a proxy or price.
+
+    One same-feed historical-trade request per benchmark with a missing or
+    invalid endpoint; prefer the newest endpoint. Aggregate counts only.
+    """
+    if cutoff<start+21*M:
+        raise ValueError('Need complete benchmark observation window')
+    summaries={}
+    for s in P:
+        endpoints=[cutoff-i*M for i in (range(16) if s=='SPY' else (0,15))]
+        absent=[t for t in endpoints if t not in minute[s]]
+        invalid=[t for t in endpoints if t in minute[s] and not x.valid(minute[s][t])]
+        summary=dict(required=len(endpoints),absent=len(absent),invalid=len(invalid))
+        gaps=absent+invalid
+        if gaps:
+            stamp=max(gaps)
+            block=start+((stamp-start)//(5*M))*5*M
+            row=native[s].get(block)
+            summary.update(sampled=1,minute_status='absent' if stamp in absent else 'invalid',
+                           native_available=bool(row and x.valid(row)),
+                           trade_status=trade_gap_status(s,stamp))
+        else:
+            summary['sampled']=0
+        summaries[s]=summary
+    return dict(sample_max=len(P),benchmarks=summaries,
+                interpretation='Same-feed diagnosis only; no forward fill or proxy substitution')
+
+
+def repeated_rows(names,first,second,start,cutoff,step):
+    """Compare two same-feed, fixed-window GET responses; never fill gaps."""
+    expected={start+j*step for j in range(int((cutoff-start)/step)+1)}
+    if set(first)!=set(names) or set(second)!=set(names):
+        raise ValueError('Repeat response population mismatch')
+    counts=Counter()
+    for s in names:
+        if not set(first[s])<=expected or not set(second[s])<=expected:
+            raise ValueError('Repeat response outside fixed window')
+        for t in expected:
+            a,b=first[s].get(t),second[s].get(t)
+            if (a is not None and not x.valid(a)) or (b is not None and not x.valid(b)):
+                counts['invalid_either']+=1
+            elif a is None and b is None:
+                counts['both_absent']+=1
+            elif a is None:
+                counts['recovered']+=1
+            elif b is None:
+                counts['lost']+=1
+            elif all(a[k]==b[k] for k in ('o','h','l','c','v')):
+                counts['identical_valid']+=1
+            else:
+                counts['revised_valid']+=1
+    total=len(names)*len(expected)
+    if sum(counts.values())!=total:
+        raise ValueError('Repeat accounting mismatch')
+    return dict(expected=total,counts=dict(counts))
+
+
+def same_window_repeat(names,minute,native,start,cutoff,feed):
+    """Bound repeat GETs to the preselected cohort and four benchmarks."""
+    if feed not in FEEDS or len(names)>26 or set(names).intersection(P):
+        raise ValueError('Unexpected repeat population or feed')
+    all_names=list(names)+list(P)
+    second_minute=x.minutes(start,cutoff,feed,all_names)
+    second_native=bridge.five(all_names,start,cutoff,feed)
+    result={}
+    for label,group in (('quality_cohort',names),('benchmarks',P)):
+        result[label]={}
+        for key,a,b,step in (('minute',minute,second_minute,M),('native',native,second_native,5*M)):
+            result[label][key]=repeated_rows(group,{s:a[s] for s in group},
+                {s:b[s] for s in group},start,cutoff,step)
+    return dict(feed=feed,through=cutoff.isoformat(),groups=result)
+
 def temporary_size(scratch):
     """Measure potential compressed storage, without retaining or uploading raw."""
     raw=compressed=files=0
@@ -303,9 +377,9 @@ def temporary_size(scratch):
 
 def data_get_guard(base,path):
     # GET-only market-data route, no broker/account or trading endpoints.
-    if base!=x.e.DATA or not path.startswith('/v2/stocks/') or (
-            '/bars?' not in path and '/quotes?' not in path and '/quotes/latest?' not in path
-            and not path.startswith('/v2/stocks/trades?')):
+    route=urlsplit(path)
+    allowed=re.fullmatch(r'/v2/stocks/(?:bars|trades|quotes/latest|[A-Z]{1,5}/quotes)',route.path)
+    if base!=x.e.DATA or route.scheme or route.netloc or route.fragment or not allowed or not route.query:
         raise ValueError('Forbidden data-only route')
     return x.e.api(base,path)
 
@@ -342,6 +416,7 @@ def capture(frozen,now,scratch):
                     {s:minute[s] for s in subset},{s:native[s] for s in subset},start,cutoff)
                 if feed=='iex':
                     q['trade_gap_audit']=gap_audit(names,quality_names,minute,native,start,cutoff)
+                    q['benchmark_gap_audit']=benchmark_gap_audit(minute,native,start,cutoff)
                     sample=sample_names(frozen,native)
                 else:
                     # Same symbols/time on both feeds.
@@ -355,6 +430,7 @@ def capture(frozen,now,scratch):
                     stamps=[stamp] if start+25*M<=stamp<x.parse(frozen['window']['entry_end']) else []
                 quotes={}
                 q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
+                q['same_window_repeat']=sources.optional(same_window_repeat,quality_names,minute,native,start,cutoff,feed)
                 histories=None
                 # Explicitly retrospective SIP historical comparison, never relabel IEX.
                 if feed=='sip' and status=='closed':
@@ -397,3 +473,4 @@ def main():
 
 if __name__=='__main__':
     main()
+
