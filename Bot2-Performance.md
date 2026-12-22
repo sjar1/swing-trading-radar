@@ -1,4 +1,30 @@
 # Bot 2 · Day Trader
+### December 22 · Engineering: same-feed recovery and frozen legacy cooldown experiment
+
+**Scope: read-only branch development; no orders, workflow changes, credentials, or promotion.** [Dec 21 closed report](https://github.com/sjar1/swing-trading-radar/actions/runs/50897985167): all 24 expanded variants individually reconciled at $0 for each of +0/+1/+2/+3/+5 cents/share round trip; zero trades, zero unresolved exits, zero incremental net, and undefined best-symbol/day dependence. This is a coverage failure, not a positive backtest. Missing current volume 1,467, missing prior volume 506, missing market 195, bar coverage 179, and low volume 679. Native five-minute diagnostic identified 1,456 otherwise unusable volume blocks including 283 meeting 125% RVOL. Delayed SIP is a research feed, not real-time execution evidence. Separate partial bridge: four completed, one unknown, $4.17/$3.36/$2.55/$1.74/$0.12; without PL −$3.47 stressed; without sole day $0. No pooling.
+
+**Engineering:** [recovery matrix](bot2_recovery_matrix.py) lets us archive exact frozen universe/prior-volume history, same-feed native five-minute and actual minute bars, and only requested quote pairs for deterministic offline replay. Original and bounded repaired reference plus four experimental matrices of 24 variants each: native 14/14 prior observations at 125%, 12/14 at 125%, 12/14 at 110%, and 12/14 at 125% with rising pressure. Watchlists are independently frozen on opening data (so coverage/cohort and threshold effects must not be conflated); no missing minutes fabricated, complete minute/native discrepancies rejected for volume, existing consistent observations retained on retry (conflicts counted), exact same-feed 15-minute breakout horizon, minute confirmation, actual minute outcome and quotes required. Missing/invalid inputs are explicit rather than losses/wins. Existing risk and order controls unchanged. [Expanded audit](bot2_expanded_close.py) reconciles separate feed/policy ledgers, rejects conflicting duplicate sessions, and reports paired incremental best-symbol/day exclusion at the main +2c stress. Synthetic tests pass; not a new live data result. Current available reports do not contain full raw bar/quote inputs or a usable data credential in this runner. Existing scheduled collector is not modified; a read-only capture from a credentialed environment is still needed. Capture after delayed close with explicit INTRADAY_PAPER_ORDERS=0 and existing frozen snapshot: `python bot2_recovery_matrix.py capture SNAPSHOT REPORT --bundle BUNDLE`; offline: `python bot2_recovery_matrix.py replay BUNDLE REPORT`. Require later frozen sessions and improved coverage, no increased unknowns, positive incremental stressed results with best symbol/day excluded before considering any promotion.
+
+**Separate legacy risk experiment:** [cooldown](bot2_loss_cooldown.py) tests halving or skipping already-qualified trades after that symbol incurred a stressed loss or unresolved outcome in one or three previous archived sessions. No same-day lookahead; unknowns treated adversely for future selection, not assigned P&L. Proportional archived net scaling is an approximation, not a new fill model. [Historical archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50066936977), [Dec 1–16 archive](https://github.com/sjar1/swing-trading-radar/actions/runs/50066906823), [Dec 17](https://github.com/sjar1/swing-trading-radar/actions/runs/50167024897), [Dec 18](https://github.com/sjar1/swing-trading-radar/actions/runs/50396506142). 170 earlier sessions for selection, then 62 later (Sep 17–Dec 16) and two recent untouched sessions. All earlier candidates failed eligibility (positive stressed, improvement in net and stressed, maintained trade count and positive exclusions); three-session skip was chosen by earlier stressed ranking solely as a diagnostic, not promoted.
+
+| Legacy earlier policy | Trades | Unknown | +0c | +1c | +2c | +3c | +5c |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline |185|9|−97.56|−141.95|−186.34|−230.73|−319.51|
+| 1 session half |185|9|−90.83|−133.02|−175.21|−217.40|−301.78|
+| 3 sessions half |185|9|−62.22|−100.78|−139.34|−177.90|−255.02|
+| 1 session skip |170|9|−94.76|−135.56|−176.36|−217.16|−298.76|
+| 3 sessions skip |147|8|−45.35|−80.52|−115.69|−150.86|−221.20|
+
+| Legacy later policy | Trades | Unknown | +0c | +1c | +2c | +3c | +5c |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline |24|4|10.54|3.90|−2.74|−9.38|−22.66|
+| Frozen 3-session skip |19|4|25.80|20.56|15.32|10.08|−0.40|
+| Difference |−5|0|15.26|16.66|18.06|19.46|22.26|
+
+At +2c baseline without WULF −$36.95 and best day (Nov 6) −$14.21; cooldown without WULF −$18.89 and without Nov 6 +$3.85. Incremental advantage without RIOT $0.00 and without Oct 28 +$11.10. Earlier three-session skip still −$149.90 without MARA and −$138.62 without June 8; both recent dates zero completed for both. Reject as promotion (earlier losses, lost frequency, symbol concentration); retain as diagnostic. Net and stress per completed later trade rose from $0.44/−$0.11 to $1.36/$0.81, insufficient evidence for a rule.
+
+Regression: 118 local Bot 2 unit tests from available downloaded test modules passed (including new recovery, audit, cooldown checks); Python compilation passed. No claim of full remote CI or fresh raw-data backtest.
+
 ### December 22 · [December 21 expanded close](https://github.com/sjar1/swing-trading-radar/actions/runs/50897985167)
 
 [Audit](bot2_expanded_close.py) verifies the newly available closed zero-order report without mixing it into legacy quote-screen replays. The engine screened 500 stocks and produced zero expanded events. All 24 expanded variants therefore completed zero trades, had zero missing outcomes and returned $0.00 at 0¢, 1¢, 2¢, 3¢ and 5¢ additional round-trip cost per share. Incremental results versus the expanded reference were $0.00. Best-symbol and best-day exclusions are undefined because no expanded trade existed. Keep the closed-session audit. Do not infer profitability.
