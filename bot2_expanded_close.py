@@ -26,6 +26,8 @@ def audit(report):
         for trade in book['closed']:
             if trade['decision'][:10] != session or trade['exit_minute'][:10] != session:
                 raise ValueError('Trade outside session')
+            if type(trade["qty"]) is not int or trade["qty"] <= 0:
+                raise ValueError("Invalid quantity")
             trades.append((trade['symbol'], round(100 * trade['net']), trade['qty']))
         grid = {str(cost): sum(net - cost * qty for _, net, qty in trades)
                 for cost in COSTS}
@@ -42,18 +44,24 @@ def summarize(reports):
     sessions = {}
     coverage = {}
     audited = {}
+    identity = None
     for report in reports:
         session = report['session']
         current = audit(report)
+        key = (report.get('feed'), report.get('policy','original'))
+        if identity is not None and key != identity:
+            raise ValueError('Separate feeds and policies required')
+        identity = key
+        details = dict(available=report.get('available'), events=report.get('events'),
+                       skipped=report.get('skipped', {}), through=report['through'],
+                       bridge_status=report.get('bridge', {}).get('status'),
+                       bridge_through=report.get('bridge', {}).get('through'))
         if session in audited:
-            if audited[session] != current:
+            if audited[session] != current or coverage[session] != details:
                 raise ValueError('Conflicting session reports')
             continue
         audited[session] = current
-        coverage[session] = dict(available=report.get('available'), events=report.get('events'),
-                                 skipped=report.get('skipped', {}),
-                                 bridge_status=report.get('bridge', {}).get('status'),
-                                 bridge_through=report.get('bridge', {}).get('through'))
+        coverage[session] = details
     for name in sorted(VARIANTS):
         trades = []
         unknown = no_fill = 0
@@ -78,9 +86,20 @@ def summarize(reports):
                                         if best_symbol else None),
             stress_without_best_day=(grid['2'] - by_day[best_day] if best_day else None))
     reference = sessions['reference']['grid']
-    for row in sessions.values():
+    for name, row in sessions.items():
         row['incremental'] = {key: value - reference[key] for key, value in row['grid'].items()}
-    return dict(closed_sessions=len(audited), coverage=coverage, variants=sessions)
+        symbols, days = Counter(), Counter()
+        for day, report in audited.items():
+            for variant, direction in ((name, 1), ('reference', -1)):
+                for symbol, net, qty in report[variant]['trades']:
+                    symbols[symbol] += direction * (net - 2 * qty)
+                    days[day] += direction * (net - 2 * qty)
+        best_s = max(sorted(symbols), key=symbols.get, default=None)
+        best_d = max(sorted(days), key=days.get, default=None)
+        row.update(incremental_best_symbol=best_s, incremental_best_day=best_d,
+                   incremental_without_best_symbol=row['incremental']['2']-symbols[best_s] if best_s else None,
+                   incremental_without_best_day=row['incremental']['2']-days[best_d] if best_d else None)
+    return dict(closed_sessions=len(audited), identity=identity, coverage=coverage, variants=sessions)
 
 
 def render(result):
