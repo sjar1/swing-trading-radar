@@ -24,11 +24,14 @@ class Recovery(unittest.TestCase):
         minutes[T]=bar(v=1)
         self.assertEqual(a.volume(native,minutes,p,T,T+5*M,14),(None,'volume_conflict'))
         self.assertEqual(a.volume(native,minutes,p,T,T+4*M,14),(None,'unaligned'))
+        minutes[T]=bar(11,v=3000)
+        self.assertEqual(a.volume(native,minutes,p,T,T+5*M,14),(None,'price_conflict'))
 
     def test_repair(self):
         data={'X':{T:bar()}}
         fixed,counts=a.repair_minutes(data,{'X':{T:bar(11),T+M:bar(),T+3*M:bar()}},T,T+2*M)
-        self.assertEqual(fixed['X'][T],data['X'][T])
+        self.assertNotIn(T,fixed['X'])
+        self.assertIn(T,data['X'])
         self.assertNotIn(T+M,data['X'])
         self.assertIn(T+M,fixed['X'])
         self.assertEqual(counts,{'conflict':1,'recovered':1,'invalid':1})
@@ -81,7 +84,21 @@ class Recovery(unittest.TestCase):
         with patch.object(a.x.r,'historical_get',side_effect=AssertionError('network')):
             r=a.replay(bundle)
         self.assertEqual(r['reference']['status'],'unavailable')
+        self.assertEqual(r['reference']['snapshot_id'],r['experiments']['native14']['snapshot_id'])
+        coverage=r['experiments']['native14']['coverage']
+        self.assertEqual(coverage['expected_minutes'],390)
+        self.assertEqual(coverage['expected_native'],78)
         self.assertEqual(r['experiments']['native14']['skipped']['quote_not_captured'],1)
+
+    def test_short_session_coverage(self):
+        f,native,minutes=self.sample()
+        f['window'].update(close=(T+210*M).isoformat(),entry_end=(T+165*M).isoformat(),
+                           flatten_start=(T+180*M).isoformat())
+        report=a.evaluate(f,T+209*M,native,minutes,lambda *args:(PRE,PRE,'ok'),'native14')
+        self.assertEqual(report['coverage']['expected_minutes'],210)
+        self.assertEqual(report['coverage']['expected_native'],42)
+        with self.assertRaisesRegex(ValueError,'closed session'):
+            a.evaluate(f,T+200*M,native,minutes,lambda *args:(PRE,PRE,'ok'),'native14')
 
     def test_no_mixing(self):
         f,native,minutes=self.sample()
