@@ -53,13 +53,15 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.plan.outputs.ready == 'yes'
         with:
-          ref: 9d3b0087b7668726688c28b9335d88ca14dddd10
+          ref: c92cf8603b20621ee9f0df162f3f1734b1134143
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_data_capture.py
             /bot2_data_cohort.py
+            /bot2_data_confidence.py
             /test_bot2_data_cohort.py
+            /test_bot2_data_confidence.py
             /test_bot2_data_capture.py
             /test_bot2_expansion.py
             /bot2_expansion.py
@@ -79,7 +81,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
