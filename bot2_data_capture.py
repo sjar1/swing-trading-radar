@@ -16,6 +16,7 @@ import re
 from unittest.mock import patch
 from urllib.parse import urlencode, urlsplit
 import bot2_data_cohort as cohort
+import bot2_data_confidence as confidence
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -430,6 +431,7 @@ def capture(frozen,now,scratch):
                     stamps=[stamp] if start+25*M<=stamp<x.parse(frozen['window']['entry_end']) else []
                 quotes={}
                 q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
+                q['confidence_shadow']=sources.optional(confidence.shadow_summary,frozen,minute,native,quotes,stamps,feed,cutoff,quality_names)
                 q['same_window_repeat']=sources.optional(same_window_repeat,quality_names,minute,native,start,cutoff,feed)
                 histories=None
                 # Explicitly retrospective SIP historical comparison, never relabel IEX.

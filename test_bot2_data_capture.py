@@ -175,6 +175,31 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(report['feeds']['sip']['quality']['same_window_repeat']['status'],'ok')
         self.assertEqual(report['raw_retention'],'temporary_runner_only')
 
+    def test_confidence_capture_public_aggregate_only(self):
+        f=frozen(); f['prior'].sort()
+        def minutes(start,end,feed,names):
+            return {s:{start+i*M:bar(v=100) for i in range(35)} for s in names}
+        def native(names,start,end,feed):
+            return {s:{start+i*5*M:bar(v=500) for i in range(7)} for s in names}
+        def quotes(names,stamps,feed,records):
+            for stamp in stamps:
+                for s in SYM[:2]:
+                    q=dict(t=(stamp-M/60).isoformat(),bp=10,ap=10.01,bs=1,**{'as':1})
+                    records[s+'/'+stamp.isoformat()]=[q,None,'no_valid_update']
+            return {}
+        with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a.x,'minutes',side_effect=minutes),patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',side_effect=quotes):
+                report=a.capture(f,T+55*M,Path(tmp))
+        self.assertEqual(report['orders_submitted'],0)
+        for feed,count in [('iex',2),('sip',0)]:
+            shadow=report['feeds'][feed]['quality']['confidence_shadow']
+            self.assertEqual(shadow['status'],'ok')
+            data=shadow['data']['decisions'][0]
+            self.assertEqual(data['groups']['universe']['complete'],count)
+            self.assertEqual(data['groups']['quality_cohort']['known_quote'],2)
+            self.assertNotIn(SYM[0],str(shadow))
+            self.assertNotIn('10.01',str(shadow))
+
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
             a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})
