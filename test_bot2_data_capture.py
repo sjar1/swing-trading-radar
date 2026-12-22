@@ -48,6 +48,32 @@ class DataCapture(unittest.TestCase):
         with patch.object(a.x.e,'api',return_value={'bars':{}}):
             self.assertEqual(a.data_get_guard(a.x.e.DATA,'/v2/stocks/bars?symbols=ABC'),{'bars':{}})
 
+    def test_receipt_ages_and_categories(self):
+        names=['X'+str(i) for i in range(101)]
+        now=T+M
+        def fake(path):
+            if names[0] in path:
+                return {'quotes':{names[0]:dict(t=now.isoformat(),bp=1,ap=1.01,bs=1,**{'as':1}),
+                                  names[1]:dict(t=now.isoformat(),bp=2,ap=1,bs=1,**{'as':1})}}
+            return {'quotes':{names[-1]:dict(t=(now+M).isoformat(),bp=1,ap=1.01,bs=1,**{'as':1})}}
+        times=iter([now,now,now+M/60,now+M,now+M+M/60,now+M+M/60])
+        with patch.object(a.x.r,'historical_get',side_effect=fake):
+            r=a.quote_snapshot(names,[names[0],names[-1]],lambda:next(times))
+        self.assertEqual(r['quality_cohort']['within_2s'],2)
+        self.assertEqual(r['universe']['counts']['invalid'],1)
+        self.assertEqual(r['universe']['counts']['missing'],98)
+
+    def test_waiting_still_captures_live_quotes(self):
+        f=frozen();f['prior'].sort()
+        with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a,'quote_snapshot',return_value={'ok':True}) as live,patch.object(a.bridge,'five',side_effect=AssertionError('no delayed data yet')):
+                result=a.capture(f,T+10*M,Path(tmp))
+                self.assertEqual(result['status'],'waiting_for_matched_feed')
+                self.assertEqual(result['latest_iex_quotes']['status'],'ok')
+                self.assertTrue(live.called)
+                self.assertEqual(result['feeds'],{})
+                self.assertTrue((Path(tmp)/'iex-latest.json').exists())
+
     def test_read_only_required_before_network(self):
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'1'}):
             with self.assertRaisesRegex(ValueError,'read-only'):
