@@ -352,7 +352,7 @@ def persistence_trial(events, data, prior, start, flatten, cutoff):
                                  for k,v in groups.items()})
 
 
-def scan(frozen, now):
+def scan(frozen, now, *, minute_data=None, quote_reader=None):
     w, feed, prior = frozen['window'],frozen['feed'],frozen['volumes']
     start, close = parse(w['open']),parse(w['close'])
     opens = [parse(t) for t in frozen['prior']]
@@ -365,7 +365,15 @@ def scan(frozen, now):
     cutoff = min(clock.replace(second=0,microsecond=0),close)-M
     if cutoff<start+4*M:
         raise ValueError('Await five completed minutes')
-    data = minutes(start,cutoff,feed,list(prior)+list(r.PROXIES))
+    data = (minutes(start,cutoff,feed,list(prior)+list(r.PROXIES))
+            if minute_data is None else {s:dict(rows) for s,rows in minute_data.items()})
+    if set(data)!=set(prior)|set(r.PROXIES):
+        raise ValueError('Incorrect replay universe')
+    if any(t<start or t>cutoff or (t-start)%M for rows in data.values() for t in rows):
+        raise ValueError('Invalid replay minute')
+    if minute_data is not None and quote_reader is None:
+        raise ValueError('Replay requires an explicit quote reader')
+    quote_reader = r.quote_pair if quote_reader is None else quote_reader
     for s, rows in data.items():
         data[s] = {t:b for t,b in rows.items() if valid(b)}
     indexes = {s:data.pop(s) for s in r.PROXIES}
@@ -424,7 +432,7 @@ def scan(frozen, now):
                     block['missing_proxy'] += int(any(stamp-M not in b or stamp-16*M not in b
                                                         for b in indexes.values()))
                 continue
-            pre,post,status = r.quote_pair(symbol,stamp,feed)
+            pre,post,status = quote_reader(symbol,stamp,feed)
             if not pre:
                 record(status)
                 continue
@@ -446,7 +454,7 @@ def scan(frozen, now):
     if comparisons['125']['net']!=results['spread']['cost_grid_cents']:
         raise ValueError('Volume control mismatch')
     import bot2_timing
-    timing = bot2_timing.report(events,data,indexes,frozen,cutoff,clock)
+    timing = bot2_timing.report(events,data,indexes,frozen,cutoff,clock,quote_reader)
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
                 provider=frozen.get('provider'),status='closed' if clock>=close else 'partial',through=cutoff.isoformat(),
                 screened=len(data),available=sum(bool(v) for v in data.values()),
