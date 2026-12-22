@@ -21,6 +21,7 @@ BASE = "https://paper-api.alpaca.markets"
 DATA = Path("docs/data")
 MAX_OPEN_POSITIONS = 12
 MIN_ENTRY_SHARES = 20
+MAX_REMAINING_RISK_FRACTION = Decimal("0.25")
 MAX_NEW_ORDERS_PER_RUN = 2
 MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = float(TRADE_RISK_FRACTION)
@@ -217,7 +218,7 @@ def sized_plan(signal, equity, buying_power, *, remaining_risk=None, last_equity
     if remaining_risk is not None:
         if not math.isfinite(remaining_risk) or remaining_risk <= 0:
             return None
-        risk_budget = min(risk_budget, Decimal(str(remaining_risk)))
+        risk_budget = min(risk_budget, Decimal(str(remaining_risk)) * MAX_REMAINING_RISK_FRACTION)
     if risk_budget < per_share_risk:
         return None
     dollars = min(entry_dollar_target(equity, last_equity),
@@ -1087,6 +1088,7 @@ def main():
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
+        decision["entry_risk_ceiling"] = float((Decimal(str(remaining_risk)) * MAX_REMAINING_RISK_FRACTION).quantize(Decimal("0.01"), rounding=ROUND_FLOOR))
         full_plan = sized_plan(signal, equity, buying_power, last_equity=last_equity)
         plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk, last_equity=last_equity)
         if plan is None:
