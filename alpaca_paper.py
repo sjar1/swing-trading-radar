@@ -20,7 +20,7 @@ from swing_risk_limit import TRADE_RISK_FRACTION
 BASE = "https://paper-api.alpaca.markets"
 DATA = Path("docs/data")
 MAX_OPEN_POSITIONS = 12
-MIN_ENTRY_SHARES = 20
+MIN_ENTRY_SHARES = 10
 MAX_REMAINING_RISK_FRACTION = Decimal("0.25")
 MAX_NEW_ORDERS_PER_RUN = 2
 MAX_ACCOUNT_ALLOCATION = 0.25
