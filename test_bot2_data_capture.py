@@ -218,6 +218,7 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(result['status'],'closed')
         self.assertEqual(len(result['variants']),24)
         self.assertNotIn('paired_ledgers',result)
+        self.assertEqual(result['symbol_totals']['baseline']['reference'][SYM[0]]['count'],1)
         self.assertEqual(result['variants']['reference']['reference']['completed'],1)
         self.assertEqual(report['feeds']['sip']['quality']['confidence_core_matrix']['status'],'unavailable')
         sip=report['feeds']['sip']['quality']

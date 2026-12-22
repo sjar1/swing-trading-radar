@@ -20,6 +20,7 @@ import bot2_data_confidence as confidence
 import bot2_strategy_quotes as strategy_quotes
 import bot2_sip_commitment as sip_commitment
 import bot2_confidence_experiment as confidence_experiment
+import bot2_confidence_public as confidence_public
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -454,7 +455,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                         # quote or zero return. Do not publish internal ledgers.
                         observed={k:v for k,v in quotes.items() if v[2] in strategy_quotes.OBSERVED}
                         result=confidence_experiment.compare(frozen,minute,native,observed,feed,cutoff)
-                        return {k:v for k,v in result.items() if k!='paired_ledgers'}
+                        return confidence_public.public(result)
                     q['confidence_core_matrix']=sources.optional(paired_core)
                 else:
                     q['confidence_core_matrix']={'status':'unavailable',
