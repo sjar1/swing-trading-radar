@@ -74,6 +74,28 @@ class DataCapture(unittest.TestCase):
                 self.assertEqual(result['feeds'],{})
                 self.assertTrue((Path(tmp)/'iex-latest.json').exists())
 
+    def test_gap_selection(self):
+        minute={'ABC':{T:bar()},'DEF':{T:bar()}}
+        native={'ABC':{T:bar(v=500)},'DEF':{}}
+        self.assertEqual(a.gap_sample(['ABC','DEF'],minute,native,T,T+4*M),[('ABC',T+4*M)])
+
+    def test_trade_gap_end_and_truncation(self):
+        row=dict(t=(T+M).isoformat(),p=10,s=1)
+        with patch.object(a.x.r,'historical_get',return_value={'trades':{'ABC':[row]}}):
+            self.assertEqual(a.trade_gap_status('ABC',T),'no_reported_trade')
+        row['t']=T.isoformat()
+        with patch.object(a.x.r,'historical_get',return_value={'trades':{'ABC':[row]}}):
+            self.assertEqual(a.trade_gap_status('ABC',T),'reported_trade')
+        with patch.object(a.x.r,'historical_get',return_value={'trades':{},'next_page_token':'a'}):
+            self.assertEqual(a.trade_gap_status('ABC',T),'truncated')
+
+    def test_storage_size_aggregate(self):
+        with TemporaryDirectory() as tmp:
+            a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})
+            sizes=a.temporary_size(Path(tmp))
+            self.assertEqual(sizes['files'],1)
+            self.assertGreater(sizes['raw_bytes'],sizes['gzip_bytes_estimate'])
+
     def test_read_only_required_before_network(self):
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'1'}):
             with self.assertRaisesRegex(ValueError,'read-only'):
