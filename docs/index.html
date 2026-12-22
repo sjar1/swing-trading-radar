@@ -371,14 +371,14 @@ async function loadIntraday(){
   const coverage=universe?.screening?.source==='alpaca_us_equity'
    ?' | '+universe.pool_size+' tradable US equities · '+universe.iex_covered+' with IEX history · '+universe.iex_liquid+' passed IEX liquidity · '+universe.tickers.length+' selected after daily screening'
    :' | Full-market list unavailable · using prior universe';
-  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=20)
+  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=60)
    .sort((a,b)=>b.readiness_score-a.readiness_score);
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+coverage+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
-   ' | Showing '+watchRows.length+' with readiness ≥ 20/100';
+   ' | Showing '+watchRows.length+' with readiness ≥ 60/100';
   rows.replaceChildren();
   for(const x of watchRows){
    const tr=document.createElement('tr');
@@ -408,7 +408,7 @@ async function loadIntraday(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No Alpaca-verified stocks scored 20/100 or higher in this scan.';
+  if(!rows.children.length)status.textContent='No Alpaca-verified stocks scored 60/100 or higher in this scan.';
  }catch(error){rows.replaceChildren();status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
@@ -509,14 +509,14 @@ async function loadSignals(){
  if(fresh&&live.signals?.some(s=>s.entry_standard?.version!==2)){
   byId('updated').textContent='Waiting for a scan using the updated entry checks.';return;
  }
- if(!snapshot){byId('updated').textContent='Signals unavailable.';return;}
+ if(!fresh){byId('updated').textContent='Waiting for a fresh intraday scan to verify signals.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
  if(fresh){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 5 whole shares after cash and risk checks.';
+ if(fresh)byId('updated').textContent+=' | Showing only Confirmed and 1 left. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 5 whole shares after cash and risk checks.';
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const contextChecks=signal=>{
@@ -563,17 +563,15 @@ async function loadSignals(){
  const context=(value,format,passed)=>fresh&&Number.isFinite(value)
   ?[format(value),passed]:['—'];
  const pct=value=>observed(value)+'%';
- for(const signal of signalRows.filter(item=>fresh?missing(item)<=2:qualifiedCandidate(item))){
+ for(const signal of signalRows){
   const reading=signal.signal_readings||{},checks=fresh?signal.filter_checks||{}:{};
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
   const assessment=assessments.get(signal);
-  const status=!fresh?'Daily only · unverified':assessment.unknown
-   ?[assessment.failed?assessment.failed+' left':'',assessment.unknown+' unverified'].filter(Boolean).join(' · ')
-   :assessment.failed?assessment.failed+' left'
-   :signal.entry_standard
-    ?(signal.qualified?(signal.entry_confirmation==='confirmed'&&signal.entry_observations?.length===3?'Confirmed':signal.entry_confirmation==='awaiting_third_scan'?'Awaiting third scan':signal.entry_confirmation==='awaiting_fresh_trade'?'Awaiting fresh trade':'Awaiting second scan'):'Blocked')
-    :'Qualified';
+  if(assessment.unknown||assessment.failed>1)continue;
+  const confirmed=signal.qualified&&signal.entry_confirmation==='confirmed'&&signal.entry_observations?.length===3;
+  if(!assessment.failed&&!confirmed)continue;
+  const status=assessment.failed?'1 left':'Confirmed';
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',checks.projected_rvol===false&&signal.rvol===0.95?'<0.95×':observed(signal.rvol)+'×'),
@@ -635,7 +633,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent='No qualified stocks or stocks within two checks in this scan';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No confirmed stocks or stocks with one check left in this scan.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
