@@ -53,11 +53,13 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.plan.outputs.ready == 'yes'
         with:
-          ref: 15e1c794180590e0573e012a8ac955d325d7dbe2
+          ref: 6701dec0a3902f2352cf11ff5bdbbcd78892a33e
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_data_capture.py
+            /bot2_data_cohort.py
+            /test_bot2_data_cohort.py
             /test_bot2_data_capture.py
             /test_bot2_expansion.py
             /bot2_expansion.py
@@ -77,7 +79,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -108,6 +110,11 @@ jobs:
           assert r['mode']=='PAPER_DRY_RUN' and r['orders_submitted']==0
           print('Session:',r['session'],'status:',r['status'],'matched cutoff:',r.get('through','waiting'))
           print('Only aggregate diagnostics are retained; raw feed observations stay in runner temporary storage.')
+          health=r.get('latest_iex_quotes',{})
+          if health.get('status')=='ok':
+              for key in ('universe','quality_cohort','benchmarks'):
+                  s=health['data'][key]
+                  print('IEX quote snapshot:',key,s['within_5s'],'of',s['requested'],'within 5 seconds')
           for feed,group in r.get('feeds',{}).items():
               q=group.get('quality',{})
               print('-',feed,group['status'],'usable minute bars',q.get('valid_minutes','unavailable'),
