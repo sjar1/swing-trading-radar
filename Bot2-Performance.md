@@ -1,4 +1,32 @@
 # Bot 2 · Day Trader
+### December 22 · 12:15 Central fixed-window live validation and two-session benchmark isolation (partial)
+
+User separately authorized **only** data-only workflow checkout-pin update. Main [commit 16d44da](https://github.com/sjar1/swing-trading-radar/commit/16d44daefe86442d345086a608b0e82326e73c9f) changed exactly one line, from prior pin to 9d3b0087b7668726688c28b9335d88ca14dddd10. No schedule, credentials, trading rules, other workflow or bot changed. [Push-triggered run](https://github.com/sjar1/swing-trading-radar/actions/runs/51132902681) successful, 22 pinned tests passed, both feeds OK, zero orders. Matched cutoff 11:49 Central, 200 minutes, same preselected 26, still partial. First genuine same-cutoff raw comparison performed in runner, only aggregate evidence retained.
+
+| Feed / group / series | Identical valid rows | Absent on both reads | Expected |
+|---|---:|---:|---:|
+| IEX 26 minute | 4,522 | 678 | 5,200 |
+| IEX 26 five-minute | 1,038 | 2 | 1,040 |
+| IEX 4 benchmarks minute | 669 | 131 | 800 |
+| IEX 4 benchmarks five-minute | 152 | 8 | 160 |
+| SIP 26 minute | 5,195 | 5 | 5,200 |
+| SIP 26 five-minute | 1,040 | 0 | 1,040 |
+| SIP 4 benchmarks minute | 800 | 0 | 800 |
+| SIP 4 benchmarks five-minute | 160 | 0 | 160 |
+
+No recovered, lost, revised or invalid rows in any group; missing observations remain missing. Both reads identical in this one run, not general feed reliability or independent-session evidence. IEX DIA 77/200 valid minutes, two required endpoints absent; IWM 193/200, one required endpoint absent; SPY 200/200 and QQQ 199/200 required endpoints complete. Bounded exact-minute queries for newest DIA and IWM gaps each returned **no reported IEX trade** despite valid native five-minute bar. Delayed SIP all four 200/200. This is evidence of persistent single-feed sparsity in those sampled minutes, not proof about all gaps or permission to remove a benchmark. IEX full-universe minute coverage 57,794/100,000 vs cohort 4,522/5,200 (86.96%); SIP 95,105/100,000 vs cohort 5,195/5,200 (99.90%). Continuous recent 22-minute windows only 1/26 IEX, 24/26 SIP. Native 18,664/20,000 IEX, 19,993/20,000 SIP. Latest live IEX quote freshness 273/500 and 20/26 within five seconds; within 60s 481/500 and 26/26. Historical quote pair 10/14 IEX, 11/14 delayed SIP; not fill evidence. No paid feed, no raw retention.
+
+**Cross-session coverage:** recovered all eight Dec 21 expanded snapshots from [first intraday](https://github.com/sjar1/swing-trading-radar/actions/runs/50860271654) to [closed](https://github.com/sjar1/swing-trading-radar/actions/runs/50897985167), and two new Dec 22 [11:58](https://github.com/sjar1/swing-trading-radar/actions/runs/51129938869) and [12:03](https://github.com/sjar1/swing-trading-radar/actions/runs/51130945844) partials. Seven Dec 22 cumulative reports and eight Dec 21 reports audited separately with fixed watchlists.
+
+| Session / status | IEX four-proxy complete | IEX DIA gap windows | IEX fixed-three availability diagnostic | SIP four-proxy complete | Repeated aggregate blocks identical |
+|---|---:|---:|---:|---:|---:|
+| Dec 21 closed (matched bridge incomplete) | 1/8 | 7/8 | 8/8 | 8/8 | 347/347 |
+| Dec 22 partial through 12:03 | 1/7 | 6/7 | 7/7 | 7/7 | 143/143 |
+
+These historical matched endpoints exclude the later dedicated 11:49 Central cutoff (different diagnostic sample), where IWM also failed. Fixed-three test is a coverage-only sensitivity, **not a deployable rule**. No benchmark substitution or forward fill. Same source/watchlist within each day; repeated cumulative summaries count once, not independent prices. Latest expanded Dec 22: 390/912 minute-supported volume inputs (42.76%), 384 current missing, 138 prior missing; 379 native-only added including 85 above 125%, zero disagreements, native confirmed 769/912 (84.32%), five native missing. All 24 variants zero trades/unknown, zero net and incremental at 0/1/2/3/5 extra cents, +2c primary, best day/symbol undefined. Dec 21 closed independently zero; Dec 22 close unavailable at 12:15. Bridge partial separately native signals original/quality IEX 1/2 SIP 2/3, all entry-screen rejected, no trades/unknown, cost grids zero. [Newest legacy](https://github.com/sjar1/swing-trading-radar/actions/runs/51131808517) partial (IEX 12:07 CT, SIP 11:47 CT) 21/54 and 48/54 current, 0 and 21 shared usable, no portfolio rows, costs zero; previously documented RIOT/HIMS trial stops and SIP ZETA missing quote update unchanged, not pooled with expanded.
+
+**Scheduling:** workflow active on default main, correct winter slots 9:27, 12:27, 3:35 CT (15:27,18:27,21:35 UTC); alternate UTC cron entries guarded by runner New York hour. Complete repo schedule-event listing available at 12:11 CT (8 runs, none for workflow 464002220); expected 9:27 capture not observed, other slots still future. Manual/push captures cannot prove scheduler healthy. [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) permits queue delay/drop; current runner-hour gate can skip delayed starts past its hour, but reason for missing morning run unknown. New [schedule evidence auditor](bot2_schedule_audit.py) distinguishes manual/push, future, awaiting, not observed, failed, success without artifact, and artifact present, DST aware with explicit verified session. [Capture repeat review](bot2_capture_review.py) validates denominators, feed/cutoff, group counts and unavailable reports; neither tool changes execution. Full local Bot 2 suite **249/249** passed including 14 new tests. Next: confirm actual 12:27 schedule artifact and after-close capture; no schedule change authorized, no claim today closed. Keep current guards; test prospective benchmark availability + sign/regime concordance with frozen 3- vs 4-proxy shadow, strict missing-context veto, volume/executable minute separation, independent session holdouts and stressed net after costs. Consider explicit coverage and missing-outcome floors, no promotion from empty samples. No orders, credentials, paid data, raw archive or other bots altered.
+
 ### December 22 · 11:47 Central repeat capture (partial)
 
 [Second isolated manual collection](https://github.com/sjar1/swing-trading-radar/actions/runs/51126942879) completed successfully, zero orders; same preselected 26 stocks, matched cutoff 11:24 Central (175 minutes/35 five-minute blocks). This is an overlapping later cumulative window, **not** independent-day evidence or an exact same-cutoff reread.
