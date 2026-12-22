@@ -1,4 +1,19 @@
 # Bot 2 · Day Trader
+### December 22 · 11:47 Central repeat capture (partial)
+
+[Second isolated manual collection](https://github.com/sjar1/swing-trading-radar/actions/runs/51126942879) completed successfully, zero orders; same preselected 26 stocks, matched cutoff 11:24 Central (175 minutes/35 five-minute blocks). This is an overlapping later cumulative window, **not** independent-day evidence or an exact same-cutoff reread.
+
+| Feed and population | Minute coverage | Native 5-minute availability | Latest 22 minutes uninterrupted |
+|---|---:|---:|---:|
+| IEX 500 | 51,485/87,500 (58.84%) | 16,410/17,500 | 13/500 |
+| IEX 26 | 4,020/4,550 (88.35%) | 909/910 | 3/26 |
+| SIP 500 | 83,368/87,500 (95.28%) | 17,495/17,500 | 283/500 |
+| SIP 26 | 4,547/4,550 (99.93%) | 910/910 | 25/26 |
+
+Again IEX DIA 67/175 minute bars and one missing required endpoint; SPY 175, QQQ 174, IWM 169 (last-window required endpoints otherwise present); SIP all 175 each. IEX gap sample six cohort (3 reported trades, 3 none) and six others (4 reported, 2 none); candidate groups still 26/472. Do not pool potentially overlapping samples. Latest IEX quotes 331/500 <=5s, 495/500 <=60s; cohort 22/26 <=5s, 26/26 <=60s; benchmarks 4/4 <=5s. Historical quote pairs at 11:20 Central: IEX 9/14 OK, 2 missing valid prior, 3 missing valid update; SIP 12/14 OK, 1 each missing. This confirms cohort coverage advantage across the two overlapping cumulative windows, but short-window continuity and quote freshness fluctuate, so no executable-price or risk-filter relaxation. Both feeds complete comparable native/minute blocks without conflicts. Temporary footprint 24,501,445 raw bytes and 3,812,502 estimated gzip, no raw upload. New exact-window reread branch code not yet deployed; live raw comparison remains unverified.
+
+Fetched all Bot 2 modules/tests at the validation commit, added mocked end-to-end capture integration exercising benchmark and fixed-window diagnostics on both feeds (zero orders), ran full Bot 2 test discovery: **235/235 passed**. First capture's 15 pinned workflow tests also passed. No new session close yet; 24 expanded, bridge and legacy evidence remains separate as documented below.
+
 ### December 22 · 11:40 Central data-only capture and offline recovery engineering (partial)
 
 **New matched evidence, not a closed session.** [Manual isolated data-only run](https://github.com/sjar1/swing-trading-radar/actions/runs/51125526314) completed successfully at 11:40 Central; 15 pinned tests passed, both feeds OK, zero orders. Workflow listing had only three earlier pre-open/early runs; the expected morning scheduled capture was not visible, so manually requested this exact existing workflow on main, without edits. Same-day frozen artifact verified; selected cohort exactly matches the prior-only rank from [December 22 pre-open](https://github.com/sjar1/swing-trading-radar/actions/runs/51040580653), 25/26 members overlap with Dec 21's cohort. Dec 22 closed cohort coverage still awaits next frozen archive. The prior 1,663/1,664 result is Dec 21 only.

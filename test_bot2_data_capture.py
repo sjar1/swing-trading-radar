@@ -150,6 +150,31 @@ class DataCapture(unittest.TestCase):
         with self.assertRaises(ValueError):
             a.repeated_rows(['ABC'],{'ABC':{T+M:bar()}},{'ABC':{}},T,T,M)
 
+    def test_matched_capture_integrates_repeat_and_benchmark_diagnostics(self):
+        f=frozen(); f['prior'].sort()
+        def minutes(start,end,feed,names):
+            result={s:{start+i*M:bar(v=100) for i in range(25)} for s in names}
+            if feed=='iex':
+                result['DIA'].pop(end)
+            return result
+        def native(names,start,end,feed):
+            return {s:{start+i*5*M:bar(v=500) for i in range(5)} for s in names}
+        with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a.x,'minutes',side_effect=minutes) as m,patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade') as trade:
+                report=a.capture(f,T+45*M,Path(tmp))
+        self.assertEqual(report['orders_submitted'],0)
+        self.assertEqual(report['status'],'partial')
+        self.assertEqual(m.call_count,4)
+        self.assertEqual(set(report['feeds']),{'iex','sip'})
+        q=report['feeds']['iex']['quality']
+        self.assertEqual(q['benchmark_gap_audit']['benchmarks']['DIA']['trade_status'],'no_reported_trade')
+        trade.assert_called_once_with('DIA',T+24*M)
+        self.assertEqual(q['same_window_repeat']['status'],'ok')
+        self.assertEqual(q['same_window_repeat']['data']['groups']['benchmarks']['minute']['counts'],
+                         dict(identical_valid=99,both_absent=1))
+        self.assertEqual(report['feeds']['sip']['quality']['same_window_repeat']['status'],'ok')
+        self.assertEqual(report['raw_retention'],'temporary_runner_only')
+
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
             a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})
