@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
-from swing_universe_limits import MIN_PRICE, MAX_PRICE
+from swing_universe_limits import valid_price
 from trading_radar import indicators, swing_research_metrics, UNIVERSE
 
 OUT=Path("docs/data/intraday_signals.json")
@@ -78,7 +78,7 @@ def evaluate_bars(ticker,bars,now):
     today=current[0]
     if not all(num(today.get(k)) is not None for k in ("o","h","l","c","v")):return None
     price=num(today["c"]);volume=num(today["v"])
-    if price is None or not MIN_PRICE<=price<=MAX_PRICE or volume<=0:return None
+    if price is None or not valid_price(price) or volume<=0:return None
     avg_volume=sum(float(b["v"]) for _,b in prior[-20:])/20
     avg_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-15:])/15
     recent_dollar_volume=sum(float(b["c"])*float(b["v"]) for _,b in prior[-10:])/10
@@ -111,7 +111,7 @@ def evaluate_bars(ticker,bars,now):
     atr=num(last_closed.atr)
     close=num(last_closed.Close)
     atr_pct=100*atr/close if atr is not None and close and close>0 else None
-    checks={"price":MIN_PRICE<=price<=MAX_PRICE,
+    checks={"price":valid_price(price),
             **participation_checks(rvol, avg_dollar_volume, recent_dollar_volume),
             "ema20_trend":trend,
             "rsi":40<=float(x.rsi)<=75,
@@ -144,8 +144,8 @@ def evaluate_bars(ticker,bars,now):
 def completed_bars_by_symbol(tickers, start, end):
     """Fetch multi-symbol IEX bars, discarding incomplete batches on API errors."""
     history, errors = {}, []
-    for offset in range(0, len(tickers), 25):
-        batch = tickers[offset:offset + 25]
+    for offset in range(0, len(tickers), 60):
+        batch = tickers[offset:offset + 60]
         params = {"symbols": ",".join(batch), "timeframe": "1Day", "start": start,
                   "end": end, "limit": 10000, "feed": "iex", "adjustment": "raw"}
         staged = {symbol: [] for symbol in batch}
@@ -299,8 +299,13 @@ def main():
         ["SPY"], benchmark_start, now.isoformat())
     errors.extend(benchmark_errors)
     market_regime = benchmark_regime(benchmark.get("SPY", []), now.astimezone(EASTERN).date())
-    snapshot_payload=api("/v2/stocks/snapshots",{"symbols":",".join(tickers),"feed":"iex"})
-    snapshots=snapshot_payload.get("snapshots",snapshot_payload)
+    snapshots={}
+    for offset in range(0,len(tickers),100):
+        try:
+            page=api("/v2/stocks/snapshots",{"symbols":",".join(tickers[offset:offset+100]),"feed":"iex"})
+            snapshots.update(page.get("snapshots",page))
+        except (OSError,ValueError,RuntimeError) as exc:
+            errors.append(f"Snapshots {offset}: {type(exc).__name__}")
     now=datetime.now(timezone.utc)
     for ticker in tickers:
         try:

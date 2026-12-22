@@ -1,5 +1,5 @@
 import unittest
-from alpaca_paper import trade_plan
+from alpaca_paper import trade_plan, sized_plan
 
 class FasterPaperEntryTests(unittest.TestCase):
     def test_paired_sampled_exits(self):
@@ -47,15 +47,15 @@ class FasterPaperEntryTests(unittest.TestCase):
         from alpaca_paper import entry_dollar_target
         self.assertEqual(float(entry_dollar_target(7019.65)), 584.97)
         for price, stop, equity, cash in [(9.9, 9.4, 7200, 7200), (19.8, 18.8, 7100, 920)]:
-            plan = trade_plan(dict(price=price, stop_reference=stop), equity, cash, last_equity="7200")
+            plan = sized_plan(dict(price=price, stop_reference=stop), equity, cash, last_equity="7200")
             self.assertEqual(plan["qty"] * plan["limit"], 600)
 
     def test_equal_target_respects_cash_whole_shares_and_risk(self):
         signal = dict(price=9.9, stop_reference=9.4)
-        self.assertEqual(trade_plan(signal, 7200, 99)["qty"], 9)
-        self.assertIsNone(trade_plan(signal, 7200, 9))
-        self.assertEqual(trade_plan(signal, 7200, 7200, remaining_risk=6)["qty"], 8)
-        wide = trade_plan(dict(price=9.9, stop_reference=8), 7200, 7200)
+        self.assertEqual(sized_plan(signal, 7200, 99)["qty"], 9)
+        self.assertIsNone(sized_plan(signal, 7200, 9))
+        self.assertEqual(sized_plan(signal, 7200, 7200, remaining_risk=6)["qty"], 8)
+        wide = sized_plan(dict(price=9.9, stop_reference=8), 7200, 7200)
         self.assertEqual((wide["qty"], wide["risk"]), (45, 108))
 
     def test_same_day_entry_cycles(self):
@@ -121,26 +121,36 @@ class FasterPaperEntryTests(unittest.TestCase):
             self.assertNotEqual(bad["entry_confirmation"], "confirmed")
         self.assertFalse(three_scan_confirmation(dict(three, entry_observations=[]), start+timedelta(seconds=240)))
 
+    def test_75_share_floor_after_all_limits(self):
+        signal = dict(price=7.72, stop_reference=7.30)
+        self.assertEqual(trade_plan(signal, 7020, 585)["qty"], 75)
+        self.assertIsNone(trade_plan(signal, 7020, 584.99))
+        self.assertIsNone(trade_plan(signal, 7020, 585, remaining_risk=44.99))
+        self.assertIsNone(trade_plan(signal, 7200, 7200, last_equity=7019))
+        self.assertIsNone(trade_plan(dict(price=7.72,stop_reference=5),7020,7020))
+        self.assertGreaterEqual(trade_plan(dict(price=.25,stop_reference=.22),7020,7020)["qty"],75)
+        self.assertGreaterEqual(trade_plan(dict(price=100,stop_reference=95),100000,100000)["qty"],75)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
-        full = trade_plan(signal, 7345.68, 9637.41)
-        scaled = trade_plan(signal, 7345.68, 9637.41, remaining_risk=33.93)
+        full = sized_plan(signal, 7345.68, 9637.41)
+        scaled = sized_plan(signal, 7345.68, 9637.41, remaining_risk=33.93)
         self.assertEqual((scaled["qty"], scaled["risk"]), (4, 29.12))
         for field in ("limit", "stop", "target"):
             self.assertEqual(scaled[field], full[field])
-        self.assertIsNone(trade_plan(signal, 7345.68, 9637.41, remaining_risk=7.27))
-        self.assertEqual(trade_plan(signal, 7345.68, 9637.41, remaining_risk=7.28)["qty"], 1)
+        self.assertIsNone(sized_plan(signal, 7345.68, 9637.41, remaining_risk=7.27))
+        self.assertEqual(sized_plan(signal, 7345.68, 9637.41, remaining_risk=7.28)["qty"], 1)
 
     def test_new_entry_scales_target_and_stop_from_original_distance(self):
-        plan = trade_plan({"price": 9.90, "stop_reference": 9.00}, 5000, 5000)
+        plan = sized_plan({"price": 9.90, "stop_reference": 9.00}, 5000, 5000)
         self.assertEqual((plan["limit"], plan["stop"], plan["target"]), (10.00, 8.80, 11.50))
         self.assertEqual((plan["qty"], plan["risk"]), (41, 49.20))
 
     def test_widened_stop_must_remain_positive(self):
-        self.assertIsNone(trade_plan({"price": 10, "stop_reference": 1}, 5000, 5000))
+        self.assertIsNone(sized_plan({"price": 10, "stop_reference": 1}, 5000, 5000))
 
     def test_invalid_stop_rejected(self):
-        self.assertIsNone(trade_plan({"price": 10, "stop_reference": 10}, 5000, 5000))
+        self.assertIsNone(sized_plan({"price": 10, "stop_reference": 10}, 5000, 5000))
 
 if __name__ == "__main__":
     unittest.main()

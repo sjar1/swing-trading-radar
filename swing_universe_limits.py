@@ -1,28 +1,21 @@
 """Bot 1 price and average daily dollar-volume screening limits."""
 
-MIN_PRICE = 0.40
-MAX_PRICE = 60.0
+import math
+import re
+
+
+def valid_symbol(symbol):
+    return isinstance(symbol, str) and bool(re.fullmatch(r"[A-Z0-9]+(?:[.-][A-Z0-9]+)*", symbol)) and len(symbol) <= 20
+
+
+def valid_price(price):
+    return isinstance(price, (int, float)) and math.isfinite(price) and price > 0
+
 MIN_AVERAGE_DOLLAR_VOLUME = 4_000_000
 LIQUIDITY_SESSIONS = 15
-POOL=("GME AMC PLTR SOFI HOOD RKLB IONQ UPST LCID RIVN ACHR JOBY OPEN CHPT QS BLNK "
-      "EVGO LYFT GRAB NU AFRM DKNG HIMS PATH AI SOUN BBAI CLSK MARA RIOT "
-      "ASTS LUNR RGTI QBTS OKLO SMR NNE IREN CIFR HUT WULF BITF "
-      "U SOUN RBLX SNAP PINS ROKU SHOP NET DDOG CRWD ZS CFLT "
-      "CELH CAVA TOST DUOL APP CVNA WOLF ENVX MVST KULR "
-      "FUBO CHWY NIO XPEV LI BILI PDD FUTU TIGR NCLH CCL "
-      "AAL UAL DAL SAVE JBLU TGT PYPL SQ COIN MSTR "
-      "BAC C INTC PFE T VZ F GM WBD NOK SIRI ABEV VALE KHC KMI "
-      "CLF UEC BTBT UUUU ACHR RUM ACHV BITF SLDP STEM PLUG CAN BNGO CRKN OPTT TLRY CGC "
-      "AEO GAP UAA URBN KSS M LEVI COTY ELF OLLI BROS WEN JACK SHAK "
-      "LUV ALK UBER HTZ CAR CUK RCL MGM CZR PENN WYNN LVS HST HPE HPQ "
-      "HBAN KEY RF CFG FITB USB ALLY SYF WFC ITUB BBD SAN ING DB UBS "
-      "RIG HAL SLB OXY DVN APA EQT CTRA AR ET EPD PBR SU CNQ BTE KOS "
-      "GOLD B NEM AG HL PAAS CDE FCX AA MP SBSW HBM TECK "
-      "MRNA BNTX NVAX SAVA RXRX CRSP NTLA BEAM DNA EDIT VKTX IOVA "
-      "ERIC VOD LUMN TME IQ YMM JD BZ ZIM RUN FSLR SHLS FLNC BE").split()
-MAX_UNIVERSE_SYMBOLS = len(set(POOL))
+
 
 
 def meets_universe_limits(price, average_dollar_volume):
-    return (MIN_PRICE <= price <= MAX_PRICE
+    return (valid_price(price)
             and average_dollar_volume >= MIN_AVERAGE_DOLLAR_VOLUME)

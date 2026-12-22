@@ -20,6 +20,7 @@ from swing_risk_limit import TRADE_RISK_FRACTION
 BASE = "https://paper-api.alpaca.markets"
 DATA = Path("docs/data")
 MAX_OPEN_POSITIONS = 12
+MIN_ENTRY_SHARES = 75
 MAX_NEW_ORDERS_PER_RUN = 2
 MAX_ACCOUNT_ALLOCATION = 0.25
 MAX_TRADE_RISK = float(TRADE_RISK_FRACTION)
@@ -78,13 +79,12 @@ def active_equity(asset):
 
 
 def paper_asset_screen():
-    from swing_universe_limits import POOL
     checked = datetime.now(timezone.utc).isoformat()
     try:
         assets = request("GET", "/v2/assets?status=active&asset_class=us_equity")
         if not isinstance(assets, list) or not assets:
             raise ValueError("No asset directory")
-        allowed = set(POOL).intersection(a["symbol"] for a in assets if active_equity(a))
+        allowed = {a["symbol"] for a in assets if active_equity(a)}
     except (RuntimeError, OSError, ValueError, TypeError):
         print("Alpaca asset directory unavailable. Blocking new entries.")
         return {"checked_at": checked, "verified": False, "symbols": []}
@@ -192,6 +192,11 @@ def entry_dollar_target(equity, last_equity=None):
 
 
 def trade_plan(signal, equity, buying_power, *, remaining_risk=None, last_equity=None):
+    plan = sized_plan(signal, equity, buying_power, remaining_risk=remaining_risk, last_equity=last_equity)
+    return plan if plan and plan["qty"] >= MIN_ENTRY_SHARES else None
+
+
+def sized_plan(signal, equity, buying_power, *, remaining_risk=None, last_equity=None):
     price = float(signal["price"])
     stop = round(float(signal["stop_reference"]), 2)
     if not all(map(math.isfinite, (price, stop, equity, buying_power))):
@@ -1010,6 +1015,7 @@ def main():
     new_orders = []
     diagnostics = {
         "market_open": market_open,
+        "minimum_entry_shares": MIN_ENTRY_SHARES,
         "entry_target_dollars": float(entry_dollar_target(equity, last_equity)),
         "signals_seen": len(payload.get("signals", [])),
         "qualified_momentum_signals": len(candidates),
@@ -1064,7 +1070,8 @@ def main():
         if paused:
             break
         ticker = signal.get("ticker", "")
-        if not ticker.isascii() or not ticker.replace(".", "").isalpha() or len(ticker) > 8:
+        from swing_universe_limits import valid_symbol
+        if not valid_symbol(ticker):
             continue
         decision = decisions_by_ticker[ticker]
         if ticker in used:
@@ -1080,18 +1087,14 @@ def main():
         if remaining_risk <= 0:
             diagnostics["execution_reason"] = "aggregate_risk_budget_exhausted"
             break
-        full_plan = trade_plan(signal, equity, buying_power, last_equity=last_equity)
+        full_plan = sized_plan(signal, equity, buying_power, last_equity=last_equity)
         plan = trade_plan(signal, equity, buying_power, remaining_risk=remaining_risk, last_equity=last_equity)
         if plan is None:
-            decision.update(execution_status="BLOCKED", reason=(
-                "remaining_risk_below_one_share" if full_plan else "invalid_or_unaffordable_trade_plan"))
-            if full_plan:
-                stop = Decimal(str(full_plan["stop"]))
-                risk_room = min(Decimal(str(remaining_risk)), Decimal(str(equity)) * TRADE_RISK_FRACTION)
-                max_entry = (stop + risk_room).quantize(Decimal(".01"), rounding=ROUND_FLOOR)
-                decision.update(portfolio_risk_available=round(remaining_risk, 2),
-                                scanned_entry_limit=full_plan["limit"], planned_stop=full_plan["stop"],
-                                max_entry_at_fixed_stop=float(max_entry) if max_entry > stop else None)
+            sized = sized_plan(signal, equity, buying_power, remaining_risk=remaining_risk, last_equity=last_equity)
+            decision.update(execution_status="BLOCKED",
+                            reason="below_minimum_shares" if full_plan else "invalid_or_unaffordable_trade_plan",
+                            affordable_shares=sized["qty"] if sized else 0,
+                            minimum_shares=MIN_ENTRY_SHARES)
             continue
         decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),

@@ -73,14 +73,15 @@ class RadarTests(unittest.TestCase):
 
     def test_refresh_on_screen_change(self):
         from datetime import datetime, timezone, timedelta
-        from refresh_universe import current_rotation, screening_config, POOL
+        from refresh_universe import current_rotation, screening_config
+        POOL = [f"TEST{i}" for i in range(500)]
         now = datetime.now(timezone.utc)
         previous = dict(generated_at=now.isoformat(), tickers=sorted(set(POOL))[:57], pool_size=84)
         self.assertFalse(current_rotation(previous, now))
         previous.update(screening=screening_config(), pool_size=len(set(POOL)))
         self.assertTrue(current_rotation(previous, now))
         self.assertFalse(current_rotation(previous, now + timedelta(days=1)))
-        previous["screening"]["min_price"] = 1
+        previous["screening"]["iex_10"] = 1
         self.assertFalse(current_rotation(previous, now))
 
     def test_paper_asset_screen(self):
@@ -100,14 +101,14 @@ class RadarTests(unittest.TestCase):
             self.assertFalse(paper_buy_available("F"))
 
     def test_rotation_keeps_full_eligible_pool(self):
-        from refresh_universe import choose, POOL
-        from swing_universe_limits import MAX_UNIVERSE_SYMBOLS
+        from refresh_universe import choose
+        POOL = ["BRK.B"] + [f"TEST{i}" for i in range(500)]
         bars = pd.DataFrame({"Close": 10, "High": 10.1, "Low": 9.9, "Volume": 500000}, index=range(65))
         data = {ticker: bars for ticker in POOL}
         data[POOL[0]] = bars.assign(High=14, Low=6, Volume=5000000)
         data["THIN"] = bars.assign(Volume=1)
         selected = [row["ticker"] for row in choose(data)]
-        self.assertEqual(MAX_UNIVERSE_SYMBOLS, len(set(POOL)))
+        self.assertGreater(len(selected), 213)
         self.assertCountEqual(selected, set(POOL))
         self.assertEqual(selected[0], POOL[0])
         self.assertNotIn("THIN", selected)
@@ -115,9 +116,28 @@ class RadarTests(unittest.TestCase):
     def test_universe_price_and_liquidity_boundaries(self):
         self.assertTrue(meets_universe_limits(0.40, 4_000_000))
         self.assertTrue(meets_universe_limits(60, 4_000_000))
-        self.assertFalse(meets_universe_limits(0.39, 10_000_000))
-        self.assertFalse(meets_universe_limits(60.01, 10_000_000))
+        self.assertTrue(meets_universe_limits(0.39, 10_000_000))
+        self.assertTrue(meets_universe_limits(60.01, 10_000_000))
         self.assertFalse(meets_universe_limits(10, 3_999_999))
+
+        self.assertTrue(meets_universe_limits(5000, 10_000_000))
+        for price in (0, -1, float("inf"), float("nan")):
+            self.assertFalse(meets_universe_limits(price, 10_000_000))
+
+    def test_directory_pagination_and_liquidity(self):
+        from refresh_universe import screen_iex
+        from datetime import datetime, timezone
+        now = datetime(2026, 12, 21, tzinfo=timezone.utc)
+        bars = [dict(t=f"2026-12-{day:02}T05:00:00Z",c=500,v=10000) for day in range(4,19)]
+        pages = [dict(bars={"BRK.B":bars},next_page_token="more"),
+                 dict(bars={"CHEAP":[dict(b,c=.25,v=20000000) for b in bars],
+                            "THIN":[dict(b,v=1) for b in bars]}),
+                 dict(bars={"LAST":bars})]
+        with patch("intraday_execute.api",side_effect=pages) as api:
+            picked, covered = screen_iex(["BRK.B","CHEAP","THIN"] + [f"S{i}" for i in range(247)] + ["LAST"],now)
+            self.assertEqual(api.call_count,3)
+            self.assertEqual(picked,["BRK.B","CHEAP","LAST"])
+            self.assertEqual(covered,4)
 
     def test_position_caps(self):
         x=position(10,9,5000)
@@ -195,7 +215,9 @@ class RadarTests(unittest.TestCase):
             "high20": 13.0}, index=idx)
         df.loc[idx[-1], "Low"] = 11.0
         with patch("backtest.indicators", return_value=df):
-            report = compare_breakouts("TEST", df)
+            small = compare_breakouts("TEST", df)
+            self.assertEqual(small["relaxed"]["closed_trades"], 0)
+            report = compare_breakouts("TEST", df, initial=15000)
         self.assertEqual(report["original"]["qualified_signals"], 0)
         self.assertEqual(report["relaxed"]["qualified_signals"], 1)
         self.assertEqual(report["relaxed"]["closed_trades"], 1)

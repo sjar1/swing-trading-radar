@@ -13,7 +13,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,8 +22,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
-      - name: Refresh Bot 1 candidates on a new date or screening change
-        timeout-minutes: 3
+      - name: Screen all active tradable Alpaca US equities
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_API_SECRET: ${{ secrets.ALPACA_API_SECRET }}
+        timeout-minutes: 7
         continue-on-error: true
         run: python refresh_universe.py --if-needed
       - name: Scan and publish Bot 1 every two minutes within each five-minute dispatch

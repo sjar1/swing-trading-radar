@@ -116,7 +116,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="plan-status" class="muted">Loading confirmed opportunities...</p>
 <table><thead><tr><th>Stock</th><th>Shares</th><th>Proposed spend</th><th>Buy limit</th><th>Stop loss</th><th>Profit target</th></tr></thead><tbody id="plan-rows"></tbody></table>
 <p id="plan-summary" class="metric"></p>
-<p class="muted">Order sizes and prices come from the latest PAPER execution plan. The budget can reduce the share count.</p></section>
+<p class="muted">Order sizes and prices come from the latest PAPER execution plan. Minimum 75 shares per new purchase.</p></section>
 <section class="panel"><h2>Alpaca paper account</h2><div id="alpaca" class="muted">Loading...</div></section>
 <section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
 <p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
@@ -197,9 +197,9 @@ function updateScanHealth(generatedAt){
   ?'⚠ INTRADAY SCANNER OVERDUE — last published scan '+Math.max(0,Math.round(age))+' minutes ago. Check GitHub Actions.'
   :'✓ Intraday scanner current — last published scan '+Math.max(0,Math.round(age))+' minutes ago.';
 }
-const minimumCandidatePrice=0.40,maximumCandidatePrice=60;
+const minimumCandidatePrice=0;
 function inCandidatePriceRange(price){
- return Number.isFinite(price)&&price>=minimumCandidatePrice&&price<=maximumCandidatePrice;
+ return Number.isFinite(price)&&price>minimumCandidatePrice;
 }
 function qualifiedCandidate(signal){
  return signal.qualified===true&&inCandidatePriceRange(signal.price)&&(!signal.entry_standard||(signal.entry_standard.version===2&&signal.filter_checks?.liquidity_10d===true));
@@ -343,7 +343,7 @@ function showStockResearch(quote,company,volume,signalDetails){
  add('h3','Early-warning requirements');
  const pass=value=>value===true?'Pass':value===false?'Fail':'—';
  table(['Check','Scan reading','Required','Status'],[
-  ['Price',price(quote.price),limits?price(limits.min_price)+'–'+price(limits.max_price):'Configured price range',pass(checks.price)],
+  ['Price',price(quote.price),'Positive price · no upper limit',pass(checks.price)],
   ['Liquidity',dollars(quote.average_daily_dollar_volume),
    limits?'At least '+dollars(limits.min_dollar_volume)+' average daily dollar volume over '+limits.liquidity_sessions+' sessions':'Configured average daily dollar volume',
    pass(checks.liquidity)],
@@ -368,10 +368,13 @@ async function loadIntraday(){
   const signalsByTicker=new Map(matchingSignals.map(item=>[item.ticker,item]));
   const companies=universe?.company_metadata||{};
   const age=(Date.now()-Date.parse(data.generated_at))/60000;
+  const coverage=universe?.screening?.source==='alpaca_us_equity'
+   ?' | '+universe.pool_size+' tradable US equities · '+universe.iex_covered+' with IEX history · '+universe.iex_liquid+' passed IEX liquidity · '+universe.tickers.length+' selected after daily screening'
+   :' | Full-market list unavailable · using prior universe';
   const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=20)
    .sort((a,b)=>b.readiness_score-a.readiness_score);
   updateScanHealth(data.generated_at);
-  status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+
+  status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+coverage+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
@@ -405,7 +408,7 @@ async function loadIntraday(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No Alpaca-verified in-range stocks scored 20/100 or higher in this scan.';
+  if(!rows.children.length)status.textContent='No Alpaca-verified stocks scored 20/100 or higher in this scan.';
  }catch(error){rows.replaceChildren();status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
@@ -443,7 +446,7 @@ async function loadDiagnostics(){
   const items=(data.signals||[]).filter(x=>inCandidatePriceRange(x.price));
   const qualified=items.filter(qualifiedCandidate);
   status.textContent='Last scan: '+new Date(data.generated_at).toLocaleString()+
-   ' | '+items.length+' in-range stocks evaluated | '+qualified.length+' passed the signal screen.';
+   ' | '+items.length+' stocks evaluated | '+qualified.length+' passed the signal screen.';
  }catch(e){status.textContent='Diagnostics unavailable until the next intraday scan.';}
 }
 async function loadActivity(){
@@ -500,7 +503,7 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required.';
+ if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 75 whole shares after cash and risk checks.';
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const contextChecks=signal=>{
@@ -576,7 +579,7 @@ async function loadSignals(){
   const tr=document.createElement('tr');
   const standard=signal.entry_standard;
   const definitions=[
-   ['price','Share price',money(signal.price),'Configured price range'],
+   ['price','Share price',money(signal.price),'Positive price · no upper limit'],
    ['liquidity','15-day average dollars traded',fields[5][0],'At least $2 million'],
    ['liquidity_10d','10-day average dollars traded',fields[6][0],'At least $3 million'],
    ['projected_rvol','Expected trading volume',fields[4][0],'At least 95% of usual'],
@@ -680,7 +683,7 @@ async function loadPurchasePlan(){
    planSignals=(diagnostics.candidate_decisions||[]).filter(row=>
     qualified.has(row.ticker)&&!submitted.has(row.ticker)&&row.execution_status==='READY_TO_SUBMIT'&&
     (!held.has(row.ticker)||row.add_on_preview?.eligible_shares>0)&&
-    Number.isInteger(row.planned_shares)&&row.planned_shares>0&&
+    Number.isInteger(row.planned_shares)&&row.planned_shares>=75&&
     [row.bracket?.limit,row.bracket?.stop,row.bracket?.target].every(value=>Number.isFinite(value)&&value>0)
    ).slice(0,4);
   }
@@ -699,7 +702,7 @@ function renderPurchasePlan(){
  for(const x of planSignals){
   const {limit,stop,target}=x.bracket;
   const shares=Math.min(x.planned_shares,Math.floor(Math.min(each,remaining)/limit));
-  if(shares<1)continue;
+  if(shares<75)continue;
   const spend=shares*limit;remaining-=spend;total+=spend;plannedRisk+=shares*(limit-stop);
   const tr=document.createElement('tr');
   for(const value of [x.ticker,whole(shares),money(spend),money(limit),money(stop),money(target)]){

@@ -10,13 +10,23 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import pandas as pd
 from swing_universe_limits import (
-    LIQUIDITY_SESSIONS, MIN_AVERAGE_DOLLAR_VOLUME, MIN_PRICE, MAX_PRICE, meets_universe_limits,
+    LIQUIDITY_SESSIONS, MIN_AVERAGE_DOLLAR_VOLUME, valid_price, meets_universe_limits,
 )
 import yfinance as yf
 from trading_radar import indicators, UNIVERSE
 
 OUT=Path("docs/data/intraday.json")
 def fetch_snapshots(tickers):
+    out = {}
+    for start in range(0,len(tickers),100):
+        try:
+            out.update(snapshot_batch(tickers[start:start+100]))
+        except (OSError, ValueError) as exc:
+            print("IEX snapshot batch unavailable", start, type(exc).__name__)
+    return out
+
+
+def snapshot_batch(tickers):
     query=urlencode({"symbols":",".join(tickers),"feed":"iex"})
     url="https://data.alpaca.markets/v2/stocks/snapshots?"+query
     headers={"APCA-API-KEY-ID":os.environ["ALPACA_API_KEY"],
@@ -94,23 +104,15 @@ def main():
     prior_rows = {row["ticker"]: row for row in previous.get("items", [])}
     cache = previous.get("volume_pace_sessions", {})
     sessions = {day: cache[day] for day in sorted(cache)[-6:]}
-    history=yf.download(tickers,period="6mo",interval="1d",auto_adjust=True,
-                        progress=False,group_by="ticker",threads=8)
+    from refresh_universe import historical_frames
+    frames=historical_frames(tickers,datetime.now(timezone.utc))
     snapshots=fetch_snapshots(tickers)
     scan_time = datetime.now(EASTERN)
     print("Alpaca IEX snapshots received:",len(snapshots),"for",len(tickers),"symbols")
     results=[]; errors=[]
     for ticker in tickers:
         try:
-            if isinstance(history.columns,pd.MultiIndex):
-                if ticker not in history.columns.get_level_values(0):
-                    errors.append(ticker+": missing historical daily bars")
-                    continue
-                df=history[ticker]
-            else:
-                if len(tickers)!=1:
-                    raise ValueError("Historical bars missing ticker labels")
-                df=history
+            df=frames[ticker]
             df=df.dropna(subset=["Open","High","Low","Close","Volume"])
             if len(df)<65:
                 errors.append(ticker+": insufficient historical daily bars")
@@ -170,11 +172,11 @@ def main():
                 "prior_volume":prior_rvol>=PRIOR_RVOL_MIN if prior_rvol is not None else None,
                 "atr_range":ATR_PCT_MIN<=atr_pct<=ATR_PCT_MAX if atr_pct is not None else None,
                 "ema_slope":ema_slope>0 if ema_slope is not None else None,
-                "price":MIN_PRICE<=price<=MAX_PRICE,
+                "price":valid_price(price),
                 "liquidity":dollar_vol>=MIN_AVERAGE_DOLLAR_VOLUME,
               },
               "average_daily_dollar_volume":dollar_vol if math.isfinite(dollar_vol) else None,
-              "readiness_limits":{"min_price":MIN_PRICE,"max_price":MAX_PRICE,
+              "readiness_limits":{"min_price":None,"max_price":None,
                 "min_dollar_volume":MIN_AVERAGE_DOLLAR_VOLUME,"liquidity_sessions":LIQUIDITY_SESSIONS,
               "volume_pace_min":PACE_THRESHOLD,"prior_rvol_min":PRIOR_RVOL_MIN,
               "atr_pct_min":ATR_PCT_MIN,"atr_pct_max":ATR_PCT_MAX},
@@ -196,7 +198,7 @@ def main():
     results.sort(key=lambda x:(not x.get("volume_watch"),not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
     OUT.parent.mkdir(parents=True,exist_ok=True)
     OUT.write_text(json.dumps({"generated_at":datetime.now(timezone.utc).isoformat(),
-      "source":"Alpaca IEX snapshot prices; Yahoo completed-session daily indicators",
+      "source":"Alpaca IEX snapshot prices; completed-session daily indicators",
       "disclaimer":"IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
       "items":results,"errors":errors,"volume_pace_sessions":sessions},indent=2)+"\n")
     print("Saved intraday snapshot:",len(results),"tickers;",sum(x["early_warning"] for x in results),"early warnings")
