@@ -2,12 +2,12 @@ import copy
 import unittest
 from datetime import timedelta
 from unittest.mock import patch
-from test_bot2_expansion import T,M,SYM,PRE,bar,frozen
+from test_bot2_expansion import T,M,SYM,PRE,DAY,bar,frozen
 import bot2_confidence_experiment as c
 
 
 def sample():
-    f=frozen();f['prior'].sort()
+    f=frozen();f['window']=c.x.session_window(DAY,T);f['prior'].sort()
     names=SYM+list(c.confidence.PROXIES)
     minute={s:{T+i*M:bar(10.1+i*.0002,10.1+i*.0002) for i in range(32)} for s in names}
     minute[SYM[0]].update({T+24*M:bar(10.2),T+25*M:bar(10.2,10.2),T+26*M:bar(10.9,10.2)})

@@ -200,6 +200,27 @@ class DataCapture(unittest.TestCase):
             self.assertNotIn(SYM[0],str(shadow))
             self.assertNotIn('10.01',str(shadow))
 
+    def test_strategy_quote_closed_capture_aggregate_only(self):
+        from test_bot2_confidence_experiment import sample
+        f,m,n,quotes,feed,through=sample()
+        def read(get,symbol,stamp,feed):
+            return tuple(quotes[symbol+'/'+stamp.isoformat()])
+        with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',return_value=f['volumes']),patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+                report=a.capture(f,T+411*M,Path(tmp))
+        self.assertEqual(report['status'],'closed')
+        self.assertEqual(report['orders_submitted'],0)
+        self.assertEqual(report['strategy_quote_plan']['planned_quote_keys'],1)
+        self.assertEqual(report['strategy_quote_matched']['observed_both'],1)
+        for feed in ('iex','sip'):
+            self.assertEqual(report['feeds'][feed]['quality']['strategy_quote_capture']['data']['observed'],1)
+        result=report['feeds']['iex']['quality']['confidence_core_matrix']['data']
+        self.assertEqual(result['status'],'closed')
+        self.assertEqual(len(result['variants']),24)
+        self.assertNotIn('paired_ledgers',result)
+        self.assertEqual(result['variants']['reference']['reference']['completed'],1)
+        self.assertEqual(report['feeds']['sip']['quality']['confidence_core_matrix']['status'],'unavailable')
+
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
             a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})

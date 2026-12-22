@@ -17,6 +17,8 @@ from unittest.mock import patch
 from urllib.parse import urlencode, urlsplit
 import bot2_data_cohort as cohort
 import bot2_data_confidence as confidence
+import bot2_strategy_quotes as strategy_quotes
+import bot2_confidence_experiment as confidence_experiment
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -407,6 +409,8 @@ def capture(frozen,now,scratch):
         if cutoff is None:
             out['temporary_size']=temporary_size(scratch)
             return out
+        plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
+        strategy_records={}
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
@@ -431,6 +435,29 @@ def capture(frozen,now,scratch):
                     stamps=[stamp] if start+25*M<=stamp<x.parse(frozen['window']['entry_end']) else []
                 quotes={}
                 q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
+                if feed=='iex':
+                    planned=sources.optional(strategy_quotes.plan,frozen,minute,cutoff)
+                    if planned['status']=='ok':
+                        plan_keys,plan_meta=planned['data']
+                    else:
+                        plan_meta=planned
+                    out['strategy_quote_plan']=plan_meta
+                if plan_keys is not None:
+                    q['strategy_quote_capture']=sources.optional(strategy_quotes.collect,plan_keys,feed,quotes,data_get_guard)
+                else:
+                    q['strategy_quote_capture']={'status':'unavailable','reason':'No IEX planned keys'}
+                strategy_records[feed]=quotes
+                if feed=='iex' and status=='closed':
+                    def paired_core():
+                        # Provider error/truncation is unobserved, not a failed
+                        # quote or zero return. Do not publish internal ledgers.
+                        observed={k:v for k,v in quotes.items() if v[2] in strategy_quotes.OBSERVED}
+                        result=confidence_experiment.compare(frozen,minute,native,observed,feed,cutoff)
+                        return {k:v for k,v in result.items() if k!='paired_ledgers'}
+                    q['confidence_core_matrix']=sources.optional(paired_core)
+                else:
+                    q['confidence_core_matrix']={'status':'unavailable',
+                        'reason':'closed IEX with frozen same-feed prior required'}
                 q['confidence_shadow']=sources.optional(confidence.shadow_summary,frozen,minute,native,quotes,stamps,feed,cutoff,quality_names)
                 q['same_window_repeat']=sources.optional(same_window_repeat,quality_names,minute,native,start,cutoff,feed)
                 histories=None
@@ -450,6 +477,10 @@ def capture(frozen,now,scratch):
             except Exception as exc:
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
+        if plan_keys is not None and set(strategy_records)==set(FEEDS):
+            out['strategy_quote_matched']=strategy_quotes.paired(plan_keys,strategy_records['iex'],strategy_records['sip'])
+        else:
+            out['strategy_quote_matched']={'status':'unavailable','reason':'matched plan and feed records required'}
     out['temporary_size']=temporary_size(scratch)
     return out
 
