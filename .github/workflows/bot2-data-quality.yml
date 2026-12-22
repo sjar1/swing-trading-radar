@@ -1,0 +1,124 @@
+name: Bot 2 data-only quality capture
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/bot2-data-quality.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: '27 14,15 * * 1-5'
+    - cron: '27 17,18 * * 1-5'
+    - cron: '35 20,21 * * 1-5'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bot2-data-quality-only
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      TZ: America/New_York
+    steps:
+      - name: Gate daylight-saving schedule and locate frozen Bot 2 universe
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          day=$(date +%F)
+          hour=$((10#$(date +%H)))
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            case "$hour" in
+              10|13|16) ;;
+              *) echo "Outside the scheduled New York observation hour." >> "$GITHUB_STEP_SUMMARY"; exit 0;;
+            esac
+          fi
+          name="bot2-frozen-$day-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
+          api="repos/$GITHUB_REPOSITORY/actions"
+          id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
+          if [[ -z "$id" ]]; then
+            echo "No verified same-day pre-open snapshot; no data requests." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$(gh api "$api/runs/$id" --jq .path)" == ".github/workflows/bot2-expanded.yml" ]]
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          echo "artifact=$name" >> "$GITHUB_OUTPUT"
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.plan.outputs.ready == 'yes'
+        with:
+          ref: 15e1c794180590e0573e012a8ac955d325d7dbe2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_data_capture.py
+            /test_bot2_data_capture.py
+            /test_bot2_expansion.py
+            /bot2_expansion.py
+            /bot2_bridge.py
+            /bot2_sources.py
+            /bot2_forward.py
+            /bot2_validation_report.py
+            /bot2_spread_study.py
+            /bot2_timing.py
+            /bot2_technicals.py
+            /intraday_calendar.py
+            /intraday_engine.py
+            /intraday_turnover_replay.py
+      - uses: actions/setup-python@v5
+        if: steps.plan.outputs.ready == 'yes'
+        with:
+          python-version: '3.11'
+      - name: Test data-only boundaries without credentials
+        if: steps.plan.outputs.ready == 'yes'
+        run: python -m unittest test_bot2_data_capture
+      - name: Download existing frozen universe
+        if: steps.plan.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_RUN: ${{ steps.plan.outputs.run_id }}
+          SNAPSHOT_ARTIFACT: ${{ steps.plan.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bot2-snapshot"
+          gh run download "$SNAPSHOT_RUN" -R "$GITHUB_REPOSITORY" -n "$SNAPSHOT_ARTIFACT" -D "$RUNNER_TEMP/bot2-snapshot"
+          test -s "$RUNNER_TEMP/bot2-snapshot/session.json"
+      - name: Collect matched data using GET-only endpoints
+        if: steps.plan.outputs.ready == 'yes'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch=$(mktemp -d "$RUNNER_TEMP/bot2-data-XXXXXX")
+          trap 'rm -rf "$scratch" "$RUNNER_TEMP/bot2-snapshot"' EXIT
+          mkdir -p quality
+          python bot2_data_capture.py "$RUNNER_TEMP/bot2-snapshot/session.json" quality/summary.json --scratch "$scratch"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          r=json.load(open('quality/summary.json'))
+          assert r['mode']=='PAPER_DRY_RUN' and r['orders_submitted']==0
+          print('Session:',r['session'],'status:',r['status'],'matched cutoff:',r.get('through','waiting'))
+          print('Only aggregate diagnostics are retained; raw feed observations stay in runner temporary storage.')
+          for feed,group in r.get('feeds',{}).items():
+              q=group.get('quality',{})
+              print('-',feed,group['status'],'usable minute bars',q.get('valid_minutes','unavailable'),
+                    'of',q.get('expected_minutes','unavailable'))
+              print('  five-minute blocks:',q.get('blocks',{}))
+              print('  quote-pair statuses:',q.get('historical_quote_pairs',{}).get('statuses',{}))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.ready == 'yes'
+        with:
+          name: bot2-data-quality-${{ steps.plan.outputs.day }}-${{ github.run_id }}
+          path: quality/summary.json
+          retention-days: 14
+          if-no-files-found: error
