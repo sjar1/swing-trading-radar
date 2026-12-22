@@ -69,7 +69,7 @@ for row in diagnostics.get("candidate_decisions", []):
             label += (f"; scanned limit ${row['scanned_entry_limit']:.2f}; "
                       f"one-share limit up to ${ceiling:.2f} if stop stays at ${stop:.2f}")
     if reason == "below_minimum_shares":
-        label += f" ({row.get('affordable_shares', 0)} available, {row.get('minimum_shares', diagnostics.get('minimum_entry_shares', 20))} required)"
+        label += f" ({row.get('affordable_shares', 0)} available, {row.get('minimum_shares', diagnostics.get('minimum_entry_shares', 10))} required)"
     details.append(f"{ticker}: {label}")
 
 reason = "No stocks passed all entry filters"
