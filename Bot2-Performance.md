@@ -1,4 +1,33 @@
 # Bot 2 · Day Trader
+### December 22 · Priority: reliable no-additional-cost market data
+
+**User-authorized separate data-only collector, not execution.** [Workflow](https://github.com/sjar1/swing-trading-radar/actions/workflows/bot2-data-quality.yml) · [first successful run](https://github.com/sjar1/swing-trading-radar/actions/runs/51076915449) · [pinned capture](bot2_data_capture.py) · [tests](test_bot2_data_capture.py). Added only the new workflow on main (commit 044bc2dd8e08769fed9d17bf64270115c3be2c9b) and validation branch; no existing workflow changed. It uses existing Bot 2 market-data credential names, read-only permissions, a GET-only stock bars/quotes guard, same-day frozen universe and separate IEX and 20-minute-delayed SIP inputs at identical completed cutoff. It runs on weekdays around 9:27 a.m., 12:27 p.m. and 3:35 p.m. Central (GitHub schedules may lag); daylight-saving gates, no new subscription or account credentials. First pre-open run passed six data-only tests, restored the actual Dec 22 snapshot and returned waiting_for_matched_feed, zero orders. Actual intraday/closed feed capture remains to be verified. The repo is public: raw bars and sampled quote pairs are temporary runner files only, removed on exit; 14-day artifact contains aggregate diagnostics only. Persistent raw archives require a verified private storage destination and authorized access, or offline replay in the same runner. No order or strategy rule changed.
+
+Recovered original [Dec 21 frozen 500-stock universe](https://github.com/sjar1/swing-trading-radar/actions/runs/50815623221) and [Dec 22 frozen snapshot](https://github.com/sjar1/swing-trading-radar/actions/runs/51040580653). Audited the actual 14-session five-minute histories before seeing today's outcomes.
+
+| Prior coverage | Dec 21 | Dec 22 |
+|---|---:|---:|
+| Opening 14/14 |329/500|335/500|
+| Opening at least 13/14 |411/500|410/500|
+| Opening at least 12/14 |460/500|459/500|
+| Entry blocks 14/14 |19,582/32,000|19,393/32,000|
+| Entry blocks at least 13/14 |25,827/32,000|25,716/32,000|
+| Entry blocks at least 12/14 |28,691/32,000|28,617/32,000|
+
+Dec 21 actual 50-name opening watchlist: prior support 2,694/3,200 at 14/14, 3,040 at 13/14, 3,129 at 12/14. 12/14 permits 435 additional historical comparisons, not guaranteed current-volume availability or profitable signals. Dec 21 minute-based current/prior usable 1,227/3,200; native same-feed probe added 1,456 usable blocks with 283 over 125%, and no disagreement in 1,227 comparable volume blocks. Combined 2,683/3,200 (83.84%) native-volume candidates under unchanged strict history, not qualifying price/quote/exit coverage. No missing bars imputed; an absent IEX bar may reflect no eligible prints instead of a failed retrieval. Separate venue and trade conditions matter.
+
+| Matched Dec 21 time (Central) | IEX continuous 22 min | SIP continuous 22 min | IEX proxy complete | SIP proxy complete |
+|---|---:|---:|---|---|
+| [11:19](https://github.com/sjar1/swing-trading-radar/actions/runs/50860271654) |14/500|282/500|No|Yes|
+| [12:44](https://github.com/sjar1/swing-trading-radar/actions/runs/50875898228) |8/500|271/500|No|Yes|
+| [2:44](https://github.com/sjar1/swing-trading-radar/actions/runs/50897985167) |47/500|420/500|No|Yes|
+
+During market hours the original live IEX quote snapshots had 212/504 and 309/504 quotes aged five seconds or less; 497 and 494 aged at most 60 seconds. Two short 30-second stream observations each covered all 10 sampled symbols with at least one valid uncrossed quote, not continuous decision-window evidence. Post-close quote ages are reported separately, not interpreted as intraday failure.
+
+Source policy: [Alpaca Trading API Basic](https://docs.alpaca.markets/us/docs/about-market-data-api) free real-time IEX (single venue), 30 websocket symbols, 200 historical reads/minute; consolidated history delayed at least 15 minutes; use 20-minute matching buffer. [Alpaca stream and corrections](https://docs.alpaca.markets/us/docs/real-time-stock-pricing-data) supports quotes/trades/late updated bars, cannot manufacture missing prints. [Historical bars](https://docs.alpaca.markets/us/reference/stockbars) paginates by symbol; complete pagination and explicit feed required. [Finnhub pricing](https://finnhub.io/pricing) and [trade stream](https://finnhub.io/docs/api) offer free personal 50-symbol stream/60 calls per minute, candidate cross-check only, no verified consolidated quote or volume entitlement; no key or new spend requested. [Fintel public docs](https://api.fintel.io/docs) describe metered endpoints; existing public schema flagged intraday bars as sampled IEX, not consolidated, and internal; no API credits consumed. FINRA previously 403, and prior daily short-volume data is not a live feed. Do not combine venue volumes, use delayed prices as real-time quotes or downgrade risk controls to force trades.
+
+139 available local regression tests passed; six data-only tests also passed remotely in the first workflow. No fresh intraday P&L or expanded-variant promotion; prioritize verifying today's data after market open, then persistence and matched forward evaluation.
+
 ### December 22 · Trade-quality calibration and matched recovery review
 
 [Quality study](bot2_trade_quality.py) · [tests](test_bot2_trade_quality.py) · [matched matrix review](bot2_matrix_review.py) · [tests](test_bot2_matrix_review.py). Research only, no change to live collector or risk limits.
