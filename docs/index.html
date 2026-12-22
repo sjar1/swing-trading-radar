@@ -517,8 +517,13 @@ async function loadSignals(){
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
  if(fresh)byId('updated').textContent+=' | Strong candidates only (1 left). All required checks passed. Only the gap to the prior high or the five-day EMA20 trend missed. Both dollar-volume minimums are required. New PAPER purchases require at least 10 whole shares after cash and risk checks.';
- const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
-  (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
+ if(!matched){byId('updated').textContent+=' | Waiting for matching PAPER sizing checks.';return;}
+ const minimumShares=10;
+ const signalRows=(snapshot.signals||[]).filter(signal=>{
+  const decision=decisions.get(signal.ticker);
+  return qualifiedCandidate(signal)&&Number.isFinite(decision?.planned_shares)&&decision.planned_shares>=minimumShares;
+ });
+ if(!signalRows.length)byId('updated').textContent+=' | No candidates with verified sizing of at least 10 shares.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
