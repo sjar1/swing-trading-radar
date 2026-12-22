@@ -25,7 +25,7 @@ owned = [ticker for ticker in qualified if decisions.get(ticker) is True]
 new = [ticker for ticker in qualified if decisions.get(ticker) is False]
 ownership_known = len(owned) + len(new) == len(qualified)
 REASON_LABELS = {
-    "below_minimum_shares": "Fewer than 5 shares fit the cash, allocation or risk limits",
+    "below_minimum_shares": "Too few shares fit the cash, allocation or risk limits",
     "remaining_risk_below_one_share": "Portfolio risk room is too low for one share",
     "aggregate_risk_budget_exhausted": "Portfolio risk budget is exhausted",
     "no_eligible_add_on_shares": "No additional shares fit the add-on checks",
@@ -69,7 +69,7 @@ for row in diagnostics.get("candidate_decisions", []):
             label += (f"; scanned limit ${row['scanned_entry_limit']:.2f}; "
                       f"one-share limit up to ${ceiling:.2f} if stop stays at ${stop:.2f}")
     if reason == "below_minimum_shares":
-        label += f" ({row.get('affordable_shares', 0)} available)"
+        label += f" ({row.get('affordable_shares', 0)} available, {row.get('minimum_shares', diagnostics.get('minimum_entry_shares', 20))} required)"
     details.append(f"{ticker}: {label}")
 
 reason = "No stocks passed all entry filters"
