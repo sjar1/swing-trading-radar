@@ -6,6 +6,7 @@ bundle. Keep these experimental 24-variant matrices apart from the collector
 reference, bridge and legacy archives.
 """
 import argparse
+import hashlib
 import json
 import os
 from collections import Counter
@@ -50,6 +51,10 @@ def volume(native, minutes, prior, start, stamp, minimum):
     if all(b and x.valid(b) for b in recent):
         if abs(sum(b['v'] for b in recent)-bar['v']) > 1e-8:
             return None, 'volume_conflict'
+        aggregate=(recent[0]['o'],max(b['h'] for b in recent),
+                   min(b['l'] for b in recent),recent[-1]['c'])
+        if any(abs(a-bar[k])>1e-8 for a,k in zip(aggregate,('o','h','l','c'))):
+            return None, 'price_conflict'
         source = 'minute_agrees'
     else:
         source = 'native_only'
@@ -69,7 +74,7 @@ def watchlist(native, minutes, prior, start, minimum):
 
 
 def repair_minutes(data, replacement, start, cutoff):
-    """Same feed and same interval only. Never overwrite a conflicting observation."""
+    """Same feed and interval only. Quarantine conflicts in repaired data."""
     result = {s:dict(rows) for s,rows in data.items()}
     counts = Counter()
     for s, rows in replacement.items():
@@ -83,6 +88,7 @@ def repair_minutes(data, replacement, start, cutoff):
             if old is not None and x.valid(old):
                 if any(old[k]!=b[k] for k in ('o','h','l','c','v')):
                     counts['conflict'] += 1
+                    del result[s][t]
                 continue
             result[s][t] = b
             counts['recovered'] += 1
@@ -133,13 +139,19 @@ def signal(bars,market,recent,pressure):
 def evaluate(frozen, cutoff, native, minutes, quote, policy):
     minimum, threshold, pressure = POLICIES[policy]
     w,prior,feed = frozen['window'],frozen['volumes'],frozen['feed']
-    start,end,flat = [x.parse(w[k]) for k in ('open','entry_end','flatten_start')]
+    start,end,flat,close = [x.parse(w[k]) for k in ('open','entry_end','flatten_start','close')]
+    if cutoff!=close-M:
+        raise ValueError('Expected full closed session cutoff')
+    expected_minutes=int((close-start)/M)
+    expected_native=int((close-start)/STEP)
     watch = watchlist(native,minutes,prior,start,minimum)
     counts,events = Counter(),[]
+    assessed_blocks=0
     for n in range(5,1+(cutoff-start)//STEP):
         stamp = start+n*STEP
         if stamp>=end or stamp<x.parse(w['entry_start']):
             continue
+        assessed_blocks+=1
         for s in watch:
             rv,source = volume(native[s],minutes[s],prior[s],start,stamp,minimum)
             if rv is None:
@@ -177,8 +189,10 @@ def evaluate(frozen, cutoff, native, minutes, quote, policy):
     return dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=w['date'],feed=feed,
                 status='closed',through=cutoff.isoformat(),policy=policy,
                 screened=len(prior),available=sum(bool(native[s]) for s in prior),
-                coverage=dict(watch_count=len(watch),native_complete=sum(len(native[s])==78 for s in prior),
-                              minute_complete=sum(len(minutes[s])==390 for s in prior)),
+                coverage=dict(watch_count=len(watch),expected_volume_checks=assessed_blocks*len(watch),
+                              expected_minutes=expected_minutes,expected_native=expected_native,
+                              native_complete=sum(len(native[s])==expected_native for s in prior),
+                              minute_complete=sum(len(minutes[s])==expected_minutes for s in prior)),
                 watch=watch,events=len(events),skipped=counts,
                 variants=x.combinations(events,minutes,flat,cutoff))
 
@@ -216,8 +230,13 @@ def compare(frozen,native,minutes,quote,original_minutes=None):
             return dict(status='unavailable',reason=str(exc))
     original=baseline(minutes if original_minutes is None else original_minutes)
     repaired=baseline(minutes) if original_minutes is not None else original
-    return dict(reference=original,repaired_reference=repaired,
-                experiments={k:evaluate(frozen,cutoff,native,minutes,quote,k) for k in POLICIES})
+    experiments={k:evaluate(frozen,cutoff,native,minutes,quote,k) for k in POLICIES}
+    snapshot_id=hashlib.sha256(json.dumps(frozen,sort_keys=True,separators=(',',':'),
+                                          allow_nan=False).encode()).hexdigest()
+    for report in (original,repaired,*experiments.values()):
+        report.update(snapshot_id=snapshot_id,frozen_at=frozen['frozen_at'],
+                      prior=frozen['prior'],window=frozen['window'])
+    return dict(reference=original,repaired_reference=repaired,experiments=experiments)
 
 
 def pack(data):
