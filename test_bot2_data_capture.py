@@ -220,6 +220,11 @@ class DataCapture(unittest.TestCase):
         self.assertNotIn('paired_ledgers',result)
         self.assertEqual(result['variants']['reference']['reference']['completed'],1)
         self.assertEqual(report['feeds']['sip']['quality']['confidence_core_matrix']['status'],'unavailable')
+        sip=report['feeds']['sip']['quality']
+        self.assertEqual(sip['sip_prior_commitments']['universe']['status'],'ok')
+        self.assertEqual(sip['sip_prior_commitments']['quality_cohort']['data']['symbols'],26)
+        self.assertNotIn('rows',sip['sip_prior_commitments']['universe']['data'])
+        self.assertEqual(sip['sip_prior_verification']['status'],'unavailable')
 
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:

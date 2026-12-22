@@ -29,6 +29,11 @@ class Quotes(unittest.TestCase):
         self.assertEqual(out['requested'],1);self.assertEqual(out['reused'],1)
         self.assertEqual(out['observed'],2);self.assertEqual(out['uncaptured'],1)
         self.assertEqual(out['stop'],'request_cap');self.assertEqual(fn.call_count,1)
+    def test_empty_plan_not_coverage_success(self):
+        out=s.collect([],'iex',{},None,clock=lambda:0,pause=lambda _:None)
+        self.assertIsNone(out['complete'])
+        self.assertEqual(out['requested'],0)
+
     def test_cap_and_deadline(self):
         t=T+25*M;keys=[(SYM[0],t)]
         out=s.collect(keys,'iex',{},None,clock=lambda:0,pause=lambda _:None,seconds=15)

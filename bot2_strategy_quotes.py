@@ -103,7 +103,7 @@ def collect(keys,feed,records,get,*,clock=monotonic,pause=sleep,
     return dict(feed=feed,planned=len(keys),observed=known,uncaptured=len(keys)-known,
                 requested=attempts,reused=reused,new_statuses=dict(counts),observed_statuses=dict(observed),
                 stop=stop,request_cap=max_requests,wall_budget_seconds=seconds,
-                complete=known==len(keys),interpretation='Provider observations only; no fill inference; unrequested keys are unknown')
+                complete=(known==len(keys)) if keys else None,interpretation='Provider observations only; no fill inference; unrequested keys are unknown')
 
 
 def paired(keys,iex,sip):

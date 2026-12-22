@@ -18,6 +18,7 @@ from urllib.parse import urlencode, urlsplit
 import bot2_data_cohort as cohort
 import bot2_data_confidence as confidence
 import bot2_strategy_quotes as strategy_quotes
+import bot2_sip_commitment as sip_commitment
 import bot2_confidence_experiment as confidence_experiment
 
 import bot2_expansion as x
@@ -387,7 +388,7 @@ def data_get_guard(base,path):
     return x.e.api(base,path)
 
 
-def capture(frozen,now,scratch):
+def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=None):
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Explicit read-only required')
     start,close=validate(frozen)
@@ -467,6 +468,27 @@ def capture(frozen,now,scratch):
                         histories=x.history(names,[x.parse(t) for t in frozen['prior']],'sip')
                         q['prior_sip_retrospective']=prior_quality(histories,names,
                                 list(range(4,min(78,int((x.parse(frozen['window']['entry_end'])-start)/(5*M))-1))))
+                        # Commit the next eligible prior history using already
+                        # fetched SIP rows; publish only digest and counts.
+                        q['sip_prior_commitments']={
+                            label:sources.optional(sip_commitment.create,frozen,histories,native,cutoff,now,roster)
+                            for label,roster in (('universe',names),('quality_cohort',quality_names))}
+                        if prior_quality_report is not None and prior_artifact_created is not None:
+                            def verify_prior(label,roster):
+                                old=prior_quality_report
+                                if (old['mode']!='PAPER_DRY_RUN' or old['orders_submitted']!=0
+                                        or old['status']!='closed' or old['raw_retention']!='temporary_runner_only'):
+                                    raise ValueError('Expected prior closed data-only artifact')
+                                c=old['feeds']['sip']['quality']['sip_prior_commitments'][label]
+                                if c['status']!='ok':return {'status':'unavailable','reason':'prior commitment unavailable'}
+                                if c['data']['source_session']!=old['session']:
+                                    raise ValueError('Prior commitment session mismatch')
+                                return sip_commitment.verify(c['data'],roster,frozen,histories,prior_artifact_created)
+                            q['sip_prior_verification']={
+                                label:sources.optional(verify_prior,label,roster)
+                                for label,roster in (('universe',names),('quality_cohort',prior_quality_report.get('quality_cohort',{}).get('symbols',[])))}
+                        else:
+                            q['sip_prior_verification']={'status':'unavailable','reason':'no prior closed commitment artifact'}
                     except Exception as exc:
                         q['prior_sip_retrospective']=dict(status='unavailable',reason=type(exc).__name__)
                 out['feeds'][feed]=dict(status='ok',quality=q)
@@ -494,11 +516,16 @@ def main():
     parser.add_argument('snapshot',type=Path)
     parser.add_argument('output',type=Path)
     parser.add_argument('--scratch',type=Path,required=True)
+    parser.add_argument('--prior-quality',type=Path)
+    parser.add_argument('--prior-artifact-created')
     args=parser.parse_args()
     if not args.scratch.is_dir():
         raise ValueError('Require private runner temporary directory')
     snapshot=json.loads(args.snapshot.read_text())
-    report=capture(snapshot,datetime.now(x.e.NY),args.scratch)
+    if bool(args.prior_quality)!=bool(args.prior_artifact_created):
+        raise ValueError('Prior artifact and creation evidence must be supplied together')
+    older=json.loads(args.prior_quality.read_text()) if args.prior_quality else None
+    report=capture(snapshot,datetime.now(x.e.NY),args.scratch,older,args.prior_artifact_created)
     with args.output.open('x') as f:
         json.dump(report,f,allow_nan=False)
     print('Data-only quality:',report['status'],{k:v['status'] for k,v in report.get('feeds',{}).items()})
