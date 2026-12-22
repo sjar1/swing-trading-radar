@@ -4,6 +4,8 @@ Fetch same-window IEX and delayed SIP independently. Raw observations are
 temporary (public repository); publish only aggregate quality diagnostics.
 """
 import argparse
+from hashlib import sha256
+import zlib
 from collections import Counter
 from datetime import datetime
 from math import isfinite
@@ -228,10 +230,82 @@ def private_write(path,payload):
         json.dump(payload,fp,allow_nan=False)
 
 
+def gap_sample(names,minute,native,start,cutoff):
+    """At most one real absent minute per symbol in a valid native block."""
+    found={}
+    for s in names:
+        for stamp,b in native[s].items():
+            if not x.valid(b) or stamp+4*M>cutoff:
+                continue
+            for i in range(5):
+                t=stamp+i*M
+                if start<=t<=cutoff and t not in minute[s] and (s not in found or t>found[s]):
+                    found[s]=t
+    # Deterministic ordering independent of prices, returns or strategy outcomes.
+    return sorted(found.items(),key=lambda kv:sha256(
+        (start.date().isoformat()+'/'+kv[0]).encode()).hexdigest())
+
+
+def trade_gap_status(symbol,stamp):
+    params=dict(symbols=symbol,start=stamp.isoformat(),end=(stamp+M).isoformat(),
+                feed='iex',limit=10000,sort='asc')
+    try:
+        payload=x.r.historical_get('/v2/stocks/trades?'+urlencode(params))
+        if payload.get('next_page_token'):
+            return 'truncated'
+        grouped=payload.get('trades')
+        if grouped is None:
+            return 'no_reported_trade' if 'trades' in payload else 'invalid_response'
+        if not isinstance(grouped,dict) or not set(grouped)<={symbol}:
+            return 'invalid_response'
+        rows=grouped.get(symbol) or []
+        if not isinstance(rows,list):
+            return 'invalid_response'
+        count=0
+        for t in rows:
+            when=x.parse(t['t'])
+            if when.utcoffset() is None or when<stamp or when>stamp+M:
+                return 'invalid_response'
+            if when==stamp+M:
+                continue  # API end bound is inclusive; minute bound is exclusive.
+            if not positive(t['p']) or not positive(t['s']):
+                return 'invalid_response'
+            count+=1
+        return 'reported_trade' if count else 'no_reported_trade'
+    except Exception as exc:
+        return 'provider_'+type(exc).__name__
+
+
+def gap_audit(names,quality_names,minute,native,start,cutoff):
+    sample=gap_sample(names,minute,native,start,cutoff)
+    selected=set(quality_names)
+    result={}
+    for label,group in [('quality_cohort',[v for v in sample if v[0] in selected]),
+                        ('other_universe',[v for v in sample if v[0] not in selected])]:
+        candidates=group[:6]
+        counts=Counter(trade_gap_status(s,t) for s,t in candidates)
+        result[label]=dict(candidate_symbols=len(group),sampled=len(candidates),statuses=dict(counts))
+    return dict(interpretation='Reported trades may have ineligible bar conditions; never impute bars',
+                sample_max=12,groups=result)
+
+
+def temporary_size(scratch):
+    """Measure potential compressed storage, without retaining or uploading raw."""
+    raw=compressed=files=0
+    for path in scratch.glob('*.json'):
+        compressor=zlib.compressobj(level=6,wbits=31)
+        with path.open('rb') as f:
+            for chunk in iter(lambda:f.read(1024*1024),b''):
+                raw+=len(chunk);compressed+=len(compressor.compress(chunk))
+        compressed+=len(compressor.flush());files+=1
+    return dict(files=files,raw_bytes=raw,gzip_bytes_estimate=compressed)
+
+
 def data_get_guard(base,path):
     # GET-only market-data route, no broker/account or trading endpoints.
     if base!=x.e.DATA or not path.startswith('/v2/stocks/') or (
-            '/bars?' not in path and '/quotes?' not in path and '/quotes/latest?' not in path):
+            '/bars?' not in path and '/quotes?' not in path and '/quotes/latest?' not in path
+            and not path.startswith('/v2/stocks/trades?')):
         raise ValueError('Forbidden data-only route')
     return x.e.api(base,path)
 
@@ -256,6 +330,7 @@ def capture(frozen,now,scratch):
             out['latest_iex_quotes']=sources.optional(quote_snapshot,all_names,quality_names,None,records)
             private_write(scratch/'iex-latest.json',records)
         if cutoff is None:
+            out['temporary_size']=temporary_size(scratch)
             return out
         for feed in FEEDS:
             try:
@@ -266,6 +341,7 @@ def capture(frozen,now,scratch):
                 q['quality_cohort']=data_quality(quality_names,
                     {s:minute[s] for s in subset},{s:native[s] for s in subset},start,cutoff)
                 if feed=='iex':
+                    q['trade_gap_audit']=gap_audit(names,quality_names,minute,native,start,cutoff)
                     sample=sample_names(frozen,native)
                 else:
                     # Same symbols/time on both feeds.
@@ -296,6 +372,7 @@ def capture(frozen,now,scratch):
             except Exception as exc:
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
+    out['temporary_size']=temporary_size(scratch)
     return out
 
 
