@@ -215,7 +215,7 @@ class RadarTests(unittest.TestCase):
             "high20": 13.0}, index=idx)
         df.loc[idx[-1], "Low"] = 11.0
         with patch("backtest.indicators", return_value=df):
-            small = compare_breakouts("TEST", df)
+            small = compare_breakouts("TEST", df, initial=600)
             self.assertEqual(small["relaxed"]["closed_trades"], 0)
             report = compare_breakouts("TEST", df, initial=15000)
         self.assertEqual(report["original"]["qualified_signals"], 0)

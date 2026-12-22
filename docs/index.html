@@ -116,7 +116,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="plan-status" class="muted">Loading confirmed opportunities...</p>
 <table><thead><tr><th>Stock</th><th>Shares</th><th>Proposed spend</th><th>Buy limit</th><th>Stop loss</th><th>Profit target</th></tr></thead><tbody id="plan-rows"></tbody></table>
 <p id="plan-summary" class="metric"></p>
-<p class="muted">Order sizes and prices come from the latest PAPER execution plan. Minimum 75 shares per new purchase.</p></section>
+<p class="muted">Order sizes and prices come from the latest PAPER execution plan. Minimum 5 shares per new purchase.</p></section>
 <section class="panel"><h2>Alpaca paper account</h2><div id="alpaca" class="muted">Loading...</div></section>
 <section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
 <p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
@@ -486,13 +486,26 @@ async function loadActivity(){
 }
 async function loadSignals(){
  const rows=byId('rows');rows.replaceChildren();
- const [intraday,daily,universe]=await Promise.allSettled([getData('intraday_signals'),getData('signals'),getData('universe')]);
+ const [intraday,daily,universe,broker]=await Promise.allSettled([getData('intraday_signals'),getData('signals'),getData('universe'),getData('alpaca_paper')]);
  const companies=universe.status==='fulfilled'?universe.value?.company_metadata||{}:{};
  const live=intraday.status==='fulfilled'?intraday.value:null;
  const close=daily.status==='fulfilled'?daily.value:null;
  const age=live?Date.now()-Date.parse(live.generated_at):NaN;
  const fresh=Number.isFinite(age)&&age>=0&&age<=20*60000;
  const snapshot=fresh?live:close;
+ const account=broker.status==='fulfilled'?broker.value:null;
+ const matched=fresh&&account?.mode==='ALPACA_PAPER_ONLY'&&account.scan_type==='intraday'&&account.signal_scan_at===live.generated_at;
+ const decisions=new Map((matched?account.execution_diagnostics?.candidate_decisions||[]:[]).map(d=>[d.ticker,d]));
+ function orderStatus(signal,label){
+  const d=decisions.get(signal.ticker);
+  if(!d)return label;
+  if(d.reason==='below_minimum_shares')
+   return label+' — insufficient shares ('+d.affordable_shares+' of '+d.minimum_shares+')';
+  if(d.execution_status==='SUBMITTED')return label+' — PAPER order submitted';
+  if(d.reason==='invalid_or_unaffordable_trade_plan')return label+' — no valid affordable order';
+  if(d.reason==='existing_position_or_pending_entry')return label+' — held or pending';
+  return d.execution_status==='BLOCKED'?label+' — order blocked':label;
+ }
  if(fresh&&live.signals?.some(s=>s.entry_standard?.version!==2)){
   byId('updated').textContent='Waiting for a scan using the updated entry checks.';return;
  }
@@ -503,7 +516,7 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 75 whole shares after cash and risk checks.';
+ if(fresh)byId('updated').textContent+=' | Status shows checks still missing. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 5 whole shares after cash and risk checks.';
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const contextChecks=signal=>{
@@ -574,7 +587,7 @@ async function loadSignals(){
    context(reading.ema20_change_5_sessions_pct,value=>pct(value)+' / >0%',assessment.context.slope),
    context(reading.gap_to_prior_high_pct,value=>pct(value)+' / −2% to +2%',assessment.context.gap),
    context(reading.atr_pct_previous_close,value=>pct(value)+' / 2.5%–6.5%',assessment.context.atr),
-   [status],
+   [orderStatus(signal,status)],
   ];
   const tr=document.createElement('tr');
   const standard=signal.entry_standard;
@@ -683,7 +696,7 @@ async function loadPurchasePlan(){
    planSignals=(diagnostics.candidate_decisions||[]).filter(row=>
     qualified.has(row.ticker)&&!submitted.has(row.ticker)&&row.execution_status==='READY_TO_SUBMIT'&&
     (!held.has(row.ticker)||row.add_on_preview?.eligible_shares>0)&&
-    Number.isInteger(row.planned_shares)&&row.planned_shares>=75&&
+    Number.isInteger(row.planned_shares)&&row.planned_shares>=5&&
     [row.bracket?.limit,row.bracket?.stop,row.bracket?.target].every(value=>Number.isFinite(value)&&value>0)
    ).slice(0,4);
   }
@@ -702,7 +715,7 @@ function renderPurchasePlan(){
  for(const x of planSignals){
   const {limit,stop,target}=x.bracket;
   const shares=Math.min(x.planned_shares,Math.floor(Math.min(each,remaining)/limit));
-  if(shares<75)continue;
+  if(shares<5)continue;
   const spend=shares*limit;remaining-=spend;total+=spend;plannedRisk+=shares*(limit-stop);
   const tr=document.createElement('tr');
   for(const value of [x.ticker,whole(shares),money(spend),money(limit),money(stop),money(target)]){

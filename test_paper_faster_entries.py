@@ -121,15 +121,15 @@ class FasterPaperEntryTests(unittest.TestCase):
             self.assertNotEqual(bad["entry_confirmation"], "confirmed")
         self.assertFalse(three_scan_confirmation(dict(three, entry_observations=[]), start+timedelta(seconds=240)))
 
-    def test_75_share_floor_after_all_limits(self):
-        signal = dict(price=7.72, stop_reference=7.30)
-        self.assertEqual(trade_plan(signal, 7020, 585)["qty"], 75)
-        self.assertIsNone(trade_plan(signal, 7020, 584.99))
-        self.assertIsNone(trade_plan(signal, 7020, 585, remaining_risk=44.99))
-        self.assertIsNone(trade_plan(signal, 7200, 7200, last_equity=7019))
-        self.assertIsNone(trade_plan(dict(price=7.72,stop_reference=5),7020,7020))
-        self.assertGreaterEqual(trade_plan(dict(price=.25,stop_reference=.22),7020,7020)["qty"],75)
-        self.assertGreaterEqual(trade_plan(dict(price=100,stop_reference=95),100000,100000)["qty"],75)
+    def test_five_share_floor_after_all_limits(self):
+        signal = dict(price=99.01, stop_reference=95)
+        self.assertEqual(trade_plan(signal, 6000, 500)["qty"], 5)
+        self.assertIsNone(trade_plan(signal, 6000, 499.99))
+        self.assertIsNone(trade_plan(signal, 6000, 500, remaining_risk=29.99))
+        self.assertEqual(trade_plan(signal, 6000, 500, remaining_risk=30)["qty"], 5)
+        self.assertIsNone(trade_plan(signal, 7200, 7200, last_equity=5999))
+        self.assertIsNone(trade_plan(dict(price=99.01,stop_reference=80),6000,6000))
+        self.assertGreaterEqual(trade_plan(dict(price=.25,stop_reference=.22),7020,7020)["qty"],5)
 
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
