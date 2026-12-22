@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.plan.outputs.ready == 'yes'
         with:
-          ref: 6eb160698bafa2ef05447dcbe83509f04d25d933
+          ref: 01b5f99ab12942e341fc7d4357087f992a04204e
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -64,6 +64,8 @@ jobs:
             /bot2_sip_commitment.py
             /test_bot2_sip_commitment.py
             /bot2_confidence_experiment.py
+            /bot2_confidence_public.py
+            /test_bot2_confidence_public.py
             /bot2_expanded_close.py
             /bot2_matrix_review.py
             /bot2_recovery_matrix.py
@@ -90,7 +92,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
