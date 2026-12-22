@@ -371,14 +371,14 @@ async function loadIntraday(){
   const coverage=universe?.screening?.source==='alpaca_us_equity'
    ?' | '+universe.pool_size+' tradable US equities · '+universe.iex_covered+' with IEX history · '+universe.iex_liquid+' passed IEX liquidity · '+universe.tickers.length+' selected after daily screening'
    :' | Full-market list unavailable · using prior universe';
-  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>=60)
+  const watchRows=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>65)
    .sort((a,b)=>b.readiness_score-a.readiness_score);
   updateScanHealth(data.generated_at);
   status.textContent='Last snapshot: '+new Date(data.generated_at).toLocaleString()+coverage+
    ' | '+(!isUSMarketHours()?'Market closed — awaiting next session':age>30?'OVERDUE — last update over 30 minutes ago':Math.max(0,Math.round(age))+' minutes old')+
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
-   ' | Showing '+watchRows.length+' with readiness ≥ 60/100';
+   ' | Showing '+watchRows.length+' with readiness above 65/100';
   rows.replaceChildren();
   for(const x of watchRows){
    const tr=document.createElement('tr');
@@ -408,7 +408,7 @@ async function loadIntraday(){
    }
    rows.appendChild(tr);
   }
-  if(!rows.children.length)status.textContent='No Alpaca-verified stocks scored 60/100 or higher in this scan.';
+  if(!rows.children.length)status.textContent='No Alpaca-verified stocks scored above 65/100 in this scan.';
  }catch(error){rows.replaceChildren();status.textContent='No intraday data yet. Run Intraday Early Warning workflow once.';updateScanHealth(null);}
 }
 async function loadConfirmations(){
@@ -516,7 +516,7 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Showing only Confirmed and 1 left. Automatic buying can allow one secondary miss. Both dollar-volume minimums are required. New PAPER purchases require at least 5 whole shares after cash and risk checks.';
+ if(fresh)byId('updated').textContent+=' | Strong candidates only (1 left). All required checks passed. Only the gap to the prior high or the five-day EMA20 trend missed. Both dollar-volume minimums are required. New PAPER purchases require at least 5 whole shares after cash and risk checks.';
  const signalRows=(snapshot.signals||[]).filter(signal=>qualifiedCandidate(signal)||
   (fresh&&inCandidatePriceRange(signal.price)&&signal.filter_checks));
  const contextChecks=signal=>{
@@ -568,10 +568,10 @@ async function loadSignals(){
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
   const assessment=assessments.get(signal);
-  if(assessment.unknown||assessment.failed>1)continue;
-  const confirmed=signal.qualified&&signal.entry_confirmation==='confirmed'&&signal.entry_observations?.length===3;
-  if(!assessment.failed&&!confirmed)continue;
-  const status=assessment.failed?'1 left':'Confirmed';
+  if(assessment.unknown||assessment.failed!==1||!qualifiedCandidate(signal)||signal.entry_standard?.passed!==true)continue;
+  const missed=Object.entries(signal.entry_standard.checks).find(([,check])=>check.passed===false);
+  if(!missed||missed[1].required!==false||!['gap','slope'].includes(missed[0]))continue;
+  const status='1 left';
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',checks.projected_rvol===false&&signal.rvol===0.95?'<0.95×':observed(signal.rvol)+'×'),
@@ -633,7 +633,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent='No confirmed stocks or stocks with one check left in this scan.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No strong candidates with one secondary check left in this scan.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
