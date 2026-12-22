@@ -1,4 +1,12 @@
 # Bot 2 · Day Trader
+### December 22 · [December 21 expanded close](https://github.com/sjar1/swing-trading-radar/actions/runs/50897985167)
+
+[Audit](bot2_expanded_close.py) verifies the newly available closed zero-order report without mixing it into legacy quote-screen replays. The engine screened 500 stocks and produced zero expanded events. All 24 expanded variants therefore completed zero trades, had zero missing outcomes and returned $0.00 at 0¢, 1¢, 2¢, 3¢ and 5¢ additional round-trip cost per share. Incremental results versus the expanded reference were $0.00. Best-symbol and best-day exclusions are undefined because no expanded trade existed. Keep the closed-session audit. Do not infer profitability.
+
+Coverage explains why this session is weak evidence. The IEX snapshot had 47 of 500 stocks with 22 continuous recent minutes versus 420 of 500 on delayed SIP. IEX proxy coverage was incomplete. The expanded skip diagnostics recorded missing current volume 1,467, low volume 679, missing prior volume 506, missing market context 195, bar coverage 179 and price 174. These are observation-block counts and may overlap.
+
+The separate five-minute bridge remained partial through 2:40 p.m. Central and is not part of the 24-variant comparison. Its quality SIP portfolio completed four simulations with one unknown, $4.17 net after modeled costs and $2.55 at the main +2¢ stress. The full 0¢/1¢/2¢/3¢/5¢ grid was $4.17/$3.36/$2.55/$1.74/$0.12. Removing PL before simple contribution accounting leaves −$3.47 stressed, while removing the only day leaves $0.00. Treat this as incomplete bridge telemetry, not an expanded-strategy profit result. Test the 24 variants again on later closed sessions with materially better IEX continuity.
+
 ### December 21 · [Shared portfolio](bot2_blend.py) · [Tests](test_bot2_blend.py)
 
 Freeze the 13-stock prior quote cohort from 170 sessions through September 16. Reapply the existing quote and risk checks to one combined ledger. Preserve reference signals. For overlapping additions prioritize partial recovery with the previously studied stall exit over momentum. The breadth variant uses recovery below 60% advancing peers and momentum otherwise. First attempt allows one qualifying attempt per stock per day, including unfilled attempts. All six arms lost money at +2¢ on the earlier dates. These comparisons reuse 62 later sessions through December 16. Each has one unresolved bar.
