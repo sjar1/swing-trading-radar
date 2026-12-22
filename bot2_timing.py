@@ -50,7 +50,8 @@ def label(c):
     return None
 
 
-def episode(event, data, indexes, frozen, cutoff, clock, history):
+def episode(event, data, indexes, frozen, cutoff, clock, history, quote_reader=None):
+    quote_reader = x.r.quote_pair if quote_reader is None else quote_reader
     symbol,t,bars,market,rv,pattern,pre,post = event
     initial = x.candidate(symbol,t,bars,market,rv,pattern,pre,True)
     if not initial:
@@ -111,7 +112,7 @@ def episode(event, data, indexes, frozen, cutoff, clock, history):
                 return dict(outcome='extended')
             if x.pressure(prefix[-5:])<=0 or x.pressure(prefix[-3:])<=0:
                 return dict(outcome='fading')
-            q,update,status = x.r.quote_pair(symbol,at,frozen['feed'])
+            q,update,status = quote_reader(symbol,at,frozen['feed'])
             if not q:
                 return dict(outcome='missing_quote')
             c = x.candidate(symbol,at,prefix,context,vol,pattern,q,True)
@@ -161,7 +162,7 @@ def episode(event, data, indexes, frozen, cutoff, clock, history):
                 state=state,screened_state=screened_state,level=level,training=training,outcomes=outcomes)
 
 
-def report(events,data,indexes,frozen,cutoff,clock):
+def report(events,data,indexes,frozen,cutoff,clock,quote_reader=None):
     history = frozen.get('timing_history',{})
     day = frozen['window']['date']
     if any(d>=day for d in history):
@@ -171,7 +172,7 @@ def report(events,data,indexes,frozen,cutoff,clock):
     for event in sorted(events,key=lambda e:e[1]):
         if event[0] in seen:
             continue
-        item = episode(event,data,indexes,frozen,cutoff,clock,history)
+        item = episode(event,data,indexes,frozen,cutoff,clock,history,quote_reader)
         if item:
             episodes.append(item)
             seen.add(event[0])
