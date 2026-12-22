@@ -12,6 +12,8 @@ import os
 from pathlib import Path
 import re
 from unittest.mock import patch
+from urllib.parse import urlencode
+import bot2_data_cohort as cohort
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -159,6 +161,73 @@ def quote_quality(names,stamps,feed,records=None):
                 expected=len(names)*len(stamps),statuses=counts)
 
 
+def quote_snapshot(names,quality_names,clock=None,records=None):
+    """One GET per batch; age measured as each response arrives, not at end.
+
+    No use for trading decisions. A quote may be unchanged rather than stale
+    in reality; the report measures only observed timestamp freshness.
+    """
+    clock=clock or (lambda:datetime.now(x.e.NY))
+    chosen=set(quality_names)
+    if len(set(names))!=len(names) or not chosen<=set(names):
+        raise ValueError('Invalid quote sample')
+    rows={}
+    batches=[]
+    began=clock()
+    for i in range(0,len(names),100):
+        batch=names[i:i+100]
+        started=clock()
+        try:
+            response=x.r.historical_get('/v2/stocks/quotes/latest?'+
+                urlencode(dict(symbols=','.join(batch),feed='iex')))
+            received=clock()
+            quotes=response.get('quotes') or {}
+            if not isinstance(quotes,dict) or not set(quotes)<=set(batch):
+                raise ValueError('Unexpected quote response')
+            for symbol in batch:
+                q=quotes.get(symbol)
+                if not q:
+                    status='missing'
+                else:
+                    try:
+                        stamp=x.parse(q['t'])
+                        if stamp.utcoffset() is None or not all(
+                                positive(q[k]) for k in ('bp','ap','bs','as')) or q['bp']>=q['ap']:
+                            raise ValueError('Invalid quote')
+                        age=(received-stamp).total_seconds()
+                        status=('future' if age<0 else 'age_le_2s' if age<=2 else
+                                'age_2_to_5s' if age<=5 else 'age_5_to_60s' if age<=60 else
+                                'age_gt_60s')
+                    except (KeyError,TypeError,ValueError,OverflowError):
+                        status='invalid'
+                rows[symbol]=status
+                if records is not None:
+                    records[symbol]=dict(received=received.isoformat(),quote=q,status=status)
+            batches.append(dict(requested=len(batch),received_at=received.isoformat(),
+                                duration_seconds=(received-started).total_seconds()))
+        except Exception as exc:
+            received=clock()
+            for symbol in batch:
+                rows[symbol]='request_error'
+            batches.append(dict(requested=len(batch),received_at=received.isoformat(),
+                                reason=type(exc).__name__,http=getattr(exc,'code',None)))
+    def summarize(group):
+        counts=Counter(rows[s] for s in group)
+        return dict(requested=len(group),counts=dict(counts),
+                    within_2s=counts['age_le_2s'],
+                    within_5s=counts['age_le_2s']+counts['age_2_to_5s'],
+                    within_60s=counts['age_le_2s']+counts['age_2_to_5s']+counts['age_5_to_60s'])
+    return dict(started=began.isoformat(),completed=clock().isoformat(),batches=batches,
+                universe=summarize([s for s in names if s not in P]),
+                quality_cohort=summarize([s for s in names if s in chosen]),
+                benchmarks=summarize([s for s in names if s in P]))
+
+
+def private_write(path,payload):
+    with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as fp:
+        json.dump(payload,fp,allow_nan=False)
+
+
 def data_get_guard(base,path):
     # GET-only market-data route, no broker/account or trading endpoints.
     if base!=x.e.DATA or not path.startswith('/v2/stocks/') or (
@@ -172,20 +241,30 @@ def capture(frozen,now,scratch):
         raise ValueError('Explicit read-only required')
     start,close=validate(frozen)
     cutoff=matched_cutoff(frozen,now)
-    if cutoff is None:
-        return dict(status='waiting_for_matched_feed',mode='PAPER_DRY_RUN',orders_submitted=0,
-                    session=frozen['window']['date'])
     names=sorted(frozen['volumes']); all_names=names+list(P)
-    status='closed' if cutoff==close-M else 'partial'
+    quality_names=cohort.rank(frozen)
+    status='waiting_for_matched_feed' if cutoff is None else ('closed' if cutoff==close-M else 'partial')
     out=dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=frozen['window']['date'],
-             status=status,through=cutoff.isoformat(),captured_at=now.isoformat(),feeds={},
-             raw_retention='temporary_runner_only',prior_iex=prior_report(frozen))
+             status=status,through=None if cutoff is None else cutoff.isoformat(),
+             captured_at=now.isoformat(),feeds={},raw_retention='temporary_runner_only',
+             prior_iex=prior_report(frozen),quality_cohort=dict(
+                 symbols=quality_names,source='prior IEX native availability, 26 diagnostic slots'))
     with patch.object(x.r,'api',side_effect=data_get_guard):
+        if start<=now<close:
+            # Read fresh quote snapshots first; SIP may not yet be available.
+            records={}
+            out['latest_iex_quotes']=sources.optional(quote_snapshot,all_names,quality_names,None,records)
+            private_write(scratch/'iex-latest.json',records)
+        if cutoff is None:
+            return out
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
                 minute=x.minutes(start,cutoff,feed,all_names)
                 q=data_quality(names,minute,native,start,cutoff)
+                subset=set(quality_names)|set(P)
+                q['quality_cohort']=data_quality(quality_names,
+                    {s:minute[s] for s in subset},{s:native[s] for s in subset},start,cutoff)
                 if feed=='iex':
                     sample=sample_names(frozen,native)
                 else:
@@ -194,9 +273,10 @@ def capture(frozen,now,scratch):
                 out['sample']=sample
                 stamps=[start+i*M for i in (30,120,240,300)
                         if start+i*M<=cutoff-M and start+i*M<x.parse(frozen['window']['entry_end'])]
-                # For partial captures measure only latest scheduled sample.
+                # For partial captures measure most recent completed aligned boundary.
                 if status=='partial':
-                    stamps=stamps[-1:]
+                    stamp=cutoff-4*M
+                    stamps=[stamp] if start+25*M<=stamp<x.parse(frozen['window']['entry_end']) else []
                 quotes={}
                 q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
                 histories=None
@@ -211,14 +291,11 @@ def capture(frozen,now,scratch):
                 out['feeds'][feed]=dict(status='ok',quality=q)
                 # No raw transfer or public upload. File is accessible only within this runner.
                 path=scratch/(feed+'.json')
-                with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as fp:
-                    json.dump(dict(feed=feed,through=cutoff.isoformat(),native=native_pack(native),
-                                   minute=native_pack(minute),quotes=quotes,prior=histories),fp,allow_nan=False)
+                private_write(path,dict(feed=feed,through=cutoff.isoformat(),native=native_pack(native),
+                                   minute=native_pack(minute),quotes=quotes,prior=histories))
             except Exception as exc:
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
-        if start<=now<close:
-            out['latest_iex_quotes']=sources.optional(sources.live_quotes,all_names)
     return out
 
 
