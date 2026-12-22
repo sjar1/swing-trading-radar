@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.plan.outputs.ready == 'yes'
         with:
-          ref: f00fe85dd5d17f22fb408a3d340561040c81c947
+          ref: 6eb160698bafa2ef05447dcbe83509f04d25d933
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -61,6 +61,8 @@ jobs:
             /bot2_data_cohort.py
             /bot2_data_confidence.py
             /bot2_strategy_quotes.py
+            /bot2_sip_commitment.py
+            /test_bot2_sip_commitment.py
             /bot2_confidence_experiment.py
             /bot2_expanded_close.py
             /bot2_matrix_review.py
@@ -88,7 +90,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -100,6 +102,31 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bot2-snapshot"
           gh run download "$SNAPSHOT_RUN" -R "$GITHUB_REPOSITORY" -n "$SNAPSHOT_ARTIFACT" -D "$RUNNER_TEMP/bot2-snapshot"
           test -s "$RUNNER_TEMP/bot2-snapshot/session.json"
+      - name: Locate earlier closed data-only SIP commitment
+        if: steps.plan.outputs.ready == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/bot2-snapshot"
+          # Only closed collection needs a prior commitment. No broker calls.
+          prior=$(python -c 'import json,sys; from datetime import datetime,timedelta; r=json.load(open(sys.argv[1])); c=datetime.fromisoformat(r["window"]["close"]); print(r["prior"][-1][:10] if datetime.now(c.tzinfo)>=c+timedelta(minutes=20) else "")' "$root/session.json")
+          [[ "$prior" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || exit 0
+          api="repos/$GITHUB_REPOSITORY/actions"
+          ids=$(gh api "$api/workflows/464002220/runs?branch=main&status=success&created=$prior&per_page=20" --jq '.workflow_runs[] | select(.path==".github/workflows/bot2-data-quality.yml") | .id') || exit 0
+          for id in $ids; do
+            name="bot2-data-quality-$prior-$id"
+            created=$(gh api "$api/runs/$id/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .name=="'"$name"'")][0].created_at // empty') || continue
+            [[ -n "$created" ]] || continue
+            mkdir -p "$root/prior"
+            rm -f "$root/prior/summary.json"
+            gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$name" -D "$root/prior" || continue
+            if jq -e --arg day "$prior" '.session==$day and .status=="closed" and .mode=="PAPER_DRY_RUN" and .orders_submitted==0 and .feeds.sip.quality.sip_prior_commitments.universe.status=="ok"' "$root/prior/summary.json" >/dev/null; then
+              printf '%s\n' "$created" > "$root/prior/created.txt"
+              break
+            fi
+          done
       - name: Collect matched data using GET-only endpoints
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -112,7 +139,11 @@ jobs:
           scratch=$(mktemp -d "$RUNNER_TEMP/bot2-data-XXXXXX")
           trap 'rm -rf "$scratch" "$RUNNER_TEMP/bot2-snapshot"' EXIT
           mkdir -p quality
-          python bot2_data_capture.py "$RUNNER_TEMP/bot2-snapshot/session.json" quality/summary.json --scratch "$scratch"
+          args=()
+          if [[ -s "$RUNNER_TEMP/bot2-snapshot/prior/summary.json" && -s "$RUNNER_TEMP/bot2-snapshot/prior/created.txt" ]]; then
+            args=(--prior-quality "$RUNNER_TEMP/bot2-snapshot/prior/summary.json" --prior-artifact-created "$(cat "$RUNNER_TEMP/bot2-snapshot/prior/created.txt")")
+          fi
+          python bot2_data_capture.py "$RUNNER_TEMP/bot2-snapshot/session.json" quality/summary.json --scratch "$scratch" "${args[@]}"
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import json
           r=json.load(open('quality/summary.json'))
