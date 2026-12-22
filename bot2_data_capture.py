@@ -1,0 +1,245 @@
+"""Bot 2 data-only quality capture. No orders, signals or trade decisions.
+
+Fetch same-window IEX and delayed SIP independently. Raw observations are
+temporary (public repository); publish only aggregate quality diagnostics.
+"""
+import argparse
+from collections import Counter
+from datetime import datetime
+from math import isfinite
+import json
+import os
+from pathlib import Path
+import re
+from unittest.mock import patch
+
+import bot2_expansion as x
+import bot2_bridge as bridge
+import bot2_sources as sources
+
+M=x.M
+P=x.r.PROXIES
+FEEDS=('iex','sip')
+
+
+def positive(v):
+    return type(v) in (int,float) and isfinite(v) and v>0
+
+
+def validate(frozen):
+    w=frozen['window']; start,close=map(x.parse,(w['open'],w['close']))
+    names=set(frozen['volumes'])
+    prior=[x.parse(t) for t in frozen['prior']]
+    made=x.parse(frozen['frozen_at'])
+    if (frozen['feed']!='iex' or not 300<=len(names)<=500 or names.intersection(P)
+            or not all(re.fullmatch('[A-Z]{1,5}',s) for s in names)
+            or len(prior)!=14 or len({t.date() for t in prior})!=14
+            or prior!=sorted(prior) or max(prior)>=start or made>=start
+            or made.date()!=start.date() or start.date().isoformat()!=w['date']
+            or not M-M<close-start<=7*60*M):
+        raise ValueError('Invalid frozen IEX snapshot')
+    for hist in frozen['volumes'].values():
+        if len(hist)!=14 or any(len(v)!=78 for v in hist):
+            raise ValueError('Invalid prior volume shape')
+    return start,close
+
+
+def prior_quality(hist,names,indices):
+    counts=Counter()
+    nulls=Counter()
+    for s in names:
+        if len(hist[s])!=14 or any(len(v)!=78 for v in hist[s]):
+            raise ValueError('Invalid prior volume shape')
+        for j in indices:
+            counts[sum(positive(v[j]) for v in hist[s])]+=1
+        for j,session in enumerate(hist[s]):
+            nulls[j]+=sum(not positive(v) for v in session)
+    return dict(symbols=len(names),blocks=len(indices),checks=sum(counts.values()),
+                support={str(k):sum(n for obs,n in counts.items() if obs>=k) for k in (14,13,12,10)},
+                histogram={str(k):counts[k] for k in range(15)},
+                missing_by_prior_session=dict(sorted(nulls.items())))
+
+
+def prior_report(frozen,watch=None):
+    start,close=validate(frozen)
+    w=frozen['window']
+    indices=[n-1 for n in range(5,1+int((close-start)/(5*M)))
+             if x.parse(w['entry_start'])<=start+n*5*M<x.parse(w['entry_end'])]
+    names=sorted(frozen['volumes'])
+    result=dict(session=w['date'],prior=frozen['prior'],
+                opening=prior_quality(frozen['volumes'],names,[0]),
+                entry=prior_quality(frozen['volumes'],names,indices))
+    if watch is not None:
+        if not set(watch)<=set(names) or len(watch)>50 or len(set(watch))!=len(watch):
+            raise ValueError('Invalid watchlist')
+        result['watch_entry']=prior_quality(frozen['volumes'],watch,indices)
+    return result
+
+
+def matched_cutoff(frozen,now):
+    start,close=validate(frozen)
+    if now.date()!=start.date():
+        raise ValueError('Snapshot not from today')
+    completed=min(now-20*M,close)
+    bins=int((completed-start)/(5*M))
+    return start+bins*5*M-M if bins>=5 else None
+
+
+def data_quality(names,minute,native,start,cutoff):
+    universe=set(names)|set(P)
+    if set(minute)!=universe or set(native)!=universe:
+        raise ValueError('Incomplete symbol response')
+    expected=int((cutoff+M-start)/M); blocks=expected//5
+    keys={start+i*M for i in range(expected)}
+    native_keys={start+i*5*M for i in range(blocks)}
+    valid={}; invalid=0
+    for s,rows in minute.items():
+        if not set(rows)<=keys:
+            raise ValueError('Out-of-window minute')
+        valid[s]={t:b for t,b in rows.items() if x.valid(b)}
+        invalid+=len(rows)-len(valid[s])
+    tallies=Counter()
+    for s,rows in native.items():
+        if not set(rows)<=native_keys:
+            raise ValueError('Out-of-window native bar')
+        if s not in names:
+            continue
+        for t in native_keys:
+            b=rows.get(t)
+            current=[valid[s].get(t+i*M) for i in range(5)]
+            complete=all(current)
+            if not b or not x.valid(b):
+                tallies['missing_native_complete_minute' if complete else 'missing_both']+=1
+            elif not complete:
+                tallies['native_only']+=1
+            elif (abs(sum(c['v'] for c in current)-b['v'])>1e-8 or
+                  any(abs(a-b[k])>1e-8 for a,k in zip(
+                      (current[0]['o'],max(c['h'] for c in current),
+                       min(c['l'] for c in current),current[-1]['c']),('o','h','l','c')))):
+                tallies['conflict']+=1
+            else:
+                tallies['agreement']+=1
+    if sum(tallies.values())!=len(names)*blocks:
+        raise ValueError('Data accounting mismatch')
+    recent=sources.compare(valid,cutoff,names)
+    return dict(expected_minutes=len(names)*expected,valid_minutes=sum(len(valid[s]) for s in names),
+                invalid_minutes=invalid,expected_five_minute_blocks=len(names)*blocks,
+                blocks=tallies,minute_symbols=sum(bool(valid[s]) for s in names),recent=recent,
+                proxy_minutes={s:len(valid[s]) for s in P})
+
+
+def sample_names(frozen,native):
+    # Only original pre-open history and observed opening bars; no outcomes.
+    start=x.parse(frozen['window']['open'])
+    scores=[]
+    for s,h in frozen['volumes'].items():
+        opening=native[s].get(start)
+        prior=[day[0] for day in h if positive(day[0])]
+        if not opening or not x.valid(opening) or len(prior)<12:
+            continue
+        ratio=opening['v']/(sum(prior)/len(prior))
+        if ratio>=1 and opening['v']*opening['c']>=100000:
+            coverage=sum(all(positive(d[j]) for d in h) for j in range(4,68))
+            scores.append((coverage,ratio,s))
+    return list(P)+[s for _,_,s in sorted(scores,key=lambda row:(-row[0],-row[1],row[2]))[:10]]
+
+
+def quote_quality(names,stamps,feed,records=None):
+    counts=Counter()
+    for stamp in stamps:
+        for s in names:
+            try:
+                pre,post,status=x.r.quote_pair(s,stamp,feed)
+                counts[status]+=1
+                if records is not None:
+                    records[s+'/'+stamp.isoformat()]=[pre,post,status]
+            except Exception as exc:
+                counts['provider_'+type(exc).__name__]+=1
+    return dict(symbols=len(names),stamps=[t.isoformat() for t in stamps],
+                expected=len(names)*len(stamps),statuses=counts)
+
+
+def data_get_guard(base,path):
+    # GET-only market-data route, no broker/account or trading endpoints.
+    if base!=x.e.DATA or not path.startswith('/v2/stocks/') or (
+            '/bars?' not in path and '/quotes?' not in path and '/quotes/latest?' not in path):
+        raise ValueError('Forbidden data-only route')
+    return x.e.api(base,path)
+
+
+def capture(frozen,now,scratch):
+    if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
+        raise ValueError('Explicit read-only required')
+    start,close=validate(frozen)
+    cutoff=matched_cutoff(frozen,now)
+    if cutoff is None:
+        return dict(status='waiting_for_matched_feed',mode='PAPER_DRY_RUN',orders_submitted=0,
+                    session=frozen['window']['date'])
+    names=sorted(frozen['volumes']); all_names=names+list(P)
+    status='closed' if cutoff==close-M else 'partial'
+    out=dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=frozen['window']['date'],
+             status=status,through=cutoff.isoformat(),captured_at=now.isoformat(),feeds={},
+             raw_retention='temporary_runner_only',prior_iex=prior_report(frozen))
+    with patch.object(x.r,'api',side_effect=data_get_guard):
+        for feed in FEEDS:
+            try:
+                native=bridge.five(all_names,start,cutoff,feed)
+                minute=x.minutes(start,cutoff,feed,all_names)
+                q=data_quality(names,minute,native,start,cutoff)
+                if feed=='iex':
+                    sample=sample_names(frozen,native)
+                else:
+                    # Same symbols/time on both feeds.
+                    sample=out.get('sample',list(P))
+                out['sample']=sample
+                stamps=[start+i*M for i in (30,120,240,300)
+                        if start+i*M<=cutoff-M and start+i*M<x.parse(frozen['window']['entry_end'])]
+                # For partial captures measure only latest scheduled sample.
+                if status=='partial':
+                    stamps=stamps[-1:]
+                quotes={}
+                q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
+                histories=None
+                # Explicitly retrospective SIP historical comparison, never relabel IEX.
+                if feed=='sip' and status=='closed':
+                    try:
+                        histories=x.history(names,[x.parse(t) for t in frozen['prior']],'sip')
+                        q['prior_sip_retrospective']=prior_quality(histories,names,
+                                list(range(4,min(78,int((x.parse(frozen['window']['entry_end'])-start)/(5*M))-1))))
+                    except Exception as exc:
+                        q['prior_sip_retrospective']=dict(status='unavailable',reason=type(exc).__name__)
+                out['feeds'][feed]=dict(status='ok',quality=q)
+                # No raw transfer or public upload. File is accessible only within this runner.
+                path=scratch/(feed+'.json')
+                with os.fdopen(os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'w') as fp:
+                    json.dump(dict(feed=feed,through=cutoff.isoformat(),native=native_pack(native),
+                                   minute=native_pack(minute),quotes=quotes,prior=histories),fp,allow_nan=False)
+            except Exception as exc:
+                out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
+                                       http=getattr(exc,'code',None))
+        if start<=now<close:
+            out['latest_iex_quotes']=sources.optional(sources.live_quotes,all_names)
+    return out
+
+
+def native_pack(data):
+    return {s:{t.isoformat():b for t,b in rows.items()} for s,rows in data.items()}
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('snapshot',type=Path)
+    parser.add_argument('output',type=Path)
+    parser.add_argument('--scratch',type=Path,required=True)
+    args=parser.parse_args()
+    if not args.scratch.is_dir():
+        raise ValueError('Require private runner temporary directory')
+    snapshot=json.loads(args.snapshot.read_text())
+    report=capture(snapshot,datetime.now(x.e.NY),args.scratch)
+    with args.output.open('x') as f:
+        json.dump(report,f,allow_nan=False)
+    print('Data-only quality:',report['status'],{k:v['status'] for k,v in report.get('feeds',{}).items()})
+
+
+if __name__=='__main__':
+    main()
