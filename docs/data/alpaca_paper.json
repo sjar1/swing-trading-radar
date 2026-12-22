@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-22T15:11:45.468413+00:00",
+  "generated_at": "2026-12-22T15:13:37.704851+00:00",
   "positions_at_scan": {
     "AMC": "162",
     "BORR": "112",
@@ -355,13 +355,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 370.4,
-    "available": 323.30000000000007
+    "total": 370.40000000000003,
+    "available": 323.1050000000001
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-22T15:11:48.261295+00:00",
+    "checked_at": "2026-12-22T15:13:39.820497+00:00",
     "verified": true,
     "symbols": [
       "A",
@@ -13897,45 +13897,45 @@
       "ZYN"
     ]
   },
-  "signal_scan_at": "2026-12-22T15:11:29.439970+00:00",
-  "equity": 6937.0,
+  "signal_scan_at": "2026-12-22T15:13:21.790415+00:00",
+  "equity": 6935.46,
   "cash": 4051.38,
-  "buying_power": 9823.27,
+  "buying_power": 9824.23,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "162",
       "entry": 3.56,
-      "market_value": 567.81,
-      "unrealized_pl": -8.91
+      "market_value": 566.19,
+      "unrealized_pl": -10.53
     },
     {
       "ticker": "BORR",
       "shares": "112",
       "entry": 5.15,
-      "market_value": 565.6672,
-      "unrealized_pl": -11.1328
+      "market_value": 566.16,
+      "unrealized_pl": -10.64
     },
     {
       "ticker": "F",
       "shares": "47",
       "entry": 12.22,
-      "market_value": 583.505,
-      "unrealized_pl": 9.165
+      "market_value": 583.975,
+      "unrealized_pl": 9.635
     },
     {
       "ticker": "PTON",
       "shares": "97",
       "entry": 5.91,
-      "market_value": 570.845,
-      "unrealized_pl": -2.425
+      "market_value": 571.33,
+      "unrealized_pl": -1.94
     },
     {
       "ticker": "RIVN",
       "shares": "44",
       "entry": 12.999091,
-      "market_value": 597.3,
-      "unrealized_pl": 25.339996
+      "market_value": 596.42,
+      "unrealized_pl": 24.459996
     }
   ],
   "orders_submitted_this_run": [],
@@ -13944,34 +13944,32 @@
     "market_open": true,
     "minimum_entry_shares": 75,
     "entry_target_dollars": 580.88,
-    "signals_seen": 1462,
-    "qualified_momentum_signals": 40,
+    "signals_seen": 1480,
+    "qualified_momentum_signals": 38,
     "awaiting_entry_confirmation": [
-      "BORR",
-      "BWXT",
-      "CXW",
-      "GTLB",
+      "BEPC",
+      "EAT",
       "HACK",
+      "HCA",
       "MGNI",
       "MIAX",
       "MYRG",
-      "NOVT",
-      "NU",
+      "NSIT",
       "ORA",
+      "PTON",
       "RBRK",
+      "RIVN",
       "STRC",
-      "SU",
       "THC",
       "VSEC",
-      "WEN",
-      "ZETA"
+      "WEN"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 5,
     "open_risk_ledger": {
-      "total": 370.4,
+      "total": 370.40000000000003,
       "positions": [
         {
           "ticker": "AMC",
@@ -13985,7 +13983,7 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 52.4,
+          "reserved_risk": 53.06,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -13995,14 +13993,14 @@
         },
         {
           "ticker": "RIVN",
-          "reserved_risk": 96.58,
+          "reserved_risk": 95.92,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 693.7
+      "budget": 693.51
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 323.3,
+    "available_risk_budget": 323.11,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -14017,7 +14015,7 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 4.13,
+        "projected_rvol": 3.99,
         "avg_iex_daily_dollar_volume": 12730121.53,
         "ticker": "AMRZ",
         "signal_qualified": true,
@@ -14030,7 +14028,7 @@
       {
         "priority_rank": 2,
         "entry_score": 100,
-        "projected_rvol": 1.92,
+        "projected_rvol": 1.86,
         "avg_iex_daily_dollar_volume": 106392634.49,
         "ticker": "SHOP",
         "signal_qualified": true,
@@ -14043,7 +14041,20 @@
       {
         "priority_rank": 3,
         "entry_score": 100,
-        "projected_rvol": 1.74,
+        "projected_rvol": 1.76,
+        "avg_iex_daily_dollar_volume": 4865730.66,
+        "ticker": "VSNT",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 14,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 4,
+        "entry_score": 100,
+        "projected_rvol": 1.7,
         "avg_iex_daily_dollar_volume": 29084663.85,
         "ticker": "CPRT",
         "signal_qualified": true,
@@ -14054,22 +14065,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 4,
-        "entry_score": 100,
-        "projected_rvol": 1.59,
-        "avg_iex_daily_dollar_volume": 155670897.76,
-        "ticker": "CSCO",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 4,
-        "minimum_shares": 75
-      },
-      {
         "priority_rank": 5,
         "entry_score": 100,
-        "projected_rvol": 1.49,
+        "projected_rvol": 1.56,
         "avg_iex_daily_dollar_volume": 22016475.67,
         "ticker": "RDDT",
         "signal_qualified": true,
@@ -14082,7 +14080,20 @@
       {
         "priority_rank": 6,
         "entry_score": 100,
-        "projected_rvol": 1.45,
+        "projected_rvol": 1.53,
+        "avg_iex_daily_dollar_volume": 155670897.76,
+        "ticker": "CSCO",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 4,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 7,
+        "entry_score": 100,
+        "projected_rvol": 1.41,
         "avg_iex_daily_dollar_volume": 350950144.11,
         "ticker": "AMZN",
         "signal_qualified": true,
@@ -14093,9 +14104,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 7,
+        "priority_rank": 8,
         "entry_score": 100,
-        "projected_rvol": 1.44,
+        "projected_rvol": 1.4,
         "avg_iex_daily_dollar_volume": 10171066.42,
         "ticker": "SKYD",
         "signal_qualified": true,
@@ -14106,9 +14117,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 8,
+        "priority_rank": 9,
         "entry_score": 100,
-        "projected_rvol": 1.14,
+        "projected_rvol": 1.11,
         "avg_iex_daily_dollar_volume": 23732181.5,
         "ticker": "CHWY",
         "signal_qualified": true,
@@ -14119,22 +14130,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 9,
-        "entry_score": 100,
-        "projected_rvol": 1.11,
-        "avg_iex_daily_dollar_volume": 31807719.91,
-        "ticker": "HCA",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 1,
-        "minimum_shares": 75
-      },
-      {
         "priority_rank": 10,
         "entry_score": 100,
-        "projected_rvol": 1.01,
+        "projected_rvol": 1.03,
         "avg_iex_daily_dollar_volume": 33860839.85,
         "ticker": "AKAM",
         "signal_qualified": true,
@@ -14147,9 +14145,9 @@
       {
         "priority_rank": 11,
         "entry_score": 100,
-        "projected_rvol": 0.98,
-        "avg_iex_daily_dollar_volume": 30976018.06,
-        "ticker": "F",
+        "projected_rvol": 0.96,
+        "avg_iex_daily_dollar_volume": 3138667.16,
+        "ticker": "BORR",
         "signal_qualified": true,
         "held_at_scan": true,
         "execution_status": "BLOCKED",
@@ -14158,7 +14156,7 @@
       {
         "priority_rank": 12,
         "entry_score": 95,
-        "projected_rvol": 1.92,
+        "projected_rvol": 1.88,
         "avg_iex_daily_dollar_volume": 9676443.15,
         "ticker": "CLF",
         "signal_qualified": true,
@@ -14170,8 +14168,21 @@
       },
       {
         "priority_rank": 13,
+        "entry_score": 95,
+        "projected_rvol": 1.28,
+        "avg_iex_daily_dollar_volume": 13481195.49,
+        "ticker": "SU",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 8,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 14,
         "entry_score": 90,
-        "projected_rvol": 5.51,
+        "projected_rvol": 5.55,
         "avg_iex_daily_dollar_volume": 21161929.4,
         "ticker": "FLEX",
         "signal_qualified": true,
@@ -14182,22 +14193,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 14,
-        "entry_score": 90,
-        "projected_rvol": 4.05,
-        "avg_iex_daily_dollar_volume": 4525836.99,
-        "ticker": "NSIT",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 3,
-        "minimum_shares": 75
-      },
-      {
         "priority_rank": 15,
         "entry_score": 90,
-        "projected_rvol": 3.67,
+        "projected_rvol": 3.6,
         "avg_iex_daily_dollar_volume": 3730642.97,
         "ticker": "DPC",
         "signal_qualified": true,
@@ -14223,7 +14221,7 @@
       {
         "priority_rank": 17,
         "entry_score": 90,
-        "projected_rvol": 2.56,
+        "projected_rvol": 2.49,
         "avg_iex_daily_dollar_volume": 98131713.45,
         "ticker": "PLTR",
         "signal_qualified": true,
@@ -14236,7 +14234,7 @@
       {
         "priority_rank": 18,
         "entry_score": 90,
-        "projected_rvol": 2.45,
+        "projected_rvol": 2.44,
         "avg_iex_daily_dollar_volume": 39675825.29,
         "ticker": "MPWR",
         "signal_qualified": true,
@@ -14249,7 +14247,7 @@
       {
         "priority_rank": 19,
         "entry_score": 90,
-        "projected_rvol": 2.2,
+        "projected_rvol": 2.34,
         "avg_iex_daily_dollar_volume": 34875661.27,
         "ticker": "GM",
         "signal_qualified": true,
@@ -14262,7 +14260,7 @@
       {
         "priority_rank": 20,
         "entry_score": 90,
-        "projected_rvol": 2.17,
+        "projected_rvol": 2.15,
         "avg_iex_daily_dollar_volume": 81780493.8,
         "ticker": "ANET",
         "signal_qualified": true,
@@ -14275,7 +14273,7 @@
       {
         "priority_rank": 21,
         "entry_score": 90,
-        "projected_rvol": 1.87,
+        "projected_rvol": 1.82,
         "avg_iex_daily_dollar_volume": 40375231.34,
         "ticker": "CCL",
         "signal_qualified": true,
@@ -14288,7 +14286,7 @@
       {
         "priority_rank": 22,
         "entry_score": 90,
-        "projected_rvol": 1.72,
+        "projected_rvol": 1.65,
         "avg_iex_daily_dollar_volume": 153305181.1,
         "ticker": "PANW",
         "signal_qualified": true,
@@ -14301,20 +14299,7 @@
       {
         "priority_rank": 23,
         "entry_score": 90,
-        "projected_rvol": 1.71,
-        "avg_iex_daily_dollar_volume": 4865730.66,
-        "ticker": "VSNT",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 14,
-        "minimum_shares": 75
-      },
-      {
-        "priority_rank": 24,
-        "entry_score": 90,
-        "projected_rvol": 1.67,
+        "projected_rvol": 1.61,
         "avg_iex_daily_dollar_volume": 334122845.76,
         "ticker": "TSLA",
         "signal_qualified": true,
@@ -14325,9 +14310,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 25,
+        "priority_rank": 24,
         "entry_score": 90,
-        "projected_rvol": 1.54,
+        "projected_rvol": 1.49,
         "avg_iex_daily_dollar_volume": 62179975.04,
         "ticker": "PWR",
         "signal_qualified": true,
@@ -14338,22 +14323,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 26,
+        "priority_rank": 25,
         "entry_score": 90,
-        "projected_rvol": 1.37,
-        "avg_iex_daily_dollar_volume": 68725094.62,
-        "ticker": "TXN",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 2,
-        "minimum_shares": 75
-      },
-      {
-        "priority_rank": 27,
-        "entry_score": 90,
-        "projected_rvol": 1.34,
+        "projected_rvol": 1.31,
         "avg_iex_daily_dollar_volume": 7950421.37,
         "ticker": "TME",
         "signal_qualified": true,
@@ -14364,22 +14336,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 28,
+        "priority_rank": 26,
         "entry_score": 90,
-        "projected_rvol": 1.29,
-        "avg_iex_daily_dollar_volume": 57907015.65,
-        "ticker": "LSCC",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 3,
-        "minimum_shares": 75
-      },
-      {
-        "priority_rank": 29,
-        "entry_score": 90,
-        "projected_rvol": 1.28,
+        "projected_rvol": 1.3,
         "avg_iex_daily_dollar_volume": 373069428.54,
         "ticker": "AVGO",
         "signal_qualified": true,
@@ -14390,9 +14349,22 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 30,
+        "priority_rank": 27,
         "entry_score": 90,
-        "projected_rvol": 1.26,
+        "projected_rvol": 1.24,
+        "avg_iex_daily_dollar_volume": 57907015.65,
+        "ticker": "LSCC",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 3,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 28,
+        "entry_score": 90,
+        "projected_rvol": 1.22,
         "avg_iex_daily_dollar_volume": 594639064.73,
         "ticker": "SPCX",
         "signal_qualified": true,
@@ -14403,9 +14375,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 31,
+        "priority_rank": 29,
         "entry_score": 90,
-        "projected_rvol": 1.18,
+        "projected_rvol": 1.19,
         "avg_iex_daily_dollar_volume": 93445118.1,
         "ticker": "CRWD",
         "signal_qualified": true,
@@ -14416,9 +14388,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 32,
+        "priority_rank": 30,
         "entry_score": 90,
-        "projected_rvol": 1.17,
+        "projected_rvol": 1.14,
         "avg_iex_daily_dollar_volume": 12514971.82,
         "ticker": "IOT",
         "signal_qualified": true,
@@ -14429,20 +14401,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 33,
+        "priority_rank": 31,
         "entry_score": 90,
-        "projected_rvol": 1.17,
-        "avg_iex_daily_dollar_volume": 3907641.35,
-        "ticker": "PTON",
-        "signal_qualified": true,
-        "held_at_scan": true,
-        "execution_status": "BLOCKED",
-        "reason": "existing_position_or_pending_entry"
-      },
-      {
-        "priority_rank": 34,
-        "entry_score": 90,
-        "projected_rvol": 1.09,
+        "projected_rvol": 1.06,
         "avg_iex_daily_dollar_volume": 11758207.15,
         "ticker": "BB",
         "signal_qualified": true,
@@ -14453,9 +14414,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 35,
+        "priority_rank": 32,
         "entry_score": 90,
-        "projected_rvol": 1.07,
+        "projected_rvol": 1.03,
         "avg_iex_daily_dollar_volume": 17052003.45,
         "ticker": "NCLH",
         "signal_qualified": true,
@@ -14466,20 +14427,20 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 36,
+        "priority_rank": 33,
         "entry_score": 90,
-        "projected_rvol": 1.04,
-        "avg_iex_daily_dollar_volume": 6588584.05,
-        "ticker": "EXK",
+        "projected_rvol": 1.03,
+        "avg_iex_daily_dollar_volume": 12936421.16,
+        "ticker": "GTLB",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "affordable_shares": 66,
+        "affordable_shares": 10,
         "minimum_shares": 75
       },
       {
-        "priority_rank": 37,
+        "priority_rank": 34,
         "entry_score": 90,
         "projected_rvol": 1.01,
         "avg_iex_daily_dollar_volume": 6233408.34,
@@ -14492,9 +14453,35 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 38,
+        "priority_rank": 35,
         "entry_score": 90,
         "projected_rvol": 1.0,
+        "avg_iex_daily_dollar_volume": 6588584.05,
+        "ticker": "EXK",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 66,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 36,
+        "entry_score": 90,
+        "projected_rvol": 0.98,
+        "avg_iex_daily_dollar_volume": 6023714.1,
+        "ticker": "ZETA",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "below_minimum_shares",
+        "affordable_shares": 15,
+        "minimum_shares": 75
+      },
+      {
+        "priority_rank": 37,
+        "entry_score": 90,
+        "projected_rvol": 0.98,
         "avg_iex_daily_dollar_volume": 4847372.65,
         "ticker": "BZ",
         "signal_qualified": true,
@@ -14505,9 +14492,9 @@
         "minimum_shares": 75
       },
       {
-        "priority_rank": 39,
+        "priority_rank": 38,
         "entry_score": 90,
-        "projected_rvol": 0.99,
+        "projected_rvol": 0.97,
         "avg_iex_daily_dollar_volume": 45851335.78,
         "ticker": "OKTA",
         "signal_qualified": true,
@@ -14515,19 +14502,6 @@
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
         "affordable_shares": 2,
-        "minimum_shares": 75
-      },
-      {
-        "priority_rank": 40,
-        "entry_score": 90,
-        "projected_rvol": 0.96,
-        "avg_iex_daily_dollar_volume": 20912089.59,
-        "ticker": "KEYS",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "affordable_shares": 1,
         "minimum_shares": 75
       }
     ]
@@ -14610,7 +14584,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.05,
       "entry_risk_dollars": 82.62,
-      "risk_budget_dollars": 104.05,
+      "risk_budget_dollars": 104.03,
       "status": "sell_order_requires_review"
     },
     {
@@ -14621,7 +14595,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 4.46,
       "entry_risk_dollars": 77.28,
-      "risk_budget_dollars": 104.05,
+      "risk_budget_dollars": 104.03,
       "status": "sell_order_requires_review"
     },
     {
@@ -14632,7 +14606,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.69,
       "entry_risk_dollars": 24.91,
-      "risk_budget_dollars": 104.05,
+      "risk_budget_dollars": 104.03,
       "status": "sell_order_requires_review"
     },
     {
@@ -14643,7 +14617,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 5.39,
       "entry_risk_dollars": 50.44,
-      "risk_budget_dollars": 104.05,
+      "risk_budget_dollars": 104.03,
       "status": "sell_order_requires_review"
     },
     {
@@ -14654,7 +14628,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 12.42,
       "entry_risk_dollars": 25.48,
-      "risk_budget_dollars": 104.05,
+      "risk_budget_dollars": 104.03,
       "status": "sell_order_requires_review"
     }
   ],
@@ -14672,35 +14646,35 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 104.05,
+      "maximum_risk_dollars": 104.03,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "BORR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 104.05,
+      "maximum_risk_dollars": 104.03,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 104.05,
+      "maximum_risk_dollars": 104.03,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "PTON",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 104.05,
+      "maximum_risk_dollars": 104.03,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RIVN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 104.05,
+      "maximum_risk_dollars": 104.03,
       "status": "original_stop_reference_required"
     }
   ],
@@ -14717,7 +14691,7 @@
       "quantity": 162.0,
       "entry_risk_dollars": 82.62,
       "current_price_to_stop_dollars": 77.76,
-      "maximum_entry_risk_dollars": 104.05,
+      "maximum_entry_risk_dollars": 104.03,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14732,7 +14706,7 @@
       "quantity": 112.0,
       "entry_risk_dollars": 77.28,
       "current_price_to_stop_dollars": 59.36,
-      "maximum_entry_risk_dollars": 104.05,
+      "maximum_entry_risk_dollars": 104.03,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14747,7 +14721,7 @@
       "quantity": 47.0,
       "entry_risk_dollars": 24.91,
       "current_price_to_stop_dollars": 38.07,
-      "maximum_entry_risk_dollars": 104.05,
+      "maximum_entry_risk_dollars": 104.03,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14762,7 +14736,7 @@
       "quantity": 97.0,
       "entry_risk_dollars": 50.44,
       "current_price_to_stop_dollars": 52.38,
-      "maximum_entry_risk_dollars": 104.05,
+      "maximum_entry_risk_dollars": 104.03,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14777,7 +14751,7 @@
       "quantity": 44.0,
       "entry_risk_dollars": 25.48,
       "current_price_to_stop_dollars": 63.36,
-      "maximum_entry_risk_dollars": 104.05,
+      "maximum_entry_risk_dollars": 104.03,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
