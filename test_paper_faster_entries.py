@@ -54,7 +54,7 @@ class FasterPaperEntryTests(unittest.TestCase):
         signal = dict(price=9.9, stop_reference=9.4)
         self.assertEqual(sized_plan(signal, 7200, 99)["qty"], 9)
         self.assertIsNone(sized_plan(signal, 7200, 9))
-        self.assertEqual(sized_plan(signal, 7200, 7200, remaining_risk=6)["qty"], 8)
+        self.assertEqual(sized_plan(signal, 7200, 7200, remaining_risk=24)["qty"], 8)
         wide = sized_plan(dict(price=9.9, stop_reference=8), 7200, 7200)
         self.assertEqual((wide["qty"], wide["risk"]), (45, 108))
 
@@ -125,21 +125,33 @@ class FasterPaperEntryTests(unittest.TestCase):
         signal = dict(price=24.75, stop_reference=22.50)
         self.assertEqual(trade_plan(signal, 6000, 500)["qty"], 20)
         self.assertIsNone(trade_plan(signal, 6000, 499.99))
-        self.assertIsNone(trade_plan(signal, 6000, 500, remaining_risk=59.99))
-        self.assertEqual(trade_plan(signal, 6000, 500, remaining_risk=60)["qty"], 20)
+        self.assertIsNone(trade_plan(signal, 6000, 500, remaining_risk=239.99))
+        self.assertEqual(trade_plan(signal, 6000, 500, remaining_risk=240)["qty"], 20)
         self.assertIsNone(trade_plan(signal, 7200, 7200, last_equity=5999))
         self.assertIsNone(trade_plan(dict(price=24.75,stop_reference=20),6000,6000))
         self.assertGreater(trade_plan(dict(price=.25,stop_reference=.22),7020,7020)["qty"],20)
 
+    def test_each_purchase_recalculates_quarter_of_remaining_risk(self):
+        signal = dict(price=9.90, stop_reference=9.00)
+        remaining = 192
+        for qty in (40, 30, 22):
+            plan = trade_plan(signal, 7200, 7200, remaining_risk=remaining)
+            self.assertEqual(plan["qty"], qty)
+            self.assertLessEqual(plan["risk"], remaining / 4)
+            remaining -= plan["risk"]
+        self.assertIsNone(trade_plan(signal, 7200, 7200, remaining_risk=remaining))
+        tighter = dict(price=9.90, stop_reference=9.50)
+        self.assertEqual(trade_plan(tighter, 7200, 7200, remaining_risk=remaining)["qty"], 34)
+
     def test_downsize_to_remaining_portfolio_risk(self):
         signal = {"price": 31.94, "stop_reference": 26.19}
         full = sized_plan(signal, 7345.68, 9637.41)
-        scaled = sized_plan(signal, 7345.68, 9637.41, remaining_risk=33.93)
+        scaled = sized_plan(signal, 7345.68, 9637.41, remaining_risk=135.72)
         self.assertEqual((scaled["qty"], scaled["risk"]), (4, 29.12))
         for field in ("limit", "stop", "target"):
             self.assertEqual(scaled[field], full[field])
-        self.assertIsNone(sized_plan(signal, 7345.68, 9637.41, remaining_risk=7.27))
-        self.assertEqual(sized_plan(signal, 7345.68, 9637.41, remaining_risk=7.28)["qty"], 1)
+        self.assertIsNone(sized_plan(signal, 7345.68, 9637.41, remaining_risk=29.11))
+        self.assertEqual(sized_plan(signal, 7345.68, 9637.41, remaining_risk=29.12)["qty"], 1)
 
     def test_new_entry_scales_target_and_stop_from_original_distance(self):
         plan = sized_plan({"price": 9.90, "stop_reference": 9.00}, 5000, 5000)
