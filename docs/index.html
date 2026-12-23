@@ -101,6 +101,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 .signals-table td.signal-pass{color:#9ff0ae}
 .signals-table td.signal-reading.warn{color:#ffaaaa}
 .signals-table td.signal-reading{white-space:pre-line;line-height:1.4}
+.signals-table .signal-rule{display:block;font-size:.93em;font-weight:500}
 </style>
 </head>
 <body>
@@ -123,7 +124,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol.</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $</th><th title="Price must be above the 20-day EMA">EMA20</th><th title="Price strength score 40–75">RSI</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend</th><th title="Context · positive below the 20-session high, negative above it">Gap</th><th title="Context · completed-session ATR as a percentage of price">Swing</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -580,7 +581,7 @@ async function loadSignals(){
   const plan=estimates[signal.ticker];
   return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
  });
- byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Reading above comparison · Green passes, light red misses. Select a symbol for order details.';
+ byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Green passes, light red misses. Select a symbol for order details.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -679,10 +680,9 @@ async function loadSignals(){
   // Keep exact readings in the research dialog and in each cell title.
   const shortDollars=n=>Number.isFinite(n)?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2,style:'currency',currency:'USD'}).format(n):'—';
   const compact={1:signal.strategy==='momentum'?'Mom.':signal.strategy==='momentum_pullback'?'Pullback':signal.strategy,
-   4:fields[4][0]+' / ≥0.95×',
-   5:shortDollars(signal.avg_iex_daily_dollar_volume)+' / ≥$2M',
-   6:shortDollars(signal.avg_iex_daily_dollar_volume_10d)+' / ≥$3M',
-   8:fields[8][0]+' / 40–75'};
+   5:shortDollars(signal.avg_iex_daily_dollar_volume),
+   6:shortDollars(signal.avg_iex_daily_dollar_volume_10d),
+   11:fields[11][0].split(' / ')[0],12:fields[12][0].split(' / ')[0],13:fields[13][0].split(' / ')[0]};
   for(const [index,[value,passed]] of fields.entries()){
    const td=document.createElement('td');
    if(index===0){
