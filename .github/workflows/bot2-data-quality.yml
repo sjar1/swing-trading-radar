@@ -5,9 +5,12 @@ on:
     paths: [.github/workflows/bot2-data-quality.yml]
   workflow_dispatch:
   schedule:
-    - cron: '27 14,15 * * 1-5'
-    - cron: '27 17,18 * * 1-5'
-    - cron: '35 20,21 * * 1-5'
+    - cron: '27 14 * * 1-5'
+    - cron: '27 15 * * 1-5'
+    - cron: '27 17 * * 1-5'
+    - cron: '27 18 * * 1-5'
+    - cron: '35 20 * * 1-5'
+    - cron: '35 21 * * 1-5'
 permissions:
   contents: read
   actions: read
@@ -23,41 +26,15 @@ jobs:
       INTRADAY_PAPER_ORDERS: '0'
       TZ: America/New_York
     steps:
-      - name: Gate daylight-saving schedule and locate frozen Bot 2 universe
-        id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          day=$(date +%F)
-          hour=$((10#$(date +%H)))
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            case "$hour" in
-              10|13|16) ;;
-              *) echo "Outside the scheduled New York observation hour." >> "$GITHUB_STEP_SUMMARY"; exit 0;;
-            esac
-          fi
-          name="bot2-frozen-$day-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
-          api="repos/$GITHUB_REPOSITORY/actions"
-          id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
-          if [[ -z "$id" ]]; then
-            echo "No verified same-day pre-open snapshot; no data requests." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          [[ "$(gh api "$api/runs/$id" --jq .path)" == ".github/workflows/bot2-expanded.yml" ]]
-          echo "day=$day" >> "$GITHUB_OUTPUT"
-          echo "run_id=$id" >> "$GITHUB_OUTPUT"
-          echo "artifact=$name" >> "$GITHUB_OUTPUT"
-          echo "ready=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-        if: steps.plan.outputs.ready == 'yes'
         with:
-          ref: 01b5f99ab12942e341fc7d4357087f992a04204e
+          ref: 63c2265d9934c560da7e9dce74c3d2f19eb2627f
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_data_capture.py
+            /bot2_data_schedule_gate.py
+            /test_bot2_data_schedule_gate.py
             /bot2_data_cohort.py
             /bot2_data_confidence.py
             /bot2_strategy_quotes.py
@@ -86,13 +63,41 @@ jobs:
             /intraday_calendar.py
             /intraday_engine.py
             /intraday_turnover_replay.py
+      - name: Gate daylight-saving schedule and locate frozen Bot 2 universe
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_CRON: ${{ github.event.schedule }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          day=$(date +%F)
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+            gate=$(python3 bot2_data_schedule_gate.py --cron "$EVENT_CRON" --created "$created")
+            echo "Schedule gate: $gate" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$(jq -r .ready <<< "$gate")" == true ]] || exit 0
+            echo "schedule_gate=$gate" >> "$GITHUB_OUTPUT"
+          fi
+          name="bot2-frozen-$day-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
+          api="repos/$GITHUB_REPOSITORY/actions"
+          id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
+          if [[ -z "$id" ]]; then
+            echo "No verified same-day pre-open snapshot; no data requests." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$(gh api "$api/runs/$id" --jq .path)" == ".github/workflows/bot2-expanded.yml" ]]
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+          echo "artifact=$name" >> "$GITHUB_OUTPUT"
+          echo "ready=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         if: steps.plan.outputs.ready == 'yes'
         with:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public test_bot2_data_schedule_gate
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -134,6 +139,7 @@ jobs:
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+          SCHEDULE_GATE: ${{ steps.plan.outputs.schedule_gate }}
         shell: bash
         run: |
           set -euo pipefail
@@ -147,9 +153,16 @@ jobs:
           fi
           python bot2_data_capture.py "$RUNNER_TEMP/bot2-snapshot/session.json" quality/summary.json --scratch "$scratch" "${args[@]}"
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import json
+          import json,os
           r=json.load(open('quality/summary.json'))
           assert r['mode']=='PAPER_DRY_RUN' and r['orders_submitted']==0
+          r['collection_trigger']=os.environ['GITHUB_EVENT_NAME']
+          if r['collection_trigger']=='schedule':
+              gate=json.loads(os.environ['SCHEDULE_GATE'])
+              assert gate['ready'] and gate['session']==r['session']
+              r['schedule_gate']=gate
+          with open('quality/summary.json','w') as f:
+              json.dump(r,f,allow_nan=False)
           print('Session:',r['session'],'status:',r['status'],'matched cutoff:',r.get('through','waiting'))
           print('Only aggregate diagnostics are retained; raw feed observations stay in runner temporary storage.')
           health=r.get('latest_iex_quotes',{})
