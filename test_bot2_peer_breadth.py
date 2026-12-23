@@ -49,11 +49,14 @@ class Breadth(unittest.TestCase):
         right=p.directions(f,m,n,T+24*M)
         u=p.matched(f,left,right)['groups']['universe']
         self.assertEqual(u['direction_pairs'],{'agree':200,'iex_missing':300})
+        self.assertEqual(u['native_direction_pairs'],{'agree':200,'disagree':250,'iex_missing':50})
         t=u['thresholds']['50']
         self.assertEqual(t['sip_fail'],500)
         self.assertEqual(t['iex_minute_observed_failed_gate_disagree'],500)
         self.assertEqual(t['iex_minute_bounds_unknown'],500)
         self.assertEqual(t['iex_cohort_bounds_disagree'],500)
+        self.assertEqual(t['iex_native_bounds_disagree'],500)
+        self.assertEqual(t['iex_native_observed_failed_gate_disagree'],500)
 
     def test_mismatched_cutoff_and_foreign_rows(self):
         f,m,n=sample()

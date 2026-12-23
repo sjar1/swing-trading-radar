@@ -100,24 +100,30 @@ def matched(snapshot,iex,sip):
     names=set(snapshot['volumes']); selected=set(cohort.rank(snapshot))
     result={}
     for label,targets in (('universe',names),('quality_cohort',selected)):
-        signs=Counter(); limits={str(k):Counter() for k in THRESHOLDS}
+        signs=Counter(); native_signs=Counter(); limits={str(k):Counter() for k in THRESHOLDS}
         for stamp,left in iex.items():
             right=sip[stamp]
-            if any(set(v)!=names for v in (left['minute'],right['minute'])):raise ValueError('Foreign direction map')
+            if any(set(v)!=names for v in (left['minute'],left['native'],right['minute'])):raise ValueError('Foreign direction map')
             mt=totals(names,left['minute']);st=totals(names,right['minute']);qt=totals(selected,left['minute'])
+            nt=totals(names,left['native']);nqt=totals(selected,left['native'])
             for s in targets:
                 a,b=left['minute'][s],right['minute'][s]
                 signs['both_missing' if a is None and b is None else 'iex_missing' if a is None else
                       'sip_missing' if b is None else 'agree' if a==b else 'disagree']+=1
+                native=left['native'][s]
+                native_signs['both_missing' if native is None and b is None else 'iex_missing' if native is None else
+                             'sip_missing' if b is None else 'agree' if native==b else 'disagree']+=1
                 n,o,v=counts(names,left['minute'],s,mt)
                 _,so,sv=counts(names,right['minute'],s,st)
                 qn,qo,qv=counts(selected,left['minute'],s,qt)
+                nn,no,nv=counts(names,left['native'],s,nt)
+                nq,nqo,nqv=counts(selected,left['native'],s,nqt)
                 gate=o>=max(5,ceil(.75*n))
                 for k in THRESHOLDS:
                     t=limits[str(k)]; ref=classify(n,so,sv,k)
                     t['sip_'+ref]+=1
                     if ref=='unknown':continue
-                    for proxy,pop,obs,adv in (('iex_minute',n,o,v),('iex_cohort',qn,qo,qv)):
+                    for proxy,pop,obs,adv in (('iex_minute',n,o,v),('iex_cohort',qn,qo,qv),('iex_native',nn,no,nv),('iex_native_cohort',nq,nqo,nqv)):
                         full=classify(pop,obs,adv,k) if pop else 'unknown'
                         t[proxy+'_bounds_'+('unknown' if full=='unknown' else 'agree' if full==ref else 'disagree')]+=1
                         if obs:
@@ -125,6 +131,6 @@ def matched(snapshot,iex,sip):
                             t[proxy+'_observed_'+('agree' if observed==ref else 'disagree')]+=1
                             if not gate:t[proxy+'_observed_failed_gate_'+('agree' if observed==ref else 'disagree')]+=1
                         else:t[proxy+'_no_observed_peers']+=1
-        result[label]={'direction_pairs':dict(signs),'thresholds':{k:dict(v) for k,v in limits.items()}}
+        result[label]={'direction_pairs':dict(signs),'native_direction_pairs':dict(native_signs),'thresholds':{k:dict(v) for k,v in limits.items()}}
     return {'entry_boundaries':len(iex),'groups':result,
-            'interpretation':'SIP comparison only where its own full-universe threshold is identified; no imputation, trade or live feed substitution'}
+            'interpretation':'SIP comparison only where its own full-universe threshold is identified; IEX native endpoint timing differs and is diagnostic, not a replacement. No imputation, trade or live feed substitution'}
