@@ -5,7 +5,7 @@ five-minute availability; reserve four of 30 potential stream slots for
 benchmarks. Evaluate the next archived session separately. No orders.
 """
 from collections import Counter
-from datetime import datetime
+from datetime import date, datetime
 from math import isfinite
 import argparse
 import json
@@ -106,9 +106,76 @@ def compare(a,b):
                 next_diagnostic_cohort=rank(b))
 
 
+def series(snapshots,expected,limit=26):
+    """Evaluate each pre-open roster on its next archive, once per session.
+
+    Explicit dates avoid silently treating a missing snapshot as a zero or
+    dropping a day. Symbol membership changes remain unobserved blocks,
+    distinct from observed absent bars. Revision checks are pairwise and
+    overlapping prior histories are not extra independent sessions.
+    """
+    if not expected or expected!=sorted(set(expected)):
+        raise ValueError('Require explicit chronological unique evaluation dates')
+    for day in expected:
+        if date.fromisoformat(day).isoformat()!=day:
+            raise ValueError('Invalid session date')
+    if type(limit) is not int or not 1<=limit<=50:
+        raise ValueError('Invalid diagnostic cohort size')
+    by_day={}
+    for snapshot in snapshots:
+        validate(snapshot)
+        day=snapshot['window']['date']
+        if day in by_day and by_day[day]!=snapshot:
+            raise ValueError('Conflicting same-session frozen snapshots')
+        by_day[day]=snapshot
+    rows={};unavailable={}
+    for day in expected:
+        if day not in by_day:
+            unavailable[day]='missing_preopen_selection'
+            continue
+        candidates=[b for d,b in by_day.items() if d>day and b['prior'][-1][:10]==day]
+        if len(candidates)>1:
+            raise ValueError('Ambiguous subsequent archive')
+        if not candidates:
+            unavailable[day]='missing_next_archive'
+            continue
+        a,b=by_day[day],candidates[0]
+        roster=rank(a,limit)
+        if len(roster)!=limit:
+            unavailable[day]='insufficient_prior_cohort_candidates'
+            continue
+        rows[day]=dict(archive=b['window']['date'],
+                       cohort=next_coverage(a,b,roster),
+                       universe=next_coverage(a,b,list(a['volumes'])),
+                       revision=revision_check(a,b))
+    groups={}
+    for label in ('cohort','universe'):
+        samples=[r[label] for r in rows.values()]
+        fields=('symbols','matched_symbols','missing_symbols','expected_blocks',
+                'matched_blocks','unobserved_symbol_blocks','present','missing_matched','fully_covered_symbols')
+        totals={k:sum(r[k] for r in samples) for k in fields}
+        # Counts of symbol-session slots, not unique ticker names.
+        totals['matched_fraction']=totals['present']/totals['matched_blocks'] if totals['matched_blocks'] else None
+        totals['observed_fraction_of_expected']=totals['present']/totals['expected_blocks'] if totals['expected_blocks'] else None
+        observed=[(r[label]['matched_fraction'],day) for day,r in rows.items()
+                  if r[label]['matched_fraction'] is not None]
+        totals['worst_observed_session']=min(observed)[1] if observed else None
+        groups[label]=totals if samples else None
+    return dict(expected_sessions=expected,matched_sessions=sorted(rows),unavailable_sessions=unavailable,
+                days=rows,pooled=groups,
+                interpretation='Prior-only native volume availability; missing sessions unscored. Symbol counts are symbol-session slots, not distinct tickers. No minute/quote/strategy or profitability claim.')
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser()
-    p.add_argument('earlier',type=Path);p.add_argument('later',type=Path)
+    p.add_argument('snapshots',nargs='+',type=Path)
+    p.add_argument('--expected',nargs='+',help='Explicit evaluation dates for multi-session review')
     a=p.parse_args()
-    print(json.dumps(compare(json.loads(a.earlier.read_text()),
-                             json.loads(a.later.read_text())),allow_nan=False))
+    inputs=[json.loads(f.read_text()) for f in a.snapshots]
+    if a.expected:
+        result=series(inputs,a.expected)
+    elif len(inputs)==2:
+        result=compare(*inputs)
+    else:
+        p.error('Two snapshots or explicit --expected dates required')
+    print(json.dumps(result,allow_nan=False))

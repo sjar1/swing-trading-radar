@@ -189,6 +189,121 @@ def shadow_summary(snapshot,minute,native,quote_records,stamps,feed,source_throu
     return dict(feed=feed,source_through=timestamp(source_through).isoformat(),decisions=reports,
                 interpretation='Data completeness shadow only; no portfolio or trade selection')
 
+def _direction(a,b):
+    if not valid(a) or not valid(b):
+        return None
+    return (b['c']>a['c'])-(b['c']<a['c'])
+
+
+def entry_window_audit(snapshot,minute,native,feed,source_through):
+    """Aggregate every completed aligned entry boundary, not just quote samples.
+
+    No orders, strategy decisions, quote requests, prices, or symbol-level
+    observations in the result. Strict prequote completeness uses exactly
+    the existing shadow requirements except the quote itself. A separate
+    native-DIA sensitivity measures *coverage headroom*, not imputed minute
+    prices, direction agreement on missing observations, or entry eligibility.
+    """
+    cohort.validate(snapshot)
+    if feed not in FEEDS:
+        raise ValueError('Unknown feed')
+    w=snapshot['window']
+    start,end,close=map(timestamp,(w['open'],w['entry_end'],w['close']))
+    through=timestamp(source_through)
+    if not start<=through<close or (through-start)%M:
+        raise ValueError('Expected aligned same-session cutoff')
+    names=set(snapshot['volumes'])
+    if set(minute)!=names|set(PROXIES) or set(native)!=set(minute):
+        raise ValueError('Missing/foreign symbol maps')
+    if any(t<start or t>through or (t-start)%M for rows in minute.values() for t in rows):
+        raise ValueError('Minute map outside observed window')
+    if any(t<start or t+4*M>through or (t-start)%(5*M) for rows in native.values() for t in rows):
+        raise ValueError('Native map outside completed blocks')
+    selected=cohort.rank(snapshot)
+    groups={'universe':sorted(names),'quality_cohort':selected}
+    counts={label:Counter() for label in groups}
+    missing={label:Counter() for label in groups}
+    sole={label:Counter() for label in groups}
+    proxy={s:Counter() for s in PROXIES}
+    market=Counter()
+    expected=0
+    decision=start+25*M
+    entry_start=timestamp(w['entry_start'])
+    while decision<end and decision-M<=through:
+        if decision<entry_start:
+            decision+=5*M
+            continue
+        expected+=1
+        r=at_decision(snapshot,minute,native,{},decision,feed,through)
+        gaps=r['benchmark_missing']
+        strict=not any(gaps.values())
+        dia_only=bool(gaps['DIA']) and not any(gaps[s] for s in PROXIES if s!='DIA')
+        market['strict_four_complete']+=int(strict)
+        market['only_dia_missing']+=int(dia_only)
+        market['other_proxy_missing']+=int(not strict and not dia_only)
+        minute_signs={};native_signs={}
+        for s in PROXIES:
+            a,b=(minute[s].get(t) for t in (decision-16*M,decision-M))
+            na,nb=(native[s].get(t) for t in (decision-20*M,decision-5*M))
+            md,nd=_direction(a,b),_direction(na,nb)
+            minute_signs[s]=md;native_signs[s]=nd
+            p=proxy[s]
+            p['required_minutes_missing']+=gaps[s]
+            p['valid_minute_direction']+=int(md is not None)
+            p['valid_native_direction']+=int(nd is not None)
+            if md is None:
+                p['native_pair_minute_pair_missing' if nd is not None else 'both_pairs_missing']+=1
+            elif nd is None:
+                p['minute_pair_native_pair_missing']+=1
+            else:
+                p['matched_direction_agree' if md==nd else 'matched_direction_disagree']+=1
+                p['matched_exact_closes' if a['c']==na['c'] and b['c']==nb['c'] else 'matched_close_difference']+=1
+        dia_native=dia_only and native_signs['DIA'] is not None
+        market['only_dia_missing_native_pair_available']+=int(dia_native)
+        if all(v is not None for v in minute_signs.values()) and all(v is not None for v in native_signs.values()):
+            m=sum(v>0 for v in minute_signs.values())
+            n=sum(v>0 for v in native_signs.values())
+            market['matched_advancing_count_agree' if m==n else 'matched_advancing_count_disagree']+=1
+        else:
+            market['matched_advancing_count_unknown']+=1
+        for label,roster in groups.items():
+            c=counts[label]
+            for s in roster:
+                row=r['rows'][s]
+                # With no historical quote observations, quote_not_sampled
+                # is deliberately excluded from the *prequote* denominator.
+                reasons=set(row['reasons'])-{'quote_not_sampled'}
+                c['slots']+=1
+                missing[label].update(reasons)
+                if len(reasons)==1:
+                    sole[label].update(reasons)
+                c['strict_prequote_complete']+=int(not reasons)
+                c['multiple_missing_inputs']+=int(len(reasons)>1)
+                c['prior_unavailable']+=int('prior_volume_unavailable' in reasons)
+                c['price_native_market_peer_complete']+=int(not (reasons-{'prior_volume_unavailable','prior_volume_incomplete'}))
+                # Neither missing prior nor any other veto is removed.
+                c['only_dia_gap_native_pair_headroom']+=int(dia_native and reasons=={'benchmark_gap'})
+        decision+=5*M
+    evaluated={}
+    for label,roster in groups.items():
+        c=counts[label]
+        if c['slots']!=expected*len(roster) or c['strict_prequote_complete']+sum(sole[label].values())+c['multiple_missing_inputs']!=c['slots']:
+            raise ValueError('Prequote accounting mismatch')
+        evaluated[label]=dict(symbols=len(roster),**{k:c[k] for k in (
+            'slots','strict_prequote_complete','multiple_missing_inputs','prior_unavailable',
+            'price_native_market_peer_complete','only_dia_gap_native_pair_headroom')},
+            missing_input_slots=dict(missing[label]),sole_missing_input_slots=dict(sole[label]))
+    for p in proxy.values():
+        if sum(p[k] for k in ('native_pair_minute_pair_missing','both_pairs_missing',
+                'minute_pair_native_pair_missing','matched_direction_agree','matched_direction_disagree'))!=expected:
+            raise ValueError('Benchmark pair accounting mismatch')
+    return dict(feed=feed,session=w['date'],through=through.isoformat(),
+                status='closed' if through==close-M else 'partial',
+                entry_decisions=expected,groups=evaluated,benchmark_windows=dict(market),
+                proxies={s:dict(p) for s,p in proxy.items()},
+                interpretation='Prequote coverage only. Missing prior remains unknown; no quote or strategy qualification. Native close can predate minute endpoint; no price replacement or signal inference.')
+
+
 def intersection_bounds(n,counts):
     """Sharp marginal-only bounds; no independence assumption."""
     if type(n) is not int or n<=0 or not counts or any(type(c) is not int or not 0<=c<=n for c in counts):

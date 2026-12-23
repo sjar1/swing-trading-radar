@@ -174,6 +174,13 @@ class DataCapture(unittest.TestCase):
                          dict(identical_valid=99,both_absent=1))
         self.assertEqual(report['feeds']['sip']['quality']['same_window_repeat']['status'],'ok')
         self.assertEqual(report['raw_retention'],'temporary_runner_only')
+        audit=q['entry_window_audit']['data']
+        self.assertEqual(audit['entry_decisions'],1)
+        self.assertEqual(audit['benchmark_windows']['only_dia_missing'],1)
+        self.assertEqual(audit['benchmark_windows']['only_dia_missing_native_pair_available'],1)
+        self.assertEqual(audit['groups']['universe']['strict_prequote_complete'],0)
+        self.assertEqual(audit['groups']['quality_cohort']['only_dia_gap_native_pair_headroom'],26)
+        self.assertEqual(report['feeds']['sip']['quality']['entry_window_audit']['data']['groups']['quality_cohort']['prior_unavailable'],26)
 
     def test_confidence_capture_public_aggregate_only(self):
         f=frozen(); f['prior'].sort()

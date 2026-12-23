@@ -13,13 +13,14 @@ def sample():
 
 def later(a):
     b=deepcopy(a)
+    start=c.datetime.fromisoformat(a['window']['open'])
     for k,v in a['window'].items():
         if k=='date':
-            b['window'][k]=(T+1440*M).date().isoformat()
+            b['window'][k]=(start+1440*M).date().isoformat()
         elif isinstance(v,str):
             b['window'][k]=(c.datetime.fromisoformat(v)+1440*M).isoformat()
-    b['frozen_at']=(T+1439*M).isoformat()
-    b['prior']=a['prior'][1:]+[T.isoformat()]
+    b['frozen_at']=(start+1439*M).isoformat()
+    b['prior']=a['prior'][1:]+[start.isoformat()]
     for s in b['volumes']:
         b['volumes'][s]=b['volumes'][s][1:]+[[1]*78]
     return b
@@ -54,6 +55,61 @@ class Cohort(unittest.TestCase):
         self.assertEqual(result['counts']['presence_changed'],1)
         self.assertEqual(result['counts']['value_changed'],1)
         self.assertEqual(sum(result['counts'].values()),result['slots'])
+
+
+class CohortSeries(unittest.TestCase):
+    def test_deduplicate_and_pool_distinct_sessions(self):
+        a=sample();b=later(a)
+        b['volumes']['AAA'][-1][4]=None
+        result=c.series([b,a,b],[a['window']['date']],limit=2)
+        self.assertEqual(result['matched_sessions'],[a['window']['date']])
+        self.assertEqual(result['pooled']['cohort']['expected_blocks'],128)
+        self.assertEqual(result['pooled']['cohort']['present'],127)
+        self.assertEqual(result['pooled']['cohort']['matched_fraction'],127/128)
+        self.assertEqual(result['pooled']['cohort']['worst_observed_session'],a['window']['date'])
+
+    def test_two_distinct_evaluation_sessions(self):
+        a=sample();b=later(a);d=later(b)
+        b['volumes']['AAA'][-1][4]=None
+        d['volumes']['BBB'][-1][5]=None
+        r=c.series([a,b,d],['2026-12-21','2026-12-22'],limit=2)
+        self.assertEqual(r['matched_sessions'],['2026-12-21','2026-12-22'])
+        self.assertEqual(r['pooled']['cohort']['expected_blocks'],256)
+        self.assertEqual(r['pooled']['cohort']['present'],254)
+
+    def test_missing_selection_and_later_archive_not_zero(self):
+        a=sample();b=later(a)
+        result=c.series([a,b],['2026-12-20','2026-12-21','2026-12-22'],limit=2)
+        self.assertEqual(result['unavailable_sessions'],{
+            '2026-12-20':'missing_preopen_selection','2026-12-22':'missing_next_archive'})
+        self.assertEqual(result['pooled']['cohort']['expected_blocks'],128)
+        absent=c.series([a],['2026-12-21'],limit=2)
+        self.assertIsNone(absent['pooled']['cohort'])
+
+    def test_unobserved_symbols_stay_distinct(self):
+        a=sample();b=later(a)
+        del b['volumes']['AAA'];b['volumes']['BBB'][-1][4]=None
+        r=c.series([a,b],['2026-12-21'],limit=2)['pooled']['cohort']
+        self.assertEqual(r['expected_blocks'],128)
+        self.assertEqual(r['matched_blocks'],64)
+        self.assertEqual(r['unobserved_symbol_blocks'],64)
+        self.assertEqual(r['missing_matched'],1)
+        self.assertEqual(r['present'],63)
+        self.assertEqual(r['matched_fraction'],63/64)
+        self.assertEqual(r['observed_fraction_of_expected'],63/128)
+
+    def test_reject_conflicting_duplicate_and_short_roster(self):
+        a=sample();b=later(a);changed=deepcopy(a)
+        changed['volumes']['AAA'][0][4]=None
+        with self.assertRaisesRegex(ValueError,'Conflicting'):
+            c.series([a,changed,b],['2026-12-21'],limit=2)
+        r=c.series([a,b],['2026-12-21'],limit=4)
+        self.assertEqual(r['unavailable_sessions'],{'2026-12-21':'insufficient_prior_cohort_candidates'})
+        self.assertIsNone(r['pooled']['cohort'])
+
+    def test_explicit_dates_unique(self):
+        with self.assertRaisesRegex(ValueError,'chronological'):
+            c.series([sample()],['2026-12-21','2026-12-21'])
 
 
 if __name__=='__main__':

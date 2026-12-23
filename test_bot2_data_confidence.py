@@ -123,3 +123,118 @@ class Confidence(unittest.TestCase):
         f,m,n,q,d=fixture()
         with self.assertRaises(ValueError):
             c.at_decision(f,m,n,q,d,'iex',d+timedelta(days=1))
+
+class EntryWindowAudit(unittest.TestCase):
+    def sample(self,minutes=35):
+        f,*_=fixture()
+        names=set(f['volumes'])|set(c.PROXIES)
+        m={s:{T+i*M:bar(c=10+i*.01) for i in range(minutes)} for s in names}
+        n={s:{T+i*M:bar(c=10+(i+4)*.01) for i in range(0,minutes-4,5)} for s in names}
+        return f,m,n,T+(minutes-1)*M
+
+    def audit(self,f,m,n,t,feed='iex'):
+        return c.entry_window_audit(f,m,n,feed,t)
+
+    def test_full_joint_prequote_denominators(self):
+        f,m,n,t=self.sample()
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['entry_decisions'],3)
+        self.assertEqual(r['status'],'partial')
+        g=r['groups']['universe']
+        self.assertEqual(g['slots'],24)
+        self.assertEqual(g['strict_prequote_complete'],24)
+        self.assertEqual(g['price_native_market_peer_complete'],24)
+        self.assertEqual(g['multiple_missing_inputs'],0)
+        self.assertEqual(r['benchmark_windows']['strict_four_complete'],3)
+        self.assertEqual(r['proxies']['DIA']['matched_exact_closes'],3)
+        self.assertEqual(r['benchmark_windows']['matched_advancing_count_agree'],3)
+        self.assertNotIn('AAA',str(r))
+        self.assertNotIn('quote_not_sampled',str(r))
+        self.assertNotIn('10.01',str(r))
+
+    def test_dia_native_headroom_not_recovery(self):
+        f,m,n,t=self.sample(25)
+        m['DIA'].pop(t)
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['benchmark_windows']['strict_four_complete'],0)
+        self.assertEqual(r['benchmark_windows']['only_dia_missing'],1)
+        self.assertEqual(r['benchmark_windows']['only_dia_missing_native_pair_available'],1)
+        self.assertEqual(r['proxies']['DIA']['native_pair_minute_pair_missing'],1)
+        self.assertEqual(r['proxies']['DIA'].get('matched_direction_agree',0),0)
+        self.assertEqual(r['groups']['universe']['strict_prequote_complete'],0)
+        self.assertEqual(r['groups']['universe']['only_dia_gap_native_pair_headroom'],8)
+        self.assertEqual(r['groups']['universe']['sole_missing_input_slots'],{'benchmark_gap':8})
+        self.assertNotIn(t,m['DIA'])
+
+    def test_other_missing_inputs_not_counted_as_headroom(self):
+        f,m,n,t=self.sample(25)
+        m['DIA'].pop(t)
+        m['AAA'].pop(t)
+        n['BBB'].pop(t-4*M)
+        f['volumes']['CCC'][0][4]=None
+        r=self.audit(f,m,n,t)['groups']['universe']
+        self.assertEqual(r['only_dia_gap_native_pair_headroom'],5)
+        self.assertEqual(r['multiple_missing_inputs'],3)
+        self.assertEqual(r['strict_prequote_complete'],0)
+        self.assertEqual(r['missing_input_slots'],
+            {'benchmark_gap':8,'minute_gap':1,'native_volume_missing':1,'prior_volume_incomplete':1})
+
+    def test_spy_continuity_cannot_use_dia_sensitivity(self):
+        f,m,n,t=self.sample(25)
+        m['DIA'].pop(t)
+        m['SPY'].pop(t-M) # endpoints still present, continuity not
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['benchmark_windows']['other_proxy_missing'],1)
+        self.assertEqual(r['benchmark_windows']['only_dia_missing'],0)
+        self.assertEqual(r['groups']['universe']['only_dia_gap_native_pair_headroom'],0)
+        self.assertEqual(r['proxies']['SPY']['matched_direction_agree'],1)
+
+    def test_native_disagreement_observed_not_imputed(self):
+        f,m,n,t=self.sample(25)
+        n['DIA'][t-4*M]=bar(c=9)
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['proxies']['DIA']['matched_direction_disagree'],1)
+        self.assertEqual(r['proxies']['DIA']['matched_close_difference'],1)
+        self.assertEqual(r['benchmark_windows']['matched_advancing_count_disagree'],1)
+        self.assertEqual(r['groups']['universe']['strict_prequote_complete'],8)
+        self.assertEqual(r['groups']['universe']['only_dia_gap_native_pair_headroom'],0)
+
+    def test_sip_prior_unknown_not_relabeled(self):
+        f,m,n,t=self.sample(25)
+        r=self.audit(f,m,n,t,'sip')['groups']['universe']
+        self.assertEqual(r['prior_unavailable'],8)
+        self.assertEqual(r['strict_prequote_complete'],0)
+        self.assertEqual(r['price_native_market_peer_complete'],8)
+        self.assertEqual(r['sole_missing_input_slots'],{'prior_volume_unavailable':8})
+        m['DIA'].pop(t)
+        r=self.audit(f,m,n,t,'sip')['groups']['universe']
+        self.assertEqual(r['only_dia_gap_native_pair_headroom'],0)
+        self.assertEqual(r['multiple_missing_inputs'],8)
+
+    def test_partial_native_and_future_bar_rejected(self):
+        f,m,n,t=self.sample(25)
+        n['DIA'][t+M]=bar()
+        with self.assertRaisesRegex(ValueError,'Native map'):
+            self.audit(f,m,n,t)
+        n['DIA'].pop(t+M)
+        m['DIA'][t+M]=bar()
+        with self.assertRaisesRegex(ValueError,'Minute map'):
+            self.audit(f,m,n,t)
+
+    def test_zero_boundary_is_not_a_complete_screen(self):
+        f,m,n,t=self.sample(20)
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['entry_decisions'],0)
+        self.assertEqual(r['groups']['universe']['slots'],0)
+
+    def test_regular_and_shortened_entry_windows(self):
+        f,m,n,t=self.sample(390)
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['entry_decisions'],64)
+        self.assertEqual(r['status'],'closed')
+        f,m,n,t=self.sample(210)
+        f['window']=dict(f['window'],close=(T+210*M).isoformat(),
+                         entry_end=(T+165*M).isoformat())
+        r=self.audit(f,m,n,t)
+        self.assertEqual(r['entry_decisions'],28)
+        self.assertEqual(r['status'],'closed')

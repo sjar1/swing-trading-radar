@@ -461,6 +461,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                     q['confidence_core_matrix']={'status':'unavailable',
                         'reason':'closed IEX with frozen same-feed prior required'}
                 q['confidence_shadow']=sources.optional(confidence.shadow_summary,frozen,minute,native,quotes,stamps,feed,cutoff,quality_names)
+                q['entry_window_audit']=sources.optional(confidence.entry_window_audit,frozen,minute,native,feed,cutoff)
                 q['same_window_repeat']=sources.optional(same_window_repeat,quality_names,minute,native,start,cutoff,feed)
                 histories=None
                 # Explicitly retrospective SIP historical comparison, never relabel IEX.
