@@ -924,6 +924,30 @@ def reconcile_entry_metadata(positions, submitted_orders):
     return records
 
 
+def manual_signal_sizes(signals, screen, equity, cash_limit, remaining_risk, last_equity):
+    """Independent PAPER estimates for display only, including held and unconfirmed names."""
+    if screen.get("verified") is not True:
+        return {}
+    allowed = set(screen.get("symbols", []))
+    sizes = {}
+    for signal in signals:
+        try:
+            symbol = signal["ticker"]
+            standard = signal["entry_standard"]
+            if (symbol not in allowed or signal.get("qualified") is not True
+                    or standard.get("version") != 2 or standard.get("passed") is not True
+                    or signal["filter_checks"].get("liquidity_10d") is not True
+                    or not signal["avg_iex_daily_dollar_volume_10d"] >= 3_000_000):
+                continue
+            plan = trade_plan(signal, equity, cash_limit, remaining_risk=remaining_risk,
+                              last_equity=last_equity)
+            if plan:
+                sizes[symbol] = plan
+        except (AttributeError, KeyError, TypeError, ValueError, ArithmeticError):
+            continue
+    return sizes
+
+
 def main():
     if os.getenv("ALPACA_API_KEY") is None or os.getenv("ALPACA_API_SECRET") is None:
         raise RuntimeError("Alpaca paper credentials are missing; no orders submitted")
@@ -1195,6 +1219,11 @@ def main():
         "ford_protective_stop_submission": ford_stop_submission,
         "ford_protective_order_status": ford_order_status,
     }
+    if intraday:
+        snapshot["manual_signal_sizes"] = manual_signal_sizes(
+            payload.get("signals", []), asset_screen, equity,
+            min(buying_power, snapshot["cash"], snapshot["buying_power"]),
+            snapshot["projected_risk_after_orders"]["available"], last_equity)
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / "alpaca_paper.json").write_text(json.dumps(snapshot, indent=2) + "\n")
     print(f"Paper sync complete; {len(new_orders)} new orders submitted")
