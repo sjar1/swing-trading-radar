@@ -137,7 +137,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">Price vs EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD <span class="signal-rule">Now vs prior</span></th><th title="Context · price versus prior completed session EMA50">Price vs EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among technically qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">Price vs EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD <span class="signal-rule">Now vs prior</span></th><th title="Context · price versus prior completed session EMA50">Price vs EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -621,9 +621,7 @@ async function loadSignals(){
  if(!fresh){byId('updated').textContent='Waiting for a fresh intraday scan to verify signals.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
- if(!matched||!account.manual_signal_sizes){
-  byId('updated').textContent+=' | Waiting for matching PAPER sizing estimates.';return;
- }
+ if(!matched||!account.manual_signal_sizes)byId('updated').textContent+=' | PAPER sizing estimates unavailable; research remains visible.';
  const profiles=watch.status==='fulfilled'?watch.value?.warning_profiles||{}:{};
  const validDetail=value=>typeof value==='string'&&value.trim()&&!/^(unknown|unavailable|industry unavailable|none|null|n\/a|-|—)$/i.test(value.trim());
  const signalCompany=ticker=>{
@@ -631,8 +629,8 @@ async function loadSignals(){
   const profile=cached.issuer&&base.name&&cached.issuer!==base.name?{}:cached;
   const name=validDetail(base.name)&&base.name!==ticker?base.name:profile.name;
   const industry=validDetail(base.industry)?base.industry:profile.industry;
-  if(!validDetail(name)||name===ticker||!validDetail(industry))return null;
-  const company={...base,...profile,name,industry};
+  const company={...base,...profile,name:validDetail(name)?name:ticker,industry:validDetail(industry)?industry:'Industry unavailable'};
+  company.research_incomplete=!validDetail(name)||name===ticker||!validDetail(industry);
   const validRange=range=>['high','low'].every(side=>{
    const point=range?.[side];
    return Number.isFinite(point?.price)&&point.price>0&&/^\d{4}-(0[1-9]|1[0-2])$/.test(point.month);
@@ -640,7 +638,7 @@ async function loadSignals(){
   for(const [key,dayKey] of [['range_52_week','range_day'],['range_available_history','history_day']]){
    const sources=[base,profile].filter(source=>validRange(source[key]));
    sources.sort((a,b)=>String(b[dayKey]||'').localeCompare(String(a[dayKey]||'')));
-   if(!sources.length)return null;
+   if(!sources.length){company.research_incomplete=true;delete company[key];continue;}
    company[key]=sources[0][key];
    company[dayKey]=sources[0][dayKey];
    if(key==='range_available_history')company.history_start=sources[0].history_start;
@@ -648,15 +646,14 @@ async function loadSignals(){
   return company;
  };
  let missingCompany=0;
- const estimates=account.manual_signal_sizes;
+ const estimates=matched?(account.manual_signal_sizes||{}):{};
  const signalRows=(snapshot.signals||[]).filter(signal=>{
-  const plan=estimates[signal.ticker];
-  if(!qualifiedCandidate(signal)||!Number.isInteger(plan?.qty)||plan.qty<minimumShares)return false;
-  if(!signalCompany(signal.ticker)){missingCompany++;return false;}
+  if(!qualifiedCandidate(signal))return false;
+  if(signalCompany(signal.ticker).research_incomplete)missingCompany++;
   return true;
  });
- byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Green passes, light red misses. Select a symbol for order details.';
- if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' size-qualified candidates awaiting company name, industry or complete price ranges (display only).';
+ byId('updated').textContent+=' | Market-wide technical signals independent of PAPER cash and risk. Auto-buy requires 3 scans and all execution safeguards. Green passes, light red misses. Select a symbol for research.';
+ if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' technical candidates have incomplete company research; missing values are labeled.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -716,7 +713,7 @@ async function loadSignals(){
   const plan=estimates[signal.ticker];
   const confirmation=signal.entry_confirmation==='confirmed'?'Confirmed':'Pending';
   const status=[missingLabel?confirmation+' · Missing '+(missingLabel==='Gap to high'?'gap':'5d trend'):confirmation,
-   held.has(signal.ticker)?'Owned':'',submitted.has(signal.ticker)?'Submitted':''].filter(Boolean).join(' · ');
+   held.has(signal.ticker)?'Owned':'',submitted.has(signal.ticker)?'Submitted':'',plan?'PAPER estimate available':matched?'No PAPER estimate':'PAPER sizing unavailable'].filter(Boolean).join(' · ');
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',checks.projected_rvol===false&&signal.rvol===0.95?'<0.95×':observed(signal.rvol)+'×'),
@@ -799,7 +796,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent=missingCompany?'No display-ready signals; some candidates are awaiting company information or complete price ranges.':'No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No stocks meet the current technical signal criteria.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
