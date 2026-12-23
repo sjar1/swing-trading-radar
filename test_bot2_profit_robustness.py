@@ -114,3 +114,18 @@ class ProfitRobustness(unittest.TestCase):
         self.assertTrue(r['partial'])
         self.assertEqual(r['quality_vs_original']['sip/native']['incremental_cents']['2'],300)
         self.assertEqual(r['quality_vs_original']['sip/native']['incremental_joint']['without_both'],0)
+
+    def test_descriptive_drawdown_frequency_and_costs(self):
+        r=p.descriptive([('D1','A',120,10),('D2','B',-100,10),('D4','C',70,10)],
+                        ['D1','D2','D3','D4'],0,['D1','D2','D3','D4'])
+        self.assertEqual(r['completed_per_closed_day'],.75)
+        self.assertEqual(r['trade_days'],3);self.assertEqual(r['no_completed_trade_days'],1)
+        self.assertEqual(r['grid']['2']['net_cents'],30)
+        self.assertEqual(r['grid']['2']['extra_round_trip_cost_cents'],60)
+        self.assertEqual(r['grid']['2']['realized_close_drawdown_cents'],120)
+        self.assertEqual(r['grid']['2']['net_per_trade_cents'],10)
+        self.assertTrue(r['reported_outcomes_complete'])
+        self.assertFalse(p.descriptive([],['D1'],1,['D1','D2'])['reported_outcomes_complete'])
+        self.assertIsNone(p.descriptive([],['D1'],0,['D1'])['grid']['2']['realized_close_drawdown_cents'])
+        self.assertIsNone(p.descriptive([],[],0,['D1']))
+        self.assertIsNone(p.descriptive([],['D1'],0,['D1'])['grid']['2']['net_per_trade_cents'])

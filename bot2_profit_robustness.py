@@ -98,6 +98,46 @@ def _days(expected):
     for d in expected:date.fromisoformat(d)
 
 
+def descriptive(trades,closed_days,unknown,expected_days):
+    """Observed realized close-to-close summaries, not marked-to-market risk.
+
+    Each cost grid uses the same executions and share quantities. No-trade
+    sessions remain in the frequency denominator but no-trade or missing
+    records do not produce an estimate of per-trade profit or drawdown.
+    Unknown outcomes or missing sessions leave all metrics observed-only.
+    """
+    if set(closed_days)-set(expected_days) or len(set(closed_days))!=len(closed_days):
+        raise ValueError('Invalid closed-session population')
+    if any(d not in closed_days or type(n) is not int or type(q) is not int or q<=0
+           for d,_,n,q in trades):
+        raise ValueError('Invalid executed ledger')
+    if not closed_days:return None
+    trade_days={d for d,_,_,_ in trades}
+    shares=sum(q for _,_,_,q in trades)
+    grid={}
+    for cost in COSTS:
+        daily={d:0 for d in closed_days}
+        for d,_,n,q in trades:daily[d]+=n-cost*q
+        balance=peak=max_dd=0
+        for d in sorted(closed_days):
+            balance+=daily[d];peak=max(peak,balance);max_dd=max(max_dd,peak-balance)
+        if balance!=sum(n-cost*q for _,_,n,q in trades):raise ValueError('Net mismatch')
+        grid[str(cost)]=dict(
+            net_cents=balance,extra_round_trip_cost_cents=cost*shares,
+            net_per_trade_cents=balance/len(trades) if trades else None,
+            realized_close_drawdown_cents=max_dd if trades else None,
+            positive_days=sum(v>0 for v in daily.values()),
+            negative_days=sum(v<0 for v in daily.values()),
+            flat_days=sum(v==0 for v in daily.values()))
+    return dict(closed_days=len(closed_days),expected_days=len(expected_days),
+                trade_days=len(trade_days),no_completed_trade_days=len(closed_days)-len(trade_days),
+                completed_per_closed_day=len(trades)/len(closed_days),shares=shares,
+                reported_outcomes_complete=not unknown and set(closed_days)==set(expected_days),
+                nonempty_trade_sample=bool(trades),
+                unknown=unknown,grid=grid,
+                caveat='Observed closed trades only; end-of-session realized drawdown excludes open-position marks and unobserved outcomes. Report completeness is not data coverage. No additional selection or trading gate.')
+
+
 def expanded_review(reports,expected,*,prospective=False):
     """No winner selection: reference and every fixed arm reported."""
     _days(expected);days={};partials=set()
@@ -133,6 +173,7 @@ def expanded_review(reports,expected,*,prospective=False):
             positive_increment_days=sum(v>0 for v in daily) if included else None,
             negative_increment_days=sum(v<0 for v in daily) if included else None,
             absolute_joint=joint(trades) if included else None,incremental_joint=joint(delta) if included else None,
+            descriptive=descriptive(trades,included,sum(days[d][k]['unknown'] for d in included),expected),
             adjusted_p=None,status='insufficient_or_unavailable')
     ready=(prospective and len(expected)==RULES['minimum_regular_sessions'] and not missing
            and not any(v['unknown'] for v in outcome.values()))
