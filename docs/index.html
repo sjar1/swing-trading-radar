@@ -110,6 +110,9 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 @media(max-width:700px){.signals-table td.signal-pair{font-size:13px}}
 @media(max-width:350px){.signals-table td.signal-pair{font-size:11px}}
 .signals-table .signal-rule{display:block;font-size:.93em;font-weight:500}
+.early-warnings-table td.warning-positive{color:#9ff0ae}
+.early-warnings-table td.warning-negative{color:#ffaaaa}
+.early-warnings-table td.warning-pending{color:#ffd58a}
 </style>
 </head>
 <body>
@@ -119,6 +122,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <section class="panel"><h2>Intraday early warnings <span class="muted" style="font-size:13px">(informational only)</span></h2>
 <p id="intraday-status" class="muted">Waiting for first intraday scan.</p>
 <p class="muted">Only stocks marked active and tradable by Alpaca appear here. The scanner targets two-minute intervals during the trading window. This page checks for new snapshots every two minutes. IEX-only prices can differ from consolidated quotes; EMA, RSI and MACD use previous daily close.</p>
+<p class="muted" style="font-size:13px">Green: favorable / readiness ≥85. Light red: missed threshold or falling score. Amber: readiness 66–84 or pending confirmation. White: neutral or unavailable.</p>
 <table class="early-warnings-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Company name">Company</th><th>Industry / fund type</th><th title="Latest share price">Price</th><th title="Highest price in the past 20 sessions">20-day high</th><th title="Positive means below the high; negative means above it.">Gap to high</th><th title="Setup score">Setup score</th><th title="Score change since last scan">Score change</th><th title="What the scan found">Signal</th><th title="Trading pace vs. last 5 sessions">Volume pace</th><th title="Unusually fast trading">Volume alert</th><th title="Time of last price">Price time</th></tr></thead><tbody id="intraday-rows"></tbody></table>
 </section>
 <section class="panel"><h2>Intraday paper-trade confirmations</h2><p id="confirm-status" class="muted">Waiting for intraday execution scan.</p>
@@ -482,6 +486,17 @@ async function loadIntraday(){
      link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,signal?.volume_comparison);});
      td.appendChild(link);
     }else td.textContent=String(value);
+    const tone=(pass)=>pass===true?'positive':pass===false?'negative':'';
+    const gap=x.gap_to_breakout_pct;
+    const colors={
+     5:Number.isFinite(gap)?tone(gap>=-2&&gap<=2):'',
+     6:x.readiness_score>=85?'positive':'pending',
+     7:Number.isFinite(x.readiness_delta)&&x.readiness_delta!==0?tone(x.readiness_delta>0):'',
+     8:x.early_warning?'positive':x.breakout_above_prior_high?'pending':'',
+     9:Number.isFinite(x.pace_ratio)&&Number.isFinite(x.readiness_limits?.volume_pace_min)?tone(x.pace_ratio>=x.readiness_limits.volume_pace_min):'',
+     10:x.volume_watch?(signal?.filter_checks?.liquidity_10d===false||signal?.filter_checks?.liquidity===false?'negative':'positive'):x.pace_strong?'pending':''
+    };
+    if(colors[index])td.classList.add('warning-'+colors[index]);
     tr.appendChild(td);
    }
    rows.appendChild(tr);
