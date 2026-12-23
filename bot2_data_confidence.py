@@ -203,7 +203,7 @@ def _direction(a,b):
     return (b['c']>a['c'])-(b['c']<a['c'])
 
 
-def entry_window_audit(snapshot,minute,native,feed,source_through):
+def entry_window_audit(snapshot,minute,native,feed,source_through,sole_peer_out=None):
     """Aggregate every completed aligned entry boundary, not just quote samples.
 
     No orders, strategy decisions, quote requests, prices, or symbol-level
@@ -235,6 +235,7 @@ def entry_window_audit(snapshot,minute,native,feed,source_through):
     proxy={s:Counter() for s in PROXIES}
     market=Counter()
     expected=0
+    sole_peer={}
     decision=start+25*M
     entry_start=timestamp(w['entry_start'])
     while decision<end and decision-M<=through:
@@ -274,6 +275,9 @@ def entry_window_audit(snapshot,minute,native,feed,source_through):
             market['matched_advancing_count_agree' if m==n else 'matched_advancing_count_disagree']+=1
         else:
             market['matched_advancing_count_unknown']+=1
+        if sole_peer_out is not None:
+            sole_peer[decision.isoformat()]={s for s,row in r['rows'].items()
+                                             if set(row['reasons'])-{'quote_not_sampled'}=={'peer_coverage'}}
         for label,roster in groups.items():
             c=counts[label]
             for s in roster:
@@ -305,6 +309,9 @@ def entry_window_audit(snapshot,minute,native,feed,source_through):
         if sum(p[k] for k in ('native_pair_minute_pair_missing','both_pairs_missing',
                 'minute_pair_native_pair_missing','matched_direction_agree','matched_direction_disagree'))!=expected:
             raise ValueError('Benchmark pair accounting mismatch')
+    if sole_peer_out is not None:
+        # In-memory diagnostic sidecar only; never serialized as part of report.
+        sole_peer_out.update(sole_peer)
     return dict(schema_version=1,snapshot_id=snapshot_id(snapshot),feed=feed,session=w['date'],through=through.isoformat(),
                 status='closed' if through==close-M else 'partial',
                 entry_decisions=expected,groups=evaluated,benchmark_windows=dict(market),

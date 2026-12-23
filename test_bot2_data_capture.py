@@ -173,6 +173,11 @@ class DataCapture(unittest.TestCase):
         history.assert_called_once_with(a.cohort.rank(f),[a.x.parse(t) for t in f['prior']],'sip')
         self.assertEqual(report['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']['slot_support']['14'],26*78)
         self.assertEqual(report['peer_breadth_matched']['data']['entry_boundaries'],1)
+        self.assertEqual(report['peer_breadth_matched']['data']['directional_risk_version'],1)
+        group=report['peer_breadth_matched']['data']['groups']['universe']
+        self.assertEqual(group['directional_risk']['60']['iex_native_bounds']['cells']['ref_fail_proxy_fail'],500)
+        self.assertEqual(sum(group['sole_peer_headroom']['60']['cells'].values()),0)  # DIA still missing
+
         self.assertEqual(set(report['feeds']),{'iex','sip'})
         q=report['feeds']['iex']['quality']
         self.assertEqual(q['benchmark_gap_audit']['benchmarks']['DIA']['trade_status'],'no_reported_trade')

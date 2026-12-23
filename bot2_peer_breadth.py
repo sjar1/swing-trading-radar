@@ -11,6 +11,18 @@ import bot2_data_confidence as c
 import bot2_data_cohort as cohort
 
 THRESHOLDS=(50,60,65)
+STATES=('pass','fail','unknown')
+PROXIES=('iex_minute','iex_cohort','iex_native','iex_native_cohort')
+METHODS=('bounds','observed')
+CELLS=tuple('ref_'+r+'_proxy_'+p for r in STATES for p in STATES)
+EVENTS={
+    'any_proxy_pass':tuple(k for k in CELLS if k.endswith('_proxy_pass')),
+    'any_false_pass':('ref_fail_proxy_pass',),
+    'any_false_fail':('ref_pass_proxy_fail',),
+    'any_unresolved_pass':('ref_unknown_proxy_pass',),
+    'any_confirmed_pass':('ref_pass_proxy_pass',),
+}
+
 
 
 def directions(snapshot,minute,native,through):
@@ -95,13 +107,38 @@ def aggregate(snapshot,rows):
             'interpretation':'Diagnostic only; exact missing-peer bounds, native proxy not minute prices; cohort not representative by assumption'}
 
 
-def matched(snapshot,iex,sip):
+def risk_cell(ref,proxy):
+    if ref not in STATES or proxy not in STATES:raise ValueError('Invalid breadth state')
+    return 'ref_'+ref+'_proxy_'+proxy
+
+
+def risk_update(ongoing,window):
+    """One time boundary, irrespective of the number of correlated targets."""
+    ongoing['cells'].update(window)
+    for event,keys in EVENTS.items():
+        ongoing['boundaries'][event]+=int(any(window[k] for k in keys))
+    ongoing['boundaries']['with_targets']+=int(bool(sum(window.values())))
+
+
+def risk_report(r):
+    return {'cells':{k:r['cells'][k] for k in CELLS},
+            'boundaries':{k:r['boundaries'][k] for k in (*EVENTS,'with_targets')}}
+
+
+def matched(snapshot,iex,sip,sole_peer=None):
     if set(iex)!=set(sip):raise ValueError('Decision windows differ')
     names=set(snapshot['volumes']); selected=set(cohort.rank(snapshot))
+    if sole_peer is not None and (set(sole_peer)!=set(iex) or any(not set(v)<=names for v in sole_peer.values())):
+        raise ValueError('Mismatched sole-peer windows or roster')
     result={}
     for label,targets in (('universe',names),('quality_cohort',selected)):
         signs=Counter(); native_signs=Counter(); limits={str(k):Counter() for k in THRESHOLDS}
+        risks={str(k):{p+'_'+m:dict(cells=Counter(),boundaries=Counter()) for p in PROXIES for m in METHODS} for k in THRESHOLDS}
+        sole_risks={str(k):dict(cells=Counter(),boundaries=Counter()) for k in THRESHOLDS}
+        sole_gate={str(k):Counter() for k in THRESHOLDS}
         for stamp,left in iex.items():
+            windows={k:{p:Counter() for p in rows} for k,rows in risks.items()}
+            sole_windows={str(k):Counter() for k in THRESHOLDS}
             right=sip[stamp]
             if any(set(v)!=names for v in (left['minute'],left['native'],right['minute'])):raise ValueError('Foreign direction map')
             mt=totals(names,left['minute']);st=totals(names,right['minute']);qt=totals(selected,left['minute'])
@@ -122,15 +159,35 @@ def matched(snapshot,iex,sip):
                 for k in THRESHOLDS:
                     t=limits[str(k)]; ref=classify(n,so,sv,k)
                     t['sip_'+ref]+=1
-                    if ref=='unknown':continue
                     for proxy,pop,obs,adv in (('iex_minute',n,o,v),('iex_cohort',qn,qo,qv),('iex_native',nn,no,nv),('iex_native_cohort',nq,nqo,nqv)):
                         full=classify(pop,obs,adv,k) if pop else 'unknown'
+                        observed='pass' if obs and 100*adv>=k*obs else 'fail' if obs else 'unknown'
+                        window=windows[str(k)]
+                        window[proxy+'_bounds'][risk_cell(ref,full)]+=1
+                        window[proxy+'_observed'][risk_cell(ref,observed)]+=1
+                        if proxy=='iex_native' and sole_peer is not None and s in sole_peer[stamp]:
+                            if gate:raise ValueError('Sole missing peer cannot pass original peer gate')
+                            sole_windows[str(k)][risk_cell(ref,full)]+=1
+                            native_gate=no>=max(5,ceil(.75*nn))
+                            sg=sole_gate[str(k)]
+                            sg['native_coverage_gate_pass']+=int(native_gate)
+                            if native_gate and full=='pass':
+                                sg['native_gate_pass_ref_'+ref]+=1
+                        if ref=='unknown':continue
                         t[proxy+'_bounds_'+('unknown' if full=='unknown' else 'agree' if full==ref else 'disagree')]+=1
                         if obs:
-                            observed='pass' if 100*adv>=k*obs else 'fail'
                             t[proxy+'_observed_'+('agree' if observed==ref else 'disagree')]+=1
                             if not gate:t[proxy+'_observed_failed_gate_'+('agree' if observed==ref else 'disagree')]+=1
                         else:t[proxy+'_no_observed_peers']+=1
-        result[label]={'direction_pairs':dict(signs),'native_direction_pairs':dict(native_signs),'thresholds':{k:dict(v) for k,v in limits.items()}}
+            for k,rows in windows.items():
+                for p,window in rows.items():risk_update(risks[k][p],window)
+                if sole_peer is not None:risk_update(sole_risks[k],sole_windows[k])
+        result[label]={'direction_pairs':dict(signs),'native_direction_pairs':dict(native_signs),
+                       'thresholds':{k:dict(v) for k,v in limits.items()},
+                       'directional_risk':{k:{p:risk_report(v) for p,v in rows.items()} for k,rows in risks.items()}}
+        if sole_peer is not None:
+            result[label]['sole_peer_headroom']={k:{**risk_report(v),
+                **{g:sole_gate[k][g] for g in ('native_coverage_gate_pass',*('native_gate_pass_ref_'+s for s in STATES))}}
+                for k,v in sole_risks.items()}
     return {'entry_boundaries':len(iex),'groups':result,
-            'interpretation':'SIP comparison only where its own full-universe threshold is identified; IEX native endpoint timing differs and is diagnostic, not a replacement. No imputation, trade or live feed substitution'}
+            'directional_risk_version':1, 'interpretation':'Known comparisons require identified SIP reference; unresolved candidate passes explicitly retained. Time boundaries are correlated, not independent trials. Sole-peer subset excludes quotes and strategies. IEX native endpoint timing differs; no imputation, trading, or live feed substitution'}

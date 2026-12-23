@@ -17,12 +17,13 @@ def fixture():
            captured_at=(T+45*M).isoformat(),snapshot_id=confidence.snapshot_id(f),
            quality_cohort={'symbols':selected},feeds={})
     directions=breadth.directions(f,m,n,through)
+    sole={}
     for feed in ('iex','sip'):
         q=dict(expected_minutes=500*25,quality_cohort={'expected_minutes':26*25},
-               entry_window_audit={'status':'ok','data':confidence.entry_window_audit(f,m,n,feed,through)},
+               entry_window_audit={'status':'ok','data':confidence.entry_window_audit(f,m,n,feed,through,sole if feed=='iex' else None)},
                peer_breadth={'status':'ok','data':breadth.aggregate(f,directions)})
         r['feeds'][feed]={'status':'ok','quality':q}
-    r['peer_breadth_matched']={'status':'ok','data':breadth.matched(f,directions,directions)}
+    r['peer_breadth_matched']={'status':'ok','data':breadth.matched(f,directions,directions,sole)}
     h={s:[[100]*78 for _ in range(14)] for s in selected}
     r['feeds']['sip']['quality']['prior_sip_cohort_receipt']={'status':'ok','data':sip.prior_receipt(f,h,selected)}
     return f,r
@@ -56,3 +57,24 @@ class PeerHistoryReview(unittest.TestCase):
         with self.assertRaises(ValueError):review.capture_audit(a,self.f)
         b=copy.deepcopy(self.r);b['snapshot_id']='0'*64
         with self.assertRaises(ValueError):review.capture_audit(b,self.f)
+
+    def test_risk_validation_and_legacy_availability(self):
+        current=review.capture_audit(self.r,self.f)['matched']
+        self.assertTrue(current['directional_risk_available'])
+        a=copy.deepcopy(self.r)
+        risk=a['peer_breadth_matched']['data']['groups']['universe']['directional_risk']['60']['iex_native_bounds']
+        risk['boundaries']['any_proxy_pass']=100
+        with self.assertRaises(ValueError):review.capture_audit(a,self.f)
+        b=copy.deepcopy(self.r)
+        risk=b['peer_breadth_matched']['data']['groups']['universe']['directional_risk']['60']['iex_native_bounds']
+        risk['cells']['ref_unknown_proxy_pass']-=1
+        risk['cells']['ref_pass_proxy_pass']+=1
+        with self.assertRaises(ValueError):review.capture_audit(b,self.f)
+        c=copy.deepcopy(self.r)
+        c['peer_breadth_matched']['data']['groups']['universe']['sole_peer_headroom']['60']['native_coverage_gate_pass']=1
+        with self.assertRaises(ValueError):review.capture_audit(c,self.f)
+        legacy=copy.deepcopy(self.r);data=legacy['peer_breadth_matched']['data']
+        data.pop('directional_risk_version')
+        for row in data['groups'].values():
+            row.pop('directional_risk');row.pop('sole_peer_headroom')
+        self.assertFalse(review.capture_audit(legacy,self.f)['matched']['directional_risk_available'])

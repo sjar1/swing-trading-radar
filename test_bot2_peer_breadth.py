@@ -58,6 +58,45 @@ class Breadth(unittest.TestCase):
         self.assertEqual(t['iex_native_bounds_disagree'],500)
         self.assertEqual(t['iex_native_observed_failed_gate_disagree'],500)
 
+    def test_directional_risk_and_boundary_denominators(self):
+        f,_,_=sample()
+        up={s:1 for s in SYM};down={s:-1 for s in SYM}
+        missing={s:None for s in SYM}
+        stamps=[(T+(25+5*j)*M).isoformat() for j in range(3)]
+        left={t:dict(minute=missing,native=v) for t,v in zip(stamps,(up,up,down))}
+        right={t:dict(minute=v,native=v) for t,v in zip(stamps,(down,missing,up))}
+        sole={t:{SYM[0]} for t in stamps}
+        result=p.matched(f,left,right,sole)['groups']['universe']
+        risk=result['directional_risk']['60']['iex_native_bounds']
+        self.assertEqual(sum(risk['cells'].values()),1500)
+        self.assertEqual(risk['cells']['ref_fail_proxy_pass'],500)
+        self.assertEqual(risk['cells']['ref_unknown_proxy_pass'],500)
+        self.assertEqual(risk['cells']['ref_pass_proxy_fail'],500)
+        self.assertEqual(risk['boundaries'],dict(any_proxy_pass=2,any_false_pass=1,
+            any_false_fail=1,any_unresolved_pass=1,any_confirmed_pass=0,with_targets=3))
+        h=result['sole_peer_headroom']['60']
+        self.assertEqual(h['native_coverage_gate_pass'],3)
+        self.assertEqual(h['native_gate_pass_ref_fail'],1)
+        self.assertEqual(h['native_gate_pass_ref_unknown'],1)
+        self.assertEqual(h['boundaries']['with_targets'],3)
+        with self.assertRaises(ValueError):p.matched(f,left,right,{})
+        with self.assertRaises(ValueError):p.matched(f,left,right,{**sole,stamps[0]:{'FOREIGN'}})
+        with self.assertRaises(ValueError):p.matched(f,right,right,sole)
+
+    def test_sole_peer_sidecar_matches_prequote_counts(self):
+        f,m,n=sample()
+        target=SYM[0]
+        for s in [target,*p.c.PROXIES]:
+            m[s]={T+j*M:bar(10+j/100) for j in range(25)}
+        sidecar={}
+        a=p.c.entry_window_audit(f,m,n,'iex',T+24*M,sidecar)
+        self.assertEqual(sidecar,{(T+25*M).isoformat():{target}})
+        self.assertEqual(a['groups']['universe']['sole_missing_input_slots']['peer_coverage'],1)
+        self.assertNotIn(target,str(a))
+        directions=p.directions(f,m,n,T+24*M)
+        h=p.matched(f,directions,directions,sidecar)['groups']['universe']['sole_peer_headroom']['60']
+        self.assertEqual(h['native_gate_pass_ref_unknown'],1)
+
     def test_mismatched_cutoff_and_foreign_rows(self):
         f,m,n=sample()
         m[SYM[0]][T+25*M]=bar()

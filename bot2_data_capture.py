@@ -415,7 +415,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             out['temporary_size']=temporary_size(scratch)
             return out
         plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
-        strategy_records={}; initial_quote_samples={}; peer_records={}
+        strategy_records={}; initial_quote_samples={}; peer_records={}; sole_peer={}
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
@@ -466,7 +466,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                     q['confidence_core_matrix']={'status':'unavailable',
                         'reason':'closed IEX with frozen same-feed prior required'}
                 q['confidence_shadow']=sources.optional(confidence.shadow_summary,frozen,minute,native,quotes,stamps,feed,cutoff,quality_names)
-                q['entry_window_audit']=sources.optional(confidence.entry_window_audit,frozen,minute,native,feed,cutoff)
+                q['entry_window_audit']=sources.optional(confidence.entry_window_audit,frozen,minute,native,feed,cutoff,sole_peer if feed=='iex' else None)
                 def breadth_audit():
                     rows=peer_breadth.directions(frozen,minute,native,cutoff)
                     result=peer_breadth.aggregate(frozen,rows)
@@ -537,7 +537,8 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
         if set(peer_records)==set(FEEDS) and all(out['feeds'][f]['status']=='ok' for f in FEEDS):
-            out['peer_breadth_matched']=sources.optional(peer_breadth.matched,frozen,peer_records['iex'],peer_records['sip'])
+            out['peer_breadth_matched']=sources.optional(peer_breadth.matched,frozen,peer_records['iex'],peer_records['sip'],
+                sole_peer if out['feeds']['iex']['quality']['entry_window_audit']['status']=='ok' else None)
         else:
             out['peer_breadth_matched']={'status':'unavailable','reason':'matched feed directions required'}
         if plan_keys is not None and set(strategy_records)==set(FEEDS):
