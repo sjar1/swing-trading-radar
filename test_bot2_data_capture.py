@@ -221,6 +221,12 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(report['orders_submitted'],0)
         self.assertEqual(report['strategy_quote_plan']['planned_quote_keys'],1)
         self.assertEqual(report['strategy_quote_matched']['observed_both'],1)
+        budget=report['strategy_quote_budget_shadow']['data']
+        self.assertEqual(budget['planned'],1)
+        self.assertEqual(budget['observed_neither'],1) # before strategy quote calls
+        self.assertEqual(budget['requested_target_iex']['keys'],1)
+        self.assertTrue(budget['potential_both_complete'])
+        self.assertNotIn(SYM[0],str(budget))
         for feed in ('iex','sip'):
             self.assertEqual(report['feeds'][feed]['quality']['strategy_quote_capture']['data']['observed'],1)
         result=report['feeds']['iex']['quality']['confidence_core_matrix']['data']

@@ -413,7 +413,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             out['temporary_size']=temporary_size(scratch)
             return out
         plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
-        strategy_records={}
+        strategy_records={}; initial_quote_samples={}
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
@@ -438,6 +438,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                     stamps=[stamp] if start+25*M<=stamp<x.parse(frozen['window']['entry_end']) else []
                 quotes={}
                 q['historical_quote_pairs']=quote_quality(sample,stamps,feed,quotes)
+                initial_quote_samples[feed]=dict(quotes)  # before any strategy-key requests
                 if feed=='iex':
                     planned=sources.optional(strategy_quotes.plan,frozen,minute,cutoff)
                     if planned['status']=='ok':
@@ -504,8 +505,15 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                                        http=getattr(exc,'code',None))
         if plan_keys is not None and set(strategy_records)==set(FEEDS):
             out['strategy_quote_matched']=strategy_quotes.paired(plan_keys,strategy_records['iex'],strategy_records['sip'])
+            # Capacity-only shadow, on the observations available before the
+            # original strategy-key requests. No new calls or altered order.
+            def budget_shadow():
+                return strategy_quotes.plan_requests(plan_keys,initial_quote_samples['iex'],
+                                                     initial_quote_samples['sip'])['meta']
+            out['strategy_quote_budget_shadow']=sources.optional(budget_shadow)
         else:
             out['strategy_quote_matched']={'status':'unavailable','reason':'matched plan and feed records required'}
+            out['strategy_quote_budget_shadow']={'status':'unavailable','reason':'matched plan and feed records required'}
     out['temporary_size']=temporary_size(scratch)
     return out
 
