@@ -602,13 +602,15 @@ async function loadSignals(){
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
   const assessment=assessments.get(signal);
   if(assessment.unknown||assessment.failed>1||signal.entry_standard?.passed!==true)continue;
+  let missingLabel='';
   if(assessment.failed){
    const missed=Object.entries(signal.entry_standard.checks).find(([,check])=>check.passed===false);
    if(!missed||missed[1].required!==false||!['gap','slope'].includes(missed[0]))continue;
+   missingLabel=missed[0]==='gap'?'Gap to high':'5-day trend';
   }
   const plan=estimates[signal.ticker];
-  const status=[assessment.failed?'1 left':'All checks passed',
-   signal.entry_confirmation==='confirmed'?'Confirmed':'Awaiting confirmation',
+  const confirmation=signal.entry_confirmation==='confirmed'?'Confirmed':'Awaiting confirmation';
+  const status=[missingLabel?confirmation+" - missing '"+missingLabel+"'":'All checks passed · '+confirmation,
    held.has(signal.ticker)?'Owned':'',submitted.has(signal.ticker)?'PAPER order submitted':''].filter(Boolean).join(' · ');
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
