@@ -98,6 +98,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
  #stock-research td::before{content:attr(data-label);color:#a9b7cf;text-align:left;font-weight:600}
  #stock-research td:first-child{font-weight:700;color:#c6dfff}
 }
+.signals-table .signal-reference{color:#eef3ff}
 .signals-table td.signal-pass{color:#9ff0ae}
 .signals-table td.signal-reading.warn{color:#ffaaaa}
 .signals-table td.signal-reading{line-height:1.4}
@@ -709,8 +710,17 @@ async function loadSignals(){
    const comparison=index>=4&&index<=13;
    const display=String(compact[index]??value);
    const paired=[7,9,10].includes(index);
-   td.textContent=paired?display.replace(' / ',' vs '):display;
-   if(paired)td.classList.add('signal-pair');
+   if(paired){
+    td.classList.add('signal-pair');
+    const [current,reference]=display.split(' / ');
+    td.textContent=current;
+    if(reference!==undefined){
+     const comparisonValue=document.createElement('span');
+     comparisonValue.className='signal-reference';
+     comparisonValue.textContent=' vs '+reference;
+     td.appendChild(comparisonValue);
+    }
+   }else td.textContent=display;
    if(comparison)td.classList.add('signal-reading');
    if(passed===true)td.classList.add('signal-pass');
    td.title=String(value)+(typeof passed==='boolean'?(passed?' · Pass':' · Needs improvement'):'');
