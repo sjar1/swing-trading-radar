@@ -16,6 +16,33 @@ import yfinance as yf
 from trading_radar import indicators, UNIVERSE
 
 OUT=Path("docs/data/intraday.json")
+def recent_warning_news(results, now):
+    """Optional read-only Alpaca news, limited to warning candidates."""
+    from datetime import timedelta
+    symbols = [r["ticker"] for r in sorted(results, key=lambda r: -r["readiness_score"])
+               if r["readiness_score"] > 65][:50]
+    if not symbols:
+        return {"status": "no_candidates", "items": {}}
+    items = {symbol: [] for symbol in symbols}
+    try:
+        query = urlencode({"symbols": ",".join(symbols), "start": (now-timedelta(hours=72)).isoformat(),
+                           "end": now.isoformat(), "limit": 50, "sort": "desc"})
+        headers = {"APCA-API-KEY-ID": os.environ["ALPACA_API_KEY"],
+                   "APCA-API-SECRET-KEY": os.environ["ALPACA_API_SECRET"]}
+        with urlopen(Request("https://data.alpaca.markets/v1beta1/news?"+query, headers=headers), timeout=10) as resp:
+            payload = json.load(resp)
+        for article in payload.get("news", []):
+            if not article.get("headline") or not article.get("url", "").startswith("https://"):
+                continue
+            for symbol in article.get("symbols", []):
+                if symbol in items and len(items[symbol]) < 5:
+                    items[symbol].append({k: article.get(k) for k in ("headline", "url", "source", "created_at")})
+        return {"status": "partial" if payload.get("next_page_token") else "ok", "items": items}
+    except Exception as exc:
+        print("Optional news unavailable:", type(exc).__name__)
+        return {"status": "unavailable", "items": {}}
+
+
 def fetch_snapshots(tickers):
     out = {}
     for start in range(0,len(tickers),100):
@@ -338,7 +365,8 @@ def main():
         profiles = warning_profiles(results, previous, directory, int(scan_time.timestamp()))
     except Exception as exc:
         print("Skipping optional company enrichment:", type(exc).__name__)
-    OUT.write_text(json.dumps({"warning_profiles":profiles,"generated_at":datetime.now(timezone.utc).isoformat(),
+    news = recent_warning_news(results, datetime.now(timezone.utc))
+    OUT.write_text(json.dumps({"news":news,"warning_profiles":profiles,"generated_at":datetime.now(timezone.utc).isoformat(),
       "source":"Alpaca IEX snapshot prices; completed-session daily indicators",
       "disclaimer":"IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
       "items":results,"errors":errors,"volume_pace_sessions":sessions},indent=2)+"\n")
