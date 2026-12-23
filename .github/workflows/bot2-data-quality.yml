@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths: [.github/workflows/bot2-data-quality.yml]
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Bot 2 expanded research"]
+    branches: [main]
+    types: [completed]
   schedule:
     - cron: '27 14 * * 1-5'
     - cron: '27 15 * * 1-5'
@@ -14,12 +18,12 @@ on:
 permissions:
   contents: read
   actions: read
-concurrency:
-  group: bot2-data-quality-only
-  cancel-in-progress: false
 jobs:
   capture:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.workflow_id == 462557323 && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
+    concurrency:
+      group: bot2-data-quality-only
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 22
     env:
@@ -28,13 +32,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 63c2265d9934c560da7e9dce74c3d2f19eb2627f
+          ref: 3a80c9051e5f5554c80c19b6219555adcbf071c4
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /bot2_data_capture.py
             /bot2_data_schedule_gate.py
             /test_bot2_data_schedule_gate.py
+            /bot2_data_fallback.py
+            /test_bot2_data_fallback.py
+            /bot2_gap_retry.py
+            /test_bot2_gap_retry.py
             /bot2_data_cohort.py
             /bot2_data_confidence.py
             /bot2_strategy_quotes.py
@@ -63,7 +71,7 @@ jobs:
             /intraday_calendar.py
             /intraday_engine.py
             /intraday_turnover_replay.py
-      - name: Gate daylight-saving schedule and locate frozen Bot 2 universe
+      - name: Gate scheduled or trusted fallback slot and locate frozen Bot 2 universe
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,15 +80,54 @@ jobs:
         run: |
           set -euo pipefail
           day=$(date +%F)
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gate=""
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
             gate=$(python3 bot2_data_schedule_gate.py --cron "$EVENT_CRON" --created "$created")
             echo "Schedule gate: $gate" >> "$GITHUB_STEP_SUMMARY"
             [[ "$(jq -r .ready <<< "$gate")" == true ]] || exit 0
             echo "schedule_gate=$gate" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            gate=$(python3 bot2_data_fallback.py gate "$GITHUB_EVENT_PATH" "$GITHUB_REPOSITORY")
+            echo "Fallback gate: $gate" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$(jq -r .ready <<< "$gate")" == true ]] || exit 0
+            echo "fallback_gate=$gate" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ -n "$gate" ]]; then
+            slot=$(jq -er .slot <<< "$gate")
+            [[ "$slot" =~ ^(morning|midday|close)$ && "$(jq -er .session <<< "$gate")" == "$day" ]]
+            attempt="bot2-data-quality-attempt-$day-$slot"
+            evidence=$(mktemp -d "$RUNNER_TEMP/bot2-attempts-XXXXXX")
+            listing=$(gh api "$api/artifacts?name=$attempt&per_page=100")
+            jq -e --arg name "$attempt" '.total_count == (.artifacts|length) and .total_count <= 2 and all(.artifacts[]; .name==$name and .expired==false and .workflow_run.head_branch=="main" and (.workflow_run.id|type)=="number" and (.created_at|type)=="string")' <<< "$listing" >/dev/null
+            printf '[]' > "$evidence/attempts.json"
+            while IFS=$'\t' read -r rid at; do
+              [[ -n "$rid" ]] || continue
+              [[ "$rid" =~ ^[0-9]+$ ]]
+              meta=$(gh api "$api/runs/$rid")
+              jq -e '.workflow_id==464002220 and .path==".github/workflows/bot2-data-quality.yml" and .head_branch=="main" and (.event=="schedule" or .event=="workflow_run")' <<< "$meta" >/dev/null
+              aggregate="bot2-data-quality-$day-$rid"
+              records=$(gh api "$api/runs/$rid/artifacts?name=$aggregate")
+              jq -e '.total_count == (.artifacts|length) and .total_count <= 1' <<< "$records" >/dev/null
+              printf 'null' > "$evidence/report.json"
+              if [[ "$(jq -r .total_count <<< "$records")" == 1 ]]; then
+                rm -f "$evidence/summary.json"
+                gh run download "$rid" -R "$GITHUB_REPOSITORY" -n "$aggregate" -D "$evidence"
+                test -s "$evidence/summary.json"
+                mv "$evidence/summary.json" "$evidence/report.json"
+              fi
+              jq --argjson rid "$rid" --arg at "$at" --slurpfile report "$evidence/report.json" '. + [{run_id:$rid,created_at:$at,report:$report[0]}]' "$evidence/attempts.json" > "$evidence/next.json"
+              mv "$evidence/next.json" "$evidence/attempts.json"
+            done < <(jq -r '.artifacts[] | [.workflow_run.id,.created_at] | @tsv' <<< "$listing")
+            decision=$(python3 bot2_data_fallback.py attempt "$evidence/attempts.json" "$day" "$slot")
+            rm -rf "$evidence"
+            echo "Delivery attempt policy: $decision" >> "$GITHUB_STEP_SUMMARY"
+            [[ "$(jq -r .ready <<< "$decision")" == true ]] || exit 0
+            echo "attempt_name=$attempt" >> "$GITHUB_OUTPUT"
+            jq -n --argjson gate "$gate" --arg trigger "$GITHUB_EVENT_NAME" --arg rid "$GITHUB_RUN_ID" '{gate:$gate,trigger:$trigger,run_id:$rid}' > "$RUNNER_TEMP/bot2-attempt.json"
           fi
           name="bot2-frozen-$day-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
-          api="repos/$GITHUB_REPOSITORY/actions"
           id=$(gh api "$api/artifacts?name=$name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty')
           if [[ -z "$id" ]]; then
             echo "No verified same-day pre-open snapshot; no data requests." >> "$GITHUB_STEP_SUMMARY"
@@ -97,7 +144,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public test_bot2_data_schedule_gate
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public test_bot2_data_schedule_gate test_bot2_data_fallback test_bot2_gap_retry
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -134,12 +181,21 @@ jobs:
               break
             fi
           done
+      - name: Record serialized slot attempt before market-data requests
+        uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.ready == 'yes' && steps.plan.outputs.attempt_name != ''
+        with:
+          name: ${{ steps.plan.outputs.attempt_name }}
+          path: ${{ runner.temp }}/bot2-attempt.json
+          retention-days: 14
+          if-no-files-found: error
       - name: Collect matched data using GET-only endpoints
         if: steps.plan.outputs.ready == 'yes'
         env:
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
           SCHEDULE_GATE: ${{ steps.plan.outputs.schedule_gate }}
+          FALLBACK_GATE: ${{ steps.plan.outputs.fallback_gate }}
         shell: bash
         run: |
           set -euo pipefail
@@ -161,6 +217,10 @@ jobs:
               gate=json.loads(os.environ['SCHEDULE_GATE'])
               assert gate['ready'] and gate['session']==r['session']
               r['schedule_gate']=gate
+          elif r['collection_trigger']=='workflow_run':
+              gate=json.loads(os.environ['FALLBACK_GATE'])
+              assert gate['ready'] and gate['session']==r['session']
+              r['fallback_gate']=gate
           with open('quality/summary.json','w') as f:
               json.dump(r,f,allow_nan=False)
           print('Session:',r['session'],'status:',r['status'],'matched cutoff:',r.get('through','waiting'))
