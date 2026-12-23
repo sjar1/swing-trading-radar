@@ -649,11 +649,11 @@ async function loadSignals(){
  const estimates=matched?(account.manual_signal_sizes||{}):{};
  const signalRows=(snapshot.signals||[]).filter(signal=>{
   if(!qualifiedCandidate(signal)||signal.price>50)return false;
-  if(matched&&signal.entry_confirmation==='confirmed'&&!estimates[signal.ticker])return false;
+  if(matched&&!estimates[signal.ticker])return false;
   if(signalCompany(signal.ticker).research_incomplete)missingCompany++;
   return true;
  });
- byId('updated').textContent+=' | Technical signals priced at $50 or less; confirmed signals without a matching PAPER estimate are hidden. Auto-buy requires 3 scans and all execution safeguards. Green passes, light red misses. Select a symbol for research.';
+ byId('updated').textContent+=' | Technical signals priced at $50 or less; all signals without a PAPER estimate are hidden when matching sizing data is available. Auto-buy requires 3 scans and all execution safeguards. Green passes, light red misses. Select a symbol for research.';
  if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' technical candidates have incomplete company research; missing values are labeled.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
