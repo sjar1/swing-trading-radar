@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 3a80c9051e5f5554c80c19b6219555adcbf071c4
+          ref: f6e33f519abcceb1a8a9257d25350ee4d2610162
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -47,6 +47,8 @@ jobs:
             /bot2_data_confidence.py
             /bot2_strategy_quotes.py
             /bot2_sip_commitment.py
+            /bot2_peer_breadth.py
+            /test_bot2_peer_breadth.py
             /test_bot2_sip_commitment.py
             /bot2_confidence_experiment.py
             /bot2_confidence_public.py
@@ -85,12 +87,12 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
             created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
             gate=$(python3 bot2_data_schedule_gate.py --cron "$EVENT_CRON" --created "$created")
-            echo "Schedule gate: $gate" >> "$GITHUB_STEP_SUMMARY"
+            echo "Schedule gate: $gate" | tee -a "$GITHUB_STEP_SUMMARY"
             [[ "$(jq -r .ready <<< "$gate")" == true ]] || exit 0
             echo "schedule_gate=$gate" >> "$GITHUB_OUTPUT"
           elif [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
             gate=$(python3 bot2_data_fallback.py gate "$GITHUB_EVENT_PATH" "$GITHUB_REPOSITORY")
-            echo "Fallback gate: $gate" >> "$GITHUB_STEP_SUMMARY"
+            echo "Fallback gate: $gate" | tee -a "$GITHUB_STEP_SUMMARY"
             [[ "$(jq -r .ready <<< "$gate")" == true ]] || exit 0
             echo "fallback_gate=$gate" >> "$GITHUB_OUTPUT"
           fi
@@ -122,7 +124,7 @@ jobs:
             done < <(jq -r '.artifacts[] | [.workflow_run.id,.created_at] | @tsv' <<< "$listing")
             decision=$(python3 bot2_data_fallback.py attempt "$evidence/attempts.json" "$day" "$slot")
             rm -rf "$evidence"
-            echo "Delivery attempt policy: $decision" >> "$GITHUB_STEP_SUMMARY"
+            echo "Delivery attempt policy: $decision" | tee -a "$GITHUB_STEP_SUMMARY"
             [[ "$(jq -r .ready <<< "$decision")" == true ]] || exit 0
             echo "attempt_name=$attempt" >> "$GITHUB_OUTPUT"
             jq -n --argjson gate "$gate" --arg trigger "$GITHUB_EVENT_NAME" --arg rid "$GITHUB_RUN_ID" '{gate:$gate,trigger:$trigger,run_id:$rid}' > "$RUNNER_TEMP/bot2-attempt.json"
@@ -144,7 +146,7 @@ jobs:
           python-version: '3.11'
       - name: Test data-only boundaries without credentials
         if: steps.plan.outputs.ready == 'yes'
-        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public test_bot2_data_schedule_gate test_bot2_data_fallback test_bot2_gap_retry
+        run: python -m unittest test_bot2_data_capture test_bot2_data_cohort test_bot2_data_confidence test_bot2_strategy_quotes test_bot2_confidence_experiment test_bot2_sip_commitment test_bot2_confidence_public test_bot2_data_schedule_gate test_bot2_data_fallback test_bot2_gap_retry test_bot2_peer_breadth
       - name: Download existing frozen universe
         if: steps.plan.outputs.ready == 'yes'
         env:
@@ -178,6 +180,15 @@ jobs:
             gh run download "$id" -R "$GITHUB_REPOSITORY" -n "$name" -D "$root/prior" || continue
             if jq -e --arg day "$prior" '.session==$day and .status=="closed" and .mode=="PAPER_DRY_RUN" and .orders_submitted==0 and .feeds.sip.quality.sip_prior_commitments.universe.status=="ok"' "$root/prior/summary.json" >/dev/null; then
               printf '%s\n' "$created" > "$root/prior/created.txt"
+              # Verify the earlier published frozen roster's identity against
+              # the closed aggregate before bounded recovery of removed names.
+              # No raw data is uploaded.
+              frozen_name="bot2-frozen-$prior-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
+              frozen_id=$(gh api "$api/artifacts?name=$frozen_name" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main")][0].workflow_run.id // empty') || frozen_id=""
+              if [[ "$frozen_id" =~ ^[0-9]+$ ]] && [[ "$(gh api "$api/runs/$frozen_id" --jq .path)" == ".github/workflows/bot2-expanded.yml" ]]; then
+                mkdir -p "$root/prior/frozen"
+                gh run download "$frozen_id" -R "$GITHUB_REPOSITORY" -n "$frozen_name" -D "$root/prior/frozen" || rm -rf "$root/prior/frozen"
+              fi
               break
             fi
           done
@@ -206,6 +217,9 @@ jobs:
           args=()
           if [[ -s "$RUNNER_TEMP/bot2-snapshot/prior/summary.json" && -s "$RUNNER_TEMP/bot2-snapshot/prior/created.txt" ]]; then
             args=(--prior-quality "$RUNNER_TEMP/bot2-snapshot/prior/summary.json" --prior-artifact-created "$(cat "$RUNNER_TEMP/bot2-snapshot/prior/created.txt")")
+            if [[ -s "$RUNNER_TEMP/bot2-snapshot/prior/frozen/session.json" ]]; then
+              args+=(--prior-snapshot "$RUNNER_TEMP/bot2-snapshot/prior/frozen/session.json")
+            fi
           fi
           python bot2_data_capture.py "$RUNNER_TEMP/bot2-snapshot/session.json" quality/summary.json --scratch "$scratch" "${args[@]}"
           python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
