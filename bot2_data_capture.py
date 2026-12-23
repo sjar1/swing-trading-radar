@@ -21,6 +21,7 @@ import bot2_strategy_quotes as strategy_quotes
 import bot2_sip_commitment as sip_commitment
 import bot2_confidence_experiment as confidence_experiment
 import bot2_confidence_public as confidence_public
+import bot2_gap_retry as gap_retry
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -425,6 +426,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                 if feed=='iex':
                     q['trade_gap_audit']=gap_audit(names,quality_names,minute,native,start,cutoff)
                     q['benchmark_gap_audit']=benchmark_gap_audit(minute,native,start,cutoff)
+                    q['single_symbol_gap_retry']=sources.optional(gap_retry.retry,names,quality_names,minute,start,cutoff,feed)
                     sample=sample_names(frozen,native)
                 else:
                     # Same symbols/time on both feeds.

@@ -8,6 +8,11 @@ from test_bot2_expansion import T,M,SYM,bar,frozen
 
 
 class DataCapture(unittest.TestCase):
+    def setUp(self):
+        # All capture fixture tests are network-free, including targeted retries.
+        patcher=patch.object(a.gap_retry,'direct_minute',side_effect=lambda start,end,feed,names:{s:{} for s in names})
+        patcher.start();self.addCleanup(patcher.stop)
+
     def test_real_coverage_count(self):
         history={'X':[[1]*78 for _ in range(14)]}
         history['X'][0][4]=None
@@ -160,7 +165,7 @@ class DataCapture(unittest.TestCase):
         def native(names,start,end,feed):
             return {s:{start+i*5*M:bar(v=500) for i in range(5)} for s in names}
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',side_effect=minutes) as m,patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade') as trade:
+            with patch.object(a.x,'minutes',side_effect=minutes) as m,patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade') as trade,patch.object(a.gap_retry,'direct_minute',side_effect=lambda start,end,feed,names:{s:{start+i*M:bar(v=100) for i in range(25)} for s in names}) as retry:
                 report=a.capture(f,T+45*M,Path(tmp))
         self.assertEqual(report['orders_submitted'],0)
         self.assertEqual(report['status'],'partial')
@@ -169,6 +174,9 @@ class DataCapture(unittest.TestCase):
         q=report['feeds']['iex']['quality']
         self.assertEqual(q['benchmark_gap_audit']['benchmarks']['DIA']['trade_status'],'no_reported_trade')
         trade.assert_called_once_with('DIA',T+24*M)
+        retry.assert_called_once_with(T,T+24*M,'iex',['DIA'])
+        self.assertEqual(q['single_symbol_gap_retry']['data']['benchmarks']['DIA']['consistent_endpoint_recovery'],1)
+        self.assertEqual(q['proxy_minutes']['DIA'],24)
         self.assertEqual(q['same_window_repeat']['status'],'ok')
         self.assertEqual(q['same_window_repeat']['data']['groups']['benchmarks']['minute']['counts'],
                          dict(identical_valid=99,both_absent=1))
