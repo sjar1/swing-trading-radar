@@ -116,7 +116,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="plan-status" class="muted">Loading confirmed opportunities...</p>
 <table><thead><tr><th>Stock</th><th>Shares</th><th>Proposed spend</th><th>Buy limit</th><th>Stop loss</th><th>Profit target</th></tr></thead><tbody id="plan-rows"></tbody></table>
 <p id="plan-summary" class="metric"></p>
-<p class="muted">Order sizes and prices come from the latest PAPER execution plan. Minimum 10 shares per new purchase. Each purchase may risk up to 25% of the remaining portfolio risk budget, subject to the existing trade limits.</p></section>
+<p class="muted">Order sizes and prices come from the latest PAPER execution plan. Minimum 20 shares per new purchase. Each purchase may risk up to 25% of the remaining portfolio risk budget, subject to the existing trade limits.</p></section>
 <section class="panel"><h2>Alpaca paper account</h2><div id="alpaca" class="muted">Loading...</div></section>
 <section class="panel"><h2>Position lifecycle &amp; risk capacity <span class="muted" style="font-size:13px">(PAPER • read-only)</span></h2>
 <p id="lifecycle-status" class="muted">Loading latest broker snapshot...</p>
@@ -197,6 +197,7 @@ function updateScanHealth(generatedAt){
   ?'⚠ INTRADAY SCANNER OVERDUE — last published scan '+Math.max(0,Math.round(age))+' minutes ago. Check GitHub Actions.'
   :'✓ Intraday scanner current — last published scan '+Math.max(0,Math.round(age))+' minutes ago.';
 }
+const minimumShares=20;
 const minimumCandidatePrice=0;
 function inCandidatePriceRange(price){
  return Number.isFinite(price)&&price>minimumCandidatePrice;
@@ -516,14 +517,13 @@ async function loadSignals(){
   const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
   if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
  }
- if(fresh)byId('updated').textContent+=' | Strong candidates only (1 left). All required checks passed. Only the gap to the prior high or the five-day EMA20 trend missed. Both dollar-volume minimums are required. New PAPER purchases require at least 10 whole shares after cash and risk checks.';
+ if(fresh)byId('updated').textContent+=' | Strong candidates only (1 left). All required checks passed. Only the gap to the prior high or the five-day EMA20 trend missed. Both dollar-volume minimums are required. New PAPER purchases require at least 20 whole shares after cash and risk checks.';
  if(!matched){byId('updated').textContent+=' | Waiting for matching PAPER sizing checks.';return;}
- const minimumShares=10;
  const signalRows=(snapshot.signals||[]).filter(signal=>{
   const decision=decisions.get(signal.ticker);
   return qualifiedCandidate(signal)&&Number.isFinite(decision?.planned_shares)&&decision.planned_shares>=minimumShares;
  });
- if(!signalRows.length)byId('updated').textContent+=' | No candidates with verified sizing of at least 10 shares.';
+ if(!signalRows.length)byId('updated').textContent+=' | No candidates with verified sizing of at least 20 shares.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -699,7 +699,7 @@ async function loadPurchasePlan(){
    planSignals=(diagnostics.candidate_decisions||[]).filter(row=>
     qualified.has(row.ticker)&&!submitted.has(row.ticker)&&row.execution_status==='READY_TO_SUBMIT'&&
     (!held.has(row.ticker)||row.add_on_preview?.eligible_shares>0)&&
-    Number.isInteger(row.planned_shares)&&row.planned_shares>=5&&
+    Number.isInteger(row.planned_shares)&&row.planned_shares>=minimumShares&&
     [row.bracket?.limit,row.bracket?.stop,row.bracket?.target].every(value=>Number.isFinite(value)&&value>0)
    ).slice(0,4);
   }
@@ -718,7 +718,7 @@ function renderPurchasePlan(){
  for(const x of planSignals){
   const {limit,stop,target}=x.bracket;
   const shares=Math.min(x.planned_shares,Math.floor(Math.min(each,remaining)/limit));
-  if(shares<5)continue;
+  if(shares<minimumShares)continue;
   const spend=shares*limit;remaining-=spend;total+=spend;plannedRisk+=shares*(limit-stop);
   const tr=document.createElement('tr');
   for(const value of [x.ticker,whole(shares),money(spend),money(limit),money(stop),money(target)]){
