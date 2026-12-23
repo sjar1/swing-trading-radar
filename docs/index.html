@@ -29,10 +29,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:12px;text-align:left;bor
 @media(min-width:701px) and (max-width:1199px){
  .signals-table,.signals-table tbody{display:block}
  .signals-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- .signals-table tr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);background:#101c30;border-radius:8px;margin:8px 0}
+ .signals-table tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#101c30;border-radius:8px;margin:8px 0}
  .signals-table td,.signals-table td:last-child{width:auto;min-width:0;text-align:center}
  .signals-table td::before{content:attr(data-label);display:block;color:#a9b7cf;font-weight:600;margin-bottom:3px}
- .signals-table td:last-child{grid-column:span 2}
+
  .signals-table td:only-child{grid-column:1/-1}
  .signals-table td:only-child::before{display:none}
 }
@@ -100,7 +100,14 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 }
 .signals-table td.signal-pass{color:#9ff0ae}
 .signals-table td.signal-reading.warn{color:#ffaaaa}
-.signals-table td.signal-reading{white-space:pre-line;line-height:1.4}
+.signals-table td.signal-reading{line-height:1.4}
+@media(min-width:1200px){
+ .signals-table th:nth-child(8),.signals-table th:nth-child(11){width:10%}
+ .signals-table th:nth-child(10){width:11%}
+}
+.signals-table td.signal-pair{white-space:nowrap;font-size:clamp(11px,.86vw,15px);letter-spacing:-.025em}
+@media(max-width:700px){.signals-table td.signal-pair{font-size:13px}}
+@media(max-width:350px){.signals-table td.signal-pair{font-size:11px}}
 .signals-table .signal-rule{display:block;font-size:.93em;font-weight:500}
 </style>
 </head>
@@ -124,7 +131,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">Price vs EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD <span class="signal-rule">Now vs prior</span></th><th title="Context · price versus prior completed session EMA50">Price vs EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -701,7 +708,9 @@ async function loadSignals(){
    }
    const comparison=index>=4&&index<=13;
    const display=String(compact[index]??value);
-   td.textContent=comparison?display.replace(' / ','\n'):display;
+   const paired=[7,9,10].includes(index);
+   td.textContent=paired?display.replace(' / ',' vs '):display;
+   if(paired)td.classList.add('signal-pair');
    if(comparison)td.classList.add('signal-reading');
    if(passed===true)td.classList.add('signal-pass');
    td.title=String(value)+(typeof passed==='boolean'?(passed?' · Pass':' · Needs improvement'):'');
