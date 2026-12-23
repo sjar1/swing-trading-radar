@@ -271,7 +271,8 @@ function showStockResearch(quote,company,volume,signalDetails){
  }
  add('h3','Quarterly EPS');
  const quarters=company.quarterly_eps||[];
- if(quarters.length)table(['Reported','Actual','Estimate','Result','Surprise %'],quarters.map(q=>{
+ if(company.fund)add('p','Company earnings per share do not apply to this ETF.');
+ else if(quarters.length)table(['Reported','Actual','Estimate','Result','Surprise %'],quarters.map(q=>{
   const delta=q.actual_eps-q.estimated_eps;
   const surprise=Number.isFinite(delta)&&Number.isFinite(q.estimated_eps)&&q.estimated_eps!==0
    ?new Intl.NumberFormat(undefined,{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:1})
@@ -353,6 +354,27 @@ function showStockResearch(quote,company,volume,signalDetails){
  if(!quote.readiness_checks)add('p','Exact pass/fail details will appear after a new watch scan publishes.');
  modal.showModal();
 }
+function researchReady(x,company,volume,day){
+ const positive=n=>Number.isFinite(n)&&n>0;
+ const validRange=range=>['high','low'].every(side=>{
+  const point=range?.[side];
+  return positive(point?.price)&&/^\d{4}-(0[1-9]|1[0-2])$/.test(point.month);
+ })&&range.high.price>=range.low.price;
+ if(company.range_day!==day||company.history_day!==day||
+    !validRange(company.range_52_week)||!validRange(company.range_available_history))return false;
+ const quarters=company.quarterly_eps;
+ if(!company.fund&&(company.eps_day!==day||!Array.isArray(quarters)||!quarters.length||
+    !quarters.every(q=>Number.isFinite(Date.parse(q?.reported_on))&&
+      Number.isFinite(q.actual_eps)&&Number.isFinite(q.estimated_eps))))return false;
+ if(!volume||![volume.current,volume.previous,volume.projected,volume.projected_remaining].every(Number.isFinite)||
+    !positive(volume.previous)||![30,60,90].every(n=>positive(volume.averages?.[n])))return false;
+ return Number.isFinite(Date.parse(x.trade_timestamp))&&x.readiness_version===2&&
+  [x.previous_20d_high,x.ema20,x.ema50,x.average_daily_dollar_volume].every(positive)&&
+  [x.gap_to_breakout_pct,x.rsi_previous_close,x.macd_hist_previous_close,x.previous_close_rvol,
+   x.atr_pct_previous_close,x.ema20_change_5_sessions_pct,x.pace_ratio].every(Number.isFinite)&&
+  !!x.readiness_limits&&['trend','near_high','macd','rsi','breakout','volume_pace','prior_volume',
+   'atr_range','ema_slope','price','liquidity'].every(key=>typeof x.readiness_checks?.[key]==='boolean');
+}
 async function loadIntraday(){
  const status=byId('intraday-status'),rows=byId('intraday-rows');
  try{
@@ -375,6 +397,7 @@ async function loadIntraday(){
   const eligible=(data.items||[]).filter(x=>inCandidatePriceRange(x.price)&&Number.isFinite(x.readiness_score)&&x.readiness_score>65)
    .sort((a,b)=>b.readiness_score-a.readiness_score);
   const validDetail=value=>typeof value==='string'&&value.trim()&&!/^(unknown|unavailable|none|null|n\/a|-|—)$/i.test(value.trim());
+  const scanDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York'}).format(new Date(data.generated_at));
   const profiles=new Map();
   const watchRows=eligible.filter(x=>{
    const base=companies[x.ticker]||{}, cached=data.warning_profiles?.[x.ticker]||{};
@@ -382,7 +405,10 @@ async function loadIntraday(){
    const name=validDetail(base.name)&&base.name!==x.ticker?base.name:profile.name;
    const industry=validDetail(base.industry)?base.industry:profile.industry;
    if(!validDetail(name)||name===x.ticker||!validDetail(industry))return false;
-   profiles.set(x.ticker,{...base,name,industry});
+   const company={...base,...profile,name,industry};
+   const volume=signalsByTicker.get(x.ticker)?.volume_comparison;
+   if(!researchReady(x,company,volume,scanDay))return false;
+   profiles.set(x.ticker,company);
    return true;
   });
   const waiting=eligible.length-watchRows.length;
@@ -392,7 +418,7 @@ async function loadIntraday(){
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
    ' | Showing '+watchRows.length+' with readiness above 65/100'+
-   (waiting?' | '+waiting+' awaiting company or industry details':'');
+   (waiting?' | '+waiting+' waiting for complete research or volume data':'');
   rows.replaceChildren();
   for(const x of watchRows){
    const tr=document.createElement('tr');
