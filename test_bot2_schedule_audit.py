@@ -111,3 +111,21 @@ class ExactScheduleAudit(unittest.TestCase):
     def test_after_budget_no_metadata_guess(self):
         r=self.evaluate(now='2026-12-23T02:00:00Z')
         self.assertTrue(all(x['status']=='not_observed_verified_artifact' for x in r['slots']))
+
+
+    def test_fallback_kept_separate_from_primary(self):
+        r=self.report()
+        r['collection_trigger']='workflow_run'
+        r['fallback_gate']=dict(r.pop('schedule_gate'),reason='overdue_primary_fallback',upstream_run_id=42)
+        for feed in r['feeds'].values():
+            feed['quality']={'valid_minutes':50,'expected_minutes':100}
+        a=self.evaluate(r,runrow=run(1,'workflow_run',created='2026-12-22T19:28:00Z'))
+        self.assertEqual(a['slots'][0]['status'],'awaiting_verified_artifact')
+        self.assertEqual(a['slots'][0]['captures'],[])
+        self.assertTrue(a['slots'][0]['fallback_captures'][0]['usable_capture'])
+        self.assertEqual(a['slots'][0]['fallback_captures'][0]['upstream_run_id'],42)
+
+    def test_fallback_without_artifact_not_delivery(self):
+        a=self.evaluate(runrow=run(1,'workflow_run',created='2026-12-22T19:28:00Z'))
+        self.assertEqual(a['slots'][0]['fallback_captures'],[])
+        self.assertEqual(a['unidentified_fallback_runs'][0]['run_id'],1)
