@@ -22,7 +22,6 @@ table{width:100%;border-collapse:collapse}td,th{padding:12px;text-align:left;bor
  .signals-table{table-layout:fixed;font-size:clamp(12px,.91vw,15px);font-variant-numeric:tabular-nums}
  .signals-table th,.signals-table td{white-space:normal;padding:9px 3px;line-height:1.35;text-align:center}
  .signals-table th:last-child,.signals-table td:last-child{text-align:left;width:13%}
- .signals-table th:nth-child(15){width:8%}
  .signals-table th:nth-child(3){width:4%}
  .signals-table td:first-child{font-weight:700}
  .early-warnings-table th{white-space:nowrap}
@@ -33,6 +32,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:12px;text-align:left;bor
  .signals-table tr{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.5fr);background:#101c30;border-radius:8px;margin:8px 0}
  .signals-table td,.signals-table td:last-child{width:auto;min-width:0;text-align:center}
  .signals-table td::before{content:attr(data-label);display:block;color:#a9b7cf;font-weight:600;margin-bottom:3px}
+ .signals-table td:last-child{grid-column:span 2}
  .signals-table td:only-child{grid-column:1/-1}
  .signals-table td:only-child::before{display:none}
 }
@@ -120,7 +120,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol.</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $</th><th title="Price must be above the 20-day EMA">EMA20</th><th title="Price strength score 40–75">RSI</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend</th><th title="Context · positive below the 20-session high, negative above it">Gap</th><th title="Context · completed-session ATR as a percentage of price">Swing</th><th title="Standalone PAPER estimate for a new purchase">Qty @ limit</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol.</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $</th><th title="Price must be above the 20-day EMA">EMA20</th><th title="Price strength score 40–75">RSI</th><th title="Current MACD histogram must be positive or higher than the prior value">MACD</th><th title="Context · price versus prior completed session EMA50">EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend</th><th title="Context · positive below the 20-session high, negative above it">Gap</th><th title="Context · completed-session ATR as a percentage of price">Swing</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -221,7 +221,7 @@ function volumePaceLabel(row){
  if(!Number.isInteger(row.pace_sessions))return 'Waiting for a fresh volume sample';
  return row.pace_sessions<5?'Collecting history ('+row.pace_sessions+'/5 sessions)':'No positive volume baseline';
 }
-function showStockResearch(quote,company,volume,signalDetails){
+function showStockResearch(quote,company,volume,signalDetails,plan){
  const modal=byId('stock-research'),body=byId('stock-research-body');
  byId('stock-research-title').textContent=quote.ticker+(company.name?' · '+company.name:'');
  body.replaceChildren();
@@ -262,6 +262,16 @@ function showStockResearch(quote,company,volume,signalDetails){
  const dollars=wholeDollars;
  add('p',money(quote.price)+' · '+(company.industry||'Industry unavailable')+
    (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
+ if(signalDetails&&plan){
+  const {qty,limit,stop,target}=plan;
+  add('h3','Proposed purchase · PAPER');
+  add('p','Qty @ limit · '+whole(qty)+' shares @ '+money(limit)+' · '+money(qty*limit)+' total');
+  if(Number.isFinite(target)&&target>limit)
+   add('p','Take profit · '+money(target)+' per share · +'+money(qty*(target-limit))+' estimated gain');
+  if(Number.isFinite(stop)&&stop>0&&stop<limit)
+   add('p','Stop loss · '+money(stop)+' per share · −'+money(qty*(limit-stop))+' estimated loss');
+  add('small','Estimates assume fills at the listed prices before fees. Actual fills and losses can vary.');
+ }
  if(signalDetails){
   const standard=quote.entry_standard;
   add('h3',standard?'Entry checks · '+standard.score+'/100':'Entry checks');
@@ -567,7 +577,7 @@ async function loadSignals(){
   const plan=estimates[signal.ticker];
   return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
  });
- byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Select a symbol for full readings.';
+ byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Select a symbol for quantity, prices and full readings.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -641,7 +651,7 @@ async function loadSignals(){
    context(reading.ema20_change_5_sessions_pct,value=>pct(value)+' / >0%',assessment.context.slope),
    context(reading.gap_to_prior_high_pct,value=>pct(value)+' / −2% to +2%',assessment.context.gap),
    context(reading.atr_pct_previous_close,value=>pct(value)+' / 2.5%–6.5%',assessment.context.atr),
-   [whole(plan.qty)+' @ '+money(plan.limit)],[status],
+   [status],
   ];
   const tr=document.createElement('tr');
   const standard=signal.entry_standard;
@@ -679,7 +689,7 @@ async function loadSignals(){
     link.addEventListener('click',event=>{
      event.preventDefault();
      showStockResearch({...signal,trade_timestamp:signal.signal_trade_at},
-                       companies[signal.ticker]||{},signal.volume_comparison,details);
+                       companies[signal.ticker]||{},signal.volume_comparison,details,plan);
     });
     td.appendChild(link);
     tr.appendChild(td);
@@ -695,7 +705,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=16;td.textContent='No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
