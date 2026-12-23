@@ -399,6 +399,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
     status='waiting_for_matched_feed' if cutoff is None else ('closed' if cutoff==close-M else 'partial')
     out=dict(mode='PAPER_DRY_RUN',orders_submitted=0,session=frozen['window']['date'],
              status=status,through=None if cutoff is None else cutoff.isoformat(),
+             snapshot_id=confidence.snapshot_id(frozen),
              captured_at=now.isoformat(),feeds={},raw_retention='temporary_runner_only',
              prior_iex=prior_report(frozen),quality_cohort=dict(
                  symbols=quality_names,source='prior IEX native availability, 26 diagnostic slots'))

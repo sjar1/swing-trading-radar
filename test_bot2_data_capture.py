@@ -175,6 +175,8 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(report['feeds']['sip']['quality']['same_window_repeat']['status'],'ok')
         self.assertEqual(report['raw_retention'],'temporary_runner_only')
         audit=q['entry_window_audit']['data']
+        self.assertEqual(audit['snapshot_id'],report['snapshot_id'])
+        self.assertEqual(report['snapshot_id'],a.confidence.snapshot_id(f))
         self.assertEqual(audit['entry_decisions'],1)
         self.assertEqual(audit['benchmark_windows']['only_dia_missing'],1)
         self.assertEqual(audit['benchmark_windows']['only_dia_missing_native_pair_available'],1)

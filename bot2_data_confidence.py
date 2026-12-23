@@ -6,6 +6,7 @@ aggregate coverage only; do not reconstruct stock-level joint coverage.
 from collections import Counter
 from datetime import datetime, timedelta
 from math import ceil
+from hashlib import sha256
 from pathlib import Path
 import argparse
 import json
@@ -25,6 +26,13 @@ def timestamp(value):
 
 def valid(bar):
     return isinstance(bar,dict) and all(cohort.positive(bar.get(k)) for k in ('o','h','l','c','v')) and bar['l']<=min(bar['o'],bar['c'])<=max(bar['o'],bar['c'])<=bar['h']
+
+
+def snapshot_id(snapshot):
+    # Same canonical digest already used by the confidence comparison.
+    # The digest identifies the frozen input; no raw history is published.
+    return sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':'),
+                             allow_nan=False).encode()).hexdigest()
 
 
 def prior_rank(snapshot,limit=26):
@@ -297,7 +305,7 @@ def entry_window_audit(snapshot,minute,native,feed,source_through):
         if sum(p[k] for k in ('native_pair_minute_pair_missing','both_pairs_missing',
                 'minute_pair_native_pair_missing','matched_direction_agree','matched_direction_disagree'))!=expected:
             raise ValueError('Benchmark pair accounting mismatch')
-    return dict(feed=feed,session=w['date'],through=through.isoformat(),
+    return dict(schema_version=1,snapshot_id=snapshot_id(snapshot),feed=feed,session=w['date'],through=through.isoformat(),
                 status='closed' if through==close-M else 'partial',
                 entry_decisions=expected,groups=evaluated,benchmark_windows=dict(market),
                 proxies={s:dict(p) for s,p in proxy.items()},
