@@ -588,7 +588,7 @@ async function loadActivity(){
 }
 async function loadSignals(){
  const rows=byId('rows');rows.replaceChildren();
- const [intraday,daily,universe,broker]=await Promise.allSettled([getData('intraday_signals'),getData('signals'),getData('universe'),getData('alpaca_paper')]);
+ const [intraday,daily,universe,broker,watch]=await Promise.allSettled([getData('intraday_signals'),getData('signals'),getData('universe'),getData('alpaca_paper'),getData('intraday')]);
  const companies=universe.status==='fulfilled'?universe.value?.company_metadata||{}:{};
  const live=intraday.status==='fulfilled'?intraday.value:null;
  const close=daily.status==='fulfilled'?daily.value:null;
@@ -608,12 +608,25 @@ async function loadSignals(){
  if(!matched||!account.manual_signal_sizes){
   byId('updated').textContent+=' | Waiting for matching PAPER sizing estimates.';return;
  }
+ const profiles=watch.status==='fulfilled'?watch.value?.warning_profiles||{}:{};
+ const validDetail=value=>typeof value==='string'&&value.trim()&&!/^(unknown|unavailable|industry unavailable|none|null|n\/a|-|—)$/i.test(value.trim());
+ const signalCompany=ticker=>{
+  const base=companies[ticker]||{},cached=profiles[ticker]||{};
+  const profile=cached.issuer&&base.name&&cached.issuer!==base.name?{}:cached;
+  const name=validDetail(base.name)&&base.name!==ticker?base.name:profile.name;
+  const industry=validDetail(base.industry)?base.industry:profile.industry;
+  return validDetail(name)&&name!==ticker&&validDetail(industry)?{...base,...profile,name,industry}:null;
+ };
+ let missingCompany=0;
  const estimates=account.manual_signal_sizes;
  const signalRows=(snapshot.signals||[]).filter(signal=>{
   const plan=estimates[signal.ticker];
-  return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
+  if(!qualifiedCandidate(signal)||!Number.isInteger(plan?.qty)||plan.qty<minimumShares)return false;
+  if(!signalCompany(signal.ticker)){missingCompany++;return false;}
+  return true;
  });
  byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Green passes, light red misses. Select a symbol for order details.';
+ if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' size-qualified candidates awaiting verified company name or industry (display only).';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -725,7 +738,7 @@ async function loadSignals(){
     link.addEventListener('click',event=>{
      event.preventDefault();
      showStockResearch({...signal,trade_timestamp:signal.signal_trade_at},
-                       companies[signal.ticker]||{},signal.volume_comparison,details,plan);
+                       signalCompany(signal.ticker),signal.volume_comparison,details,plan);
     });
     td.appendChild(link);
     tr.appendChild(td);
@@ -756,7 +769,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent='No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent=missingCompany?'No display-ready signals; some candidates are awaiting company information.':'No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
