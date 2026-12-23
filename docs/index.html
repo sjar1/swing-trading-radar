@@ -615,7 +615,21 @@ async function loadSignals(){
   const profile=cached.issuer&&base.name&&cached.issuer!==base.name?{}:cached;
   const name=validDetail(base.name)&&base.name!==ticker?base.name:profile.name;
   const industry=validDetail(base.industry)?base.industry:profile.industry;
-  return validDetail(name)&&name!==ticker&&validDetail(industry)?{...base,...profile,name,industry}:null;
+  if(!validDetail(name)||name===ticker||!validDetail(industry))return null;
+  const company={...base,...profile,name,industry};
+  const validRange=range=>['high','low'].every(side=>{
+   const point=range?.[side];
+   return Number.isFinite(point?.price)&&point.price>0&&/^\d{4}-(0[1-9]|1[0-2])$/.test(point.month);
+  })&&range.high.price>=range.low.price;
+  for(const [key,dayKey] of [['range_52_week','range_day'],['range_available_history','history_day']]){
+   const sources=[base,profile].filter(source=>validRange(source[key]));
+   sources.sort((a,b)=>String(b[dayKey]||'').localeCompare(String(a[dayKey]||'')));
+   if(!sources.length)return null;
+   company[key]=sources[0][key];
+   company[dayKey]=sources[0][dayKey];
+   if(key==='range_available_history')company.history_start=sources[0].history_start;
+  }
+  return company;
  };
  let missingCompany=0;
  const estimates=account.manual_signal_sizes;
@@ -626,7 +640,7 @@ async function loadSignals(){
   return true;
  });
  byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Green passes, light red misses. Select a symbol for order details.';
- if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' size-qualified candidates awaiting verified company name or industry (display only).';
+ if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' size-qualified candidates awaiting company name, industry or complete price ranges (display only).';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -769,7 +783,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent=missingCompany?'No display-ready signals; some candidates are awaiting company information.':'No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent=missingCompany?'No display-ready signals; some candidates are awaiting company information or complete price ranges.':'No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
