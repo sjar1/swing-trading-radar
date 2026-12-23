@@ -205,6 +205,11 @@ function inCandidatePriceRange(price){
 function qualifiedCandidate(signal){
  return signal.qualified===true&&inCandidatePriceRange(signal.price)&&(!signal.entry_standard||(signal.entry_standard.version===2&&signal.filter_checks?.liquidity_10d===true));
 }
+function volumePaceLabel(row){
+ if(Number.isFinite(row.pace_ratio))return row.pace_ratio.toFixed(2)+'×';
+ if(!Number.isInteger(row.pace_sessions))return 'Waiting for a fresh volume sample';
+ return row.pace_sessions<5?'Collecting history ('+row.pace_sessions+'/5 sessions)':'No positive volume baseline';
+}
 function showStockResearch(quote,company,volume,signalDetails){
  const modal=byId('stock-research'),body=byId('stock-research-body');
  byId('stock-research-title').textContent=quote.ticker+(company.name?' · '+company.name:'');
@@ -319,10 +324,11 @@ function showStockResearch(quote,company,volume,signalDetails){
  const price=value=>Number.isFinite(value)?money(value):'—';
  const points=(key,legacyMax)=>{
   const max=quote.readiness_weights?.[key]??legacyMax;
+  if(key==='volume_pace'&&checks[key]==null)return '0 / '+max+' (unscored)';
   return typeof checks[key]==='boolean'?(checks[key]?max:0)+' / '+max:'— / '+max;
  };
  const extraReadiness=quote.readiness_version===2?[
-  ['Volume pace',Number.isFinite(quote.pace_ratio)?quote.pace_ratio.toFixed(2)+'×':'—',
+  ['Volume pace',volumePaceLabel(quote),
    'At least '+limits.volume_pace_min.toFixed(2)+'× same-time IEX volume over 5 sessions',points('volume_pace',15)],
   ['Prior session volume',Number.isFinite(quote.previous_close_rvol)?quote.previous_close_rvol.toFixed(2)+'×':'—',
    'At least '+limits.prior_rvol_min.toFixed(2)+'× average share volume',points('prior_volume',10)],
@@ -371,8 +377,8 @@ function researchReady(x,company,volume,day){
  return Number.isFinite(Date.parse(x.trade_timestamp))&&x.readiness_version===2&&
   [x.previous_20d_high,x.ema20,x.ema50,x.average_daily_dollar_volume].every(positive)&&
   [x.gap_to_breakout_pct,x.rsi_previous_close,x.macd_hist_previous_close,x.previous_close_rvol,
-   x.atr_pct_previous_close,x.ema20_change_5_sessions_pct,x.pace_ratio].every(Number.isFinite)&&
-  !!x.readiness_limits&&['trend','near_high','macd','rsi','breakout','volume_pace','prior_volume',
+   x.atr_pct_previous_close,x.ema20_change_5_sessions_pct].every(Number.isFinite)&&
+  !!x.readiness_limits&&['trend','near_high','macd','rsi','breakout','prior_volume',
    'atr_range','ema_slope','price','liquidity'].every(key=>typeof x.readiness_checks?.[key]==='boolean');
 }
 async function loadIntraday(){
@@ -418,7 +424,7 @@ async function loadIntraday(){
    ' | '+watchRows.filter(x=>x.early_warning===true).length+' early warnings'+
    ' | '+watchRows.filter(x=>x.volume_watch===true).length+' volume watches'+
    ' | Showing '+watchRows.length+' with readiness above 65/100'+
-   (waiting?' | '+waiting+' waiting for complete research or volume data':'');
+   (waiting?' | '+waiting+' waiting for company research or volume tables':'');
   rows.replaceChildren();
   for(const x of watchRows){
    const tr=document.createElement('tr');
@@ -429,8 +435,7 @@ async function loadIntraday(){
     Number.isFinite(x.readiness_delta)?(x.readiness_delta===0?'No change':
      (x.readiness_delta>0?'+':'')+x.readiness_delta+' pts'):'—',
     x.early_warning?'NEAR BREAKOUT':x.breakout_above_prior_high?'Above prior high — confirmation pending':'Watch',
-    Number.isFinite(x.pace_ratio)?x.pace_ratio.toFixed(2)+'×':
-      Number.isInteger(x.pace_sessions)?x.pace_sessions+'/5 sessions':'—',
+    volumePaceLabel(x),
     x.volume_watch?(signal?.filter_checks?.liquidity_10d===false?'Below 10-day $3M floor':signal?.filter_checks?.liquidity===false?'Below 15-day $2M floor':'Volume confirmed'):
       x.pace_strong?'Awaiting next scan':'—',
     x.trade_timestamp?new Date(x.trade_timestamp).toLocaleTimeString():'Unavailable'];
