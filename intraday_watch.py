@@ -95,6 +95,93 @@ def watch_volume(row, now, prior, sessions):
                pace_strong=strong, volume_since_prior_scan=delta, volume_watch=confirmed)
 
 
+def profile_text(value):
+    if not isinstance(value, str) or value.strip().lower() in {
+        "", "none", "null", "n/a", "unknown", "unavailable", "-", "—"
+    }:
+        return ""
+    return value.strip()
+
+
+def lookup_profiles(symbols, send):
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def lookup(ticker):
+        key = ticker.replace(".", "-")
+        info = yf.Ticker(key).get_info()
+        if info.get("symbol", "").upper() != key:
+            return {}
+        name = profile_text(info.get("longName")) or profile_text(info.get("shortName"))
+        industry = profile_text(info.get("industry"))
+        if info.get("quoteType") == "ETF":
+            category = profile_text(info.get("category"))
+            industry = "ETF" + (" · " + category if category else "")
+        return {"name": name, "industry": industry}
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        tasks = {pool.submit(lookup, t): t for t in symbols}
+        for future in as_completed(tasks):
+            try:
+                send.send((tasks[future], future.result()))
+            except Exception:
+                continue
+
+
+def warning_profiles(results, previous, directory, now):
+    import multiprocessing
+    import re
+    import time
+
+    profiles = dict(previous.get("warning_profiles", {}))
+    scores = {row["ticker"]: row["readiness_score"] for row in results}
+    queue = []
+    for ticker, score in scores.items():
+        base = directory.get(ticker, {})
+        issuer = profile_text(base.get("name"))
+        profile = profiles.setdefault(ticker, {})
+        if issuer and profile.get("issuer") != issuer:
+            profile.clear()
+            profile["issuer"] = issuer
+        if issuer and issuer != ticker:
+            profile["name"] = issuer
+        industry = profile_text(base.get("industry"))
+        if industry:
+            profile["industry"] = industry
+        elif re.search(r"\bETF\b", issuer, re.I) and not profile.get("industry"):
+            profile["industry"] = "Exchange-traded fund (ETF)"
+        if profile.get("industry") and profile.get("name"):
+            continue
+        last = profile.get("attempt", 0)
+        if now - last >= 1800:
+            queue.append((score <= 65, last, -score, ticker))
+    batch = [item[-1] for item in sorted(queue)[:16]]
+    if not batch:
+        return profiles
+    for ticker in batch:
+        profiles[ticker]["attempt"] = now
+    # Bound optional network work even if a provider stalls. Keep partial results.
+    ctx = multiprocessing.get_context("spawn")
+    receive, send = ctx.Pipe(duplex=False)
+    worker = ctx.Process(target=lookup_profiles, args=(batch, send), daemon=True)
+    worker.start()
+    send.close()
+    deadline = time.monotonic() + 5
+    try:
+        while receive.poll(max(0, deadline - time.monotonic())):
+            ticker, fields = receive.recv()
+            for key, value in fields.items():
+                if value and not profiles[ticker].get(key):
+                    profiles[ticker][key] = value
+    except EOFError:
+        pass
+    finally:
+        receive.close()
+        if worker.is_alive():
+            worker.kill()
+        worker.join(timeout=1)
+    return profiles
+
+
 def main():
     tickers=list(dict.fromkeys(t.strip().upper() for t in UNIVERSE if t.strip()))
     try:
@@ -197,7 +284,13 @@ def main():
     sessions = {day: sessions[day] for day in sorted(sessions)[-6:]}
     results.sort(key=lambda x:(not x.get("volume_watch"),not x["early_warning"],-x["readiness_score"],abs(x["gap_to_breakout_pct"])))
     OUT.parent.mkdir(parents=True,exist_ok=True)
-    OUT.write_text(json.dumps({"generated_at":datetime.now(timezone.utc).isoformat(),
+    profiles = previous.get("warning_profiles", {})
+    try:
+        directory = json.loads(OUT.with_name("universe.json").read_text())["company_metadata"]
+        profiles = warning_profiles(results, previous, directory, int(scan_time.timestamp()))
+    except Exception as exc:
+        print("Skipping optional company enrichment:", type(exc).__name__)
+    OUT.write_text(json.dumps({"warning_profiles":profiles,"generated_at":datetime.now(timezone.utc).isoformat(),
       "source":"Alpaca IEX snapshot prices; completed-session daily indicators",
       "disclaimer":"IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
       "items":results,"errors":errors,"volume_pace_sessions":sessions},indent=2)+"\n")
