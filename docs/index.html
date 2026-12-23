@@ -98,6 +98,8 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
  #stock-research td::before{content:attr(data-label);color:#a9b7cf;text-align:left;font-weight:600}
  #stock-research td:first-child{font-weight:700;color:#c6dfff}
 }
+.signals-table td.signal-pass{color:#9ff0ae}
+.signals-table td.signal-reading{white-space:pre-line;line-height:1.4}
 </style>
 </head>
 <body>
@@ -577,7 +579,7 @@ async function loadSignals(){
   const plan=estimates[signal.ticker];
   return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
  });
- byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Select a symbol for quantity, prices and full readings.';
+ byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Reading above comparison · Green passes, gold misses. Select a symbol for order details.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -676,9 +678,10 @@ async function loadSignals(){
   // Keep exact readings in the research dialog and in each cell title.
   const shortDollars=n=>Number.isFinite(n)?new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2,style:'currency',currency:'USD'}).format(n):'—';
   const compact={1:signal.strategy==='momentum'?'Mom.':signal.strategy==='momentum_pullback'?'Pullback':signal.strategy,
-   5:shortDollars(signal.avg_iex_daily_dollar_volume),6:shortDollars(signal.avg_iex_daily_dollar_volume_10d),
-   7:ema,9:observed(reading.macd_histogram,4),10:Number.isFinite(reading.ema50)?money(reading.ema50):'—',
-   11:fields[11][0].split(' / ')[0],12:fields[12][0].split(' / ')[0],13:fields[13][0].split(' / ')[0]};
+   4:fields[4][0]+' / ≥0.95×',
+   5:shortDollars(signal.avg_iex_daily_dollar_volume)+' / ≥$2M',
+   6:shortDollars(signal.avg_iex_daily_dollar_volume_10d)+' / ≥$3M',
+   8:fields[8][0]+' / 40–75'};
   for(const [index,[value,passed]] of fields.entries()){
    const td=document.createElement('td');
    if(index===0){
@@ -695,10 +698,14 @@ async function loadSignals(){
     tr.appendChild(td);
     continue;
    }
-   const mark=passed===true?' ✓':passed===false?' ✕':'';
-   td.textContent=String(compact[index]??value)+mark;
+   const comparison=index>=4&&index<=13;
+   const display=String(compact[index]??value);
+   td.textContent=comparison?display.replace(' / ','\n'):display;
+   if(comparison)td.classList.add('signal-reading');
+   if(passed===true)td.classList.add('signal-pass');
    td.title=String(value)+(typeof passed==='boolean'?(passed?' · Pass':' · Needs improvement'):'');
    if(passed===false)td.classList.add('warn');
+   if(comparison)td.setAttribute('aria-label',display+' · '+(passed===true?'Pass':passed===false?'Miss':'Unknown'));
    tr.appendChild(td);
   }
   rows.appendChild(tr);
