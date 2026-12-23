@@ -99,6 +99,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
  #stock-research td:first-child{font-weight:700;color:#c6dfff}
 }
 .signals-table td.signal-pass{color:#9ff0ae}
+.signals-table td.signal-reading.warn{color:#ffaaaa}
 .signals-table td.signal-reading{white-space:pre-line;line-height:1.4}
 </style>
 </head>
@@ -579,7 +580,7 @@ async function loadSignals(){
   const plan=estimates[signal.ticker];
   return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
  });
- byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Reading above comparison · Green passes, gold misses. Select a symbol for order details.';
+ byId('updated').textContent+=' | Each PAPER estimate stands alone. Auto-buy requires 3 scans. Reading above comparison · Green passes, light red misses. Select a symbol for order details.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
