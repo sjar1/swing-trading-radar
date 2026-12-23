@@ -238,7 +238,7 @@ function volumePaceLabel(row){
  if(!Number.isInteger(row.pace_sessions))return 'Waiting for a fresh volume sample';
  return row.pace_sessions<5?'Collecting history ('+row.pace_sessions+'/5 sessions)':'No positive volume baseline';
 }
-function showStockResearch(quote,company,volume,signalDetails,plan){
+function showStockResearch(quote,company,volume,signalDetails,plan,news){
  const modal=byId('stock-research'),body=byId('stock-research-body');
  byId('stock-research-title').textContent=quote.ticker+(company.name?' · '+company.name:'');
  body.replaceChildren();
@@ -279,6 +279,22 @@ function showStockResearch(quote,company,volume,signalDetails,plan){
  const dollars=wholeDollars;
  add('p',money(quote.price)+' · '+(company.industry||'Industry unavailable')+
    (quote.trade_timestamp?' · '+new Date(quote.trade_timestamp).toLocaleTimeString():''));
+ if(news!==undefined||!signalDetails){
+  add('h3','Recent news & potential catalysts');
+  const articles=news?.items?.[quote.ticker];
+  if(Array.isArray(articles)&&articles.length){
+   for(const article of articles){
+    let url;try{url=new URL(article.url);}catch{continue;}
+    if(url.protocol!=='https:')continue;
+    const p=document.createElement('p'),link=document.createElement('a');
+    link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent=article.headline;p.appendChild(link);body.appendChild(p);
+    add('small',(article.source||'Source unavailable')+' · '+(Number.isFinite(Date.parse(article.created_at))?new Date(article.created_at).toLocaleString():'Time unavailable'));
+   }
+  }else add('p',Array.isArray(articles)&&news.status==='ok'?'No matching headlines returned in the past 72 hours.':'News coverage unavailable or incomplete for this symbol.');
+  if(news?.status==='partial')add('small','News feed returned a limited first page; coverage may be incomplete.');
+  add('small','Alpaca News · Last 72 hours at scan time. Headlines are potential catalysts, not proof of causation.');
+ }
  if(signalDetails&&plan){
   const {qty,limit,stop,target}=plan;
   add('h3','Proposed purchase · PAPER');
@@ -484,7 +500,7 @@ async function loadIntraday(){
      link.href='#stock-research';
      link.className='stock-research-link';
      link.textContent=value;
-     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,signal?.volume_comparison);});
+     link.addEventListener('click',event=>{event.preventDefault();showStockResearch(x,company,signal?.volume_comparison,null,null,data.news);});
      td.appendChild(link);
      }else if(index===4){
      td.textContent=String(value);
