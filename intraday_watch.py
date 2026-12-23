@@ -103,23 +103,53 @@ def profile_text(value):
     return value.strip()
 
 
-def lookup_profiles(symbols, send):
+def lookup_profiles(batch, send):
     from concurrent.futures import ThreadPoolExecutor, as_completed
+    from refresh_universe import historical_extremes
 
-    def lookup(ticker):
+    def lookup(ticker, kind):
         key = ticker.replace(".", "-")
-        info = yf.Ticker(key).get_info()
-        if info.get("symbol", "").upper() != key:
+        stock = yf.Ticker(key)
+        if kind == "identity":
+            info = stock.get_info()
+            if info.get("symbol", "").upper() != key:
+                return {}
+            name = profile_text(info.get("longName")) or profile_text(info.get("shortName"))
+            industry = profile_text(info.get("industry"))
+            fund = info.get("quoteType") == "ETF"
+            if fund:
+                industry = "ETF · " + (profile_text(info.get("category")) or "Exchange-traded fund")
+            return {"name": name, "industry": industry, "fund": fund}
+        if kind == "earnings":
+            rows = stock.get_earnings_dates(limit=12)
+            quarters = []
+            for day, row in rows.sort_index(ascending=False).iterrows():
+                try:
+                    actual, estimate = float(row["Reported EPS"]), float(row["EPS Estimate"])
+                except (TypeError, ValueError, KeyError):
+                    continue
+                if day.date() <= datetime.now(EASTERN).date() and all(map(math.isfinite, (actual, estimate))):
+                    quarters.append(dict(reported_on=day.strftime("%Y-%m-%d"),
+                                         actual_eps=actual, estimated_eps=estimate))
+                if len(quarters) == 4:
+                    break
+            return {"quarterly_eps": quarters} if quarters else {}
+        daily = kind == "daily"
+        bars = stock.history(period="1y" if daily else "max", interval="1d" if daily else "1mo",
+                             auto_adjust=True, timeout=4)
+        if bars.empty:
             return {}
-        name = profile_text(info.get("longName")) or profile_text(info.get("shortName"))
-        industry = profile_text(info.get("industry"))
-        if info.get("quoteType") == "ETF":
-            category = profile_text(info.get("category"))
-            industry = "ETF" + (" · " + category if category else "")
-        return {"name": name, "industry": industry}
+        if daily:
+            bars = bars.loc[bars.index >= bars.index.max() - pd.Timedelta(weeks=52)]
+        levels = historical_extremes(bars)
+        if not all(k in levels for k in ("high", "low")):
+            return {}
+        if daily:
+            return {"range_52_week": levels}
+        return {"range_available_history": levels, "history_start": bars.index.min().strftime("%Y-%m")}
 
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        tasks = {pool.submit(lookup, t): t for t in symbols}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        tasks = {pool.submit(lookup, ticker, kind): ticker for ticker, kinds in batch.items() for kind in kinds}
         for future in as_completed(tasks):
             try:
                 send.send((tasks[future], future.result()))
@@ -135,6 +165,8 @@ def warning_profiles(results, previous, directory, now):
     profiles = dict(previous.get("warning_profiles", {}))
     scores = {row["ticker"]: row["readiness_score"] for row in results}
     queue = []
+    tasks = {}
+    today = datetime.fromtimestamp(now, EASTERN).date().isoformat()
     for ticker, score in scores.items():
         base = directory.get(ticker, {})
         issuer = profile_text(base.get("name"))
@@ -149,16 +181,27 @@ def warning_profiles(results, previous, directory, now):
             profile["industry"] = industry
         elif re.search(r"\bETF\b", issuer, re.I) and not profile.get("industry"):
             profile["industry"] = "Exchange-traded fund (ETF)"
-        if profile.get("industry") and profile.get("name"):
-            continue
-        last = profile.get("attempt", 0)
-        if now - last >= 1800:
+        if re.match(r"^(Exchange-traded fund|ETF\b)", profile.get("industry", ""), re.I):
+            profile["fund"] = True
+        kinds = []
+        if not profile.get("industry") or not profile.get("name"):
+            kinds.append("identity")
+        if score > 65:
+            if profile.get("range_day") != today:
+                kinds.append("daily")
+            if profile.get("history_day") != today:
+                kinds.append("monthly")
+            if not profile.get("fund") and profile.get("eps_day") != today:
+                kinds.append("earnings")
+        last = profile.get("detail_attempt", 0)
+        if kinds and now - last >= 600:
+            tasks[ticker] = kinds
             queue.append((score <= 65, last, -score, ticker))
-    batch = [item[-1] for item in sorted(queue)[:16]]
+    batch = {item[-1]: tasks[item[-1]] for item in sorted(queue)[:8]}
     if not batch:
         return profiles
     for ticker in batch:
-        profiles[ticker]["attempt"] = now
+        profiles[ticker]["detail_attempt"] = now
     # Bound optional network work even if a provider stalls. Keep partial results.
     ctx = multiprocessing.get_context("spawn")
     receive, send = ctx.Pipe(duplex=False)
@@ -169,9 +212,14 @@ def warning_profiles(results, previous, directory, now):
     try:
         while receive.poll(max(0, deadline - time.monotonic())):
             ticker, fields = receive.recv()
+            profile = profiles[ticker]
             for key, value in fields.items():
-                if value and not profiles[ticker].get(key):
-                    profiles[ticker][key] = value
+                if value and (key != "name" or not profile.get(key)):
+                    profile[key] = value
+            for key, stamp in (("range_52_week", "range_day"), ("range_available_history", "history_day"),
+                               ("quarterly_eps", "eps_day")):
+                if fields.get(key):
+                    profile[stamp] = today
     except EOFError:
         pass
     finally:
