@@ -109,7 +109,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
 <section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
-<div class="signals-scroll" tabindex="0" role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank within this scan by all entry and context checks, then higher relative volume">Scan rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Volume ≥95%</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-day ≥$2M</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10-day ≥$3M</th><th title="Price must be above the 20-day EMA">vs. 20-day avg</th><th title="Price strength score 40–75">Strength 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">Momentum</th><th title="Context · price versus prior completed session EMA50">vs. 50-day avg</th><th title="Context · EMA20 change over five completed sessions">5-day trend</th><th title="Context · positive below the 20-session high, negative above it">Gap to high</th><th title="Context · completed-session ATR as a percentage of price">Swing 2.5%–6.5%</th><th title="How many checks remain">Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<div class="signals-scroll" tabindex="0" role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among size-qualified signals by all entry and context checks, then higher relative volume">Scan rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Volume ≥95%</th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15-day ≥$2M</th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10-day ≥$3M</th><th title="Price must be above the 20-day EMA">vs. 20-day avg</th><th title="Price strength score 40–75">Strength 40–75</th><th title="Current MACD histogram must be positive or higher than the prior value">Momentum</th><th title="Context · price versus prior completed session EMA50">vs. 50-day avg</th><th title="Context · EMA20 change over five completed sessions">5-day trend</th><th title="Context · positive below the 20-session high, negative above it">Gap to high</th><th title="Context · completed-session ATR as a percentage of price">Swing 2.5%–6.5%</th><th title="Standalone PAPER estimate for a new purchase">Shares @ limit</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
 <fieldset><label>Total budget ($) <input id="budget" type="number" value="1000" min="1" step="100"></label></fieldset>
@@ -535,34 +535,23 @@ async function loadSignals(){
  const snapshot=fresh?live:close;
  const account=broker.status==='fulfilled'?broker.value:null;
  const matched=fresh&&account?.mode==='ALPACA_PAPER_ONLY'&&account.scan_type==='intraday'&&account.signal_scan_at===live.generated_at;
- const decisions=new Map((matched?account.execution_diagnostics?.candidate_decisions||[]:[]).map(d=>[d.ticker,d]));
- function orderStatus(signal,label){
-  const d=decisions.get(signal.ticker);
-  if(!d)return label;
-  if(d.reason==='below_minimum_shares')
-   return label+' — insufficient shares ('+d.affordable_shares+' of '+d.minimum_shares+')';
-  if(d.execution_status==='SUBMITTED')return label+' — PAPER order submitted';
-  if(d.reason==='invalid_or_unaffordable_trade_plan')return label+' — no valid affordable order';
-  if(d.reason==='existing_position_or_pending_entry')return label+' — held or pending';
-  return d.execution_status==='BLOCKED'?label+' — order blocked':label;
- }
+ const held=new Set((account?.positions||[]).map(p=>p.ticker));
+ const submitted=new Set((account?.orders_submitted_this_run||[]).map(o=>o.ticker));
  if(fresh&&live.signals?.some(s=>s.entry_standard?.version!==2)){
   byId('updated').textContent='Waiting for a scan using the updated entry checks.';return;
  }
  if(!fresh){byId('updated').textContent='Waiting for a fresh intraday scan to verify signals.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
- if(fresh){
-  const pending=(snapshot.signals||[]).filter(x=>x.qualified&&x.entry_confirmation!=='confirmed').length;
-  if(pending)byId('updated').textContent+=' | '+pending+' awaiting three-scan entry confirmation';
+ if(!matched||!account.manual_signal_sizes){
+  byId('updated').textContent+=' | Waiting for matching PAPER sizing estimates.';return;
  }
- if(fresh)byId('updated').textContent+=' | Strong candidates only (1 left). All required checks passed. Only the gap to the prior high or the five-day EMA20 trend missed. Both dollar-volume minimums are required. New PAPER purchases require at least 20 whole shares after cash and risk checks.';
- if(!matched){byId('updated').textContent+=' | Waiting for matching PAPER sizing checks.';return;}
+ const estimates=account.manual_signal_sizes;
  const signalRows=(snapshot.signals||[]).filter(signal=>{
-  const decision=decisions.get(signal.ticker);
-  return qualifiedCandidate(signal)&&Number.isFinite(decision?.planned_shares)&&decision.planned_shares>=minimumShares;
+  const plan=estimates[signal.ticker];
+  return qualifiedCandidate(signal)&&Number.isInteger(plan?.qty)&&plan.qty>=minimumShares;
  });
- if(!signalRows.length)byId('updated').textContent+=' | No candidates with verified sizing of at least 20 shares.';
+ byId('updated').textContent+=' | Manual review including owned stocks. Each estimate uses the same available PAPER cash and risk independently. Sizes are not cumulative. Automatic orders still require three qualifying scans.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
   const compare=(value,test)=>Number.isFinite(value)?test(value):null;
@@ -612,10 +601,15 @@ async function loadSignals(){
   const check=(key,value)=>[value,checks[key]];
   const ema=Number.isFinite(reading.ema20)?money(reading.ema20):'—';
   const assessment=assessments.get(signal);
-  if(assessment.unknown||assessment.failed!==1||!qualifiedCandidate(signal)||signal.entry_standard?.passed!==true)continue;
-  const missed=Object.entries(signal.entry_standard.checks).find(([,check])=>check.passed===false);
-  if(!missed||missed[1].required!==false||!['gap','slope'].includes(missed[0]))continue;
-  const status='1 left';
+  if(assessment.unknown||assessment.failed>1||signal.entry_standard?.passed!==true)continue;
+  if(assessment.failed){
+   const missed=Object.entries(signal.entry_standard.checks).find(([,check])=>check.passed===false);
+   if(!missed||missed[1].required!==false||!['gap','slope'].includes(missed[0]))continue;
+  }
+  const plan=estimates[signal.ticker];
+  const status=[assessment.failed?'1 left':'All checks passed',
+   signal.entry_confirmation==='confirmed'?'Confirmed':'Awaiting confirmation',
+   held.has(signal.ticker)?'Owned':'',submitted.has(signal.ticker)?'PAPER order submitted':''].filter(Boolean).join(' · ');
   const fields=[
    [signal.ticker],[signal.strategy],[fresh?percentiles.get(signal):'—'],[money(signal.price)],
    check('projected_rvol',checks.projected_rvol===false&&signal.rvol===0.95?'<0.95×':observed(signal.rvol)+'×'),
@@ -629,7 +623,7 @@ async function loadSignals(){
    context(reading.ema20_change_5_sessions_pct,value=>pct(value)+' / >0%',assessment.context.slope),
    context(reading.gap_to_prior_high_pct,value=>pct(value)+' / −2% to +2%',assessment.context.gap),
    context(reading.atr_pct_previous_close,value=>pct(value)+' / 2.5%–6.5%',assessment.context.atr),
-   [orderStatus(signal,status)],
+   [whole(plan.qty)+' @ '+money(plan.limit)],[status],
   ];
   const tr=document.createElement('tr');
   const standard=signal.entry_standard;
@@ -677,7 +671,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent='No strong candidates with one secondary check left in this scan.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=16;td.textContent='No qualifying stocks fit the 20-share minimum with the available PAPER cash and risk.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
