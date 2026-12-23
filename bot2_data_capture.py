@@ -22,6 +22,7 @@ import bot2_sip_commitment as sip_commitment
 import bot2_confidence_experiment as confidence_experiment
 import bot2_confidence_public as confidence_public
 import bot2_gap_retry as gap_retry
+import bot2_peer_breadth as peer_breadth
 
 import bot2_expansion as x
 import bot2_bridge as bridge
@@ -390,7 +391,7 @@ def data_get_guard(base,path):
     return x.e.api(base,path)
 
 
-def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=None):
+def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=None,prior_snapshot=None):
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Explicit read-only required')
     start,close=validate(frozen)
@@ -414,7 +415,7 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             out['temporary_size']=temporary_size(scratch)
             return out
         plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
-        strategy_records={}; initial_quote_samples={}
+        strategy_records={}; initial_quote_samples={}; peer_records={}
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
@@ -466,12 +467,20 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                         'reason':'closed IEX with frozen same-feed prior required'}
                 q['confidence_shadow']=sources.optional(confidence.shadow_summary,frozen,minute,native,quotes,stamps,feed,cutoff,quality_names)
                 q['entry_window_audit']=sources.optional(confidence.entry_window_audit,frozen,minute,native,feed,cutoff)
+                def breadth_audit():
+                    rows=peer_breadth.directions(frozen,minute,native,cutoff)
+                    result=peer_breadth.aggregate(frozen,rows)
+                    peer_records[feed]=rows
+                    return result
+                q['peer_breadth']=sources.optional(breadth_audit)
                 q['same_window_repeat']=sources.optional(same_window_repeat,quality_names,minute,native,start,cutoff,feed)
                 histories=None
                 # Explicitly retrospective SIP historical comparison, never relabel IEX.
                 if feed=='sip' and status=='closed':
                     try:
                         histories=x.history(names,[x.parse(t) for t in frozen['prior']],'sip')
+                        q['prior_sip_cohort_receipt']=sources.optional(sip_commitment.prior_receipt,frozen,
+                            {s:histories[s] for s in quality_names},quality_names)
                         q['prior_sip_retrospective']=prior_quality(histories,names,
                                 list(range(4,min(78,int((x.parse(frozen['window']['entry_end'])-start)/(5*M))-1))))
                         # Commit the next eligible prior history using already
@@ -489,6 +498,18 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                                 if c['status']!='ok':return {'status':'unavailable','reason':'prior commitment unavailable'}
                                 if c['data']['source_session']!=old['session']:
                                     raise ValueError('Prior commitment session mismatch')
+                                if label=='universe' and prior_snapshot is not None:
+                                    validate(prior_snapshot)
+                                    if old.get('snapshot_id')!=confidence.snapshot_id(prior_snapshot):
+                                        raise ValueError('Prior frozen snapshot digest mismatch')
+                                    old_names=set(prior_snapshot['volumes'])
+                                    removed=sorted(old_names-set(names))
+                                    if (len(removed)>26 or c['data']['opens']!=frozen['prior']
+                                            or c['data']['source_session']!=prior_snapshot['window']['date']):
+                                        return {'status':'unavailable','reason':'Prior dates or roster outside bounded recovery'}
+                                    recovered=x.history(removed,[x.parse(t) for t in frozen['prior']],'sip') if removed else {}
+                                    return sip_commitment.verify_rolling(c['data'],prior_snapshot,frozen,
+                                        {**histories,**recovered},prior_artifact_created)
                                 return sip_commitment.verify(c['data'],roster,frozen,histories,prior_artifact_created)
                             q['sip_prior_verification']={
                                 label:sources.optional(verify_prior,label,roster)
@@ -497,6 +518,16 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                             q['sip_prior_verification']={'status':'unavailable','reason':'no prior closed commitment artifact'}
                     except Exception as exc:
                         q['prior_sip_retrospective']=dict(status='unavailable',reason=type(exc).__name__)
+                        q.setdefault('prior_sip_cohort_receipt',dict(status='unavailable',reason=type(exc).__name__))
+                        q.setdefault('sip_prior_commitments',dict(status='unavailable',reason=type(exc).__name__))
+                        q.setdefault('sip_prior_verification',dict(status='unavailable',reason=type(exc).__name__))
+                if feed=='sip' and status=='partial':
+                    def prior_receipt():
+                        # Bounded: 14 prior regular dates, one batch of <=26 stocks
+                        # each. No current-session data or strategy use.
+                        hist=x.history(quality_names,[x.parse(t) for t in frozen['prior']],'sip')
+                        return sip_commitment.prior_receipt(frozen,hist,quality_names)
+                    q['prior_sip_cohort_receipt']=sources.optional(prior_receipt)
                 out['feeds'][feed]=dict(status='ok',quality=q)
                 # No raw transfer or public upload. File is accessible only within this runner.
                 path=scratch/(feed+'.json')
@@ -505,6 +536,10 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             except Exception as exc:
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
+        if set(peer_records)==set(FEEDS) and all(out['feeds'][f]['status']=='ok' for f in FEEDS):
+            out['peer_breadth_matched']=sources.optional(peer_breadth.matched,frozen,peer_records['iex'],peer_records['sip'])
+        else:
+            out['peer_breadth_matched']={'status':'unavailable','reason':'matched feed directions required'}
         if plan_keys is not None and set(strategy_records)==set(FEEDS):
             out['strategy_quote_matched']=strategy_quotes.paired(plan_keys,strategy_records['iex'],strategy_records['sip'])
             # Capacity-only shadow, on the observations available before the
@@ -531,6 +566,7 @@ def main():
     parser.add_argument('--scratch',type=Path,required=True)
     parser.add_argument('--prior-quality',type=Path)
     parser.add_argument('--prior-artifact-created')
+    parser.add_argument('--prior-snapshot',type=Path)
     args=parser.parse_args()
     if not args.scratch.is_dir():
         raise ValueError('Require private runner temporary directory')
@@ -538,7 +574,9 @@ def main():
     if bool(args.prior_quality)!=bool(args.prior_artifact_created):
         raise ValueError('Prior artifact and creation evidence must be supplied together')
     older=json.loads(args.prior_quality.read_text()) if args.prior_quality else None
-    report=capture(snapshot,datetime.now(x.e.NY),args.scratch,older,args.prior_artifact_created)
+    if args.prior_snapshot and older is None:raise ValueError('Prior snapshot requires prior report')
+    prior_snapshot=json.loads(args.prior_snapshot.read_text()) if args.prior_snapshot else None
+    report=capture(snapshot,datetime.now(x.e.NY),args.scratch,older,args.prior_artifact_created,prior_snapshot)
     with args.output.open('x') as f:
         json.dump(report,f,allow_nan=False)
     print('Data-only quality:',report['status'],{k:v['status'] for k,v in report.get('feeds',{}).items()})

@@ -61,6 +61,10 @@ def create(frozen,sip_hist,sip_native,through,created,roster,feed='sip'):
 
 
 def verify(commitment,roster,frozen,sip_hist,evidence_created,feed='sip'):
+    return _verify(commitment,roster,frozen,sip_hist,evidence_created,feed,set(frozen['volumes']))
+
+
+def _verify(commitment,roster,frozen,sip_hist,evidence_created,feed,allowed_roster):
     validate(frozen)
     opened=timestamp(frozen['window']['open'])
     created=timestamp(commitment['created']);evidence=timestamp(evidence_created)
@@ -71,10 +75,78 @@ def verify(commitment,roster,frozen,sip_hist,evidence_created,feed='sip'):
         return dict(status='unavailable',reason='different prior sessions')
     if len(roster)!=commitment['symbols'] or hashlib.sha256(json.dumps(sorted(roster),separators=(',',':')).encode()).hexdigest()!=commitment['roster_digest']:
         return dict(status='unavailable',reason='different fixed roster')
-    if not set(roster)<=set(frozen['volumes']) or not set(roster)<=set(sip_hist):
+    if not set(roster)<=allowed_roster or not set(roster)<=set(sip_hist):
         return dict(status='unavailable',reason='roster missing')
     matched=digest(roster,frozen['prior'],{s:sip_hist[s] for s in roster})==commitment['digest']
     return dict(status='matched' if matched else 'mismatch',
                 symbols=len(roster),prior_sessions=14,source_session=commitment['source_session'],
                 evidence_created=evidence.isoformat(),
                 caveat='Digest match proves reproducibility of committed volumes, not live execution or intraday receipt')
+
+
+
+def prior_receipt(frozen,hist,roster,feed='sip'):
+    """Repeatable prior-only history receipt after open, not pre-open evidence.
+
+    Cohort selection must be the same original IEX-prior rank. The per-day
+    digests localize revision differences without publishing raw volumes.
+    """
+    from bot2_data_cohort import rank
+    validate(frozen)
+    if feed!='sip' or list(roster)!=rank(frozen) or set(hist)!=set(roster):
+        raise ValueError('Exact prior-only cohort and SIP history required')
+    opens=frozen['prior']
+    full=digest(roster,opens,hist)
+    by_day=[]
+    for j,opened in enumerate(opens):
+        # Each single-day fingerprint contains the date and entire fixed roster.
+        values=[[s,[str(Decimal(str(v)).normalize()) if positive(v) else None
+                    for v in hist[s][j]]] for s in sorted(roster)]
+        payload=dict(feed=feed,open=opened,rows=values)
+        by_day.append(dict(open=opened,positive=sum(positive(v) for s in roster for v in hist[s][j]),
+                           expected=len(roster)*78,
+                           digest=hashlib.sha256(json.dumps(payload,separators=(',',':'),sort_keys=True).encode()).hexdigest()))
+    support={str(k):sum(sum(positive(hist[s][j][b]) for j in range(14))>=k
+                         for s in roster for b in range(78)) for k in (10,12,13,14)}
+    return dict(version=1,feed=feed,session=frozen['window']['date'],symbols=len(roster),
+                roster_digest=hashlib.sha256(json.dumps(sorted(roster),separators=(',',':')).encode()).hexdigest(),
+                history_digest=full,by_day=by_day,slot_support=support,
+                slots=len(roster)*78,
+                interpretation='Post-open retrieval of prior-only SIP history; not evidence of pre-open receipt or live eligibility')
+
+
+def compare_receipts(a,b):
+    """Compare the same frozen session, roster and exact 14 opens."""
+    identity=('version','feed','session','symbols','roster_digest','slots')
+    if any(a[k]!=b[k] for k in identity) or [d['open'] for d in a['by_day']]!=[d['open'] for d in b['by_day']]:
+        raise ValueError('Mismatched receipt populations')
+    if a['feed']!='sip' or len(a['by_day'])!=14:raise ValueError('Invalid prior receipt')
+    changed=[x['open'] for x,y in zip(a['by_day'],b['by_day']) if x['digest']!=y['digest']]
+    if (a['history_digest']==b['history_digest'])!= (not changed):
+        raise ValueError('Inconsistent full and day digest')
+    return dict(status='matched' if not changed else 'mismatch',days=14,
+                changed_days=changed,first_complete_slots=a['slot_support']['14'],
+                second_complete_slots=b['slot_support']['14'],slots=a['slots'])
+
+
+def verify_rolling(commitment,old_snapshot,new_snapshot,sip_hist,evidence_created,feed='sip'):
+    """Verify the original full roster despite bounded daily universe churn.
+
+    Caller must bind old_snapshot to the older aggregate artifact's digest.
+    Newly added symbols are not verified by the older commitment. A mismatch
+    cannot be attributed to individual symbols from the aggregate digest.
+    """
+    validate(old_snapshot);validate(new_snapshot)
+    old=set(old_snapshot['volumes']);new=set(new_snapshot['volumes'])
+    from bot2_data_confidence import snapshot_id
+    if commitment['source_session']!=old_snapshot['window']['date'] or len(old-new)>26:
+        raise ValueError('Unexpected prior session or roster churn exceeds budget')
+    # Verify with exactly the original roster and later prior dates. The
+    # history comes from the new request; this is not a new frozen selection.
+    if not old<=set(sip_hist):return dict(status='unavailable',reason='prior roster history missing')
+    r=_verify(commitment,sorted(old),new_snapshot,sip_hist,evidence_created,feed,old)
+    return dict(r,old_roster_symbols=len(old),current_roster_symbols=len(new),
+                matched_overlap_symbols=len(old&new) if r['status']=='matched' else 0,
+                overlap_symbols=len(old&new),
+                new_unverified_symbols=len(new-old),old_removed_symbols=len(old-new),
+                old_snapshot_id=snapshot_id(old_snapshot))

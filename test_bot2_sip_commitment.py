@@ -49,3 +49,39 @@ class Commitment(unittest.TestCase):
         h[n[0]][0][0]=1000.;a=c.digest(n,f['prior'],h)
         h[n[0]][0][0]=1000;self.assertEqual(a,c.digest(n,f['prior'],h))
         h[n[0]][0][0]=None;self.assertNotEqual(a,c.digest(n,f['prior'],h))
+
+
+    def test_postopen_receipt_comparison_and_missing(self):
+        f,n,h,b,comm,later,new=fixture()
+        a=c.prior_receipt(f,h,n)
+        self.assertEqual(a['slot_support']['14'],26*78)
+        self.assertEqual(c.compare_receipts(a,a)['status'],'matched')
+        h[n[0]][3][7]=None
+        other=c.prior_receipt(f,h,n)
+        diff=c.compare_receipts(a,other)
+        self.assertEqual(diff['changed_days'],[f['prior'][3]])
+        self.assertEqual(diff['second_complete_slots'],26*78-1)
+        self.assertEqual(other['by_day'][3]['positive'],26*78-1)
+        self.assertNotIn(n[0],str(other))
+        with self.assertRaises(ValueError):c.prior_receipt(f,h,list(reversed(n)))
+        with self.assertRaises(ValueError):c.prior_receipt(f,h,n,'iex')
+        with self.assertRaises(ValueError):c.compare_receipts(a,dict(other,session='2026-12-25'))
+
+    def test_rolling_roster_churn_exact_old_digest(self):
+        f,n,h,b,_,later,new=fixture()
+        roster=SYM;hist={s:h[n[0]] for s in roster}
+        native={s:b[n[0]] for s in roster}
+        comm=c.create(f,hist,native,T+389*M,T+411*M,roster)
+        later['volumes'].pop(SYM[-1]);later['volumes']['ZZZ']=f['volumes'][SYM[-1]]
+        hist2={s:new[n[0]] for s in roster}
+        r=c.verify_rolling(comm,f,later,hist2,T+412*M)
+        self.assertEqual(r['status'],'matched')
+        self.assertEqual(r['matched_overlap_symbols'],499)
+        self.assertEqual(r['new_unverified_symbols'],1)
+        self.assertEqual(r['old_removed_symbols'],1)
+        hist2.pop(SYM[-1])
+        self.assertEqual(c.verify_rolling(comm,f,later,hist2,T+412*M)['status'],'unavailable')
+        hist2[SYM[-1]]=[[1]*78]*14
+        changed=c.verify_rolling(comm,f,later,hist2,T+412*M)
+        self.assertEqual(changed['status'],'mismatch')
+        self.assertEqual(changed['matched_overlap_symbols'],0)

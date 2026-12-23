@@ -165,11 +165,14 @@ class DataCapture(unittest.TestCase):
         def native(names,start,end,feed):
             return {s:{start+i*5*M:bar(v=500) for i in range(5)} for s in names}
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',side_effect=minutes) as m,patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade') as trade,patch.object(a.gap_retry,'direct_minute',side_effect=lambda start,end,feed,names:{s:{start+i*M:bar(v=100) for i in range(25)} for s in names}) as retry:
+            with patch.object(a.x,'history',side_effect=lambda names,opens,feed:{s:f['volumes'][s] for s in names}) as history,patch.object(a.x,'minutes',side_effect=minutes) as m,patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade') as trade,patch.object(a.gap_retry,'direct_minute',side_effect=lambda start,end,feed,names:{s:{start+i*M:bar(v=100) for i in range(25)} for s in names}) as retry:
                 report=a.capture(f,T+45*M,Path(tmp))
         self.assertEqual(report['orders_submitted'],0)
         self.assertEqual(report['status'],'partial')
         self.assertEqual(m.call_count,4)
+        history.assert_called_once_with(a.cohort.rank(f),[a.x.parse(t) for t in f['prior']],'sip')
+        self.assertEqual(report['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']['slot_support']['14'],26*78)
+        self.assertEqual(report['peer_breadth_matched']['data']['entry_boundaries'],1)
         self.assertEqual(set(report['feeds']),{'iex','sip'})
         q=report['feeds']['iex']['quality']
         self.assertEqual(q['benchmark_gap_audit']['benchmarks']['DIA']['trade_status'],'no_reported_trade')
@@ -205,7 +208,7 @@ class DataCapture(unittest.TestCase):
                     records[s+'/'+stamp.isoformat()]=[q,None,'no_valid_update']
             return {}
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',side_effect=minutes),patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',side_effect=quotes):
+            with patch.object(a.x,'history',side_effect=lambda names,opens,feed:{s:f['volumes'][s] for s in names}),patch.object(a.x,'minutes',side_effect=minutes),patch.object(a.bridge,'five',side_effect=native),patch.object(a,'quote_snapshot',return_value={}),patch.object(a,'quote_quality',side_effect=quotes):
                 report=a.capture(f,T+55*M,Path(tmp))
         self.assertEqual(report['orders_submitted'],0)
         for feed,count in [('iex',2),('sip',0)]:
@@ -245,6 +248,7 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(result['variants']['reference']['reference']['completed'],1)
         self.assertEqual(report['feeds']['sip']['quality']['confidence_core_matrix']['status'],'unavailable')
         sip=report['feeds']['sip']['quality']
+        self.assertEqual(sip['prior_sip_cohort_receipt']['status'],'ok')
         self.assertEqual(sip['sip_prior_commitments']['universe']['status'],'ok')
         self.assertEqual(sip['sip_prior_commitments']['quality_cohort']['data']['symbols'],26)
         self.assertNotIn('rows',sip['sip_prior_commitments']['universe']['data'])
