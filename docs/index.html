@@ -649,10 +649,11 @@ async function loadSignals(){
  const estimates=matched?(account.manual_signal_sizes||{}):{};
  const signalRows=(snapshot.signals||[]).filter(signal=>{
   if(!qualifiedCandidate(signal)||signal.price>50)return false;
+  if(matched&&signal.entry_confirmation==='confirmed'&&!estimates[signal.ticker])return false;
   if(signalCompany(signal.ticker).research_incomplete)missingCompany++;
   return true;
  });
- byId('updated').textContent+=' | Market-wide technical signals priced at $50 or less, independent of PAPER cash and risk. Auto-buy requires 3 scans and all execution safeguards. Green passes, light red misses. Select a symbol for research.';
+ byId('updated').textContent+=' | Technical signals priced at $50 or less; confirmed signals without a matching PAPER estimate are hidden. Auto-buy requires 3 scans and all execution safeguards. Green passes, light red misses. Select a symbol for research.';
  if(missingCompany)byId('updated').textContent+=' | '+missingCompany+' technical candidates have incomplete company research; missing values are labeled.';
  const contextChecks=signal=>{
   const reading=signal.signal_readings||{};
@@ -796,7 +797,7 @@ async function loadSignals(){
  }
  if(!rows.children.length){
   const tr=document.createElement('tr'),td=document.createElement('td');
-  td.colSpan=15;td.textContent='No stocks priced at $50 or less meet the current technical signal criteria.';tr.appendChild(td);rows.appendChild(tr);
+  td.colSpan=15;td.textContent='No stocks meet the current Signals display criteria.';tr.appendChild(td);rows.appendChild(tr);
  }
 }
 async function loadHistory(){
