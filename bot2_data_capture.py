@@ -180,11 +180,24 @@ def quote_snapshot(names,quality_names,clock=None,records=None):
     chosen=set(quality_names)
     if len(set(names))!=len(names) or not chosen<=set(names):
         raise ValueError('Invalid quote sample')
-    rows={}
+    # Keep the prespecified quality cohort and benchmarks in the final
+    # single response. No additional GETs: partition the remaining names
+    # across the same ceil(N/100) total batches. This is data-only sampling.
+    priority=[s for s in names if s in chosen or s in P]
+    if len(priority)>100:raise ValueError('Priority quote sample too large')
+    others=[s for s in names if s not in priority]
+    request_count=(len(names)+99)//100
+    final_size=max(len(priority),len(names)-100*max(0,request_count-1))
+    tail_count=final_size-len(priority)
+    tail=others[-tail_count:] if tail_count else []
+    front=others[:-tail_count] if tail_count else others
+    batch_plan=[front[i:i+100] for i in range(0,len(front),100)]
+    if priority or tail:batch_plan.append(tail+priority)
+    if len(batch_plan)!=request_count:raise ValueError('Quote batch accounting mismatch')
+    rows={};stamps={}
     batches=[]
     began=clock()
-    for i in range(0,len(names),100):
-        batch=names[i:i+100]
+    for batch in batch_plan:
         started=clock()
         try:
             response=x.r.historical_get('/v2/stocks/quotes/latest?'+
@@ -204,6 +217,7 @@ def quote_snapshot(names,quality_names,clock=None,records=None):
                                 positive(q[k]) for k in ('bp','ap','bs','as')) or q['bp']>=q['ap']:
                             raise ValueError('Invalid quote')
                         age=(received-stamp).total_seconds()
+                        stamps[symbol]=stamp
                         status=('future' if age<0 else 'age_le_2s' if age<=2 else
                                 'age_2_to_5s' if age<=5 else 'age_5_to_60s' if age<=60 else
                                 'age_gt_60s')
@@ -220,16 +234,34 @@ def quote_snapshot(names,quality_names,clock=None,records=None):
                 rows[symbol]='request_error'
             batches.append(dict(requested=len(batch),received_at=received.isoformat(),
                                 reason=type(exc).__name__,http=getattr(exc,'code',None)))
-    def summarize(group):
-        counts=Counter(rows[s] for s in group)
+    completed=clock()
+    # Degrade valid timestamps to one common cutoff; never reclassify
+    # missing, malformed, request-error or future-at-receipt quotes as valid.
+    common=dict(rows)
+    for symbol,stamp in stamps.items():
+        if not rows[symbol].startswith('age_'):continue
+        age=(completed-stamp).total_seconds()
+        common[symbol]=('future' if age<0 else 'age_le_2s' if age<=2 else
+                        'age_2_to_5s' if age<=5 else 'age_5_to_60s' if age<=60 else 'age_gt_60s')
+    def summarize(group,source=rows):
+        counts=Counter(source[s] for s in group)
         return dict(requested=len(group),counts=dict(counts),
                     within_2s=counts['age_le_2s'],
                     within_5s=counts['age_le_2s']+counts['age_2_to_5s'],
                     within_60s=counts['age_le_2s']+counts['age_2_to_5s']+counts['age_5_to_60s'])
-    return dict(started=began.isoformat(),completed=clock().isoformat(),batches=batches,
-                universe=summarize([s for s in names if s not in P]),
-                quality_cohort=summarize([s for s in names if s in chosen]),
-                benchmarks=summarize([s for s in names if s in P]))
+    groups={'universe':[s for s in names if s not in P],
+            'quality_cohort':[s for s in names if s in chosen],
+            'benchmarks':[s for s in names if s in P]}
+    monotone=began<=completed and all(
+        a<=b for a,b in zip([began]+[x.parse(b['received_at']) for b in batches],
+                            [x.parse(b['received_at']) for b in batches]+[completed]))
+    joint=({label:summarize(group,common) for label,group in groups.items()}
+           if monotone else None)
+    return dict(started=began.isoformat(),completed=completed.isoformat(),batches=batches,
+                batch_policy='priority_final_single_response_v1',priority_requested=len(priority),
+                common_cutoff=dict(status='ok' if monotone else 'unavailable',
+                                   through=completed.isoformat(),groups=joint),
+                **{label:summarize(group) for label,group in groups.items()})
 
 
 def private_write(path,payload):

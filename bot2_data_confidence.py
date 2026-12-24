@@ -232,6 +232,7 @@ def entry_window_audit(snapshot,minute,native,feed,source_through,sole_peer_out=
     counts={label:Counter() for label in groups}
     missing={label:Counter() for label in groups}
     sole={label:Counter() for label in groups}
+    masks={label:Counter() for label in groups}
     proxy={s:Counter() for s in PROXIES}
     market=Counter()
     expected=0
@@ -287,6 +288,7 @@ def entry_window_audit(snapshot,minute,native,feed,source_through,sole_peer_out=
                 reasons=set(row['reasons'])-{'quote_not_sampled'}
                 c['slots']+=1
                 missing[label].update(reasons)
+                masks[label]['|'.join(sorted(reasons)) or '-']+=1
                 if len(reasons)==1:
                     sole[label].update(reasons)
                 c['strict_prequote_complete']+=int(not reasons)
@@ -304,7 +306,8 @@ def entry_window_audit(snapshot,minute,native,feed,source_through,sole_peer_out=
         evaluated[label]=dict(symbols=len(roster),**{k:c[k] for k in (
             'slots','strict_prequote_complete','multiple_missing_inputs','prior_unavailable',
             'price_native_market_peer_complete','only_dia_gap_native_pair_headroom')},
-            missing_input_slots=dict(missing[label]),sole_missing_input_slots=dict(sole[label]))
+            missing_input_slots=dict(missing[label]),sole_missing_input_slots=dict(sole[label]),
+            missing_input_patterns=dict(sorted(masks[label].items())))
     for p in proxy.values():
         if sum(p[k] for k in ('native_pair_minute_pair_missing','both_pairs_missing',
                 'minute_pair_native_pair_missing','matched_direction_agree','matched_direction_disagree'))!=expected:

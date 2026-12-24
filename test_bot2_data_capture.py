@@ -54,19 +54,55 @@ class DataCapture(unittest.TestCase):
             self.assertEqual(a.data_get_guard(a.x.e.DATA,'/v2/stocks/bars?symbols=ABC'),{'bars':{}})
 
     def test_receipt_ages_and_categories(self):
+        from urllib.parse import parse_qs,urlsplit
         names=['X'+str(i) for i in range(101)]
-        now=T+M
+        now=T+M;seen=[]
         def fake(path):
-            if names[0] in path:
-                return {'quotes':{names[0]:dict(t=now.isoformat(),bp=1,ap=1.01,bs=1,**{'as':1}),
-                                  names[1]:dict(t=now.isoformat(),bp=2,ap=1,bs=1,**{'as':1})}}
-            return {'quotes':{names[-1]:dict(t=(now+M).isoformat(),bp=1,ap=1.01,bs=1,**{'as':1})}}
+            batch=parse_qs(urlsplit(path).query)['symbols'][0].split(',')
+            seen.append(batch)
+            stamp=now if len(seen)==1 else now+M
+            valid=dict(t=stamp.isoformat(),bp=1,ap=1.01,bs=1,**{'as':1})
+            rows={s:valid for s in (names[2],names[0],names[-1]) if s in batch}
+            if names[1] in batch:rows[names[1]]=dict(valid,bp=2,ap=1)
+            return {'quotes':rows}
         times=iter([now,now,now+M/60,now+M,now+M+M/60,now+M+M/60])
         with patch.object(a.x.r,'historical_get',side_effect=fake):
             r=a.quote_snapshot(names,[names[0],names[-1]],lambda:next(times))
+        self.assertEqual(len(seen),2)
+        self.assertEqual(set(seen[-1]),{names[0],names[-1]})
         self.assertEqual(r['quality_cohort']['within_2s'],2)
         self.assertEqual(r['universe']['counts']['invalid'],1)
-        self.assertEqual(r['universe']['counts']['missing'],98)
+        self.assertEqual(r['universe']['counts']['missing'],97)
+        self.assertEqual(r['universe']['within_2s'],3)
+        self.assertEqual(r['common_cutoff']['groups']['universe']['within_2s'],2)
+
+    def test_quote_priority_504_and_missing_never_fresh(self):
+        from urllib.parse import parse_qs,urlsplit
+        names=['X'+str(i) for i in range(500)]+list(a.P);seen=[]
+        def fake(path):
+            batch=parse_qs(urlsplit(path).query)['symbols'][0].split(',')
+            seen.append(batch)
+            if len(seen)==6:raise TimeoutError()
+            return {'quotes':{}}
+        with patch.object(a.x.r,'historical_get',side_effect=fake):
+            r=a.quote_snapshot(names,names[:26],lambda:T)
+        self.assertEqual(len(seen),6)
+        self.assertEqual(set(seen[-1]),set(names[:26])|set(a.P))
+        self.assertEqual(sum(map(len,seen)),504)
+        self.assertEqual(len(set(sum(seen,[]))),504)
+        self.assertEqual(r['common_cutoff']['groups']['quality_cohort']['counts'],{'request_error':26})
+
+    def test_common_cutoff_does_not_promote_future_quote(self):
+        valid=dict(t=(T+M/60).isoformat(),bp=1,ap=1.01,bs=1,**{'as':1})
+        times=iter([T,T,T,T+M])
+        with patch.object(a.x.r,'historical_get',return_value={'quotes':{'X':valid}}):
+            r=a.quote_snapshot(['X'],['X'],lambda:next(times))
+        self.assertEqual(r['common_cutoff']['groups']['quality_cohort']['counts'],{'future':1})
+        times=iter([T,T,T+M,T])
+        with patch.object(a.x.r,'historical_get',return_value={'quotes':{'X':valid}}):
+            r=a.quote_snapshot(['X'],['X'],lambda:next(times))
+        self.assertEqual(r['common_cutoff']['status'],'unavailable')
+        self.assertIsNone(r['common_cutoff']['groups'])
 
     def test_waiting_still_captures_live_quotes(self):
         f=frozen();f['prior'].sort()

@@ -65,6 +65,21 @@ def group(g,n,decisions,feed,market):
             raise ValueError('IEX prior unavailable unexpectedly')
         if g['price_native_market_peer_complete']!=strict+sole['prior_volume_incomplete']:
             raise ValueError('IEX diagnostic count mismatch')
+    if 'missing_input_patterns' in g:
+        patterns=g['missing_input_patterns']
+        if not isinstance(patterns,dict):raise ValueError('Invalid missing-input patterns')
+        pm=Counter();ps=Counter();pstrict=pmulti=0
+        for key,value in patterns.items():
+            reasons=[] if key=='-' else key.split('|')
+            if (not count(value,total) or value==0 or reasons!=sorted(set(reasons))
+                    or set(reasons)-REASONS or not reasons and key!='-'):
+                raise ValueError('Invalid missing-input pattern')
+            if not reasons:pstrict+=value
+            elif len(reasons)==1:ps[reasons[0]]+=value
+            else:pmulti+=value
+            for reason in reasons:pm[reason]+=value
+        if (pm!=missing or ps!=sole or pstrict!=strict or pmulti!=multi):
+            raise ValueError('Missing-input patterns disagree with margins')
     return g
 
 
@@ -126,6 +141,11 @@ def validate(report,feed):
     for k in ('missing_input_slots','sole_missing_input_slots'):
         if any(v>u[k].get(reason,0) for reason,v in c[k].items()):
             raise ValueError('Cohort reason count exceeds universe')
+    if ('missing_input_patterns' in c)!=('missing_input_patterns' in u):
+        raise ValueError('Missing-input pattern availability differs')
+    if 'missing_input_patterns' in c and any(
+            v>u['missing_input_patterns'].get(k,0) for k,v in c['missing_input_patterns'].items()):
+        raise ValueError('Cohort pattern exceeds universe')
     return row
 
 
