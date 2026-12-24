@@ -139,8 +139,14 @@ def descriptive(trades,closed_days,unknown,expected_days):
 
 
 def expanded_review(reports,expected,*,prospective=False):
+    return _expanded_review(reports,expected,prospective=prospective)
+
+
+def _expanded_review(reports,expected,*,prospective=False,shortened_bounds=None):
     """No winner selection: reference and every fixed arm reported."""
     _days(expected);days={};partials=set()
+    if shortened_bounds is not None and (prospective or len(expected)!=1):
+        raise ValueError('Shortened day is descriptive only, one session at a time')
     for r in reports:
         d=r['session']
         if d not in expected or r.get('feed')!='iex' or r.get('policy','original')!='original' or r.get('mode')!='PAPER_DRY_RUN' or r.get('orders_submitted')!=0:
@@ -149,8 +155,17 @@ def expanded_review(reports,expected,*,prospective=False):
             partials.add(d);continue
         if r['status']!='closed':raise ValueError('Unknown status')
         t=stamp(r['through']).astimezone(NY)
-        if t.date().isoformat()!=d or t.time()!=time(15,59):
-            raise ValueError('Expected regular closed-session cutoff')
+        if shortened_bounds is None:
+            if t.date().isoformat()!=d or t.time()!=time(15,59):
+                raise ValueError('Expected regular closed-session cutoff')
+        else:
+            opened,closed=shortened_bounds
+            if t!=closed-timedelta(minutes=1):
+                raise ValueError('Expected shortened closed-session cutoff')
+            for book in r['variants'].values():
+                for trade in book['closed']:
+                    if not opened<=stamp(trade['decision'])<=stamp(trade['exit_minute'])<=t:
+                        raise ValueError('Trade outside shortened session')
         a=expanded.audit(r)
         if any(type(v[x]) is not int or v[x]<0 for v in a.values() for x in ('unknown','no_fill')):
             raise ValueError('Invalid outcome counts')
@@ -192,6 +207,7 @@ def expanded_review(reports,expected,*,prospective=False):
                 and b['worst_joint_remaining'] is not None and b['worst_joint_remaining']>0)
         row['status']='exploratory_evidence_screen_pass' if adequate and robust and p<=RULES['maximum_adjusted_p'] else 'screen_not_met'
     return dict(family='expanded_core',feed='iex',prospective=prospective,expected_sessions=expected,
+                shortened_session=shortened_bounds is not None,
                 closed_sessions=included,missing_sessions=missing,partial_only=sorted(partials-set(included)),
                 family_inference_available=ready and any(v is not None for v in adjusted.values()),rules=RULES,
                 variants=dict(sorted(outcome.items())),
@@ -266,10 +282,42 @@ def bridge_joint_review(reports,expected,minutes_before_close=20):
                 caveat='Separate descriptive bridge windows; no family inference, selection or full-session claim.')
 
 
+def shortened_review(reports,frozen):
+    """Report one verified shortened-session snapshot only, without changing holdout.
+
+    The caller must retrieve the correct published frozen snapshot and report
+    provenance. No calendar inference from a report's declared close. Separate
+    the full bridge cutoff from the 20-minute-short bridge cutoff and from core.
+    """
+    from bot2_data_cohort import validate
+    validate(frozen)
+    w=frozen['window'];day=w['date'];opened=stamp(w['open']).astimezone(NY);closed=stamp(w['close']).astimezone(NY)
+    duration=closed-opened
+    if (opened.date().isoformat()!=day or closed.date()!=opened.date() or opened.time()!=time(9,30)
+        or not timedelta(minutes=120)<=duration<timedelta(minutes=390)
+        or duration%timedelta(minutes=5)):
+        raise ValueError('Expected verified shortened market session')
+    reports=list(reports)
+    for r in reports:
+        t=stamp(r['through'])
+        if r['session']!=day or not opened<=t<closed:
+            raise ValueError('Report outside the shortened frozen window')
+        if r.get('frozen_at')!=frozen['frozen_at'] or r.get('prior')!=frozen['prior']:
+            raise ValueError('Shortened report does not match the original frozen selection')
+    core=_expanded_review(reports,[day],shortened_bounds=(opened,closed))
+    return dict(session=day,opened=opened.isoformat(),closed=closed.isoformat(),
+                minutes=int(duration/timedelta(minutes=1)),
+                core=core,bridge_full=bridge_joint_review(reports,[day],minutes_before_close=1),
+                bridge_truncated=bridge_joint_review(reports,[day],minutes_before_close=20),
+                regular_holdout_eligible=False,regular_prior_history_eligible=False,
+                caveat='Shortened-session descriptive outcomes only; no regular-session pooling, selection or inference. Bridge and expanded core never pooled.')
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--manifest',type=Path);mode.add_argument('--historical-expected',nargs='+')
+    mode.add_argument('--shortened-frozen',type=Path)
     p.add_argument('--bridge',action='store_true')
     p.add_argument('--reports',type=Path,nargs='*',default=[])
     a=p.parse_args()
@@ -277,6 +325,9 @@ if __name__=='__main__':
     if a.manifest:
         if a.bridge:p.error('Bridge is not a prospective expanded family')
         result=prospective_review(reports,json.loads(a.manifest.read_text()))
+    elif a.shortened_frozen:
+        if a.bridge:p.error('Shortened review already separates both bridge windows')
+        result=shortened_review(reports,json.loads(a.shortened_frozen.read_text()))
     else:
         result=(bridge_joint_review(reports,a.historical_expected) if a.bridge
                 else expanded_review(reports,a.historical_expected))

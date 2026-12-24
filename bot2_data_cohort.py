@@ -5,7 +5,7 @@ five-minute availability; reserve four of 30 potential stream slots for
 benchmarks. Evaluate the next archived session separately. No orders.
 """
 from collections import Counter
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import isfinite
 import argparse
 import json
@@ -128,14 +128,25 @@ def series(snapshots,expected,limit=26):
         if day in by_day and by_day[day]!=snapshot:
             raise ValueError('Conflicting same-session frozen snapshots')
         by_day[day]=snapshot
+    def regular(snapshot):
+        w=snapshot['window']
+        return datetime.fromisoformat(w['close'])-datetime.fromisoformat(w['open'])==timedelta(minutes=390)
     rows={};unavailable={}
     for day in expected:
         if day not in by_day:
             unavailable[day]='missing_preopen_selection'
             continue
-        candidates=[b for d,b in by_day.items() if d>day and b['prior'][-1][:10]==day]
-        if len(candidates)>1:
-            raise ValueError('Ambiguous subsequent archive')
+        if not regular(by_day[day]):
+            unavailable[day]='shortened_source_excluded_regular_archive'
+            continue
+        candidates=[b for d,b in sorted(by_day.items()) if d>day and b['prior'][-1][:10]==day]
+        # A shortened session's pre-open archive can be followed by another
+        # archive with the same last full date. Select the earliest available
+        # receipt by date, never by coverage; later receipts are revision
+        # checks, not new evaluations. A regular intervening session should
+        # have advanced the prior calendar and is still an ambiguity.
+        if any(regular(b) for b in candidates[:-1]):
+            raise ValueError('Ambiguous subsequent archive after regular session')
         if not candidates:
             unavailable[day]='missing_next_archive'
             continue
@@ -147,7 +158,12 @@ def series(snapshots,expected,limit=26):
         rows[day]=dict(archive=b['window']['date'],
                        cohort=next_coverage(a,b,roster),
                        universe=next_coverage(a,b,list(a['volumes'])),
-                       revision=revision_check(a,b))
+                       revision=revision_check(a,b),
+                       repeat_archives=[dict(archive=c['window']['date'],
+                          revision=revision_check(b,c),
+                          cohort=next_coverage(a,c,roster),
+                          universe=next_coverage(a,c,list(a['volumes'])))
+                          for c in candidates[1:]])
     groups={}
     for label in ('cohort','universe'):
         samples=[r[label] for r in rows.values()]
@@ -163,7 +179,7 @@ def series(snapshots,expected,limit=26):
         groups[label]=totals if samples else None
     return dict(expected_sessions=expected,matched_sessions=sorted(rows),unavailable_sessions=unavailable,
                 days=rows,pooled=groups,
-                interpretation='Prior-only native volume availability; missing sessions unscored. Symbol counts are symbol-session slots, not distinct tickers. No minute/quote/strategy or profitability claim.')
+                interpretation='Prior-only native volume availability; earliest available subsequent archive per regular session. Repeated archives after shortened sessions are separate revision checks, never additional observations. Missing sessions unscored. Symbol counts are symbol-session slots, not distinct tickers. No minute/quote/strategy or profitability claim.')
 
 
 if __name__=='__main__':

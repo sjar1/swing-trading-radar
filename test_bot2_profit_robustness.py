@@ -74,6 +74,39 @@ class ProfitRobustness(unittest.TestCase):
         a=closed();a['through']='2026-12-21T12:59:00-05:00'
         with self.assertRaisesRegex(ValueError,'regular'):p.expanded_review([a],['2026-12-21'])
 
+    def test_shortened_review_all_variants_and_separate_bridge(self):
+        from test_bot2_data_cohort import sample as frozen_sample
+        f=frozen_sample();day=f['window']['date'];opening=p.stamp(f['window']['open'])
+        f['window'].update(close=(opening+timedelta(minutes=210)).isoformat(),
+            entry_end=(opening+timedelta(minutes=165)).isoformat(),
+            flatten_start=(opening+timedelta(minutes=180)).isoformat())
+        r=closed(day);r['through']=day+'T12:59:00-05:00'
+        r.update(prior=list(f['prior']),frozen_at=f['frozen_at'])
+        r['bridge']=bridge_sample(day,200)['bridge'];r['bridge']['through']=day+'T12:40:00-05:00'
+        result=p.shortened_review([r],f)
+        self.assertEqual(result['minutes'],210)
+        self.assertFalse(result['regular_holdout_eligible']);self.assertFalse(result['regular_prior_history_eligible'])
+        self.assertFalse(result['core']['family_inference_available'])
+        self.assertTrue(result['core']['shortened_session'])
+        self.assertEqual(len(result['core']['variants']),24)
+        arm=result['core']['variants']['spread']
+        self.assertEqual(arm['completed'],1);self.assertEqual(arm['net_cents']['2'],80)
+        self.assertEqual(arm['absolute_joint']['without_both'],0)
+        self.assertIsNone(result['bridge_full']['variants']['sip/quality/native']['net_cents'])
+        self.assertEqual(result['bridge_truncated']['variants']['sip/quality/native']['net_cents']['2'],180)
+        missing=p.shortened_review([],f)
+        self.assertEqual(missing['core']['missing_sessions'],[day])
+        self.assertIsNone(missing['core']['variants']['spread']['net_cents'])
+        partial=deepcopy(r);partial['status']='partial'
+        self.assertIsNone(p.shortened_review([partial],f)['core']['variants']['spread']['net_cents'])
+        wrong=deepcopy(r);wrong['variants']['spread']['closed'][0]['exit_minute']=day+'T13:10:00-05:00'
+        with self.assertRaisesRegex(ValueError,'Trade outside'):p.shortened_review([wrong],f)
+        wrong=deepcopy(r);wrong['through']=day+'T12:58:00-05:00'
+        with self.assertRaisesRegex(ValueError,'shortened closed-session'):p.shortened_review([wrong],f)
+        wrong=deepcopy(r);wrong['prior']=wrong['prior'][1:]
+        with self.assertRaisesRegex(ValueError,'original frozen selection'):p.shortened_review([wrong],f)
+        with self.assertRaisesRegex(ValueError,'shortened market'):p.shortened_review([],frozen_sample())
+
     def test_prospective_complete_family_and_unknown_blocker(self):
         m=manifest();rs=[closed(d,'ABC' if i%2 else 'XYZ') for i,d in enumerate(m['regular_evaluation_sessions'])]
         r=p.prospective_review([envelope(v,m,i) for i,v in enumerate(rs)],m)

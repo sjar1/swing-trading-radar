@@ -10,7 +10,7 @@ from pathlib import Path
 from bot2_data_confidence import snapshot_id,timestamp
 from bot2_data_cohort import rank
 from bot2_entry_window_review import validate as entry_validate
-from bot2_sip_commitment import compare_receipts
+from bot2_sip_commitment import compare_receipts,audit_commitment
 from bot2_peer_breadth import THRESHOLDS,STATES,PROXIES,METHODS,CELLS,EVENTS,risk_cell
 
 HEX=re.compile(r'[0-9a-f]{64}')
@@ -246,6 +246,77 @@ def repeated(first,second,frozen):
     return compare_receipts(a['receipt']['data'],b['receipt']['data'])
 
 
+def audit_rollover(prior,prior_frozen,prior_published,current,current_frozen,current_published):
+    """Audit a collector's later aggregate digest verification against both frozen rosters.
+
+    Publication times must come from trusted artifact metadata; raw SIP volume
+    histories are not in the public receipt, so this verifies the collector's
+    reported match and its identity, never independently recomputes the digest.
+    """
+    from datetime import timedelta
+    from bot2_data_cohort import validate
+    validate(prior_frozen);validate(current_frozen)
+    old_w=prior_frozen['window'];new_w=current_frozen['window']
+    opened=timestamp(new_w['open']);close=timestamp(new_w['close'])
+    old_pub=timestamp(prior_published);new_pub=timestamp(current_published)
+    captured=timestamp(current['captured_at'])
+    if (old_w['date']>=new_w['date'] or not old_pub<opened<=captured<=new_pub
+        or current['session']!=new_w['date'] or current['snapshot_id']!=snapshot_id(current_frozen)
+        or current['mode']!='PAPER_DRY_RUN' or type(current['orders_submitted']) is not int
+        or current['orders_submitted']!=0 or current['raw_retention']!='temporary_runner_only'
+        or current['quality_cohort']['symbols']!=rank(current_frozen)
+        or current['status'] not in ('partial','closed')):
+        raise ValueError('Invalid chronological frozen rollover evidence')
+    cutoff=timestamp(current['through'])
+    if not opened<=cutoff<min(close,captured):raise ValueError('Current cutoff outside session')
+    is_closed=current['status']=='closed'
+    if is_closed and (cutoff!=close-timedelta(minutes=1) or captured<close+timedelta(minutes=20)):
+        raise ValueError('Incomplete closed rollover receipt')
+    old_all=set(prior_frozen['volumes']);new_all=set(current_frozen['volumes'])
+    groups={};quality=current['feeds'].get('sip',{}).get('quality',{})
+    records=quality.get('sip_prior_verification',{})
+    for label,old,new in (('universe',old_all,new_all),('quality_cohort',set(rank(prior_frozen)),set(rank(current_frozen)))):
+        metadata=audit_commitment(prior,prior_frozen,prior_published,label)
+        row=dict(old_symbols=len(old),current_symbols=len(new),overlap_symbols=len(old&new),
+                 new_unverified_symbols=sorted(new-old),removed_symbols=sorted(old-new),
+                 prior_commitment=metadata,matched_overlap_symbols=0,reported_digest_status='unavailable')
+        groups[label]=row
+        if not is_closed:
+            row['reason']='later capture is partial';continue
+        row['next_commitment']=audit_commitment(current,current_frozen,current_published,label)
+        record=records.get(label,{})
+        if record.get('status')!='ok':
+            row['reason']=record.get('reason',records.get('reason','verification not captured'));continue
+        inner=record['data'];status=inner['status']
+        if status not in ('matched','mismatch','unavailable','published_metadata_valid'):
+            raise ValueError('Unknown reported verification status')
+        if status not in ('matched','mismatch'):
+            row['reason']=inner.get('reason','metadata only; no verified digest');continue
+        if metadata['status']!='published_metadata_valid' or len(old_all-new_all)>26:
+            raise ValueError('Digest claim without published, bounded prior roster')
+        commitment=prior['feeds']['sip']['quality']['sip_prior_commitments'][label]['data']
+        if commitment['opens']!=current_frozen['prior']:
+            raise ValueError('Digest claim uses different prior dates')
+        expected=dict(population=label,old_roster_symbols=len(old),current_roster_symbols=len(new),
+             overlap_symbols=len(old&new),new_unverified_symbols=len(new-old),old_removed_symbols=len(old-new),
+             old_snapshot_id=snapshot_id(prior_frozen),symbols=len(old),prior_sessions=14,
+             source_session=old_w['date'],matched_overlap_symbols=len(old&new) if status=='matched' else 0)
+        if (any(inner.get(k)!=v for k,v in expected.items()) or
+            timestamp(inner['evidence_created'])!=old_pub):
+            raise ValueError('Reported verification roster, dates or publication mismatch')
+        next_meta=row['next_commitment']
+        # A shortened day rolls no new full history. For an unchanged roster,
+        # both commitments use exactly the same history and must match iff
+        # the reported old digest matched. Changed rosters are incomparable.
+        if old==new and next_meta['status']=='published_metadata_valid' and not next_meta['regular_session_added']:
+            if (next_meta['digest']==metadata['digest'])!=(status=='matched'):
+                raise ValueError('Shortened-session same-roster digest conflict')
+        row.update(reported_digest_status=status,matched_overlap_symbols=expected['matched_overlap_symbols'])
+    return dict(prior_session=old_w['date'],current_session=new_w['date'],current_status=current['status'],
+                current_regular_session=close-opened==timedelta(minutes=390),groups=groups,
+                caveat='Published receipt and frozen-roster audit only; digest comparison was performed in collector memory. New symbols are unverified, unavailable/mismatch are not matches; no live SIP or profitability inference.')
+
+
 def _risk_fingerprint(matched):
     # Same-window aggregates must agree; a later reread is not another day.
     return (matched['entry_boundaries'],{label:{k:v for k,v in row.items()
@@ -347,6 +418,15 @@ def review_closed_risk(reports_and_snapshots,expected,*,shortened=False):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('frozen',type=Path);p.add_argument('reports',nargs='+',type=Path)
+    p.add_argument('--prior-frozen',type=Path);p.add_argument('--prior-report',type=Path)
+    p.add_argument('--prior-published');p.add_argument('--current-published')
     a=p.parse_args();frozen=json.loads(a.frozen.read_text());rows=[json.loads(x.read_text()) for x in a.reports]
-    out=[capture_audit(r,frozen) for r in rows]
-    print(json.dumps(dict(captures=out,repeat=[repeated(x,y,frozen) for x,y in zip(rows,rows[1:])]),allow_nan=False,indent=2))
+    args=(a.prior_frozen,a.prior_report,a.prior_published,a.current_published)
+    if any(args):
+        if not all(args) or len(rows)!=1:p.error('Rollover needs both frozen rosters, one report per session, and both artifact publication times')
+        result=audit_rollover(json.loads(a.prior_report.read_text()),json.loads(a.prior_frozen.read_text()),
+             a.prior_published,rows[0],frozen,a.current_published)
+    else:
+        out=[capture_audit(r,frozen) for r in rows]
+        result=dict(captures=out,repeat=[repeated(x,y,frozen) for x,y in zip(rows,rows[1:])])
+    print(json.dumps(result,allow_nan=False,indent=2))

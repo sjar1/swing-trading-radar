@@ -58,6 +58,31 @@ class Cohort(unittest.TestCase):
 
 
 class CohortSeries(unittest.TestCase):
+    def test_shortened_then_next_regular_archive_same_prior(self):
+        a=sample();b=later(a);d=later(b)
+        opened=c.datetime.fromisoformat(b['window']['open'])
+        b['window'].update(close=(opened+210*M).isoformat(),
+             entry_end=(opened+165*M).isoformat(),flatten_start=(opened+180*M).isoformat())
+        # The next regular date has precisely the same 14 full prior sessions.
+        d['prior']=list(b['prior']);d['volumes']=deepcopy(b['volumes'])
+        b['volumes']['AAA'][-1][4]=None
+        expected=[a['window']['date'],b['window']['date']]
+        r=c.series([d,b,a,b],expected,limit=2)
+        row=r['days'][a['window']['date']]
+        self.assertEqual(row['archive'],b['window']['date'])
+        self.assertEqual(r['pooled']['cohort']['present'],127)
+        self.assertEqual(row['repeat_archives'][0]['cohort']['present'],128)
+        self.assertEqual(row['repeat_archives'][0]['revision']['counts']['presence_changed'],1)
+        self.assertEqual(r['matched_sessions'],[a['window']['date']])
+        self.assertEqual(r['unavailable_sessions'][b['window']['date']],
+                         'shortened_source_excluded_regular_archive')
+
+    def test_repeat_archive_after_full_session_is_ambiguous(self):
+        a=sample();b=later(a);d=later(b)
+        d['prior']=list(b['prior']);d['volumes']=deepcopy(b['volumes'])
+        with self.assertRaisesRegex(ValueError,'Ambiguous'):
+            c.series([a,d,b],[a['window']['date']],limit=2)
+
     def test_deduplicate_and_pool_distinct_sessions(self):
         a=sample();b=later(a)
         b['volumes']['AAA'][-1][4]=None

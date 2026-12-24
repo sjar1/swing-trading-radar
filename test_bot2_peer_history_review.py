@@ -124,3 +124,59 @@ class PeerHistoryReview(unittest.TestCase):
         self.assertEqual(review.summarize_closed_risk([partial],[day])['partial_only'],[day])
         with self.assertRaises(ValueError):
             review.review_closed_risk([(dict(self.r,status='closed'),self.f)],[day])
+
+    def test_rollover_receipt_binds_roster_and_old_publication(self):
+        from test_bot2_sip_commitment import fixture as prior_fixture
+        from test_bot2_expansion import SYM,bar
+        f,n,h,b,comm,later,new=prior_fixture()
+        old=SYM[:27];removed=n[0];added='ZZZ'
+        f['volumes']={s:f['volumes'][s] for s in old}
+        later['volumes']={s:later['volumes'][s] for s in old if s!=removed}
+        later['volumes'][added]=f['volumes'][removed]
+        opening=review.timestamp(later['window']['open']);close=opening+210*M
+        later['window'].update(close=close.isoformat(),entry_end=(opening+165*M).isoformat(),flatten_start=(opening+180*M).isoformat())
+        old_hist={s:h[n[0]] for s in old};old_native={s:b[n[0]] for s in old}
+        new_hist={s:new[n[0]] for s in old+[added]}
+        new_native={s:{opening+i*5*M:bar(v=2000) for i in range(42)} for s in later['volumes']}
+        def report(snapshot,history,native,through,captured):
+            rows={label:dict(status='ok',data=sip.create(snapshot,history,native,through,captured,roster))
+                for label,roster in [('universe',sorted(snapshot['volumes'])),('quality_cohort',cohort.rank(snapshot))]}
+            return dict(mode='PAPER_DRY_RUN',orders_submitted=0,status='closed',raw_retention='temporary_runner_only',
+                session=snapshot['window']['date'],snapshot_id=confidence.snapshot_id(snapshot),
+                quality_cohort={'symbols':cohort.rank(snapshot)},through=through.isoformat(),captured_at=captured.isoformat(),
+                feeds={'sip':{'status':'ok','quality':{'sip_prior_commitments':rows}}})
+        old_r=report(f,old_hist,old_native,T+389*M,T+411*M);old_pub=T+412*M
+        new_r=report(later,new_hist,new_native,close-M,close+21*M);new_pub=close+22*M
+        previous=old_r['feeds']['sip']['quality']['sip_prior_commitments']
+        quality=new_r['feeds']['sip']['quality']
+        quality['sip_prior_verification']={label:dict(status='ok',data=sip.verify_rolling(row['data'],f,later,new_hist,old_pub,label=label))
+                                         for label,row in previous.items()}
+        result=review.audit_rollover(old_r,f,old_pub,new_r,later,new_pub)
+        u=result['groups']['universe'];q=result['groups']['quality_cohort']
+        self.assertFalse(result['current_regular_session']);self.assertFalse(u['next_commitment']['regular_session_added'])
+        self.assertEqual(u['reported_digest_status'],'matched');self.assertEqual(u['matched_overlap_symbols'],26)
+        self.assertEqual(u['new_unverified_symbols'],[added]);self.assertEqual(u['removed_symbols'],[removed])
+        self.assertEqual(q['matched_overlap_symbols'],25);self.assertEqual(q['new_unverified_symbols'],[SYM[26]])
+        bad=copy.deepcopy(new_r)
+        bad['feeds']['sip']['quality']['sip_prior_verification']['universe']['data']['matched_overlap_symbols']=27
+        with self.assertRaisesRegex(ValueError,'roster, dates or publication'):
+            review.audit_rollover(old_r,f,old_pub,bad,later,new_pub)
+        with self.assertRaisesRegex(ValueError,'chronological'):
+            review.audit_rollover(old_r,f,opening,new_r,later,new_pub)
+        partial=copy.deepcopy(new_r);partial['status']='partial';partial['through']=(opening+24*M).isoformat()
+        self.assertEqual(review.audit_rollover(old_r,f,old_pub,partial,later,new_pub)['groups']['universe']['reported_digest_status'],'unavailable')
+        missing=copy.deepcopy(new_r);missing['feeds']['sip']['quality']['sip_prior_verification']['universe']={'status':'ok','data':{'status':'unavailable','reason':'prior frozen roster not recovered'}}
+        self.assertEqual(review.audit_rollover(old_r,f,old_pub,missing,later,new_pub)['groups']['universe']['reported_digest_status'],'unavailable')
+        # A short session with exactly the old roster must publish the same
+        # 14-date commitment if its reread matched; corruption is observable.
+        later['volumes']=copy.deepcopy(f['volumes'])
+        new_native[removed]=new_native[added]
+        same=report(later,new_hist,new_native,close-M,close+21*M)
+        sq=same['feeds']['sip']['quality']
+        sq['sip_prior_verification']={label:dict(status='ok',data=sip.verify_rolling(row['data'],f,later,new_hist,old_pub,label=label))
+                                      for label,row in previous.items()}
+        result=review.audit_rollover(old_r,f,old_pub,same,later,new_pub)
+        self.assertEqual(result['groups']['universe']['matched_overlap_symbols'],27)
+        sq['sip_prior_commitments']['universe']['data']['digest']='0'*64
+        with self.assertRaisesRegex(ValueError,'same-roster digest conflict'):
+            review.audit_rollover(old_r,f,old_pub,same,later,new_pub)
