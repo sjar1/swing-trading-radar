@@ -1,4 +1,20 @@
 # Bot 2 · Day Trader
+### December 24 · 11:00 a.m. Central — authorized pin and successful separate diagnostic
+
+User approved the isolated data-only revision update. [Main commit 0cd95d6](https://github.com/sjar1/swing-trading-radar/commit/0cd95d6f14e1a7c06b58d9eaa1eb314a3bfb340f) changes exactly one line of `.github/workflows/bot2-data-quality.yml`, pin fe7bfd0 → 4892574e1cc2b48a7a2ec933787864fee081fa0c. Verified actual main workflow blob b817355c7f3a1e347679b011315d33adb8337258; no schedule/other-workflow, credential, order or strategy changes. First ref update raced main's ordinary snapshot update; rebuilt on newer main, no force or overwrite. [Push diagnostic 51629509245](https://github.com/sjar1/swing-trading-radar/actions/runs/51629509245) completed successfully (checkout, credential-free tests, frozen snapshot, GET-only capture, aggregate upload), with scheduled slot-marker step skipped as intended. [Artifact 17786850514](https://github.com/sjar1/swing-trading-radar/actions/runs/51629509245/artifacts/17786850514) SHA-256 b32ec08263cb89e7364f8f02f1f57aa9652b4f9409e6acde693f534a56f2bc70 verified. Frozen identity, exact pattern partitions and peer/path audit passed. Actual captured 10:58:04 CT, matched through 10:34 CT (125 minutes, partial); this is not a scheduled-slot receipt.
+
+**Common-cutoff live quote measurement:** six requests for 504 names, policy priority_final_single_response_v1, 30 priority instruments, common cutoff status ok. At each batch's own receipt, 311/500 within five seconds, 203/500 within two; at common completion 257/500 and 66/500, respectively. Priority cohort 20/26 within five seconds and 16/26 within two, unchanged at common completion; all 4/4 benchmarks within two seconds. This establishes synchronized measurement, not improved underlying venue availability or decision-time eligibility; morning and later timestamps differ.
+
+| 125-minute matched coverage | IEX | Delayed SIP |
+|---|---:|---:|
+| 500-stock minute rows | 36,316/62,500 | 59,187/62,500 |
+| 26-stock minute rows | 2,696/3,250 | 3,232/3,250 |
+| 500-stock native rows | 11,649/12,500 | 12,492/12,500 |
+| Cohort native rows | 647/650 | 650/650 |
+| DIA minutes | 35/125 | 125/125 |
+
+IEX benchmark retries: 93 missing/invalid still missing/invalid, no consistent late recovery. Strict complete prequote 0/10,500 and 0/546 (both feeds). New exact IEX pattern repair sets validate: benchmark alone 0/0, minute alone 0/0, peer alone 58/13, benchmark+peer 433/85, minute+peer 919/78, benchmark+minute+peer 6,798/544 (universe/cohort), conditional math not fills. SIP structural prior-only hypothetical 6,043/502, retrospective only. Same-day SIP receipts from morning and push diagnostic are exactly equal (all 14 by-day fingerprints, roster digest, history digest, 2,028/2,028 supported slots). Independent repeat across captures, not across days. Prior full-roster rollover still awaits closed receipt. No new closed strategy results, no holdout increment. Midday and close slots remain due as scheduled; run separate shortened-session descriptive review after a valid closed report. No paid data or orders.
+
 ### December 24 · 10:42 a.m. Central — joint input recovery and common-cutoff quote engineering (research branch only)
 
 No new closed Dec24 artifact, midday/close markers or independent same-day SIP receipt yet (latest Actions metadata at 10:42 CT; expanded artifacts still partial). Reused and revalidated frozen identities and aggregate archives [Dec23 closed directional 17720169067](https://github.com/sjar1/swing-trading-radar/actions/runs/51468312135/artifacts/17720169067) and [Dec24 morning 17780793159](https://github.com/sjar1/swing-trading-radar/actions/runs/51617719953/artifacts/17780793159); the ZIP digests and snapshot-bound peer/history audits matched. No rerun of the already verified retry/duplicate tests against live data. The new question is whether hypothetical genuine same-feed repairs of *multiple* missing inputs could unlock structural decision coverage without relaxing any screen.
