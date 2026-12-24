@@ -246,6 +246,105 @@ def repeated(first,second,frozen):
     return compare_receipts(a['receipt']['data'],b['receipt']['data'])
 
 
+def _risk_fingerprint(matched):
+    # Same-window aggregates must agree; a later reread is not another day.
+    return (matched['entry_boundaries'],{label:{k:v for k,v in row.items()
+            if k not in ('directional_risk','sole_peer_headroom')}
+            for label,row in matched['groups'].items()})
+
+
+def summarize_closed_risk(audits,expected):
+    """One distinct regular session per day; no inference from a pooled market.
+
+    Accept already-validated capture_audit outputs. Compare old/new same-day
+    receipts on the known common aggregates, prefer exact cells if consistent.
+    Conflicting rereads are unavailable until resolved, not averaged away.
+    """
+    from datetime import date
+    if not expected or expected!=sorted(set(expected)):
+        raise ValueError('Explicit chronological unique dates required')
+    for d in expected:date.fromisoformat(d)
+    candidates={};partial=set();unavailable=set();conflicts=set()
+    for a in audits:
+        day=a['session']
+        if day not in expected:raise ValueError('Unexpected session')
+        if a['status']=='partial':partial.add(day);continue
+        if a['status']!='closed':raise ValueError('Closed or partial required')
+        if a['matched']['status']!='ok':unavailable.add(day);continue
+        new=a['matched'];old=candidates.get(day)
+        if old is not None:
+            if _risk_fingerprint(old)!=_risk_fingerprint(new):
+                conflicts.add(day);continue
+            both=old.get('directional_risk_available') and new.get('directional_risk_available')
+            if both and any(old['groups'][g].get(k)!=new['groups'][g].get(k)
+                            for g in old['groups'] for k in ('directional_risk','sole_peer_headroom')):
+                conflicts.add(day);continue
+            if old.get('directional_risk_available'):continue
+        candidates[day]=new
+    exact={d:v for d,v in candidates.items() if d not in conflicts and v.get('directional_risk_available')}
+    bounded={d:v['archived_directional_bounds'] for d,v in candidates.items()
+             if d not in conflicts and not v.get('directional_risk_available') and 'archived_directional_bounds' in v}
+    missing=sorted(set(expected)-set(exact))
+    rows={}
+    for day,match in sorted(exact.items()):
+        tests={}
+        for label,group in match['groups'].items():
+            for threshold,proxies in group['directional_risk'].items():
+                for proxy,row in proxies.items():
+                    c=row['cells']
+                    confirmed=c['ref_pass_proxy_pass'];false=c['ref_fail_proxy_pass']
+                    unresolved=c['ref_unknown_proxy_pass'];rejected=c['ref_pass_proxy_fail']
+                    unknown=c['ref_pass_proxy_unknown']
+                    all_pass=confirmed+false+unresolved;known_pass=confirmed+false
+                    ref_pass=confirmed+rejected+unknown
+                    tests['/'.join((label,threshold,proxy))]=dict(
+                        confirmed_pass=confirmed,false_pass=false,unresolved_pass=unresolved,
+                        false_fail=rejected,proxy_undetermined_on_reference_pass=unknown,
+                        candidate_passes=all_pass,reference_identified_candidate_passes=known_pass,
+                        false_pass_rate_given_identified_reference=false/known_pass if known_pass else None,
+                        unresolved_fraction_of_candidate_passes=unresolved/all_pass if all_pass else None,
+                        false_fail_fraction_of_identified_reference_passes=rejected/ref_pass if ref_pass else None,
+                        boundaries=row['boundaries'])
+        rows[day]=dict(entry_boundaries=match['entry_boundaries'],tests=tests,
+            sole_peer_headroom={g:v.get('sole_peer_headroom') for g,v in match['groups'].items()})
+    families={}
+    if rows:
+        keys=set.union(*(set(v['tests']) for v in rows.values()))
+        for key in sorted(keys):
+            ds={d:v['tests'][key] for d,v in rows.items() if key in v['tests']}
+            rates=[v['false_pass_rate_given_identified_reference'] for v in ds.values()
+                   if v['false_pass_rate_given_identified_reference'] is not None]
+            families[key]=dict(measured_days=len(ds),missing_days=sorted(set(expected)-set(ds)),
+                days_with_confirmed_pass=sum(v['confirmed_pass']>0 for v in ds.values()),
+                days_with_false_pass=sum(v['false_pass']>0 for v in ds.values()),
+                days_with_unresolved_pass=sum(v['unresolved_pass']>0 for v in ds.values()),
+                days_with_false_fail=sum(v['false_fail']>0 for v in ds.values()),
+                days_with_no_candidate_pass=sum(v['candidate_passes']==0 for v in ds.values()),
+                days_with_identified_candidate_pass=len(rates),
+                worst_daily_false_pass_rate=max(rates) if rates else None)
+    return dict(expected=expected,exact_sessions=sorted(exact),legacy_bounded_sessions=sorted(bounded),
+                missing_exact_sessions=missing,conflicting_sessions=sorted(conflicts),
+                partial_only=sorted(partial-set(candidates)-conflicts),
+                unavailable_sessions=sorted(unavailable-set(candidates)),
+                independent_session_replication_available=len(exact)>=2,
+                days=rows,legacy_bounds_by_day=bounded,families=families,
+                caveat='Descriptive session counts only. One day is one session, not thousands of independent trials. Legacy bounds and missing days are not measured passes; no threshold selection or deployment.')
+
+
+def review_closed_risk(reports_and_snapshots,expected,*,shortened=False):
+    from datetime import timedelta
+    audits=[]
+    for report,frozen in reports_and_snapshots:
+        opened=timestamp(frozen['window']['open']);closed=timestamp(frozen['window']['close'])
+        duration=closed-opened
+        if (not shortened and duration!=timedelta(minutes=390)) or (shortened and not timedelta(0)<duration<timedelta(minutes=390)):
+            raise ValueError('Regular and shortened sessions must be evaluated separately')
+        if report['status']=='closed' and timestamp(report['through'])!=closed-timedelta(minutes=1):
+            raise ValueError('Not a completed session')
+        audits.append(capture_audit(report,frozen))
+    return dict(summarize_closed_risk(audits,expected),shortened_sessions=shortened)
+
+
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('frozen',type=Path);p.add_argument('reports',nargs='+',type=Path)
     a=p.parse_args();frozen=json.loads(a.frozen.read_text());rows=[json.loads(x.read_text()) for x in a.reports]

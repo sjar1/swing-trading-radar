@@ -100,3 +100,27 @@ class PeerHistoryReview(unittest.TestCase):
             review.legacy_joint_bounds(dict(pass_=0,fail=0,unknown=3),dict(zip(breadth.STATES,(0,0,3))),0,0,1,3)
         with self.assertRaises(ValueError):
             review.legacy_joint_bounds(dict(zip(breadth.STATES,(3,0,0))),dict(zip(breadth.STATES,(0,3,0))),3,0,1,3)
+
+    def test_session_risk_deduplicates_and_does_not_infer_no_pass(self):
+        a=review.capture_audit(self.r,self.f)
+        a['status']='closed'  # small synthetic validated result, selector only
+        day=a['session'];after='2026-12-29'
+        b=copy.deepcopy(a);b['session']=after
+        exact=review.summarize_closed_risk([a,a],[day,after])
+        self.assertEqual(exact['exact_sessions'],[day])
+        self.assertEqual(exact['missing_exact_sessions'],[after])
+        self.assertFalse(exact['independent_session_replication_available'])
+        key='universe/60/iex_native_bounds'
+        self.assertEqual(exact['families'][key]['days_with_unresolved_pass'],1)
+        self.assertIsNone(exact['families'][key]['worst_daily_false_pass_rate'])
+        two=review.summarize_closed_risk([a,b],[day,after])
+        self.assertEqual(two['families'][key]['measured_days'],2)
+        self.assertTrue(two['independent_session_replication_available'])
+        conflicting=copy.deepcopy(a)
+        conflicting['matched']['groups']['universe']['thresholds']['60']['sip_unknown']+=1
+        out=review.summarize_closed_risk([a,conflicting],[day,after])
+        self.assertEqual(out['conflicting_sessions'],[day]);self.assertEqual(out['exact_sessions'],[])
+        partial=review.capture_audit(self.r,self.f)
+        self.assertEqual(review.summarize_closed_risk([partial],[day])['partial_only'],[day])
+        with self.assertRaises(ValueError):
+            review.review_closed_risk([(dict(self.r,status='closed'),self.f)],[day])

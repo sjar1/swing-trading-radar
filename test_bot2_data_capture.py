@@ -298,6 +298,13 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(v['quality_cohort']['data']['matched_overlap_symbols'],25)
         self.assertEqual(v['quality_cohort']['data']['new_unverified_symbols'],1)
         self.assertNotIn(removed,str(v))
+        with TemporaryDirectory() as tmp, patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+                r=a.capture(f,T+411*M,Path(tmp),old_report,capture_time+M)
+        self.assertEqual(calls.call_count,1)
+        for label,v in r['feeds']['sip']['quality']['sip_prior_verification'].items():
+            self.assertEqual(v['data']['status'],'unavailable')
+            self.assertEqual(v['data']['reason'],'prior frozen roster not recovered')
 
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
