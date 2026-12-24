@@ -2,6 +2,7 @@
   "news": {
     "status": "ok",
     "items": {
+      "NFLX": [],
       "CSCO": [
         {
           "headline": "Cisco Updates Sustainability Strategy to Address AI-Driven Infrastructure Demands",
@@ -881,7 +882,7 @@
     "NFLX": {
       "issuer": "Netflix, Inc. Common Stock",
       "name": "Netflix, Inc. Common Stock",
-      "detail_attempt": 1798041298,
+      "detail_attempt": 1798118541,
       "range_available_history": {
         "high": {
           "price": 134.11500549316406,
@@ -893,7 +894,7 @@
         }
       },
       "history_start": "2002-05",
-      "history_day": "2026-12-23",
+      "history_day": "2026-12-24",
       "range_52_week": {
         "high": {
           "price": 108.94999694824219,
@@ -928,7 +929,7 @@
           "estimated_eps": 0.55
         }
       ],
-      "eps_day": "2026-12-23"
+      "eps_day": "2026-12-24"
     },
     "TEVA": {
       "issuer": "Teva Pharmaceutical Industries Limited",
@@ -15046,10 +15047,66 @@
       "industry": "Utilities - Regulated Water"
     }
   },
-  "generated_at": "2026-12-24T13:20:28.067514+00:00",
+  "generated_at": "2026-12-24T13:22:28.419315+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
+    {
+      "ticker": "NFLX",
+      "price": 65.47,
+      "trade_timestamp": "2026-12-24T13:21:04.946019249Z",
+      "previous_20d_high": 64.91,
+      "gap_to_breakout_pct": -0.86,
+      "ema20": 61.25,
+      "ema50": 63.12,
+      "rsi_previous_close": 62.0,
+      "macd_hist_previous_close": 0.7486,
+      "iex_day_volume": 1871841,
+      "previous_close_rvol": 0.84,
+      "early_warning": true,
+      "breakout_above_prior_high": true,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 2.97,
+      "ema20_change_5_sessions_pct": 1.68,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": true,
+        "macd": true,
+        "rsi": true,
+        "breakout": true,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 2639550746.0039997,
+      "readiness_limits": {
+        "min_price": null,
+        "max_price": null,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-23",
+      "readiness_score": 75,
+      "readiness_delta": 10
+    },
     {
       "ticker": "CSCO",
       "price": 131.06,
@@ -16940,62 +16997,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 567865133.072,
-      "readiness_limits": {
-        "min_price": null,
-        "max_price": null,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-23",
-      "readiness_score": 65,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "NFLX",
-      "price": 64.74,
-      "trade_timestamp": "2026-12-23T20:59:59.992081155Z",
-      "previous_20d_high": 64.91,
-      "gap_to_breakout_pct": 0.26,
-      "ema20": 61.25,
-      "ema50": 63.12,
-      "rsi_previous_close": 62.0,
-      "macd_hist_previous_close": 0.7486,
-      "iex_day_volume": 1871841,
-      "previous_close_rvol": 0.84,
-      "early_warning": true,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 2.97,
-      "ema20_change_5_sessions_pct": 1.68,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": true,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 2639550746.0039997,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -24685,7 +24686,7 @@
     {
       "ticker": "T",
       "price": 24.16,
-      "trade_timestamp": "2026-12-24T13:04:40.62927603Z",
+      "trade_timestamp": "2026-12-24T13:22:04.619856133Z",
       "previous_20d_high": 24.28,
       "gap_to_breakout_pct": 0.49,
       "ema20": 23.0,
@@ -28308,62 +28309,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 64773171.21566667,
-      "readiness_limits": {
-        "min_price": null,
-        "max_price": null,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-23",
-      "readiness_score": 57,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "MP",
-      "price": 40.08,
-      "trade_timestamp": "2026-12-23T20:59:59.962086776Z",
-      "previous_20d_high": 45.39,
-      "gap_to_breakout_pct": 11.71,
-      "ema20": 36.79,
-      "ema50": 38.76,
-      "rsi_previous_close": 57.6,
-      "macd_hist_previous_close": 0.5292,
-      "iex_day_volume": 2251320,
-      "previous_close_rvol": 4.71,
-      "early_warning": false,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 7.72,
-      "ema20_change_5_sessions_pct": 1.08,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": false,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": false,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 448962170.98466665,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -41261,7 +41206,7 @@
     {
       "ticker": "BOXX",
       "price": 119.57,
-      "trade_timestamp": "2026-12-24T13:19:54.940590303Z",
+      "trade_timestamp": "2026-12-24T13:21:27.37471138Z",
       "previous_20d_high": 119.56,
       "gap_to_breakout_pct": -0.01,
       "ema20": 119.37,
@@ -47809,6 +47754,62 @@
       "context_date": "2026-12-23",
       "readiness_score": 39,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "MP",
+      "price": 37.97,
+      "trade_timestamp": "2026-12-24T13:20:13.306040532Z",
+      "previous_20d_high": 45.39,
+      "gap_to_breakout_pct": 16.35,
+      "ema20": 36.79,
+      "ema50": 38.76,
+      "rsi_previous_close": 57.6,
+      "macd_hist_previous_close": 0.5292,
+      "iex_day_volume": 2251320,
+      "previous_close_rvol": 4.71,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 7.72,
+      "ema20_change_5_sessions_pct": 1.08,
+      "readiness_checks": {
+        "trend": false,
+        "near_high": false,
+        "macd": true,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": false,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 448962170.98466665,
+      "readiness_limits": {
+        "min_price": null,
+        "max_price": null,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-23",
+      "readiness_score": 39,
+      "readiness_delta": -18
     },
     {
       "ticker": "PEG",
@@ -72676,10 +72677,10 @@
     },
     {
       "ticker": "IBIT",
-      "price": 27.49,
-      "trade_timestamp": "2026-12-24T13:19:29.12240059Z",
+      "price": 27.45,
+      "trade_timestamp": "2026-12-24T13:21:04.346265117Z",
       "previous_20d_high": 34.72,
-      "gap_to_breakout_pct": 20.82,
+      "gap_to_breakout_pct": 20.94,
       "ema20": 28.73,
       "ema50": 34.09,
       "rsi_previous_close": 34.3,
@@ -74468,10 +74469,10 @@
     },
     {
       "ticker": "MUU",
-      "price": 13.71,
-      "trade_timestamp": "2026-12-24T13:12:05.620090935Z",
+      "price": 13.7,
+      "trade_timestamp": "2026-12-24T13:21:40.874012604Z",
       "previous_20d_high": 17.61,
-      "gap_to_breakout_pct": 22.15,
+      "gap_to_breakout_pct": 22.2,
       "ema20": 14.33,
       "ema50": 17.81,
       "rsi_previous_close": 47.1,
@@ -79397,7 +79398,7 @@
     {
       "ticker": "BMNR",
       "price": 13.64,
-      "trade_timestamp": "2026-12-24T13:20:11.773340041Z",
+      "trade_timestamp": "2026-12-24T13:21:47.744690796Z",
       "previous_20d_high": 14.52,
       "gap_to_breakout_pct": 6.06,
       "ema20": 13.04,
@@ -82644,10 +82645,10 @@
     },
     {
       "ticker": "IREN",
-      "price": 12.6,
-      "trade_timestamp": "2026-12-24T13:20:03.009560485Z",
+      "price": 12.59,
+      "trade_timestamp": "2026-12-24T13:22:09.556403922Z",
       "previous_20d_high": 17.17,
-      "gap_to_breakout_pct": 26.62,
+      "gap_to_breakout_pct": 26.67,
       "ema20": 14.03,
       "ema50": 19.46,
       "rsi_previous_close": 40.1,
@@ -82701,7 +82702,7 @@
     {
       "ticker": "MARA",
       "price": 4.81,
-      "trade_timestamp": "2026-12-24T13:20:07.926207494Z",
+      "trade_timestamp": "2026-12-24T13:21:42.615813212Z",
       "previous_20d_high": 6.56,
       "gap_to_breakout_pct": 26.68,
       "ema20": 5.1,
@@ -110756,10 +110757,10 @@
     },
     {
       "ticker": "SQQQ",
-      "price": 38.4,
-      "trade_timestamp": "2026-12-24T13:08:09.727482547Z",
+      "price": 38.32,
+      "trade_timestamp": "2026-12-24T13:21:43.610636026Z",
       "previous_20d_high": 55.62,
-      "gap_to_breakout_pct": 30.96,
+      "gap_to_breakout_pct": 31.1,
       "ema20": 43.81,
       "ema50": 43.02,
       "rsi_previous_close": 41.4,
@@ -111260,10 +111261,10 @@
     },
     {
       "ticker": "SOXS",
-      "price": 36.14,
-      "trade_timestamp": "2026-12-24T13:20:11.524859671Z",
+      "price": 36.15,
+      "trade_timestamp": "2026-12-24T13:21:34.797201743Z",
       "previous_20d_high": 76.08,
-      "gap_to_breakout_pct": 52.5,
+      "gap_to_breakout_pct": 52.48,
       "ema20": 44.67,
       "ema50": 47.47,
       "rsi_previous_close": 42.9,
@@ -662075,5 +662076,5 @@
       }
     }
   },
-  "cycle_started_at": 1798118388
+  "cycle_started_at": 1798118508
 }
