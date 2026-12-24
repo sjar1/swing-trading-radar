@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-24T18:54:35.234772+00:00",
+  "generated_at": "2026-12-24T18:56:12.885352+00:00",
   "mode": "intraday_iex",
   "symbols_requested": 1719,
-  "symbols_evaluated": 3,
+  "symbols_evaluated": 2,
   "swing_research_market_regime": {
     "ticker": "SPY",
     "as_of": "2026-12-23",
@@ -12,12 +12,145 @@
   },
   "signals": [
     {
+      "ticker": "AVGO",
+      "date": "2026-12-24",
+      "price": 396.28,
+      "projected_rvol_raw": 0.39199389287233727,
+      "rvol": 0.39,
+      "rsi": 65.4,
+      "score": 85,
+      "entry_standard": {
+        "version": 2,
+        "checks": {
+          "price": {
+            "weight": 5,
+            "passed": true,
+            "required": true
+          },
+          "liquidity": {
+            "weight": 5,
+            "passed": true,
+            "required": true
+          },
+          "liquidity_10d": {
+            "weight": 5,
+            "passed": true,
+            "required": true
+          },
+          "projected_rvol": {
+            "weight": 15,
+            "passed": false,
+            "required": true
+          },
+          "ema20_trend": {
+            "weight": 15,
+            "passed": true,
+            "required": true
+          },
+          "rsi": {
+            "weight": 10,
+            "passed": true,
+            "required": true
+          },
+          "macd_positive_or_improving": {
+            "weight": 10,
+            "passed": true,
+            "required": true
+          },
+          "ema50": {
+            "weight": 10,
+            "passed": true,
+            "required": true
+          },
+          "slope": {
+            "weight": 5,
+            "passed": true,
+            "required": false
+          },
+          "gap": {
+            "weight": 10,
+            "passed": true,
+            "required": false
+          },
+          "atr": {
+            "weight": 10,
+            "passed": true,
+            "required": true
+          }
+        },
+        "score": 85,
+        "passed": false
+      },
+      "strategy": "watch",
+      "qualified": false,
+      "stop_reference": null,
+      "avg_iex_daily_dollar_volume_10d": 435302624.4655,
+      "filter_checks": {
+        "price": true,
+        "projected_rvol": false,
+        "liquidity": true,
+        "liquidity_10d": true,
+        "ema20_trend": true,
+        "rsi": true,
+        "macd_positive_or_improving": true
+      },
+      "rejection_reasons": [
+        "projected_rvol"
+      ],
+      "signal_readings": {
+        "ema20": 361.19488978836495,
+        "macd_histogram": 6.953859244858814,
+        "prior_macd_histogram": 7.805452053674401,
+        "stop_reference": 361.49,
+        "ema50": 347.7723334979755,
+        "ema20_change_5_sessions_pct": 7.130827990273425,
+        "atr_pct_previous_close": 4.601037542981837,
+        "gap_to_prior_high_pct": 1.6406463302638472
+      },
+      "swing_research": {
+        "range_contraction_5_vs_prior_20": 0.9107068591056817,
+        "research_entry_limit": 400.24,
+        "setup_low_5_sessions": 368.06,
+        "risk_to_setup_low_per_share": 32.18,
+        "risk_to_setup_low_in_atr": 1.7504003405259656,
+        "prior_range_high": 402.89,
+        "reward_to_risk_to_prior_high": 0.08234928527035354,
+        "trend_aligned": true,
+        "close_location": 0.93822629969419,
+        "ten_session_move_in_atr": 4.523952651384231
+      },
+      "prior_20d_high": 402.89,
+      "data_source": "Alpaca IEX daily bars; partial current session",
+      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
+      "avg_iex_daily_dollar_volume": 367994630.96,
+      "volume_comparison": {
+        "current": 267487,
+        "previous": 536756.0,
+        "projected": 392180,
+        "projected_remaining": 124693,
+        "averages": {
+          "30": 1092388,
+          "60": 942406,
+          "90": 889281
+        }
+      },
+      "signal_trade_at": "2026-12-24T18:56:04.576955+00:00",
+      "entry_observations": [],
+      "entry_confirmation": "not_qualified",
+      "swing_context": {
+        "pressure_5d": 0.763,
+        "prior_pressure": -0.3721,
+        "accelerating": true,
+        "vs_spy_pp": 5.538
+      }
+    },
+    {
       "ticker": "USAR",
       "date": "2026-12-24",
-      "price": 6.22,
-      "projected_rvol_raw": 1.6656597291474067,
-      "rvol": 1.67,
-      "rsi": 47.3,
+      "price": 6.25,
+      "projected_rvol_raw": 1.6560186954101925,
+      "rvol": 1.66,
+      "rsi": 47.5,
       "score": 65,
       "entry_standard": {
         "version": 2,
@@ -96,23 +229,23 @@
       },
       "rejection_reasons": [],
       "signal_readings": {
-        "ema20": 6.133066549022237,
-        "macd_histogram": 0.1263170554156775,
+        "ema20": 6.13592369187938,
+        "macd_histogram": 0.1282315853302083,
         "prior_macd_histogram": 0.05755363909927902,
-        "stop_reference": 4.67,
+        "stop_reference": 4.7,
         "ema50": 8.040700852826618,
         "ema20_change_5_sessions_pct": -7.512535485181482,
         "atr_pct_previous_close": 13.194594979916445,
-        "gap_to_prior_high_pct": 26.12826603325416
+        "gap_to_prior_high_pct": 25.771971496437054
       },
       "swing_research": {
         "range_contraction_5_vs_prior_20": 0.9564245810055866,
-        "research_entry_limit": 6.28,
+        "research_entry_limit": 6.31,
         "setup_low_5_sessions": 4.76,
-        "risk_to_setup_low_per_share": 1.52,
-        "risk_to_setup_low_in_atr": 1.9861842361674449,
+        "risk_to_setup_low_per_share": 1.55,
+        "risk_to_setup_low_in_atr": 2.0253852408286437,
         "prior_range_high": 8.42,
-        "reward_to_risk_to_prior_high": 1.4078947368421046,
+        "reward_to_risk_to_prior_high": 1.3612903225806454,
         "trend_aligned": false,
         "close_location": 0.07058823529411752,
         "ten_session_move_in_atr": -1.698710201985314
@@ -122,295 +255,28 @@
       "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
       "avg_iex_daily_dollar_volume": 7612153.24,
       "volume_comparison": {
-        "current": 1364269,
+        "current": 1366648,
         "previous": 4233550.0,
-        "projected": 2015397,
-        "projected_remaining": 651128,
+        "projected": 2003732,
+        "projected_remaining": 637084,
         "averages": {
           "30": 1196609,
           "60": 920618,
           "90": 787944
         }
       },
-      "signal_trade_at": "2026-12-24T18:54:16.768645+00:00",
+      "signal_trade_at": "2026-12-24T18:55:37.242545+00:00",
       "entry_observations": [],
       "entry_confirmation": "not_qualified",
       "swing_context": {
-        "spread": 0.01,
-        "ask": 6.24,
-        "quote_age": 10.8,
-        "cost_per_share": 0.02,
+        "spread": 0.02,
+        "ask": 6.22,
+        "quote_age": 6.4,
+        "cost_per_share": 0.03,
         "pressure_5d": -0.345,
         "prior_pressure": -0.4811,
         "accelerating": false,
         "vs_spy_pp": 25.119
-      }
-    },
-    {
-      "ticker": "SMR",
-      "date": "2026-12-24",
-      "price": 3.01,
-      "projected_rvol_raw": 1.2619440591983833,
-      "rvol": 1.26,
-      "rsi": 40.9,
-      "score": 50,
-      "entry_standard": {
-        "version": 2,
-        "checks": {
-          "price": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "liquidity": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "liquidity_10d": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "projected_rvol": {
-            "weight": 15,
-            "passed": true,
-            "required": true
-          },
-          "ema20_trend": {
-            "weight": 15,
-            "passed": false,
-            "required": true
-          },
-          "rsi": {
-            "weight": 10,
-            "passed": true,
-            "required": true
-          },
-          "macd_positive_or_improving": {
-            "weight": 10,
-            "passed": true,
-            "required": true
-          },
-          "ema50": {
-            "weight": 10,
-            "passed": false,
-            "required": true
-          },
-          "slope": {
-            "weight": 5,
-            "passed": false,
-            "required": false
-          },
-          "gap": {
-            "weight": 10,
-            "passed": false,
-            "required": false
-          },
-          "atr": {
-            "weight": 10,
-            "passed": false,
-            "required": true
-          }
-        },
-        "score": 50,
-        "passed": false
-      },
-      "strategy": "watch",
-      "qualified": false,
-      "stop_reference": null,
-      "avg_iex_daily_dollar_volume_10d": 4836360.864499999,
-      "filter_checks": {
-        "price": true,
-        "projected_rvol": true,
-        "liquidity": true,
-        "liquidity_10d": true,
-        "ema20_trend": false,
-        "rsi": true,
-        "macd_positive_or_improving": true
-      },
-      "rejection_reasons": [
-        "ema20_trend"
-      ],
-      "signal_readings": {
-        "ema20": 3.189284127657181,
-        "macd_histogram": 0.08914010354663027,
-        "prior_macd_histogram": 0.07403190388868897,
-        "stop_reference": 2.34,
-        "ema50": 4.35329741398083,
-        "ema20_change_5_sessions_pct": -6.319078108639586,
-        "atr_pct_previous_close": 11.748704404872116,
-        "gap_to_prior_high_pct": 25.12437810945273
-      },
-      "swing_research": {
-        "range_contraction_5_vs_prior_20": 1.152373022481266,
-        "research_entry_limit": 3.04,
-        "setup_low_5_sessions": 2.59,
-        "risk_to_setup_low_per_share": 0.45,
-        "risk_to_setup_low_in_atr": 1.3299338770937512,
-        "prior_range_high": 4.02,
-        "reward_to_risk_to_prior_high": 2.177777777777776,
-        "trend_aligned": false,
-        "close_location": 0.9787234042553196,
-        "ten_session_move_in_atr": -0.561527636995139
-      },
-      "prior_20d_high": 4.02,
-      "data_source": "Alpaca IEX daily bars; partial current session",
-      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
-      "avg_iex_daily_dollar_volume": 5225173.92,
-      "volume_comparison": {
-        "current": 1395987,
-        "previous": 1714015.0,
-        "projected": 2062254,
-        "projected_remaining": 666267,
-        "averages": {
-          "30": 1580571,
-          "60": 1537631,
-          "90": 1471335
-        }
-      },
-      "signal_trade_at": "2026-12-24T18:49:55.954842+00:00",
-      "entry_observations": [],
-      "entry_confirmation": "not_qualified",
-      "swing_context": {
-        "pressure_5d": -0.0746,
-        "prior_pressure": -0.4239,
-        "accelerating": false,
-        "vs_spy_pp": 3.167
-      }
-    },
-    {
-      "ticker": "SLV",
-      "date": "2026-12-24",
-      "price": 38.48,
-      "projected_rvol_raw": 0.42544235762061067,
-      "rvol": 0.43,
-      "rsi": 42.8,
-      "score": 45,
-      "entry_standard": {
-        "version": 2,
-        "checks": {
-          "price": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "liquidity": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "liquidity_10d": {
-            "weight": 5,
-            "passed": true,
-            "required": true
-          },
-          "projected_rvol": {
-            "weight": 15,
-            "passed": false,
-            "required": true
-          },
-          "ema20_trend": {
-            "weight": 15,
-            "passed": false,
-            "required": true
-          },
-          "rsi": {
-            "weight": 10,
-            "passed": true,
-            "required": true
-          },
-          "macd_positive_or_improving": {
-            "weight": 10,
-            "passed": true,
-            "required": true
-          },
-          "ema50": {
-            "weight": 10,
-            "passed": false,
-            "required": true
-          },
-          "slope": {
-            "weight": 5,
-            "passed": false,
-            "required": false
-          },
-          "gap": {
-            "weight": 10,
-            "passed": false,
-            "required": false
-          },
-          "atr": {
-            "weight": 10,
-            "passed": true,
-            "required": true
-          }
-        },
-        "score": 45,
-        "passed": false
-      },
-      "strategy": "watch",
-      "qualified": false,
-      "stop_reference": null,
-      "avg_iex_daily_dollar_volume_10d": 17065255.7825,
-      "filter_checks": {
-        "price": true,
-        "projected_rvol": false,
-        "liquidity": true,
-        "liquidity_10d": true,
-        "ema20_trend": false,
-        "rsi": true,
-        "macd_positive_or_improving": true
-      },
-      "rejection_reasons": [
-        "projected_rvol",
-        "ema20_trend"
-      ],
-      "signal_readings": {
-        "ema20": 39.43166743139156,
-        "macd_histogram": 0.1744445633788987,
-        "prior_macd_histogram": 0.12296677106530773,
-        "stop_reference": 35.65,
-        "ema50": 43.304857374161564,
-        "ema20_change_5_sessions_pct": -2.283783581028209,
-        "atr_pct_previous_close": 3.8606315501825104,
-        "gap_to_prior_high_pct": 9.554589258432259
-      },
-      "swing_research": {
-        "range_contraction_5_vs_prior_20": 0.6133671742808787,
-        "research_entry_limit": 38.86,
-        "setup_low_5_sessions": 36.74,
-        "risk_to_setup_low_per_share": 2.12,
-        "risk_to_setup_low_in_atr": 1.4504304069423322,
-        "prior_range_high": 42.55,
-        "reward_to_risk_to_prior_high": 1.74056603773585,
-        "trend_aligned": false,
-        "close_location": 0.9867841409691624,
-        "ten_session_move_in_atr": -3.195051886990897
-      },
-      "prior_20d_high": 42.55,
-      "data_source": "Alpaca IEX daily bars; partial current session",
-      "volume_method": "Projected full-session IEX volume / average 20 completed IEX sessions (approximate)",
-      "avg_iex_daily_dollar_volume": 18011866.91,
-      "volume_comparison": {
-        "current": 165767,
-        "previous": 308022.0,
-        "projected": 244883,
-        "projected_remaining": 79116,
-        "averages": {
-          "30": 659992,
-          "60": 626147,
-          "90": 609862
-        }
-      },
-      "signal_trade_at": "2026-12-24T18:49:54.022011+00:00",
-      "entry_observations": [],
-      "entry_confirmation": "not_qualified",
-      "swing_context": {
-        "pressure_5d": 0.2058,
-        "prior_pressure": -0.1922,
-        "accelerating": true,
-        "vs_spy_pp": -6.493
       }
     }
   ],
