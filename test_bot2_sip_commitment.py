@@ -124,3 +124,23 @@ class Commitment(unittest.TestCase):
         r=c.verify_rolling(comm,f,later,missing,T+412*M,label='quality_cohort')
         self.assertEqual(r['status'],'unavailable')
         self.assertEqual(r['matched_overlap_symbols'],0)
+
+    def test_commitment_day_localization_and_legacy(self):
+        f,n,h,b,comm,later,new=fixture()
+        self.assertEqual(len(comm['by_day']),14)
+        a=c.verify(comm,n,later,new,T+412*M)
+        self.assertEqual(a['day_comparison']['changed_days'],[])
+        new[n[0]][3][7]+=1
+        new[n[0]][-1][0]=None
+        a=c.verify(comm,n,later,new,T+412*M)
+        self.assertEqual(a['status'],'mismatch')
+        self.assertEqual([d['open'] for d in a['day_comparison']['changed_days']],
+                         [later['prior'][3],later['prior'][-1]])
+        self.assertEqual(a['day_comparison']['changed_days'][0]['committed_positive'],
+                         a['day_comparison']['changed_days'][0]['reread_positive'])
+        self.assertEqual(a['day_comparison']['changed_days'][1]['reread_positive'],26*78-1)
+        legacy=dict(comm);legacy.pop('by_day')
+        self.assertEqual(c.verify(legacy,n,later,new,T+412*M)['day_comparison']['status'],'unavailable')
+        _,n,_,_,comm,later,new=fixture()
+        bad=copy.deepcopy(comm);bad['by_day'][0]['digest']='0'*64
+        with self.assertRaisesRegex(ValueError,'disagree'):c.verify(bad,n,later,new,T+412*M)

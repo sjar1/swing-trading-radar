@@ -34,6 +34,47 @@ def digest(names,opens,hist):
     return hashlib.sha256(json.dumps(payload,separators=(',',':'),sort_keys=True).encode()).hexdigest()
 
 
+def day_fingerprints(names,opens,hist):
+    """Fixed-roster aggregate date fingerprints; no names or raw values returned."""
+    # Validate full shape and dates using the same digest contract.
+    digest(names,opens,hist)
+    rows=[]
+    for j,opened in enumerate(opens):
+        values=[[s,[str(Decimal(str(v)).normalize()) if positive(v) else None
+                    for v in hist[s][j]]] for s in sorted(names)]
+        payload=dict(feed='sip',open=opened,rows=values)
+        rows.append(dict(open=opened,positive=sum(positive(hist[s][j][b]) for s in names for b in range(78)),
+                         expected=len(names)*78,
+                         digest=hashlib.sha256(json.dumps(payload,separators=(',',':'),sort_keys=True).encode()).hexdigest()))
+    return rows
+
+
+def validate_day_fingerprints(rows,opens,n):
+    if (not isinstance(rows,list) or len(rows)!=14 or
+        [d.get('open') for d in rows]!=list(opens)):
+        raise ValueError('Invalid commitment day dates')
+    for d in rows:
+        if (set(d)!={'open','positive','expected','digest'} or
+            type(d['positive']) is not int or type(d['expected']) is not int or
+            d['expected']!=n*78 or not 0<=d['positive']<=d['expected'] or
+            not isinstance(d['digest'],str) or not re.fullmatch(r'[0-9a-f]{64}',d['digest'])):
+            raise ValueError('Invalid commitment day fingerprint')
+
+
+def day_comparison(old,new,opens,n,matched):
+    validate_day_fingerprints(old,opens,n);validate_day_fingerprints(new,opens,n)
+    changed=[]
+    for a,b in zip(old,new):
+        if a['digest']!=b['digest']:
+            changed.append(dict(open=a['open'],committed_positive=a['positive'],reread_positive=b['positive']))
+        elif a['positive']!=b['positive']:
+            raise ValueError('Matched fingerprint has inconsistent coverage')
+    if matched!=(not changed):
+        raise ValueError('Full commitment and day fingerprints disagree')
+    return dict(status='matched' if matched else 'mismatch',days=14,changed_days=changed)
+
+
+
 def create(frozen,sip_hist,sip_native,through,created,roster,feed='sip'):
     validate(frozen)
     if feed!='sip':raise ValueError('Same-feed SIP required')
@@ -57,7 +98,7 @@ def create(frozen,sip_hist,sip_native,through,created,roster,feed='sip'):
     return dict(version=1,feed='sip',created=timestamp(created).isoformat(),source_session=w['date'],
                 opens=prior,symbols=len(roster),digest=digest(roster,prior,histories),
                 roster_digest=hashlib.sha256(json.dumps(sorted(roster),separators=(',',':')).encode()).hexdigest(),
-                regular_session_added=full,
+                regular_session_added=full,by_day=day_fingerprints(roster,prior,histories),
                 interpretation='Volume history commitment only; no raw history, no quote or fill guarantee')
 
 
@@ -78,8 +119,12 @@ def _verify(commitment,roster,frozen,sip_hist,evidence_created,feed,allowed_rost
         return dict(status='unavailable',reason='different fixed roster')
     if not set(roster)<=allowed_roster or not set(roster)<=set(sip_hist):
         return dict(status='unavailable',reason='roster missing')
-    matched=digest(roster,frozen['prior'],{s:sip_hist[s] for s in roster})==commitment['digest']
-    return dict(status='matched' if matched else 'mismatch',
+    history={s:sip_hist[s] for s in roster}
+    matched=digest(roster,frozen['prior'],history)==commitment['digest']
+    days=(day_comparison(commitment['by_day'],day_fingerprints(roster,frozen['prior'],history),
+                         frozen['prior'],len(roster),matched) if 'by_day' in commitment else
+          dict(status='unavailable',reason='legacy commitment has no per-day fingerprints'))
+    return dict(day_comparison=days,status='matched' if matched else 'mismatch',
                 symbols=len(roster),prior_sessions=14,source_session=commitment['source_session'],
                 evidence_created=evidence.isoformat(),
                 caveat='Digest match proves reproducibility of committed volumes, not live execution or intraday receipt')
@@ -98,15 +143,7 @@ def prior_receipt(frozen,hist,roster,feed='sip'):
         raise ValueError('Exact prior-only cohort and SIP history required')
     opens=frozen['prior']
     full=digest(roster,opens,hist)
-    by_day=[]
-    for j,opened in enumerate(opens):
-        # Each single-day fingerprint contains the date and entire fixed roster.
-        values=[[s,[str(Decimal(str(v)).normalize()) if positive(v) else None
-                    for v in hist[s][j]]] for s in sorted(roster)]
-        payload=dict(feed=feed,open=opened,rows=values)
-        by_day.append(dict(open=opened,positive=sum(positive(v) for s in roster for v in hist[s][j]),
-                           expected=len(roster)*78,
-                           digest=hashlib.sha256(json.dumps(payload,separators=(',',':'),sort_keys=True).encode()).hexdigest()))
+    by_day=day_fingerprints(roster,opens,hist)
     support={str(k):sum(sum(positive(hist[s][j][b]) for j in range(14))>=k
                          for s in roster for b in range(78)) for k in (10,12,13,14)}
     return dict(version=1,feed=feed,session=frozen['window']['date'],symbols=len(roster),
@@ -162,6 +199,7 @@ def audit_commitment(report,frozen,artifact_created,label):
         or d['symbols']!=len(roster) or d['roster_digest']!=roster_hash
         or not isinstance(d['digest'],str) or not re.fullmatch(r'[0-9a-f]{64}',d['digest'])):
         raise ValueError('Commitment chronology, roster or schema mismatch')
+    if 'by_day' in d:validate_day_fingerprints(d['by_day'],expected,len(roster))
     return dict(status='published_metadata_valid',population=label,
                 symbols=len(roster),prior_sessions=len(expected),source_session=w['date'],
                 digest=d['digest'],regular_session_added=full,artifact_created=published.isoformat(),

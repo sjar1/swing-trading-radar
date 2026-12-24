@@ -311,6 +311,27 @@ def audit_rollover(prior,prior_frozen,prior_published,current,current_frozen,cur
         if old==new and next_meta['status']=='published_metadata_valid' and not next_meta['regular_session_added']:
             if (next_meta['digest']==metadata['digest'])!=(status=='matched'):
                 raise ValueError('Shortened-session same-roster digest conflict')
+        detail=inner.get('day_comparison')
+        if 'by_day' in commitment:
+            if not isinstance(detail,dict) or detail.get('status')!=status or detail.get('days')!=14:
+                raise ValueError('Missing commitment day comparison')
+            days=detail.get('changed_days')
+            if not isinstance(days,list) or bool(days)!=(status=='mismatch'):
+                raise ValueError('Inconsistent changed-day comparison')
+            prior_days={d['open']:d for d in commitment['by_day']}
+            opens=[]
+            for d in days:
+                day=d.get('open');value=d.get('reread_positive')
+                if (day not in prior_days or d.get('committed_positive')!=prior_days[day]['positive']
+                    or type(value) is not int or not 0<=value<=len(old)*78):
+                    raise ValueError('Invalid changed-day coverage')
+                opens.append(day)
+            if opens!=sorted(set(opens)):raise ValueError('Duplicate or unordered changed days')
+            row['day_comparison']=detail
+        else:
+            if detail is not None and detail.get('status')!='unavailable':
+                raise ValueError('Day comparison claimed without prior fingerprints')
+            row['day_comparison']={'status':'unavailable','reason':'legacy commitment has no per-day fingerprints'}
         row.update(reported_digest_status=status,matched_overlap_symbols=expected['matched_overlap_symbols'])
     return dict(prior_session=old_w['date'],current_session=new_w['date'],current_status=current['status'],
                 current_regular_session=close-opened==timedelta(minutes=390),groups=groups,
