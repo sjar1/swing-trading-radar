@@ -7,6 +7,7 @@ not live SIP entitlement nor proof of historical quote receipt. No networking.
 """
 import hashlib
 import json
+import re
 from decimal import Decimal
 from datetime import timedelta
 from bot2_data_confidence import timestamp
@@ -129,7 +130,45 @@ def compare_receipts(a,b):
                 second_complete_slots=b['slot_support']['14'],slots=a['slots'])
 
 
-def verify_rolling(commitment,old_snapshot,new_snapshot,sip_hist,evidence_created,feed='sip'):
+def audit_commitment(report,frozen,artifact_created,label):
+    # Bind a published commitment to its pre-open roster and closed capture.
+    # This validates metadata, not the history digest's numerical contents.
+    from bot2_data_cohort import rank
+    from bot2_data_confidence import snapshot_id
+    validate(frozen)
+    if label not in ('universe','quality_cohort'):raise ValueError('Unknown commitment population')
+    w=frozen['window'];close=timestamp(w['close']);opened=timestamp(w['open'])
+    captured=timestamp(report['captured_at']);published=timestamp(artifact_created)
+    selected=rank(frozen)
+    if (report['mode']!='PAPER_DRY_RUN' or type(report['orders_submitted']) is not int
+        or report['orders_submitted']!=0 or report['status']!='closed'
+        or report['raw_retention']!='temporary_runner_only' or report['session']!=w['date']
+        or report['snapshot_id']!=snapshot_id(frozen) or report['quality_cohort']['symbols']!=selected
+        or timestamp(report['through'])!=close-M or not close+20*M<=captured<=published):
+        raise ValueError('Invalid closed commitment evidence')
+    feed=report['feeds'].get('sip',{})
+    if feed.get('status')!='ok':return dict(status='unavailable',reason='SIP feed unavailable')
+    commitments=feed.get('quality',{}).get('sip_prior_commitments',{})
+    record=commitments.get(label,{})
+    if record.get('status')!='ok':return dict(status='unavailable',reason=record.get('reason','commitment not captured'))
+    d=record['data'];roster=sorted(frozen['volumes']) if label=='universe' else sorted(selected)
+    full=close-opened==390*M
+    expected=frozen['prior'][1:]+[w['open']] if full else frozen['prior']
+    roster_hash=hashlib.sha256(json.dumps(roster,separators=(',',':')).encode()).hexdigest()
+    if (type(d['version']) is not int or d['version']!=1 or d['feed']!='sip'
+        or d['source_session']!=w['date'] or timestamp(d['created'])!=captured
+        or d['opens']!=expected or type(d['regular_session_added']) is not bool
+        or d['regular_session_added']!=full or type(d['symbols']) is not int
+        or d['symbols']!=len(roster) or d['roster_digest']!=roster_hash
+        or not isinstance(d['digest'],str) or not re.fullmatch(r'[0-9a-f]{64}',d['digest'])):
+        raise ValueError('Commitment chronology, roster or schema mismatch')
+    return dict(status='published_metadata_valid',population=label,
+                symbols=len(roster),prior_sessions=len(expected),source_session=w['date'],
+                digest=d['digest'],regular_session_added=full,artifact_created=published.isoformat(),
+                history_values_verified=False)
+
+
+def verify_rolling(commitment,old_snapshot,new_snapshot,sip_hist,evidence_created,feed='sip',label='universe'):
     """Verify the original full roster despite bounded daily universe churn.
 
     Caller must bind old_snapshot to the older aggregate artifact's digest.
@@ -137,15 +176,20 @@ def verify_rolling(commitment,old_snapshot,new_snapshot,sip_hist,evidence_create
     cannot be attributed to individual symbols from the aggregate digest.
     """
     validate(old_snapshot);validate(new_snapshot)
-    old=set(old_snapshot['volumes']);new=set(new_snapshot['volumes'])
+    old_universe=set(old_snapshot['volumes']);new_universe=set(new_snapshot['volumes'])
     from bot2_data_confidence import snapshot_id
-    if commitment['source_session']!=old_snapshot['window']['date'] or len(old-new)>26:
+    from bot2_data_cohort import rank
+    if commitment['source_session']!=old_snapshot['window']['date'] or len(old_universe-new_universe)>26:
         raise ValueError('Unexpected prior session or roster churn exceeds budget')
+    if label=='universe':old,new=old_universe,new_universe
+    elif label=='quality_cohort':old,new=set(rank(old_snapshot)),set(rank(new_snapshot))
+    else:raise ValueError('Unknown rolling population')
     # Verify with exactly the original roster and later prior dates. The
     # history comes from the new request; this is not a new frozen selection.
-    if not old<=set(sip_hist):return dict(status='unavailable',reason='prior roster history missing')
-    r=_verify(commitment,sorted(old),new_snapshot,sip_hist,evidence_created,feed,old)
-    return dict(r,old_roster_symbols=len(old),current_roster_symbols=len(new),
+    if not old<=set(sip_hist):
+        r=dict(status='unavailable',reason='prior roster history missing')
+    else:r=_verify(commitment,sorted(old),new_snapshot,sip_hist,evidence_created,feed,old)
+    return dict(r,population=label,old_roster_symbols=len(old),current_roster_symbols=len(new),
                 matched_overlap_symbols=len(old&new) if r['status']=='matched' else 0,
                 overlap_symbols=len(old&new),
                 new_unverified_symbols=len(new-old),old_removed_symbols=len(old-new),

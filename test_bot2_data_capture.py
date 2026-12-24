@@ -259,6 +259,46 @@ class DataCapture(unittest.TestCase):
         self.assertNotIn('rows',sip['sip_prior_commitments']['universe']['data'])
         self.assertEqual(sip['sip_prior_verification']['status'],'unavailable')
 
+    def test_closed_rolling_cohort_reuses_universe_recovery(self):
+        import copy
+        from test_bot2_confidence_experiment import sample
+        from test_bot2_expansion import DAY
+        f,m,n,quotes,feed,through=sample()
+        old=copy.deepcopy(f);prior_open=T-1440*M
+        old['window']=a.x.session_window(dict(DAY,date=prior_open.date().isoformat()),prior_open)
+        old['frozen_at']=(prior_open-M).isoformat()
+        old['prior']=[(T-15*1440*M).isoformat()]+f['prior'][:-1]
+        removed='AAA'
+        old['volumes'][removed]=old['volumes'].pop(SYM[-1])
+        old_names=sorted(old['volumes']);old_cohort=a.cohort.rank(old)
+        self.assertIn(removed,old_cohort)
+        h={s:[[10000]*78 for _ in range(14)] for s in old_names}
+        native={s:{prior_open+i*5*M:bar(v=10000) for i in range(78)} for s in old_names}
+        capture_time=prior_open+411*M
+        commitments={label:{'status':'ok','data':a.sip_commitment.create(old,h,native,prior_open+389*M,capture_time,roster)}
+            for label,roster in [('universe',old_names),('quality_cohort',old_cohort)]}
+        old_report=dict(mode='PAPER_DRY_RUN',orders_submitted=0,status='closed',raw_retention='temporary_runner_only',
+            session=old['window']['date'],through=(prior_open+389*M).isoformat(),captured_at=capture_time.isoformat(),
+            snapshot_id=a.confidence.snapshot_id(old),quality_cohort={'symbols':old_cohort},
+            feeds={'sip':{'status':'ok','quality':{'sip_prior_commitments':commitments}}})
+        def history(names,opens,feed):
+            self.assertEqual(feed,'sip')
+            self.assertEqual(opens,[a.x.parse(v) for v in f['prior']])
+            return {s:[[10000]*78 for _ in range(14)] for s in names}
+        def read(get,symbol,stamp,feed):return tuple(quotes[symbol+'/'+stamp.isoformat()])
+        with TemporaryDirectory() as tmp, patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+                r=a.capture(f,T+411*M,Path(tmp),old_report,capture_time+M,old)
+        self.assertEqual(calls.call_count,2)
+        self.assertEqual(calls.call_args_list[1].args[0],[removed])
+        v=r['feeds']['sip']['quality']['sip_prior_verification']
+        self.assertEqual(v['universe']['data']['status'],'matched')
+        self.assertEqual(v['universe']['data']['matched_overlap_symbols'],499)
+        self.assertEqual(v['quality_cohort']['data']['status'],'matched')
+        self.assertEqual(v['quality_cohort']['data']['matched_overlap_symbols'],25)
+        self.assertEqual(v['quality_cohort']['data']['new_unverified_symbols'],1)
+        self.assertNotIn(removed,str(v))
+
     def test_storage_size_aggregate(self):
         with TemporaryDirectory() as tmp:
             a.private_write(Path(tmp)/'iex.json',{'test':'a'*1000})

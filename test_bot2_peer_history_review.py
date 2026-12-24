@@ -78,3 +78,25 @@ class PeerHistoryReview(unittest.TestCase):
         for row in data['groups'].values():
             row.pop('directional_risk');row.pop('sole_peer_headroom')
         self.assertFalse(review.capture_audit(legacy,self.f)['matched']['directional_risk_available'])
+
+    def test_legacy_joint_bounds_exhaustive_small_tables(self):
+        from itertools import combinations_with_replacement
+        from collections import defaultdict
+        # All nonnegative integer 3x3 tables totaling three slots.
+        groups=defaultdict(list)
+        for indices in combinations_with_replacement(range(9),3):
+            v=tuple(indices.count(i) for i in range(9))
+            r=tuple(sum(v[i:i+3]) for i in (0,3,6))
+            c=tuple(sum(v[i::3]) for i in range(3))
+            groups[(r,c,v[0]+v[4],v[1]+v[3])].append(v)
+        for (r,c,a,d),tables in groups.items():
+            b=review.legacy_joint_bounds(dict(zip(breadth.STATES,r)),dict(zip(breadth.STATES,c)),a,d,1,3)
+            for i,key in enumerate(breadth.CELLS):
+                self.assertEqual(b['cells'][key],[min(v[i] for v in tables),max(v[i] for v in tables)])
+            for event,keys in breadth.EVENTS.items():
+                counts=[sum(v[breadth.CELLS.index(k)] for k in keys) for v in tables]
+                self.assertEqual(b['event_slots'][event],[min(counts),max(counts)])
+        with self.assertRaises(ValueError):
+            review.legacy_joint_bounds(dict(pass_=0,fail=0,unknown=3),dict(zip(breadth.STATES,(0,0,3))),0,0,1,3)
+        with self.assertRaises(ValueError):
+            review.legacy_joint_bounds(dict(zip(breadth.STATES,(3,0,0))),dict(zip(breadth.STATES,(0,3,0))),3,0,1,3)

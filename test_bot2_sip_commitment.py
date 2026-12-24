@@ -85,3 +85,42 @@ class Commitment(unittest.TestCase):
         changed=c.verify_rolling(comm,f,later,hist2,T+412*M)
         self.assertEqual(changed['status'],'mismatch')
         self.assertEqual(changed['matched_overlap_symbols'],0)
+
+    def test_audit_published_commitment_metadata_only(self):
+        from bot2_data_cohort import rank
+        from bot2_data_confidence import snapshot_id
+        f,n,h,b,comm,later,new=fixture()
+        report=dict(mode='PAPER_DRY_RUN',orders_submitted=0,status='closed',
+            raw_retention='temporary_runner_only',session=f['window']['date'],
+            snapshot_id=snapshot_id(f),quality_cohort={'symbols':rank(f)},
+            through=(T+389*M).isoformat(),captured_at=(T+411*M).isoformat(),
+            feeds={'sip':{'status':'ok','quality':{'sip_prior_commitments':{
+                'quality_cohort':{'status':'ok','data':comm}}}}})
+        r=c.audit_commitment(report,f,T+412*M,'quality_cohort')
+        self.assertEqual(r['status'],'published_metadata_valid')
+        self.assertFalse(r['history_values_verified'])
+        self.assertEqual(c.audit_commitment(report,f,T+412*M,'universe')['status'],'unavailable')
+        with self.assertRaises(ValueError):c.audit_commitment(report,f,T+410*M,'quality_cohort')
+        for key,value in [('roster_digest','0'*64),('regular_session_added',False),
+                          ('source_session','2020-01-01'),('opens',f['prior']),('digest','wrong')]:
+            a=copy.deepcopy(report);a['feeds']['sip']['quality']['sip_prior_commitments']['quality_cohort']['data'][key]=value
+            with self.assertRaises(ValueError):c.audit_commitment(a,f,T+412*M,'quality_cohort')
+        with self.assertRaises(ValueError):c.audit_commitment(dict(report,status='partial'),f,T+412*M,'quality_cohort')
+
+    def test_rolling_old_cohort_with_removed_symbol(self):
+        from bot2_data_cohort import rank
+        f,n,h,b,comm,later,new=fixture()
+        removed=n[0];later['volumes'].pop(removed)
+        later['volumes']['ZZZ']=f['volumes'][removed]
+        self.assertNotIn(removed,rank(later))
+        # A single shared recovery provides the old roster's missing member.
+        r=c.verify_rolling(comm,f,later,new,T+412*M,label='quality_cohort')
+        self.assertEqual(r['status'],'matched')
+        self.assertEqual(r['matched_overlap_symbols'],25)
+        self.assertEqual(r['new_unverified_symbols'],1)
+        self.assertEqual(r['old_removed_symbols'],1)
+        self.assertNotIn(removed,str(r))
+        missing={s:v for s,v in new.items() if s!=removed}
+        r=c.verify_rolling(comm,f,later,missing,T+412*M,label='quality_cohort')
+        self.assertEqual(r['status'],'unavailable')
+        self.assertEqual(r['matched_overlap_symbols'],0)

@@ -43,6 +43,67 @@ def validate_risk(row,k,slots,size):
     return cells
 
 
+def legacy_joint_bounds(reference,proxy,agree,disagree,slots,size):
+    """Sharp integer cell/event bounds from old aggregate-only receipts.
+
+    Exact candidate and reference row/column margins plus identified matches
+    and disagreements constrain the 3x3 table. Enumerate one free cell and
+    the endpoints of the feasible second cell: every reported objective is
+    linear. Boundary limits are conservative count-derived limits, not
+    measured timestamps or independent observations.
+    """
+    if type(slots) is not int or slots<0 or type(size) is not int or size<1:
+        raise ValueError('Invalid time denominator')
+    n=slots*size
+    if set(reference)!=set(STATES) or set(proxy)!=set(STATES):
+        raise ValueError('Invalid state margins')
+    total(reference,STATES,n);total(proxy,STATES,n)
+    A=count(agree,n);D=count(disagree,n)
+    P,F,U=[reference[s] for s in STATES];cp,cf,cu=[proxy[s] for s in STATES]
+    known_unknown=P+F-A-D
+    if not 0<=known_unknown<=cu or cu-known_unknown>U:
+        raise ValueError('Inconsistent known comparisons')
+    lows={};highs={}
+    def record(vals):
+        cells=dict(zip(CELLS,vals))
+        metrics={**cells,**{e:sum(cells[c] for c in keys) for e,keys in EVENTS.items()}}
+        for key,value in metrics.items():
+            lows[key]=min(lows.get(key,value),value)
+            highs[key]=max(highs.get(key,value),value)
+    # a=reference pass/proxy pass; b=reference pass/proxy fail.
+    for a in range(min(A,P,cp)+1):
+        lower=max(0,A+D-F-a,a+D-cp)
+        upper=min(D,P-a,a+cf-A)
+        if lower>upper:continue
+        for b in {lower,upper}:
+            vals=(a,b,P-a-b,D-b,A-a,F-D+b-A+a,cp-D+b-a,cf-A+a-b,cu-known_unknown)
+            if min(vals)<0:raise ValueError('Internal feasible set mismatch')
+            record(vals)
+    if not lows:raise ValueError('No feasible joint table')
+    return dict(cells={c:[lows[c],highs[c]] for c in CELLS},
+                event_slots={e:[lows[e],highs[e]] for e in EVENTS},
+                boundary_bounds={e:[(lows[e]+size-1)//size,min(highs[e],slots)] for e in EVENTS},
+                interpretation='Sharp slot bounds, conservative time-boundary bounds. No exact cell or boundary is inferred from a non-singleton interval.')
+
+
+def archived_bounds(matched,iex):
+    out={}
+    for label,row in matched['groups'].items():
+        m=iex['groups'][label]
+        results={}
+        for key,t in row['thresholds'].items():
+            ref={state:t.get('sip_'+state,0) for state in STATES}
+            result={}
+            for proxy,field in (('iex_minute','minute'),('iex_native','native'),('iex_cohort','cohort')):
+                if proxy=='iex_native' and 'native_direction_pairs' not in row:continue
+                candidate={state:m['thresholds'][key].get(field+'_'+state,0) for state in STATES}
+                result[proxy+'_bounds']=legacy_joint_bounds(ref,candidate,t.get(proxy+'_bounds_agree',0),
+                    t.get(proxy+'_bounds_disagree',0),matched['entry_boundaries'],m['symbols'])
+            results[key]=result
+        out[label]=results
+    return out
+
+
 def capture_audit(report,frozen):
     if (report['mode']!='PAPER_DRY_RUN' or report['orders_submitted']!=0 or
         report['raw_retention']!='temporary_runner_only' or report['session']!=frozen['window']['date'] or
@@ -153,6 +214,8 @@ def capture_audit(report,frozen):
                         if not max(0,gate+sum(cells[risk_cell(s,'pass')] for s in STATES)-n)<=passed<=gate:
                             raise ValueError('Sole peer gate intersection impossible')
         results['matched']=dict(status='ok',**d,directional_risk_available=version==1)
+        if version is None:
+            results['matched']['archived_directional_bounds']=archived_bounds(d,measured['iex'])
     else:results['matched']=dict(status='unavailable',reason=cross.get('reason','not_captured'))
     receipt=report['feeds'].get('sip',{}).get('quality',{}).get('prior_sip_cohort_receipt',{})
     if receipt.get('status')=='ok':

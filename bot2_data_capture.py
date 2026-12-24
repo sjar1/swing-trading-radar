@@ -489,6 +489,10 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                             label:sources.optional(sip_commitment.create,frozen,histories,native,cutoff,now,roster)
                             for label,roster in (('universe',names),('quality_cohort',quality_names))}
                         if prior_quality_report is not None and prior_artifact_created is not None:
+                            # Recover removed names only once (universe first).
+                            # Old-cohort verification may use those same rows;
+                            # never request a second batch for a failed recovery.
+                            shared_prior=dict(histories)
                             def verify_prior(label,roster):
                                 old=prior_quality_report
                                 if (old['mode']!='PAPER_DRY_RUN' or old['orders_submitted']!=0
@@ -498,18 +502,19 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                                 if c['status']!='ok':return {'status':'unavailable','reason':'prior commitment unavailable'}
                                 if c['data']['source_session']!=old['session']:
                                     raise ValueError('Prior commitment session mismatch')
-                                if label=='universe' and prior_snapshot is not None:
-                                    validate(prior_snapshot)
-                                    if old.get('snapshot_id')!=confidence.snapshot_id(prior_snapshot):
-                                        raise ValueError('Prior frozen snapshot digest mismatch')
+                                if prior_snapshot is not None:
+                                    audit=sip_commitment.audit_commitment(old,prior_snapshot,prior_artifact_created,label)
+                                    if audit['status']!='published_metadata_valid':return audit
                                     old_names=set(prior_snapshot['volumes'])
                                     removed=sorted(old_names-set(names))
-                                    if (len(removed)>26 or c['data']['opens']!=frozen['prior']
-                                            or c['data']['source_session']!=prior_snapshot['window']['date']):
+                                    if (len(removed)>26 or c['data']['opens']!=frozen['prior']):
                                         return {'status':'unavailable','reason':'Prior dates or roster outside bounded recovery'}
-                                    recovered=x.history(removed,[x.parse(t) for t in frozen['prior']],'sip') if removed else {}
+                                    if label=='universe' and removed:
+                                        recovered=x.history(removed,[x.parse(t) for t in frozen['prior']],'sip')
+                                        if set(recovered)!=set(removed):raise ValueError('Unexpected removed-symbol recovery')
+                                        shared_prior.update(recovered)
                                     return sip_commitment.verify_rolling(c['data'],prior_snapshot,frozen,
-                                        {**histories,**recovered},prior_artifact_created)
+                                        shared_prior,prior_artifact_created,label=label)
                                 return sip_commitment.verify(c['data'],roster,frozen,histories,prior_artifact_created)
                             q['sip_prior_verification']={
                                 label:sources.optional(verify_prior,label,roster)
