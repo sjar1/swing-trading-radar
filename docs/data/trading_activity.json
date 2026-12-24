@@ -1,99 +1,5 @@
 [
   {
-    "timestamp": "2026-12-21T19:42:30.450368+00:00",
-    "evaluated": 148,
-    "qualified": [
-      "WEN",
-      "F",
-      "RIVN",
-      "XPEV"
-    ],
-    "closest": [
-      {
-        "ticker": "EPD",
-        "price": 36.99,
-        "rvol": 1.15,
-        "failed": []
-      },
-      {
-        "ticker": "CLF",
-        "price": 12.38,
-        "rvol": 1.26,
-        "failed": []
-      },
-      {
-        "ticker": "MP",
-        "price": 36.09,
-        "rvol": 1.13,
-        "failed": []
-      },
-      {
-        "ticker": "UPST",
-        "price": 18.38,
-        "rvol": 1.12,
-        "failed": []
-      },
-      {
-        "ticker": "LUNR",
-        "price": 11.18,
-        "rvol": 1.04,
-        "failed": []
-      },
-      {
-        "ticker": "PENN",
-        "price": 18.84,
-        "rvol": 1.03,
-        "failed": []
-      },
-      {
-        "ticker": "JOBY",
-        "price": 3.83,
-        "rvol": 1.55,
-        "failed": []
-      },
-      {
-        "ticker": "OKLO",
-        "price": 21.85,
-        "rvol": 2.06,
-        "failed": []
-      },
-      {
-        "ticker": "U",
-        "price": 54.32,
-        "rvol": 2.23,
-        "failed": []
-      },
-      {
-        "ticker": "ASTS",
-        "price": 32.98,
-        "rvol": 4.51,
-        "failed": []
-      }
-    ],
-    "orders_submitted": [],
-    "qualified_owned": [
-      "WEN",
-      "F",
-      "RIVN",
-      "XPEV"
-    ],
-    "qualified_new": [],
-    "reason": "WEN: Existing holding or pending entry blocked this order ($189.40 portfolio risk available) | F: Existing holding or pending entry blocked this order ($189.40 portfolio risk available) | RIVN: Existing holding or pending entry blocked this order ($189.40 portfolio risk available) | XPEV: Existing holding or pending entry blocked this order ($189.40 portfolio risk available)",
-    "activity_explanation": "No Automatic Trading Occurred",
-    "portfolio_risk_remaining": 189.39900000000006,
-    "closed_positions": [],
-    "broker_snapshot_at": "2026-12-21T19:42:31.564826+00:00",
-    "held_shares": {
-      "AMC": "162",
-      "F": "47",
-      "RIVN": "44",
-      "SNAP": "98",
-      "U": "10",
-      "WEN": "60",
-      "XPEV": "57"
-    }
-  },
-  {
     "timestamp": "2026-12-21T19:44:31.740290+00:00",
     "evaluated": 149,
     "qualified": [
@@ -59430,6 +59336,78 @@
         "rvol": 0.46,
         "failed": [
           "projected_rvol",
+          "ema20_trend",
+          "rsi"
+        ]
+      }
+    ],
+    "orders_submitted": null,
+    "qualified_owned": [],
+    "qualified_new": [],
+    "reason": "No stocks passed all entry filters",
+    "activity_explanation": "Execution details unavailable for this scan",
+    "portfolio_risk_remaining": null,
+    "closed_positions": [],
+    "broker_snapshot_at": null,
+    "held_shares": {}
+  },
+  {
+    "timestamp": "2026-12-24T18:24:28.056500+00:00",
+    "evaluated": 7,
+    "qualified": [],
+    "closest": [
+      {
+        "ticker": "MP",
+        "price": 43.64,
+        "rvol": 3.04,
+        "failed": []
+      },
+      {
+        "ticker": "KORU",
+        "price": 6.58,
+        "rvol": 1.12,
+        "failed": [
+          "ema20_trend"
+        ]
+      },
+      {
+        "ticker": "AMZN",
+        "price": 273.23,
+        "rvol": 0.41,
+        "failed": [
+          "projected_rvol"
+        ]
+      },
+      {
+        "ticker": "BE",
+        "price": 210.64,
+        "rvol": 0.33,
+        "failed": [
+          "projected_rvol"
+        ]
+      },
+      {
+        "ticker": "GOOG",
+        "price": 288.0,
+        "rvol": 0.3,
+        "failed": [
+          "projected_rvol"
+        ]
+      },
+      {
+        "ticker": "MU",
+        "price": 757.1,
+        "rvol": 0.58,
+        "failed": [
+          "projected_rvol",
+          "ema20_trend"
+        ]
+      },
+      {
+        "ticker": "MSTR",
+        "price": 64.62,
+        "rvol": 2.34,
+        "failed": [
           "ema20_trend",
           "rsi"
         ]
