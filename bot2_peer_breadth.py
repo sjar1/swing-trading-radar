@@ -449,3 +449,75 @@ def temporal_quote_detail(snapshot,maps,states):
             out[g].append(row)
     return dict(sampled_boundaries=len(maps),groups=out,
                 caveat='Sampled times only. Original-missing paired endpoint counts are not execution price or trade evidence.')
+
+
+ENDPOINT_ALTERNATIVES=('original_minute','range_or_quote_band','endpoint_complement')
+
+
+def endpoint_hull(exact,native,quote):
+    """Context interval at one endpoint; never create a missing minute bar.
+
+    A valid exact minute anchor remains exact. Otherwise use the outward hull
+    of observed native and strict quote intervals, NOT their intersection:
+    they describe different observations, not guaranteed bounds on one latent
+    price. Missing native and fresh quote can complement each other.
+    """
+    a,status=interval(exact,native)
+    if status in ('invalid_minute','native_conflict'):return None,status
+    if quote is not None:
+        if (not isinstance(quote,(tuple,list)) or len(quote)!=2 or
+                not all(cohort.positive(v) for v in quote) or
+                not quote[0]<quote[1] or quote[1]/quote[0]>1.002):
+            raise ValueError('Nonvalidated strict endpoint quote')
+    if status=='exact':return a,status
+    if a is None:return (tuple(quote),'quote_only') if quote is not None else (None,'missing')
+    if quote is None:return a,'native_only'
+    return (min(a[0],quote[0]),max(a[1],quote[1])),'hull'
+
+
+def endpoint_complement(snapshot,baseline,sip,minute,native,quotes,sip_dia,through):
+    """One explicit research challenger on the existing three quote samples.
+
+    Baseline known directions unchanged. Add only a genuinely complementary
+    native/strict-quote pair if the conservative hulls separate, when the
+    baseline abstained because one native anchor was unavailable. Native/
+    quote contradictions and malformed minute anchors remain abstentions.
+    No extra requests, price imputation, stale quote or spread change.
+    """
+    names=set(snapshot['volumes']);groups={'universe':names,'quality_cohort':set(cohort.rank(snapshot))}
+    maps={};delta={g:[] for g in groups}
+    for stamp,alt in baseline.items():
+        t=c.timestamp(stamp);ref=sip[stamp]['minute']
+        if set(ref)!=names or any(set(alt[l])!=names for l in ('original_minute','hybrid_range','quote_band_hybrid','range_or_quote_band')):
+            raise ValueError('Foreign endpoint roster')
+        values={};added={}
+        for s in names:
+            orig=alt['original_minute'][s];control=alt['range_or_quote_band'][s]
+            first,last=minute[s].get(t-16*c.M),minute[s].get(t-c.M)
+            fn,ln=native[s].get(t-20*c.M),native[s].get(t-5*c.M)
+            qa,qb=quotes.get(t-15*c.M,{}).get(s),quotes.get(t,{}).get(s)
+            actual,_,nh,why=range_direction(first,last,fn,ln)
+            _,qh=quote_hybrid(first,last,qa,qb)
+            expected=actual if actual is not None else None if why in ('native_conflict','invalid_minute') else union_direction(nh,qh)
+            if actual!=orig or control!=expected or nh!=alt['hybrid_range'][s] or qh!=alt['quote_band_hybrid'][s]:
+                raise ValueError('Endpoint control identity changed')
+            values[s]=control
+            if control is not None or why!='native_unavailable' or nh is not None or qh is not None:continue
+            a,sa=endpoint_hull(first,fn,qa);b,sb=endpoint_hull(last,ln,qb)
+            # Both endpoints need real observations. One truly quote-only
+            # endpoint and native evidence in the other establish complement.
+            if not ((sa=='quote_only' and sb in ('native_only','hull')) or (sb=='quote_only' and sa in ('native_only','hull'))):continue
+            v=separated(a,b)
+            if v is None:continue
+            values[s]=v
+            added[s]=('first_quote_only' if sa=='quote_only' else 'last_quote_only',
+                      'unknown' if ref[s] is None else 'agree' if ref[s]==v else 'disagree')
+        maps[stamp]={'original_minute':alt['original_minute'],'range_or_quote_band':alt['range_or_quote_band'],'endpoint_complement':values}
+        for g,roster in groups.items():
+            newly={s:added[s] for s in roster if s in added}
+            delta[g].append(dict(time=stamp,symbols=len(roster),
+                baseline_unavailable=sum(alt['range_or_quote_band'][s] is None for s in roster),
+                additional=len(newly),source= dict(Counter(a for a,b in newly.values())),
+                reference=dict(Counter(b for a,b in newly.values()))))
+    return dict(version='strict_endpoint_complement_v1',evaluation=recovery_audit(snapshot,maps,sip,minute,native,quotes,sip_dia,through),
+                incremental=delta,caveat='Context only; fixed original and baseline observations preserved. Additional directions are not true missing trade prices, fills or profitability. Delayed SIP reference only.')

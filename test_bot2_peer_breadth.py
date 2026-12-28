@@ -182,3 +182,39 @@ class TemporalCoverage(unittest.TestCase):
         self.assertEqual(z['hybrid_reference'],{'agree':398,'unavailable':102})
         self.assertNotIn(SYM[0],str(z))
         with self.assertRaises(ValueError):p.temporal_detail(f,left,{},m,n)
+
+
+class EndpointComplement(unittest.TestCase):
+    def test_cross_anchor_not_intersection_or_wide_quote(self):
+        self.assertEqual(p.endpoint_hull(None,bar(10,10),(10.1,10.11)),((9.95,10.11),'hull'))
+        self.assertEqual(p.endpoint_hull(None,None,(11,11.01)),((11,11.01),'quote_only'))
+        self.assertEqual(p.endpoint_hull({'c':1},None,(11,11.01)),(None,'invalid_minute'))
+        self.assertEqual(p.endpoint_hull(bar(20,20),bar(10,10),(11,11.01)),(None,'native_conflict'))
+        with self.assertRaises(ValueError):p.endpoint_hull(None,None,(10,11))
+
+    def test_complement_recovers_only_cross_anchor_and_audits_reference(self):
+        f,m,n=sample();t=T+25*M
+        syms=SYM[460:466]
+        a,b,overlap,invalid,conflict,uncertain=syms
+        # a and b have complementary native and quote evidence, neither
+        # original, whole native pair, nor whole strict quote pair available.
+        n[a]={T+5*M:bar(10,10)};n[b]={T+20*M:bar(10,10)}
+        n[overlap]={T+5*M:bar(11,11)}
+        n[invalid]={T+5*M:bar(10,10)};m[invalid][T+24*M]={'c':11}
+        n[conflict]={T+5*M:bar(10,10)};m[conflict][T+9*M]=bar(99,99)
+        n[uncertain]={T+20*M:bar(11,11)}
+        quotes={t-15*M:{b:(11,11.01),uncertain:(10,10.01)},t:{a:(11,11.01),overlap:(11,11.01),invalid:(11,11.01),conflict:(12,12.01)}}
+        left=p.directions(f,m,n,T+24*M)
+        right={t.isoformat():{'minute':{s:(-1 if s==a else None if s==uncertain else 1) for s in SYM}}}
+        control=p.recovery_maps(f,left,m,n,quotes,[t])
+        z=p.endpoint_complement(f,control,right,m,n,quotes,{},T+24*M)
+        row=z['incremental']['universe'][0]
+        self.assertEqual(row['additional'],3)
+        self.assertEqual(row['source'],{'first_quote_only':2,'last_quote_only':1})
+        self.assertEqual(row['reference'],{'disagree':2,'unknown':1})
+        self.assertEqual(z['evaluation']['groups']['universe']['alternatives']['endpoint_complement']['distinct']['observed'],
+                         z['evaluation']['groups']['universe']['alternatives']['range_or_quote_band']['distinct']['observed']+3)
+        self.assertNotIn(SYM[0],str(z))
+        # Tampered baseline must fail rather than silently change its support.
+        control[t.isoformat()]['range_or_quote_band'][a]=1
+        with self.assertRaises(ValueError):p.endpoint_complement(f,control,right,m,n,quotes,{},T+24*M)

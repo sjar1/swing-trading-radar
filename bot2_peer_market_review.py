@@ -12,7 +12,7 @@ from pathlib import Path
 from bot2_feed_overlap import audit
 from bot2_data_cohort import rank
 from bot2_gap_retry import peer_quote_plan,decision_times,PEER_QUOTE_REQUEST_CAP,PEER_QUOTE_WALL_SECONDS,PEER_QUOTE_PAGES_PER_BATCH
-from bot2_peer_breadth import CELLS,THRESHOLDS,EVENTS
+from bot2_peer_breadth import CELLS,THRESHOLDS,EVENTS,ENDPOINT_ALTERNATIVES
 from bot2_peer_recovery_budget import review as original_budget
 from bot2_data_confidence import timestamp
 
@@ -167,6 +167,48 @@ def validate_temporal_quotes(section,quote_data):
     return out
 
 
+
+def validate_endpoint_recovery(section,quote,temporal,quote_detail,times,n,c,need):
+    """Validate additions against exact baseline sample and cause margins."""
+    if section.get('status')!='ok':return None
+    a=section['data'];base=quote['evaluation'];z=a['evaluation']
+    if a['version']!='strict_endpoint_complement_v1' or set(a['incremental'])!={'universe','quality_cohort'} or temporal is None or quote_detail is None:
+        raise ValueError('Endpoint challenger version or context missing')
+    checked=eval_audit(z,times,ENDPOINT_ALTERNATIVES,n,c,need,True)
+    if z['dia_joint_context']!=base['dia_joint_context'] or z['quote_pair_support']!=base['quote_pair_support']:
+        raise ValueError('Endpoint challenger altered quote evidence')
+    out={}
+    for g,size in (('universe',n),('quality_cohort',c)):
+        alts=z['groups'][g]['alternatives'];old=base['groups'][g]['alternatives'];rows=a['incremental'][g]
+        if [r['time'] for r in rows]!=times:raise ValueError('Endpoint sample mismatch')
+        for key in ('original_minute','range_or_quote_band'):
+            if times and alts[key]!=old[key]:raise ValueError('Endpoint control changed')
+        detail={r['time']:r for r in temporal[g]}
+        for i,row in enumerate(rows):
+            before=alts['range_or_quote_band']['boundary_rows'][i];after=alts['endpoint_complement']['boundary_rows'][i]
+            k=row['additional'];u=row['baseline_unavailable']
+            if (row['symbols']!=size or u!=size-before['distinct_observed'] or not integer(k,u)
+                or k!=after['distinct_observed']-before['distinct_observed']
+                or k>detail[row['time']]['range_reasons'].get('native_unavailable',0)
+                or after['lost']!=before['lost'] or after['original_observed']!=before['original_observed']):
+                raise ValueError('Endpoint incremental margin mismatch')
+            sources=partition(row['source'],('first_quote_only','last_quote_only'),k)
+            missing=quote_detail[g][i]['original_missing']
+            if sources['first_quote_only']>missing['first'].get('fresh',0) or sources['last_quote_only']>missing['last'].get('fresh',0):
+                raise ValueError('Endpoint additions exceed eligible quote evidence')
+            partition(row['reference'],('agree','disagree','unknown'),k)
+            if g=='quality_cohort':
+                urow=out['universe']['incremental'][i]
+                if k>urow['additional'] or any(v>urow[x].get(y,0) for x in ('source','reference') for y,v in row[x].items()):
+                    raise ValueError('Endpoint cohort outside universe')
+        if times:
+            for ref in ('agree','disagree','unknown'):
+                if sum(r['reference'].get(ref,0) for r in rows)!=alts['endpoint_complement']['distinct'].get('recovered_ref_'+ref,0)-alts['range_or_quote_band']['distinct'].get('recovered_ref_'+ref,0):
+                    raise ValueError('Endpoint reference difference mismatch')
+        out[g]=dict(alternatives=checked[g],incremental=rows)
+    return out
+
+
 def review(report,frozen,published):
     base=audit(report,frozen,published);cut=timestamp(report['through']) if report['through'] else None
     if base['comparison_status']!='bounded' or cut is None:return dict(status='unavailable',reason='Matched report required')
@@ -199,6 +241,7 @@ def review(report,frozen,published):
     if state!=m['status']:raise ValueError('Invalid capture state')
     q=eval_audit(z['evaluation'],times,QUOTES,n,c,need,True)
     quote_detail=validate_temporal_quotes(report.get('peer_temporal_quote_detail',{}),z)
+    endpoint=validate_endpoint_recovery(report.get('peer_endpoint_recovery',{}),z,detail,quote_detail,times,n,c,need)
     for group in q:
         for label in RANGE:
             if times:
@@ -206,7 +249,7 @@ def review(report,frozen,published):
                 new=z['evaluation']['groups'][group]['alternatives'][label]['boundary_rows']
                 if [old[t] for t in times]!=new:raise ValueError('Range and sampled baseline mismatch')
     return dict(status='measured' if b else 'range_only',session=base['session'],through=base['through'],capture_status=base['status'],quote_capture=m,group_endpoint_status=gr,
-                full_range=all_groups,sampled=q,temporal_detail=detail,temporal_quote_detail=quote_detail,dia_joint_context=z['evaluation']['dia_joint_context'],quote_pair_support=z['evaluation']['quote_pair_support'],
+                full_range=all_groups,sampled=q,temporal_detail=detail,temporal_quote_detail=quote_detail,endpoint_recovery=endpoint,dia_joint_context=z['evaluation']['dia_joint_context'],quote_pair_support=z['evaluation']['quote_pair_support'],
                 caveat='Validated aggregate count/coverage/risk identity only. Retrospective quote and native proxies are not observed minute closes or trading eligibility; unavailable/false/unresolved cases explicit.')
 
 

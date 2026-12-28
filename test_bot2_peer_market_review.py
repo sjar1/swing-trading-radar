@@ -8,8 +8,9 @@ import os
 from urllib.parse import parse_qs,urlsplit
 import bot2_data_capture as capture
 import bot2_gap_retry as retry
-from bot2_peer_market_review import review,eval_audit,compare_receipts,temporal_compare,RANGE,QUOTES
+from bot2_peer_market_review import review,eval_audit,compare_receipts,temporal_compare,validate_endpoint_recovery,RANGE,QUOTES
 from bot2_peer_temporal_review import period_review
+from bot2_peer_endpoint_review import opportunity,fixed_plan
 import bot2_peer_breadth as p
 from test_bot2_peer_breadth import sample
 from test_bot2_expansion import T,M,SYM,bar,frozen
@@ -60,6 +61,23 @@ class PeerMarketReview(unittest.TestCase):
         self.assertEqual(z['temporal_detail']['universe'][0]['anchor_pairs'],{'valid_valid':200,'valid_absent':300})
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['both_fresh'],300)
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['quote_band_observed'],300)
+        self.assertEqual(z['endpoint_recovery']['universe']['incremental'][0]['additional'],0)
+        bounds=opportunity(r,f,T+46*M)
+        self.assertEqual(bounds['groups']['universe'][0]['strict_complement_additions_bound'],[0,0])
+        plan=fixed_plan(f,T+24*M,'morning')
+        self.assertEqual(plan['selected'],[(T+25*M).isoformat()])
+        self.assertEqual(len(plan['missing']),2)
+        mid=fixed_plan(f,T+234*M,'midday')
+        closed=fixed_plan(f,T+389*M,'closed')
+        self.assertEqual(len(set(mid['selected'])&set(closed['selected'])),2)
+        self.assertLessEqual(mid['planned_batches'],36);self.assertLessEqual(closed['planned_batches'],36)
+        short=copy.deepcopy(f);short['window']['close']=(T+210*M).isoformat()
+        self.assertEqual(fixed_plan(short,T+24*M,'morning')['status'],'excluded_nonregular_session')
+        with self.assertRaises(ValueError):fixed_plan(f,T+24*M,'unknown')
+        bad_endpoint=copy.deepcopy(r);bad_endpoint['peer_endpoint_recovery']['data']['incremental']['universe'][0]['additional']=1
+        with self.assertRaises(ValueError):review(bad_endpoint,f,T+46*M)
+        old=copy.deepcopy(r);old.pop('peer_endpoint_recovery')
+        self.assertIsNone(review(old,f,T+46*M)['endpoint_recovery'])
         periods=period_review(r,f,T+46*M,[(T+25*M).isoformat()])
         self.assertEqual(periods['periods'][0]['groups']['universe']['slots'],500)
         self.assertEqual(periods['periods'][0]['full_market_deficit'],176)
@@ -70,6 +88,8 @@ class PeerMarketReview(unittest.TestCase):
         self.assertEqual(periods['periods'][1]['groups']['universe']['slots'],0)
         with self.assertRaises(ValueError):period_review(r,f,T+46*M,[(T+26*M).isoformat()])
         no_detail=copy.deepcopy(r);no_detail.pop('peer_temporal_detail')
+        with self.assertRaises(ValueError):period_review(no_detail,f,T+46*M)
+        no_detail.pop('peer_endpoint_recovery')
         self.assertEqual(period_review(no_detail,f,T+46*M)['status'],'unavailable')
         bad_quote=copy.deepcopy(r);bad_quote['peer_temporal_quote_detail']['data']['groups']['universe'][0]['original_missing']['both_fresh']=301
         with self.assertRaises(ValueError):review(bad_quote,f,T+46*M)
@@ -94,3 +114,24 @@ class PeerMarketReview(unittest.TestCase):
             elif mutate=='sample':m['sampled_times']=[(T+30*M).isoformat()]
             else:q['evaluation']['groups']['universe']['alternatives']['hybrid_range']['boundary_rows'][0]['time']='wrong'
             with self.subTest(mutate=mutate),self.assertRaises(ValueError):review(bad,f,T+46*M)
+
+    def test_positive_endpoint_candidate_and_tampered_delta(self):
+        f,m,n=sample();t=T+25*M;s=SYM[460]
+        n[s]={T+5*M:bar(10,10)}
+        left=p.directions(f,m,n,T+24*M)
+        right={t.isoformat():{'minute':{x:1 for x in SYM}}}
+        q={t-15*M:{},t:{s:(11,11.01)}}
+        control=p.recovery_maps(f,left,m,n,q,[t])
+        old=p.recovery_audit(f,control,right,m,n,q,{},T+24*M)
+        detail=p.temporal_detail(f,left,right,m,n)['groups']
+        states={stamp:{x:'not_requested' for x in SYM+['DIA']} for stamp in (t-15*M,t)}
+        states[t][s]='fresh'
+        temporal_q=p.temporal_quote_detail(f,control,states)['groups']
+        data={'status':'ok','data':p.endpoint_complement(f,control,right,m,n,q,{},T+24*M)}
+        args=({'evaluation':old},detail,temporal_q,[t.isoformat()],500,26,375)
+        a=validate_endpoint_recovery(data,*args)
+        self.assertEqual(a['universe']['incremental'][0]['additional'],1)
+        self.assertEqual(a['universe']['incremental'][0]['reference'],{'agree':1})
+        for field,value in (('source',{'first_quote_only':1}),('reference',{'disagree':1}),('additional',2)):
+            bad=copy.deepcopy(data);bad['data']['incremental']['universe'][0][field]=value
+            with self.subTest(field=field),self.assertRaises(ValueError):validate_endpoint_recovery(bad,*args)
