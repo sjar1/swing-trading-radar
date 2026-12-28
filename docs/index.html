@@ -136,7 +136,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="activity-status" class="muted">Loading paper trading activity...</p>
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
-<section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p>
+<section class="panel"><h2 id="signals-heading">Signals</h2><p id="updated" class="muted">Loading...</p><p id="swing-breadth" class="muted" hidden></p>
 <div role="region" aria-labelledby="signals-heading"><table class="signals-table"><thead><tr><th title="Stock symbol">Symbol</th><th title="Trading setup">Setup</th><th title="Rank among technically qualified signals by all entry and context checks, then higher relative volume">Rank</th><th title="Share price">Price</th><th title="Projected relative volume, minimum 0.95×">Vol. <span class="signal-rule">≥0.95×</span></th><th title="Average daily IEX dollar volume over 15 completed sessions, minimum $2 million">15d $ <span class="signal-rule">≥$2M</span></th><th title="Required average daily IEX dollar volume over 10 completed sessions ≥$3M">10d $ <span class="signal-rule">≥$3M</span></th><th title="Price must be above the 20-day EMA">Price vs EMA20</th><th title="Price strength score 40–75">RSI <span class="signal-rule">40–75</span></th><th title="Current MACD histogram must be positive or higher than the prior value">MACD <span class="signal-rule">Now vs prior</span></th><th title="Context · price versus prior completed session EMA50">Price vs EMA50</th><th title="Context · EMA20 change over five completed sessions">5d trend <span class="signal-rule">&gt;0%</span></th><th title="Context · positive below the 20-session high, negative above it">Gap <span class="signal-rule">−2% to +2%</span></th><th title="Context · completed-session ATR as a percentage of price">Swing <span class="signal-rule">2.5%–6.5%</span></th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></section>
 <section class="panel"><h2>Suggested purchase plan (PAPER only)</h2>
 <p class="muted">Enter a budget to size up to four orders that cleared the latest PAPER execution checks.</p>
@@ -312,6 +312,11 @@ function showStockResearch(quote,company,volume,signalDetails,plan,news){
    table(['Indicator','Reading','Needed','Importance','Points'],signalDetails);
    add('small','Every required check must pass. Only one secondary check may miss. Three consecutive qualifying scans are needed before a buy.');
   }else add('p','Weighted checks will appear with a fresh intraday scan.');
+ }
+ if(signalDetails && quote.peerTrend){
+  add('h3','Other scanned stocks · 5-day EMA20 trend');
+  add('p',quote.peerTrend);
+  add('p','Excludes '+quote.ticker+'. The range counts unknown trends first as flat or falling, then as rising. For context only.');
  }
  if(signalDetails && quote.swing_context){
   const x=quote.swing_context;
@@ -602,8 +607,38 @@ async function loadActivity(){
   }
  }catch(e){status.textContent='Activity log will appear after the next automated scan.';}
 }
+// Bot 2 peer breadth adapted to the swing scanner's five-session EMA20 slope.
+// Missing readings can move the full-pool result anywhere inside the bounds.
+function swingBreadth(scan){
+ const n=scan.symbols_requested, evaluated=scan.symbols_evaluated;
+ if(!Number.isSafeInteger(n)||n<1||!Number.isSafeInteger(evaluated)||
+    evaluated<0||evaluated>n||!Array.isArray(scan.signals)||scan.signals.length>evaluated)return null;
+ const session=new Date(scan.generated_at).toLocaleDateString('sv-SE',{timeZone:'America/New_York'});
+ const readings=new Map();
+ let known=0,up=0;
+ for(const row of scan.signals){
+  if(!row?.ticker||readings.has(row.ticker))return null;
+  const slope=row.signal_readings?.ema20_change_5_sessions_pct;
+  const valid=row.date===session&&Number.isFinite(slope);
+  readings.set(row.ticker,valid?slope>0:null);
+  if(valid){known++;if(slope>0)up++;}
+ }
+ function describe(ticker){
+  const omit=readings.has(ticker), own=readings.get(ticker);
+  const size=n-Number(omit), seen=known-Number(omit&&own!==null);
+  const rising=up-Number(own===true), missing=size-seen;
+  if(!seen)return 'No usable trend readings.';
+  const verdict=2*rising>=size?'At least half rising':
+   2*(rising+missing)<size?'Under half rising':'Unclear whether half are rising';
+  const range=missing?' · possible range '+(Math.floor(1000*rising/size)/10)+'–'+(Math.ceil(1000*(rising+missing)/size)/10)+'%':'';
+  return rising+' of '+seen+' measured rising · '+missing+' unknown'+range+'. '+verdict+'.';
+ }
+ return {summary:'Scan coverage '+evaluated+'/'+n+' evaluated · 5-day EMA20 trend · '+describe(),describe};
+}
 async function loadSignals(){
  const rows=byId('rows');rows.replaceChildren();
+ const breadthLine=byId('swing-breadth');
+ breadthLine.hidden=true;
  const [intraday,daily,universe,broker,watch]=await Promise.allSettled([getData('intraday_signals'),getData('signals'),getData('universe'),getData('alpaca_paper'),getData('intraday')]);
  const companies=universe.status==='fulfilled'?universe.value?.company_metadata||{}:{};
  const live=intraday.status==='fulfilled'?intraday.value:null;
@@ -621,6 +656,8 @@ async function loadSignals(){
  if(!fresh){byId('updated').textContent='Waiting for a fresh intraday scan to verify signals.';return;}
  byId('updated').textContent=(fresh?'Intraday scan: ':'Daily snapshot (no fresh intraday scan): ')+(snapshot.generated_at||'Unknown');
  if(!snapshot.assetVerified){byId('updated').textContent+=' | Suggestions paused until Alpaca tradability is verified.';return;}
+ const breadth=swingBreadth(snapshot);
+ if(breadth){breadthLine.textContent=breadth.summary;breadthLine.hidden=false;}
  if(!matched||!account.manual_signal_sizes)byId('updated').textContent+=' | PAPER sizing estimates unavailable; research remains visible.';
  const profiles=watch.status==='fulfilled'?watch.value?.warning_profiles||{}:{};
  const validDetail=value=>typeof value==='string'&&value.trim()&&!/^(unknown|unavailable|industry unavailable|none|null|n\/a|-|—)$/i.test(value.trim());
@@ -765,7 +802,7 @@ async function loadSignals(){
     link.textContent=signal.ticker;
     link.addEventListener('click',event=>{
      event.preventDefault();
-     showStockResearch({...signal,trade_timestamp:signal.signal_trade_at},
+     showStockResearch({...signal,peerTrend:breadth?.describe(signal.ticker),trade_timestamp:signal.signal_trade_at},
                        signalCompany(signal.ticker),signal.volume_comparison,details,plan);
     });
     td.appendChild(link);
