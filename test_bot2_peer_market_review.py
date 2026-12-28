@@ -10,7 +10,7 @@ import bot2_data_capture as capture
 import bot2_gap_retry as retry
 from bot2_peer_market_review import review,eval_audit,compare_receipts,temporal_compare,validate_endpoint_recovery,RANGE,QUOTES
 from bot2_peer_temporal_review import period_review
-from bot2_peer_endpoint_review import opportunity,fixed_plan
+from bot2_peer_endpoint_review import opportunity,fixed_plan,empirical_score,screen_first_five
 import bot2_peer_breadth as p
 from test_bot2_peer_breadth import sample
 from test_bot2_expansion import T,M,SYM,bar,frozen
@@ -62,6 +62,11 @@ class PeerMarketReview(unittest.TestCase):
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['both_fresh'],300)
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['quote_band_observed'],300)
         self.assertEqual(z['endpoint_recovery']['universe']['incremental'][0]['additional'],0)
+        empirical=empirical_score(r,f,T+46*M)
+        self.assertEqual(empirical['groups']['universe']['incremental'],0)
+        self.assertFalse(empirical['eligible_for_prospective_screen'])
+        self.assertEqual(screen_first_five([empirical])['days'],0)
+        with self.assertRaises(ValueError):screen_first_five([empirical,empirical])
         bounds=opportunity(r,f,T+46*M)
         self.assertEqual(bounds['groups']['universe'][0]['strict_complement_additions_bound'],[0,0])
         plan=fixed_plan(f,T+24*M,'morning')
@@ -135,3 +140,21 @@ class PeerMarketReview(unittest.TestCase):
         for field,value in (('source',{'first_quote_only':1}),('reference',{'disagree':1}),('additional',2)):
             bad=copy.deepcopy(data);bad['data']['incremental']['universe'][0][field]=value
             with self.subTest(field=field),self.assertRaises(ValueError):validate_endpoint_recovery(bad,*args)
+
+    def test_prespecified_screen_first_five_and_reference_unknown(self):
+        def result(day,added=2,gate=1,agree=2,disagree=0,unknown=0,false=0,unresolved=0,eligible=True):
+            return {'status':'measured','version':'strict_endpoint_complement_v1','session':day,'eligible_for_prospective_screen':eligible,
+                    'groups':{'universe':{'incremental':added,'new_full_target_gate_boundaries':gate,
+                    'reference':{'agree':agree,'disagree':disagree,'unknown':unknown},
+                    'control_reference':{'agree':8,'disagree':1,'unknown':1},
+                    'challenger':{'risk':{'50':{'false_pass':false,'unresolved_pass':unresolved}}}}}}
+        five=[result(day) for day in ('2026-12-29','2026-12-30','2026-12-31','2027-01-04','2027-01-05')]
+        partial=result('2026-12-28',eligible=False)
+        s=screen_first_five([partial]+five)
+        self.assertEqual(s['status'],'passes_research_screen_only');self.assertEqual(s['days'],5)
+        self.assertEqual(s['excluded_dates'],['2026-12-28'])
+        self.assertEqual(screen_first_five(five[:4])['status'],'awaiting_independent_days')
+        bad=copy.deepcopy(five);bad[0]['groups']['universe']['challenger']['risk']['50']['false_pass']=1
+        self.assertEqual(screen_first_five(bad+[result('2027-01-06')])['status'],'reject_screening_batch')
+        unknown=[result(day,agree=0,unknown=2) for day in ('2026-12-29','2026-12-30','2026-12-31','2027-01-04','2027-01-05')]
+        self.assertEqual(screen_first_five(unknown)['status'],'inconclusive')
