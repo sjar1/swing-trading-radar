@@ -9,6 +9,7 @@ from urllib.parse import parse_qs,urlsplit
 import bot2_data_capture as capture
 import bot2_gap_retry as retry
 from bot2_peer_market_review import review,eval_audit,compare_receipts,temporal_compare,RANGE,QUOTES
+from bot2_peer_temporal_review import period_review
 import bot2_peer_breadth as p
 from test_bot2_peer_breadth import sample
 from test_bot2_expansion import T,M,SYM,bar,frozen
@@ -59,6 +60,17 @@ class PeerMarketReview(unittest.TestCase):
         self.assertEqual(z['temporal_detail']['universe'][0]['anchor_pairs'],{'valid_valid':200,'valid_absent':300})
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['both_fresh'],300)
         self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['quote_band_observed'],300)
+        periods=period_review(r,f,T+46*M,[(T+25*M).isoformat()])
+        self.assertEqual(periods['periods'][0]['groups']['universe']['slots'],500)
+        self.assertEqual(periods['periods'][0]['full_market_deficit'],176)
+        self.assertEqual(periods['periods'][0]['optimistic_cause_headroom']['range_overlap']['at_most_deficit_closed'],176)
+        self.assertEqual(periods['periods'][0]['optimistic_cause_headroom']['range_overlap']['at_most_failed_boundaries_closed'],1)
+        self.assertEqual(len(periods['periods'][0]['quote_samples']['universe']),1)
+        self.assertEqual(periods['periods'][1]['boundaries'],0)
+        self.assertEqual(periods['periods'][1]['groups']['universe']['slots'],0)
+        with self.assertRaises(ValueError):period_review(r,f,T+46*M,[(T+26*M).isoformat()])
+        no_detail=copy.deepcopy(r);no_detail.pop('peer_temporal_detail')
+        self.assertEqual(period_review(no_detail,f,T+46*M)['status'],'unavailable')
         bad_quote=copy.deepcopy(r);bad_quote['peer_temporal_quote_detail']['data']['groups']['universe'][0]['original_missing']['both_fresh']=301
         with self.assertRaises(ValueError):review(bad_quote,f,T+46*M)
         corrupt=copy.deepcopy(r);corrupt['peer_temporal_detail']['data']['groups']['universe'][0]['range_reasons']['original_exact']+=1
