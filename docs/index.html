@@ -133,6 +133,7 @@ label{display:flex;align-items:center;gap:5px} .metric{font-size:1.1rem;font-wei
 <p id="diagnostic-status" class="muted">Loading screening diagnostics...</p>
 </section>
 <section class="panel"><h2>Automatic trading activity</h2>
+<details><summary>Swing research · entry timing and trading costs</summary><p style="white-space:pre-line" id="swing-study">Waiting for history.</p></details>
 <p id="activity-status" class="muted">Loading paper trading activity...</p>
 <table class="activity-table"><thead><tr><th>Scan time</th><th>Evaluated</th><th>Held · passed order checks</th><th>New · passed order checks</th><th>PAPER orders submitted</th><th>Explanation of Activities</th></tr></thead><tbody id="activity-rows"></tbody></table>
 <p class="muted">Shows automated scanner submissions, not manual test orders or confirmed fills. History begins after deployment and retains the latest 500 scans.</p></section>
@@ -318,6 +319,18 @@ function showStockResearch(quote,company,volume,signalDetails,plan,news){
   add('p',quote.peerTrend);
   add('p','Excludes '+quote.ticker+'. The range counts unknown trends first as flat or falling, then as rising. For context only.');
  }
+ if(signalDetails && quote.researchTime){
+  const q=swingQuality(quote,quote.researchTime);
+  add('h3','Signal data quality · research only');
+  add('p','Data completeness at scan · '+q.confidence);
+  add('small','20 points per check · trade, quote, SPY, prior high and three distinct prints. This measures data availability, not win probability.');
+  add('p','20-day breakout · '+q.breakout);
+  if(plan&&plan.qty>0){
+   add('p','Round-trip costs for '+whole(plan.qty)+' shares · '+[1,2,3,5].map(c=>c+'¢ per share '+money(c*plan.qty/100)).join(' · '));
+   if(q.cost!==null)add('p','Spread plus slippage estimate · '+money(q.cost*plan.qty)+' round trip'+
+    (plan.target>plan.limit&&plan.limit>plan.stop?' · net reward/risk '+((plan.target-plan.limit-q.cost)/(plan.limit-plan.stop+q.cost)).toFixed(2)+' to 1':''));
+  }
+ }
  if(signalDetails && quote.swing_context){
   const x=quote.swing_context;
   const show=(value,unit='',digits=2)=>Number.isFinite(value)?value.toFixed(digits)+unit:'Unavailable';
@@ -325,7 +338,7 @@ function showStockResearch(quote,company,volume,signalDetails,plan,news){
   table(['Measure','Reading','Comparison','Interpretation'],[
    ['Buying pressure',show(x.pressure_5d),'Prior 5 sessions: '+show(x.prior_pressure),
     x.accelerating==null?'Insufficient history':x.accelerating?'Positive and rising':'Not both positive and rising'],
-   ['5-session return vs. SPY',show(x.vs_spy_pp,' pp'),'Same completed sessions','Positive means the stock outperformed SPY'],
+   ['5-session return vs. SPY',show(x.vs_spy_pp,' pp'),'Same completed sessions',!Number.isFinite(x.vs_spy_pp)?'Awaiting aligned data':x.vs_spy_pp>0?'Outperformed SPY':x.vs_spy_pp<0?'Trailed SPY':'Matched SPY'],
    ['Lowest projected volume',show(x.min_rvol,'×'),'Last 3 qualifying scans',
     x.sustained_volume==null?'Needs 3 observations':x.sustained_volume?'Held at least 1.25×':'Dipped below 1.25×'],
    ['IEX bid–ask spread',show(x.spread*100,'¢',2),'Quote age at scan: '+show(x.quote_age,' s',1),
@@ -572,11 +585,67 @@ async function loadDiagnostics(){
    ' | '+items.length+' stocks evaluated | '+qualified.length+' passed the signal screen.';
  }catch(e){status.textContent='Diagnostics unavailable until the next intraday scan.';}
 }
+// Read-only swing research. Never feed these values back to order plans.
+function swingQuality(s,stamp){
+ const x=s.swing_context||{},high=s.prior_20d_high,now=Date.parse(stamp);
+ const age=(now-Date.parse(s.signal_trade_at))/1000;
+ const points=[];
+ for(const p of s.entry_observations||[]){
+  const t=Date.parse(p.trade),scan=Date.parse(p.scan);
+  if(!(Number.isFinite(p.price)&&p.price>0&&t<=scan&&scan<=now&&scan-t<=300000&&now-t<=900000&&t>(points.at(-1)?.t??0)))continue;
+  points.push({t,price:p.price});
+ }
+ const validHigh=Number.isFinite(high)&&high>0;
+ const fresh=age>=0&&age<=300&&Number.isFinite(s.price)&&s.price>0;
+ const quoteOK=x.quote_age>=0&&Number.isFinite(x.quote_age)&&x.quote_age<=60&&Number.isFinite(x.spread)&&x.spread>0;
+ const checks=[['fresh trade',fresh],['recent quote',quoteOK],['SPY comparison',Number.isFinite(x.vs_spy_pp)],['20-day high',validHigh],['three distinct prints',points.length>=3]];
+ const missing=checks.filter(a=>!a[1]).map(a=>a[0]);
+ const prior=points.filter(p=>p.t<Date.parse(s.signal_trade_at));
+ const breakout=!fresh||!validHigh||!prior.length?'Insufficient observations':
+  s.price<high&&prior.some(p=>p.price>high)?'Possible false breakout · fell back below the prior high':
+  s.price>high?'Above the prior high': 'No failed break observed';
+ return {confidence:(100-20*missing.length)+'/100'+(missing.length?' · Missing or stale '+missing.join(', '):''),breakout,
+  cost:quoteOK&&Number.isFinite(x.cost_per_share)&&x.cost_per_share>0?x.cost_per_share:null};
+}
+function swingStudy(study){
+ const bins=['Before 10 a.m.','10 a.m. to noon','Noon onward'];
+ const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'2-digit',hourCycle:'h23'});
+ const rows=[],seen=new Set();
+ for(const c of [...(study.completed||[]),...Object.entries(study.active||{}).map(([ticker,c])=>({...c,ticker}))]){
+  const gross=c.outcomes?.['1.25'],start=Date.parse(c.entered_at),exit=Date.parse(c.exit_times?.['1.25']||c.end);
+  const key=c.ticker+'|'+c.start;
+  if(!Number.isFinite(gross)||!(c.entry>c.stop&&c.stop>0)||!Number.isFinite(c.entry-c.stop)||
+     !(exit>start&&exit<=Date.parse(study.as_of))||seen.has(key))continue;
+  seen.add(key);
+  const hour=Number(clock.format(start)),risk=c.entry-c.stop;
+  rows.push({start,exit,bin:hour<10?0:hour<12?1:2,net:cost=>gross-cost/risk,quote:c.context?.cost_per_share});
+ }
+ if(!rows.length)return 'Waiting for resolved 1.25R simulations.';
+ const mean=(group,cost)=>group.reduce((sum,r)=>sum+r.net(cost),0)/group.length;
+ const score=group=>mean(group,.02)*group.length/(group.length+10);
+ const groups=at=>bins.map((label,i)=>({label,i,sample:rows.filter(r=>r.bin===i&&r.exit<at)}));
+ const best=at=>{const candidates=groups(at).filter(g=>g.sample.length>=5);return candidates.length>=2?candidates.sort((a,b)=>score(b.sample)-score(a.sample))[0]:null;};
+ const eligible=rows.filter(r=>best(r.start)),selected=eligible.filter(r=>best(r.start).i===r.bin);
+ const quoted=rows.filter(r=>Number.isFinite(r.quote)&&r.quote>0);
+ return [
+  study.as_of.slice(0,10)+' · '+rows.length+' resolved simulations at 1.25R · '+Object.values(study.active||{}).filter(c=>!Number.isFinite(c.outcomes?.['1.25'])).length+' pending. R is initial risk. Sampled prices, not broker fills.',
+  'Mean return by round-trip cost per share · '+[0,1,2,3,5].map(c=>c+'¢ '+mean(rows,c/100).toFixed(3)+'R').join(' · '),
+  'Spread plus slippage model · '+(quoted.length?(quoted.reduce((a,r)=>a+r.net(r.quote),0)/quoted.length).toFixed(3)+'R across '+quoted.length+' with quotes':'Awaiting quote history'),
+  'Entry time in Central time · net mean / adjusted score at 2¢. Scores shrink toward zero using 10 neutral observations.',
+  ...groups(Infinity).map(g=>g.label+' · '+g.sample.length+(g.sample.length?' · '+mean(g.sample,.02).toFixed(3)+'R / '+score(g.sample).toFixed(3)+'R':'')),
+  'Historical timing test · compare windows with at least 5 earlier exits each. '+
+   (groups(Infinity).filter(g=>g.sample.length>=5).length<2?'Too few comparable windows.':
+   selected.length?'Earlier leader '+mean(selected,.02).toFixed(3)+'R ('+selected.length+') vs all eligible '+mean(eligible,.02).toFixed(3)+'R ('+eligible.length+').':'Waiting for later entries.')
+ ].join('\n');
+}
 async function loadActivity(){
  const status=byId('activity-status'),rows=byId('activity-rows');
  try{
+  byId('swing-study').textContent='Waiting for history.';
   const data=await getData('trading_activity');
   if(!Array.isArray(data))throw new Error('Invalid history');
+  try{byId('swing-study').textContent=swingStudy(data.at(-1)?.target_study||{});}
+  catch{byId('swing-study').textContent='Study unavailable for this snapshot.';}
   status.textContent=whole(data.length)+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
   const tickers=items=>Array.isArray(items)&&items.length?items.join(', '):'0';
@@ -802,7 +871,7 @@ async function loadSignals(){
     link.textContent=signal.ticker;
     link.addEventListener('click',event=>{
      event.preventDefault();
-     showStockResearch({...signal,peerTrend:breadth?.describe(signal.ticker),trade_timestamp:signal.signal_trade_at},
+     showStockResearch({...signal,researchTime:snapshot.generated_at,peerTrend:breadth?.describe(signal.ticker),trade_timestamp:signal.signal_trade_at},
                        signalCompany(signal.ticker),signal.volume_comparison,details,plan);
     });
     td.appendChild(link);
