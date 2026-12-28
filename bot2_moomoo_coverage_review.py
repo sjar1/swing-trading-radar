@@ -66,10 +66,90 @@ def review(pilot, ref):
     return result
 
 
+
+
+def review_cohort(pilot, ref, previous, frozen_raw):
+    """Compare one exact frozen cohort receipt with the earlier feed receipt and
+    first Moomoo benchmark pilot. Counts are retrospective; no minute membership,
+    prices, direction, actual live recovery, BBO or independent-session claim.
+    """
+    from bot2_moomoo_cohort_pilot import frozen_rosters, digest_names
+    from bot2_data_confidence import snapshot_id
+    if (pilot.get('schema')!='bot2_moomoo_cohort_pilot_v1' or
+            pilot.get('status')!='completed_diagnostic_only' or
+            pilot.get('mode')!='READ_ONLY_DATA_DIAGNOSTIC' or
+            pilot.get('orders_submitted')!=0 or pilot.get('admitted_for_execution') is not False or
+            pilot.get('attempted')!=35 or pilot.get('successful')!=35 or pilot.get('max_requests')!=35 or
+            pilot.get('retrospective_reference_not_asof') is not True):
+        raise ValueError('incomplete or ineligible cohort pilot')
+    first=review(previous,ref)
+    if pilot.get('session')!=ref.get('session') or datetime.fromisoformat(pilot['started_at'])<=datetime.fromisoformat(previous['finished_at']):
+        raise ValueError('wrong session or receipt order')
+    cutoff=datetime.fromisoformat(pilot['reference_cutoff_exclusive'])
+    if cutoff!=datetime.fromisoformat(ref['through'])+timedelta(minutes=1):
+        raise ValueError('reference cutoff misalignment')
+    roster,cohort=frozen_rosters(frozen_raw)
+    names=ref['quality_cohort']['symbols']
+    if (pilot.get('frozen_artifact')!='18044576332' or
+        pilot.get('roster_sha256')!=digest_names(roster) or
+        ref.get('snapshot_id')!=snapshot_id(json.loads(frozen_raw)) or
+        tuple(names)!=cohort or digest_names(cohort)!=pilot.get('cohort_sha256') or
+        ref['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']['roster_digest']!=pilot['cohort_sha256']):
+        raise ValueError('cohort fingerprint mismatch')
+    n=first['expected_each'];N=26*n;blocks=26*(n//5)
+    r=pilot['cohort']['reference_window']
+    if r['symbols_expected']!=26 or r['symbols_attempted_or_returned']!=26:
+        raise ValueError('incomplete cohort responses')
+    out={'session':pilot['session'],'retrospective_not_asof':True,'independent_sessions':1,
+         'executable':False,'cohort':{'expected_minutes':N,'expected_five_minute_blocks':blocks},
+         'benchmarks':{},'snapshots':{},'universe_minute_coverage':'not_requested'}
+    for feed in ('iex','sip'):
+        q=ref['feeds'][feed]['quality']['quality_cohort']
+        if (q['expected_minutes']!=N or q['expected_five_minute_blocks']!=blocks or
+            not _integer(q['valid_minutes']) or not 0<=q['valid_minutes']<=N or
+            not all(_integer(v) for v in q['blocks'].values()) or sum(q['blocks'].values())!=blocks):
+            raise ValueError('invalid reference cohort')
+        # Agreement is only the explicitly agreeing complete-minute/native subset;
+        # native_only is not silently converted into complete minute blocks.
+        out['cohort'][feed]={'valid_minutes':q['valid_minutes'],'native_or_agree_blocks':q['blocks'].get('native_only',0)+q['blocks'].get('agreement',0),
+                             'native_minute_agreement_blocks':q['blocks'].get('agreement',0)}
+    for label in ('open_label','close_label'):
+        a=r['labels'][label];v=a['valid_minutes'];b=a['complete_five_minute_blocks']
+        if (a['expected_minutes']!=N or a['missing_unrequested_minutes']!=0 or a['expected_five_minute_blocks']!=blocks
+            or not all(_integer(x) for x in a['counts'].values()) or sum(a['counts'].values())!=N or
+            not _integer(v) or a['counts'].get('valid',0)!=v or not _integer(b) or not 0<=b<=min(blocks,v//5)):
+            raise ValueError('inconsistent cohort partition')
+        out['cohort'][label]={'valid_minutes':v,'complete_five_minute_blocks':b,
+                              'potential_vs_iex':complement_bounds(N,out['cohort']['iex']['valid_minutes'],v)}
+    if set(pilot['benchmarks'])!=set(BENCHMARKS):raise ValueError('benchmark scope mismatch')
+    for s in BENCHMARKS:
+        v=_count_receipt(pilot['benchmarks'][s]['reference_window'],n,cutoff,s)
+        b=first['symbols'][s]
+        out['benchmarks'][s]={'iex':b['iex'],'sip':b['sip'],'previous_moomoo':b['moomoo'],'moomoo':v,
+                              'same_count_by_label':{k:v[k]==b['moomoo'][k] for k in v},
+                              'potential_vs_iex':{k:complement_bounds(n,b['iex'],v[k]) for k in v}}
+    batches=pilot['snapshot_batches']
+    if len(batches)!=2 or [x['expected'] for x in batches]!=[400,104]:
+        raise ValueError('snapshot batch scope mismatch')
+    for group,total in [('universe',500),('cohort',26),('benchmarks',4)]:
+        a=pilot['snapshots'][group]
+        if (a['expected']!=total or a['independently_timed_bbo']!=0 or
+            not all(_integer(v) for v in a['counts'].values()) or sum(a['counts'].values())!=total or
+            a['recent_snapshot']!=a['counts'].get('recent_snapshot_unverified_bbo_age',0)):
+            raise ValueError('snapshot partition or BBO mismatch')
+        out['snapshots'][group]=a
+    return out
+
+
 if __name__=='__main__':
     import sys,zipfile
-    def read(path):
+    def read(path,member='summary.json'):
         with zipfile.ZipFile(path) as z:
-            if z.namelist()!=['summary.json']:raise ValueError('unexpected ZIP contents')
-            return json.loads(z.read('summary.json'))
-    print(json.dumps(review(read(sys.argv[1]),read(sys.argv[2])),indent=2,allow_nan=False))
+            if z.namelist()!=[member]:raise ValueError('unexpected ZIP contents')
+            return z.read(member)
+    if len(sys.argv)==3:
+        out=review(json.loads(read(sys.argv[1])),json.loads(read(sys.argv[2])))
+    elif len(sys.argv)==5:
+        out=review_cohort(*(json.loads(read(p)) for p in sys.argv[1:4]),read(sys.argv[4],'session.json'))
+    else:raise SystemExit('usage: review.py PILOT REFERENCE [FIRST_PILOT FROZEN_ZIP]')
+    print(json.dumps(out,indent=2,allow_nan=False))
