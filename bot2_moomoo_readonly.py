@@ -108,7 +108,7 @@ def _window(opening, closing, observed, through):
     return o, c, a, t
 
 
-def snapshot_receipt(payload, symbols, opening, closing, observed, *, recent_seconds=30):
+def snapshot_receipt(payload, symbols, opening, closing, observed, *, recent_seconds=30, internal_symbol_statuses=False):
     """Safe counts/benchmark statuses; a current-looking snapshot is not NBBO.
 
     Use actual observation time, never simulated or later quote at an earlier
@@ -176,7 +176,8 @@ def snapshot_receipt(payload, symbols, opening, closing, observed, *, recent_sec
     return {'status': 'diagnostic_only', 'expected': len(names), 'returned': sum(bool(by[code(s)]) for s in names),
             'snapshot_recent': counts.get('recent_snapshot_unverified_bbo_age', 0),
             'independently_timed_bbo': 0, 'unexpected_rows': bad, 'counts': counts,
-            'benchmarks': {s: statuses[s] for s in BENCHMARKS if s in statuses}}
+            'benchmarks': {s: statuses[s] for s in BENCHMARKS if s in statuses},
+            **({'_symbol_statuses': statuses} if internal_symbol_statuses is True else {})}
 
 
 def minute_receipt(payload, symbol, opening, closing, observed, through):
@@ -205,6 +206,7 @@ def minute_receipt(payload, symbol, opening, closing, observed, through):
                 rows[stamp].append(p)
     def audit(offset):
         counts = Counter()
+        valid_indices = set()
         for i in range(n):
             stamp = o + (i + offset)*MINUTE
             rr = rows[stamp]
@@ -224,7 +226,10 @@ def minute_receipt(payload, symbol, opening, closing, observed, through):
             if type(precision) is not int or not 0 <= precision <= 6 or not _nonneg_int(row.get('volume')) or row['volume'] == 0:
                 counts['invalid_or_missing_volume'] += 1; continue
             counts['valid'] += 1
-        return {'expected': n, 'valid': counts.get('valid',0), 'counts': dict(counts)}
+            valid_indices.add(i)
+        return {'expected': n, 'valid': counts.get('valid',0), 'counts': dict(counts),
+                'expected_five_minute_blocks': n//5,
+                'complete_five_minute_blocks': sum(all(i in valid_indices for i in range(j,j+5)) for j in range(0,n-n%5,5))}
     return {'status': 'unavailable' if not isinstance(raw,list) else 'diagnostic_only',
             'symbol': symbol, 'matched_through': t.isoformat(), 'observed_at': a.isoformat(),
             'timestamp_convention': 'unverified', 'unexpected_sections_or_points': unexpected,
