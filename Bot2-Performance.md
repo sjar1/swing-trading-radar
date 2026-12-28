@@ -1,4 +1,21 @@
 # Bot 2 · Day Trader
+### December 28 · 8:36 a.m. Central — matched-feed missing-data bounds (offline)
+
+New offline `bot2_feed_overlap.py` audits a matched-cutoff frozen receipt and publication chronology, exact universe/cohort/benchmark denominators, valid-minute vs complete-block feasibility, and native-block partitions. It computes sharp marginal-only bounds on the four cross-feed presence cells (both usable, SIP only, IEX only, neither) with no independence assumption. Stratify by the disjoint prior-only cohort and remaining universe, and by each benchmark. This avoids claiming an exact symbol/minute match from aggregate totals. Waiting or unavailable feed inputs stay unavailable, and each capture remains separate. The new reader has no networking or live collector dependency.
+
+Actual Dec23 regular and Dec24 shortened closed quality archives (previously verified exact ZIPs and frozen identities), **delayed SIP usable but IEX unusable**:
+
+| Matched period / population | Individual minute slots | Native five-minute slots | Complete five-minute blocks built from minutes |
+|---|---:|---:|---:|
+| Dec23 regular, 500 stocks | 75,466–85,578 / 195,000 | 3,014–3,028 / 39,000 | 24,855–30,644 / 39,000 (stratified) |
+| Dec23 26-name cohort | 1,969–2,007 / 10,140 | 12 / 2,028 | 1,083–1,120 / 2,028 |
+| Dec24 shortened, 500 stocks | 37,815–42,933 / 105,000 | 1,334–1,345 / 21,000 | 13,224–16,857 / 21,000 |
+| Dec24 26-name cohort | 912–941 / 5,460 | 4 / 1,092 | 539–564 / 1,092 |
+
+DIA exact bounds: 298–300 of 390 regular minutes usable only on delayed SIP (IEX present 90, SIP present 388); 150/210 shortened minutes usable only on delayed SIP (IEX present 60, SIP present 210). Dec23 universe both-unusable minutes remain 0–10,112; cohort 0–38. Dec24 universe both-unusable 0–5,118; cohort 0–29. Separate stratification sharpened the Dec23 complete-minute-block upper SIP-only bound from 31,515 to 30,644 and lower joint-usable bound from 0 to 871. These counts quantify the minimum venue/feed coverage discrepancy even without raw matched identities; they do not prove why records were missing or promise that retrying IEX can recover them. Existing actual same-feed gap retry evidence remains unchanged. Delayed SIP is not live execution data. Do not replace IEX bars, relax entry checks, or infer trade outcomes.
+
+Four new tests (including exhaustive binary populations through size four for sharp bounds, disjoint stratification, malformed partitions/denominators, frozen identity, cutoff, and explicit missing/waiting states) passed; **443/443** full Bot 2 regression tests passed. Applied reader to actual Dec28 8:28 CT pre-market push receipt; comparison correctly unavailable, no matched feed. Morning slot not yet due. Change is offline only, no pin needed; authorized live data-only pin remains 2dedbe7, no main/workflow, credential, paid data, order, strategy or other-bot changes. Use on today's morning/cutoff artifacts as they become available; next scheduled progress review will verify delivery, data coverage, prior SIP and peer context, keeping partial vs closed and regular vs shortened sessions separate. No new 24-arm P&L or holdout observation.
+
 ### December 28 · 8:31 a.m. Central — authorized data-only pin, frozen universe, and cohort lineage
 
 **Authorized activation completed.** User approved isolated data-only diagnostics integration. Exact 37 sparse Git blobs matched research revision `2dedbe7c2b79bba14f819c4e7a195c50f6dab0cf`; re-ran **140/140** exact configured tests. Reviewed four-commit diff from old pin (Bot 2 capture/commitment/offline diagnostics/tests/docs only). [Main commit 07f14a1](https://github.com/sjar1/swing-trading-radar/commit/07f14a1e6d7996c1a8893888b98ffe1fd2a8d4e4) changes exactly one line in `.github/workflows/bot2-data-quality.yml`: pin 4892574 → 2dedbe7. Non-force ref lease succeeded; verified main workflow blob dae186ad53fb46d6253a57af3e8af8c89b4fc5a4. No schedule, credentials, storage, paid data, trading rules, other workflows or Bot 1 changes.
