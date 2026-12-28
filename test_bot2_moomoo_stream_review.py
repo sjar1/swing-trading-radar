@@ -61,7 +61,7 @@ class StreamReview(unittest.TestCase):
         self.assertEqual(x['frame_counts']['conflicting_same_send'],1)
         self.assertEqual(x['labels']['open_label']['post_hypothetical_close_updates'],0)
         x=self.audit([a,kline('DIA',S+M,S+2*M+2*SEC,volume=0)])
-        self.assertEqual(x['labels']['close_label']['conflicting_latest'],1)
+        self.assertEqual(x['labels']['close_label']['invalid_or_conflicting_latest'],1)
         self.assertEqual(x['labels']['close_label']['post_hypothetical_close_updates'],0)
 
     def test_book_freshness_venue_and_no_national_bbo(self):
