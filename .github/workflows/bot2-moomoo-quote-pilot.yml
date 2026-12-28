@@ -9,76 +9,117 @@ jobs:
     if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
     environment: bot2-moomoo-market-data
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     concurrency:
       group: bot2-moomoo-quote-only-pilot
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: 7717026e1a5d9956386889aad8c07c1feb75bb11
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /bot2_moomoo_readonly.py
-            /test_bot2_moomoo_readonly.py
-            /bot2_moomoo_appkey.py
-            /test_bot2_moomoo_appkey.py
-            /bot2_moomoo_pilot_run.py
-            /test_bot2_moomoo_pilot_run.py
-            /bot2_moomoo_coverage_review.py
-            /test_bot2_moomoo_coverage_review.py
-            /bot2_moomoo_cohort_pilot.py
-            /test_bot2_moomoo_cohort_pilot.py
-            /bot2_data_cohort.py
-      - name: Verify immutable cohort pilot sources
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "7717026e1a5d9956386889aad8c07c1feb75bb11"
-          test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
-          test "$(git hash-object test_bot2_moomoo_readonly.py)" = "a8f006f9dbe120a8461651bc08339c70ecfcb10e"
-          test "$(git hash-object bot2_moomoo_appkey.py)" = "c9b2eb3745e85b6de57f4dda20ce9ebe4884fef0"
-          test "$(git hash-object test_bot2_moomoo_appkey.py)" = "d5a97dd7d2fb63bd65ac9456da13065dfdca8ae5"
-          test "$(git hash-object bot2_moomoo_pilot_run.py)" = "384bf27756732f993b35014567cf7b4c7ac0fd29"
-          test "$(git hash-object test_bot2_moomoo_pilot_run.py)" = "5cde30f4c24d2676bac93379adab4af0df263287"
-          test "$(git hash-object bot2_moomoo_coverage_review.py)" = "646436de39787026fb5c48ac1db55f63cbf4904b"
-          test "$(git hash-object test_bot2_moomoo_coverage_review.py)" = "82095f097179c954fdf521d84d3b9a9b22ae2fbb"
-          test "$(git hash-object bot2_moomoo_cohort_pilot.py)" = "b897c972cb7a85f2d6c585cf134657eebecf7f4e"
-          test "$(git hash-object test_bot2_moomoo_cohort_pilot.py)" = "de1bf80a4666565467ff7bf5fc9d4a3c2ebbbc55"
-          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
-      - name: Retrieve and verify exact prior-only frozen roster
+      - name: Gate one and only one authorized December 29 regular-session dispatch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/moomoo-frozen"
-          gh run download 52281193335 -R "$GITHUB_REPOSITORY" -n bot2-frozen-2026-12-28-be1c39be6b8fdf8495960f451c74cd8d1a407e98 -D "$RUNNER_TEMP/moomoo-frozen"
-          test "$(sha256sum "$RUNNER_TEMP/moomoo-frozen/session.json" | cut -d' ' -f1)" = "72dee54acc104b84b2879e1fccb5106a2ff7f5489a8c59fdb2b369666980cf75"
-      - name: Prepare signing dependency and run credential-free tests
+          test "$(TZ=America/New_York date +%F)" = "2026-12-29"
+          minute=$(TZ=America/New_York date +%H%M)
+          [[ "$minute" > "0930" && "$minute" < "1552" ]]
+          runs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-moomoo-quote-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-29 -f per_page=100)
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1 and .workflow_runs[0].head_branch=="bot2/read-only-launch-validation"' <<< "$runs" >/dev/null
+      - uses: actions/checkout@v4
+        with:
+          ref: 6846e93ba17b458f85a35f9aa0f889a3358647c7
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_moomoo_stream_pilot.py
+            /test_bot2_moomoo_stream_pilot.py
+            /bot2_moomoo_stream_review.py
+            /test_bot2_moomoo_stream_review.py
+            /bot2_ranked_data_challenger.py
+            /test_bot2_ranked_data_challenger.py
+            /bot2_data_cohort.py
+            /bot2_data_confidence.py
+            /bot2_cohort_lineage.py
+            /bot2_moomoo_readonly.py
+            /bot2_moomoo_appkey.py
+            /bot2_moomoo_pilot_run.py
+      - name: Verify immutable isolated stream pilot sources
         run: |
           set -euo pipefail
-          python3 -m venv --system-site-packages "$RUNNER_TEMP/moomoo-pilot-venv"
-          PY="$RUNNER_TEMP/moomoo-pilot-venv/bin/python"
+          test "$(git rev-parse HEAD)" = "6846e93ba17b458f85a35f9aa0f889a3358647c7"
+          test "$(git hash-object bot2_moomoo_stream_pilot.py)" = "42b8b1a386c48a6db09cc5cc3fffdddff74ae2f4"
+          test "$(git hash-object test_bot2_moomoo_stream_pilot.py)" = "8f576b3ce039ea98d1fe54518d7c52f8966c2815"
+          test "$(git hash-object bot2_moomoo_stream_review.py)" = "b8a139c44b161f90dd679bb75b6f5e583576551e"
+          test "$(git hash-object test_bot2_moomoo_stream_review.py)" = "88927eacb7f289cec4d302185198e49a5123119d"
+          test "$(git hash-object bot2_ranked_data_challenger.py)" = "bbf8c0ecd047c18255a05f487d5c340c3dd83a50"
+          test "$(git hash-object test_bot2_ranked_data_challenger.py)" = "45d8996cb316ec922951192c31b47d8e513011b3"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_cohort_lineage.py)" = "66d294c1c148a25d738147c71785a122703e2022"
+          test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
+          test "$(git hash-object bot2_moomoo_appkey.py)" = "c9b2eb3745e85b6de57f4dda20ce9ebe4884fef0"
+          test "$(git hash-object bot2_moomoo_pilot_run.py)" = "384bf27756732f993b35014567cf7b4c7ac0fd29"
+      - name: Verify pre-open frozen universe from the exact trusted expanded workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions"
+          name="bot2-frozen-2026-12-29-be1c39be6b8fdf8495960f451c74cd8d1a407e98"
+          listing=$(gh api -X GET "$api/artifacts" -f name="$name" -f per_page=100)
+          jq -e --arg name "$name" '.total_count==1 and (.artifacts|length)==1 and .artifacts[0].name==$name and .artifacts[0].expired==false and .artifacts[0].workflow_run.head_branch=="main"' <<< "$listing" >/dev/null
+          read -r aid rid digest published size < <(jq -r '.artifacts[0] | [.id,.workflow_run.id,.digest,.created_at,.size_in_bytes] | @tsv' <<< "$listing")
+          [[ "$aid" =~ ^[0-9]+$ && "$rid" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$size" =~ ^[0-9]+$ ]]
+          [[ "$size" -gt 0 && "$size" -le 10485760 ]]
+          run=$(gh api "$api/runs/$rid")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.workflow_id==462557323 and .path==".github/workflows/bot2-expanded.yml" and .head_branch=="main" and .head_repository.full_name==$repo and .conclusion=="success" and .run_attempt==1' <<< "$run" >/dev/null
+          jobs=$(gh api "$api/runs/$rid/jobs?per_page=100")
+          jq -e '.total_count==(.jobs|length) and any(.jobs[]; .name=="collect" and .conclusion=="success" and any(.steps[]; .name=="Check session and prepare before open" and .conclusion=="success") and any(.steps[]; .name=="Run actions/upload-artifact@v4" and .conclusion=="success"))' <<< "$jobs" >/dev/null
+          root="$RUNNER_TEMP/bot2-stream-frozen"
+          mkdir -p "$root"
+          gh api "$api/artifacts/$aid/zip" > "$root/frozen.zip"
+          test "$(wc -c < "$root/frozen.zip" | tr -d ' ')" = "$size"
+          echo "${digest#sha256:}  $root/frozen.zip" | sha256sum -c -
+          python3 - "$root" "$aid" "$rid" "${digest#sha256:}" "$published" <<'PYCODE'
+          import hashlib,json,pathlib,sys,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(root/'frozen.zip') as z:
+              if z.namelist()!=['session.json'] or z.getinfo('session.json').file_size>10*1024*1024:
+                  raise SystemExit('Unexpected frozen archive')
+              raw=z.read('session.json')
+          (root/'session.json').write_bytes(raw)
+          (root/'meta.json').write_text(json.dumps(dict(session='2026-12-29',artifact_id=int(sys.argv[2]),run_id=int(sys.argv[3]),archive_sha256=sys.argv[4],published_at=sys.argv[5],session_sha256=hashlib.sha256(raw).hexdigest())))
+          PYCODE
+      - name: Prepare exact WebSocket dependency and run credential-free tests
+        run: |
+          set -euo pipefail
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/moomoo-stream-venv"
+          PY="$RUNNER_TEMP/moomoo-stream-venv/bin/python"
+          if ! "$PY" -c 'import websockets; assert websockets.__version__=="16.0"'; then
+            "$PY" -m pip --disable-pip-version-check install --only-binary=:all: websockets==16.0
+          fi
           if ! "$PY" -c 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey'; then
             "$PY" -m pip --disable-pip-version-check install --only-binary=:all: cryptography==50.0.0
           fi
-          "$PY" -m unittest -q test_bot2_moomoo_readonly test_bot2_moomoo_appkey test_bot2_moomoo_pilot_run test_bot2_moomoo_coverage_review test_bot2_moomoo_cohort_pilot
-          "$PY" -c 'import sys,pathlib; from bot2_moomoo_cohort_pilot import frozen_rosters; n,c=frozen_rosters(pathlib.Path(sys.argv[1]).read_bytes()); print("Verified frozen roster:",len(n),len(c))' "$RUNNER_TEMP/moomoo-frozen/session.json"
-      - name: Run 35-request market-data-only cohort diagnostic
+          "$PY" -c 'import websockets; assert websockets.__version__=="16.0"'
+          "$PY" -m unittest -q test_bot2_ranked_data_challenger test_bot2_moomoo_stream_review test_bot2_moomoo_stream_pilot
+          "$PY" -c 'import json,pathlib,sys; from bot2_moomoo_stream_pilot import verified_frozen; root=pathlib.Path(sys.argv[1]); p=verified_frozen((root/"session.json").read_bytes(),json.loads((root/"meta.json").read_text())); print("Verified pre-open roster:",len(p["ranked"]),"prior eligible:",len(p["eligible"]))' "$RUNNER_TEMP/bot2-stream-frozen"
+      - name: One five-minute quote-only streaming diagnostic
         id: pilot
         env:
-          BOT2_MOOMOO_PILOT_AUTHORIZED: '1'
+          BOT2_MOOMOO_STREAM_AUTHORIZED: '1'
           MOOMOO_APPKEY_ID: ${{ secrets.MOOMOO_APPKEY_ID }}
           MOOMOO_ED25519_PRIVATE_KEY: ${{ secrets.MOOMOO_ED25519_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           mkdir -p pilot_aggregate
-          "$RUNNER_TEMP/moomoo-pilot-venv/bin/python" bot2_moomoo_cohort_pilot.py "$RUNNER_TEMP/moomoo-frozen/session.json" > pilot_aggregate/summary.json
+          root="$RUNNER_TEMP/bot2-stream-frozen"
+          trap 'rm -rf "$root"' EXIT
+          "$RUNNER_TEMP/moomoo-stream-venv/bin/python" bot2_moomoo_stream_pilot.py "$root/session.json" "$root/meta.json" > pilot_aggregate/summary.json
       - name: Preserve aggregate diagnostics only
         if: steps.pilot.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: bot2-moomoo-cohort-pilot-${{ github.run_id }}
+          name: bot2-moomoo-stream-pilot-${{ github.run_id }}
           path: pilot_aggregate/summary.json
           if-no-files-found: error
           retention-days: 3
