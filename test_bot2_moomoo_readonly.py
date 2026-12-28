@@ -69,4 +69,15 @@ class MoomooReceipt(unittest.TestCase):
     def test_empty_or_denied_never_profit(self):
         r=minute_receipt(dict(ret_code=-9),'DIA',O,C,A,T);self.assertEqual(r['status'],'unavailable');self.assertEqual(r['open_label']['counts'],{'missing':5});self.assertFalse(r['admitted_for_execution'])
 
+    def test_complete_five_minute_aggregation_counts(self):
+        r=minute_receipt(minute([price(O+i*timedelta(minutes=1)) for i in range(1,6)]),'DIA',O,C,A,T)
+        self.assertEqual(r['open_label']['expected_five_minute_blocks'],1)
+        self.assertEqual(r['open_label']['complete_five_minute_blocks'],0)
+        self.assertEqual(r['close_label']['complete_five_minute_blocks'],1)
+    def test_internal_snapshot_grouping_is_opt_in(self):
+        normal=snapshot_receipt(payload([snap()]),['DIA'],O,C,A)
+        self.assertNotIn('_symbol_statuses',normal)
+        r=snapshot_receipt(payload([snap()]),['DIA'],O,C,A,internal_symbol_statuses=True)
+        self.assertEqual(r['_symbol_statuses'], {'DIA':'recent_snapshot_unverified_bbo_age'})
+
 if __name__=='__main__':unittest.main()
