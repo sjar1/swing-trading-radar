@@ -158,3 +158,27 @@ class PeerRecovery(unittest.TestCase):
         maps=p.recovery_maps(f,left,minute,native,{t-15*M:{s:(11,11.01)},t:{s:(10,10.01)}},[t])[t.isoformat()]
         self.assertEqual(maps['hybrid_range'][s],1);self.assertEqual(maps['quote_band_hybrid'][s],-1)
         self.assertIsNone(maps['range_or_quote_band'][s]);self.assertIsNone(maps['range_and_quote_band'][s])
+
+
+class TemporalCoverage(unittest.TestCase):
+    def test_reasons_and_native_overlap(self):
+        f,m,n=sample();t=T+25*M
+        for s in SYM[:450]:
+            n[s][T+5*M]=bar(10,10);n[s][T+20*M]=bar(11,11)
+        # Native close direction known, but intervals overlap.
+        for s in SYM[200:250]:
+            n[s][T+5*M]=dict(bar(10),l=9,h=12)
+            n[s][T+20*M]=dict(bar(11),l=9,h=12)
+        # Current earlier anchor conflicts with its native envelope; no repair.
+        s=SYM[250];m[s][T+9*M]=bar(99)
+        # Invalid supplied anchor cannot be treated as an absent bar.
+        m[SYM[251]][T+9*M]={'c':10}
+        left=p.directions(f,m,n,T+24*M)
+        right={t.isoformat():{'minute':{s:1 for s in SYM}}}
+        z=p.temporal_detail(f,left,right,m,n)['groups']['universe'][0]
+        self.assertEqual(z['range_reasons'],{'original_exact':200,'range_overlap':50,'native_conflict':1,'invalid_minute':1,'range_separated':198,'native_unavailable':50})
+        self.assertEqual(z['native_close_observed_hybrid_unresolved'],52)
+        self.assertEqual(z['anchor_pairs'],{'valid_valid':200,'absent_absent':298,'valid_absent':1,'invalid_absent':1})
+        self.assertEqual(z['hybrid_reference'],{'agree':398,'unavailable':102})
+        self.assertNotIn(SYM[0],str(z))
+        with self.assertRaises(ValueError):p.temporal_detail(f,left,{},m,n)

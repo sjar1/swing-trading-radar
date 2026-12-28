@@ -626,18 +626,24 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                 maps=peer_breadth.recovery_maps(frozen,left,im,inn)
                 return peer_breadth.recovery_audit(frozen,maps,right)
             out['peer_range_recovery']=sources.optional(range_recovery)
+            # No new requests: isolate the cause of coverage loss by entry time.
+            out['peer_temporal_detail']=sources.optional(peer_breadth.temporal_detail,frozen,left,right,im,inn)
             def quote_recovery():
                 meta,decisions,bands,states=gap_retry.peer_quote_capture(frozen,cutoff,peer_quote_get)
                 maps=peer_breadth.recovery_maps(frozen,left,im,inn,bands,decisions)
                 report=peer_breadth.recovery_audit(frozen,maps,right,im,inn,bands,dia_minutes['sip']['DIA'],cutoff)
+                out['peer_temporal_quote_detail']=sources.optional(peer_breadth.temporal_quote_detail,frozen,maps,states)
                 # Counts only; group-level freshness, no individual quotes.
                 populations={'universe':names,'quality_cohort':quality_names,'DIA':['DIA']}
                 group_status={g:dict(Counter(row[s] for row in states.values() for s in roster)) for g,roster in populations.items()}
                 return dict(capture=meta,group_endpoint_status=group_status,evaluation=report)
             out['peer_quote_recovery']=sources.optional(quote_recovery)
+            out.setdefault('peer_temporal_quote_detail',{'status':'unavailable','reason':'sampled quote recovery unavailable'})
         else:
             out['peer_range_recovery']={'status':'unavailable','reason':'matched feed directions and IEX ranges required'}
+            out['peer_temporal_detail']={'status':'unavailable','reason':'matched feed directions and IEX ranges required'}
             out['peer_quote_recovery']={'status':'unavailable','reason':'matched feed directions required'}
+            out['peer_temporal_quote_detail']={'status':'unavailable','reason':'matched feed directions required'}
         if plan_keys is not None and set(strategy_records)==set(FEEDS):
             out['strategy_quote_matched']=strategy_quotes.paired(plan_keys,strategy_records['iex'],strategy_records['sip'])
             # Capacity-only shadow, on the observations available before the

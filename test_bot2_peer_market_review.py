@@ -8,7 +8,7 @@ import os
 from urllib.parse import parse_qs,urlsplit
 import bot2_data_capture as capture
 import bot2_gap_retry as retry
-from bot2_peer_market_review import review,eval_audit,compare_receipts,RANGE,QUOTES
+from bot2_peer_market_review import review,eval_audit,compare_receipts,temporal_compare,RANGE,QUOTES
 import bot2_peer_breadth as p
 from test_bot2_peer_breadth import sample
 from test_bot2_expansion import T,M,SYM,bar,frozen
@@ -56,12 +56,24 @@ class PeerMarketReview(unittest.TestCase):
             r=capture.capture(f,T+45*M,Path(tmp))
         z=review(r,f,T+46*M)
         self.assertEqual(z['status'],'measured');self.assertEqual(z['quote_capture']['status'],'complete')
+        self.assertEqual(z['temporal_detail']['universe'][0]['anchor_pairs'],{'valid_valid':200,'valid_absent':300})
+        self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['both_fresh'],300)
+        self.assertEqual(z['temporal_quote_detail']['universe'][0]['original_missing']['quote_band_observed'],300)
+        bad_quote=copy.deepcopy(r);bad_quote['peer_temporal_quote_detail']['data']['groups']['universe'][0]['original_missing']['both_fresh']=301
+        with self.assertRaises(ValueError):review(bad_quote,f,T+46*M)
+        corrupt=copy.deepcopy(r);corrupt['peer_temporal_detail']['data']['groups']['universe'][0]['range_reasons']['original_exact']+=1
+        with self.assertRaises(ValueError):review(corrupt,f,T+46*M)
         self.assertEqual(z['sampled']['universe']['quote_band_hybrid']['coverage']['target_gate_pass'],500)
         self.assertEqual(z['sampled']['universe']['original_minute']['coverage']['target_gate_pass'],0)
         second=copy.deepcopy(r);second['captured_at']=(T+46*M+timedelta(seconds=1)).isoformat()
         same=compare_receipts(r,f,T+46*M,second,f,T+47*M)
         self.assertEqual(same['groups']['universe']['quote_band_hybrid']['aggregate_identical'],1)
         self.assertEqual(same['independent_days_added'],0)
+        drift=temporal_compare(r,f,T+46*M,second,f,T+47*M)
+        self.assertEqual(drift['groups']['universe']['new_later']['boundaries'],0)
+        self.assertEqual(drift['groups']['universe']['common_identical']['hybrid_range'],1)
+        self.assertEqual(drift['groups']['universe']['temporal_reasons']['common_identical'],1)
+        self.assertEqual(drift['independent_days_added'],0)
         with self.assertRaises(ValueError):compare_receipts(r,f,T+46*M,r,f,T+46*M)
         for mutate in ('budget','partition','sample','range'):
             bad=copy.deepcopy(r);q=bad['peer_quote_recovery']['data'];m=q['capture']

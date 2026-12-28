@@ -384,3 +384,68 @@ def recovery_audit(snapshot,maps,sip,minute=None,native=None,quotes=None,sip_dia
                 dia_joint_context=dict(dia) if joint else None,
                 quote_pair_support={g:{k:dict(v) for k,v in books.items()} for g,books in pair_counts.items()} if joint else None,
                 caveat='Counterfactual data completeness and bounded breadth only. No original bars or volume replaced; no quotes, strategy rules, orders, or profit evaluated. Retrospective SIP is not live execution data.')
+
+
+def temporal_detail(snapshot,left,right,minute,native):
+    """Exact per-boundary reasons, on existing transient data only.
+
+    A valid trade-price anchor is distinct from a native OHLC envelope.
+    Aggregate reasons are mutually exclusive. No row identity or price is
+    retained, and delayed SIP is reference-only. No extra data requests.
+    """
+    names=set(snapshot['volumes'])
+    groups={'universe':names,'quality_cohort':set(cohort.rank(snapshot))}
+    if set(left)!=set(right):raise ValueError('Unmatched temporal boundaries')
+    if not names<=set(minute) or not names<=set(native):raise ValueError('Unmatched roster')
+    out={g:[] for g in groups}
+    def state(row):
+        return 'valid' if c.valid(row) else 'absent' if row is None else 'invalid'
+    for stamp,values in left.items():
+        t=c.timestamp(stamp);ref=right[stamp]['minute']
+        if set(ref)!=names or any(set(values[k])!=names for k in ('minute','native')):
+            raise ValueError('Unmatched temporal directions')
+        reasons={}
+        for s in names:
+            first,last=minute[s].get(t-16*c.M),minute[s].get(t-c.M)
+            fn,ln=native[s].get(t-20*c.M),native[s].get(t-5*c.M)
+            original,_,hybrid,why=range_direction(first,last,fn,ln)
+            if original!=values['minute'][s] or c._direction(fn,ln)!=values['native'][s]:
+                raise ValueError('Temporal direction disagrees with original')
+            match='unavailable' if hybrid is None else 'unknown' if ref[s] is None else 'agree' if hybrid==ref[s] else 'disagree'
+            reasons[s]=(state(first)+'_'+state(last),why,values['native'][s] is not None and hybrid is None,ref[s] is not None,match)
+        for g,roster in groups.items():
+            anchors=Counter();why=Counter();matches=Counter();native_unresolved=0;sip_observed=0
+            for s in roster:
+                a,r,n,so,m=reasons[s]
+                anchors[a]+=1;why[r]+=1;native_unresolved+=int(n);sip_observed+=int(so);matches[m]+=1
+            if sum(why.values())!=len(roster):raise ValueError('Temporal denominator')
+            out[g].append(dict(time=stamp,symbols=len(roster),anchor_pairs=dict(anchors),range_reasons=dict(why),
+                native_close_observed_hybrid_unresolved=native_unresolved,sip_minute_observed=sip_observed,hybrid_reference=dict(matches)))
+    return dict(entry_boundaries=len(left),groups=out,
+                caveat='Exact aggregate endpoint and separation reasons; reference only. No strategy or live-feed substitution.')
+
+
+def temporal_quote_detail(snapshot,maps,states):
+    """Group-level quote endpoint availability by sampled decision time.
+
+    Reuse the exact already-validated request states. Split original-missing
+    pairs from already available prices; pooled counts hide time-of-day gaps.
+    No additional requests, raw quotes, individual names or price marks.
+    """
+    names=set(snapshot['volumes']);groups={'universe':names,'quality_cohort':set(cohort.rank(snapshot))}
+    statuses={'fresh','no_prior_quote','ambiguous_latest_quote','invalid_quote','wide_quote','not_requested','incomplete_batch','request_error'}
+    out={g:[] for g in groups}
+    for stamp,alts in maps.items():
+        t=c.timestamp(stamp);before,after=states[t-15*c.M],states[t]
+        if set(before)!=names|{'DIA'} or set(after)!=names|{'DIA'} or (set(before.values())|set(after.values()))-statuses:
+            raise ValueError('Foreign temporal quote states')
+        for g,roster in groups.items():
+            row=dict(time=stamp,symbols=len(roster))
+            for label,subset in (('all',roster),('original_missing',{s for s in roster if alts['original_minute'][s] is None})):
+                row[label]=dict(pairs=len(subset),first=dict(Counter(before[s] for s in subset)),last=dict(Counter(after[s] for s in subset)),
+                    both_fresh=sum(before[s]==after[s]=='fresh' for s in subset),
+                    quote_band_observed=sum(alts['quote_band_hybrid'][s] is not None for s in subset),
+                    combined_observed=sum(alts['range_or_quote_band'][s] is not None for s in subset))
+            out[g].append(row)
+    return dict(sampled_boundaries=len(maps),groups=out,
+                caveat='Sampled times only. Original-missing paired endpoint counts are not execution price or trade evidence.')
