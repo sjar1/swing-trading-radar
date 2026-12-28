@@ -138,7 +138,7 @@ def review_stream(proposal, frames, opening, closing, start, cutoff):
         labels[name]=dict(expected=len(bars)*n,observed_labels=seen,
                           post_hypothetical_close_updates=candidate,
                           missing_or_unfinalized=len(bars)*n-candidate,
-                          conflicting_latest=ambiguous,fully_supported_symbols=sum(x==n for x in per_symbol.values()),
+                          invalid_or_conflicting_latest=ambiguous,fully_supported_symbols=sum(x==n for x in per_symbol.values()),
                           benchmarks={sym:per_symbol[sym] for sym in BENCHMARKS})
     fresh=set();valid_venue_books=0
     for (sym,venue),(_,item) in book_updates.items():
