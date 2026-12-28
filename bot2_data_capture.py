@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import re
 from unittest.mock import patch
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode, urlsplit, parse_qs
 import bot2_data_cohort as cohort
 import bot2_data_confidence as confidence
 import bot2_strategy_quotes as strategy_quotes
@@ -423,6 +423,27 @@ def data_get_guard(base,path):
     return x.e.api(base,path)
 
 
+def peer_quote_get(path):
+    """Separate, narrow allowlist for the new historical multi-symbol GET."""
+    if os.getenv('INTRADAY_PAPER_ORDERS')!='0':raise ValueError('Explicit read-only required')
+    route=urlsplit(path)
+    if route.scheme or route.netloc or route.fragment or route.path!='/v2/stocks/quotes':
+        raise ValueError('Forbidden peer data-only route')
+    q=parse_qs(route.query,strict_parsing=True,keep_blank_values=True)
+    required={'symbols','start','end','feed','sort','limit','asof'}
+    if (not required<=set(q) or set(q)-required-{'page_token'} or any(len(v)!=1 for v in q.values()) or
+            q['feed']!=['iex'] or q['sort']!=['asc'] or q['limit']!=['10000'] or q['asof']!=['-']):
+        raise ValueError('Forbidden peer quote parameters')
+    names=q['symbols'][0].split(',')
+    if (not 1<=len(names)<=gap_retry.PEER_QUOTE_BATCH_SIZE or len(set(names))!=len(names) or
+            any(not re.fullmatch('[A-Z]{1,5}',s) for s in names) or
+            ('page_token' in q and not 0<len(q['page_token'][0])<=4096)):
+        raise ValueError('Forbidden peer quote roster or token')
+    start,end=map(confidence.timestamp,(q['start'][0],q['end'][0]))
+    if end-start!=5*M/60:raise ValueError('Peer quote window must be exactly five seconds')
+    return x.e.api(x.e.DATA,path)
+
+
 def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=None,prior_snapshot=None):
     if os.getenv('INTRADAY_PAPER_ORDERS')!='0':
         raise ValueError('Explicit read-only required')
@@ -447,11 +468,12 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             out['temporary_size']=temporary_size(scratch)
             return out
         plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
-        strategy_records={}; initial_quote_samples={}; peer_records={}; sole_peer={}; dia_minutes={}
+        strategy_records={}; initial_quote_samples={}; peer_records={}; sole_peer={}; dia_minutes={}; iex_raw=None
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
                 minute=x.minutes(start,cutoff,feed,all_names)
+                if feed=='iex':iex_raw=(minute,native)
                 q=data_quality(names,minute,native,start,cutoff)
                 dia_minutes[feed]={s:minute[s] for s in P}
                 subset=set(quality_names)|set(P)
@@ -594,6 +616,28 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                 sole_peer if out['feeds']['iex']['quality']['entry_window_audit']['status']=='ok' else None)
         else:
             out['peer_breadth_matched']={'status':'unavailable','reason':'matched feed directions required'}
+        # Separate optional, retrospective data-only research. First test the
+        # entire completed window with already-fetched native ranges (no GETs),
+        # then time-only full-roster historical quotes with an isolated quota.
+        # Never give new directions back to confidence, strategy or order code.
+        if iex_raw is not None and set(peer_records)==set(FEEDS) and all(out['feeds'][f]['status']=='ok' for f in FEEDS):
+            im,inn=iex_raw;left,right=peer_records['iex'],peer_records['sip']
+            def range_recovery():
+                maps=peer_breadth.recovery_maps(frozen,left,im,inn)
+                return peer_breadth.recovery_audit(frozen,maps,right)
+            out['peer_range_recovery']=sources.optional(range_recovery)
+            def quote_recovery():
+                meta,decisions,bands,states=gap_retry.peer_quote_capture(frozen,cutoff,peer_quote_get)
+                maps=peer_breadth.recovery_maps(frozen,left,im,inn,bands,decisions)
+                report=peer_breadth.recovery_audit(frozen,maps,right,im,inn,bands,dia_minutes['sip']['DIA'],cutoff)
+                # Counts only; group-level freshness, no individual quotes.
+                populations={'universe':names,'quality_cohort':quality_names,'DIA':['DIA']}
+                group_status={g:dict(Counter(row[s] for row in states.values() for s in roster)) for g,roster in populations.items()}
+                return dict(capture=meta,group_endpoint_status=group_status,evaluation=report)
+            out['peer_quote_recovery']=sources.optional(quote_recovery)
+        else:
+            out['peer_range_recovery']={'status':'unavailable','reason':'matched feed directions and IEX ranges required'}
+            out['peer_quote_recovery']={'status':'unavailable','reason':'matched feed directions required'}
         if plan_keys is not None and set(strategy_records)==set(FEEDS):
             out['strategy_quote_matched']=strategy_quotes.paired(plan_keys,strategy_records['iex'],strategy_records['sip'])
             # Capacity-only shadow, on the observations available before the

@@ -14,6 +14,12 @@ class DataCapture(unittest.TestCase):
         patcher.start();self.addCleanup(patcher.stop)
         dia=patch.object(a.gap_retry,'dia_paths',return_value={'status':'diagnostic'})
         self.dia=dia.start();self.addCleanup(dia.stop)
+        original=a.gap_retry.peer_quote_capture
+        def no_peer_network(f,cutoff,get):
+            # Real deterministic plan, zero authorized requests in fixture.
+            return original(f,cutoff,get,clock=lambda:0,pause=lambda _:None,max_requests=0)
+        peer=patch.object(a.gap_retry,'peer_quote_capture',side_effect=no_peer_network)
+        self.peer=peer.start();self.addCleanup(peer.stop)
 
     def test_real_coverage_count(self):
         history={'X':[[1]*78 for _ in range(14)]}
@@ -166,6 +172,20 @@ class DataCapture(unittest.TestCase):
                 a.data_get_guard(a.x.e.DATA,path)
             self.assertEqual(api.call_count,5)
 
+    def test_peer_quote_guard_exact_read_only_route_and_five_seconds(self):
+        from urllib.parse import urlencode
+        params=dict(symbols='ABC,DEF',start=(T-5*M/60).isoformat(),end=T.isoformat(),feed='iex',sort='asc',limit=10000,asof='-')
+        path='/v2/stocks/quotes?'+urlencode(params)
+        with patch.object(a.x.e,'api',return_value={}) as api,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
+            for changes in ({'feed':'sip'},{'symbols':'ABC,ABC'},{'symbols':'ABC/DEF'},{'start':(T-M).isoformat()},{'limit':10001},{'asof':'today'},{'page_token':''},{'oops':'x'}):
+                with self.subTest(changes=changes),self.assertRaises(ValueError):a.peer_quote_get('/v2/stocks/quotes?'+urlencode(dict(params,**changes)))
+            for invalid in ('/v2/stocks/ABC/quotes?'+urlencode(params),'//example.invalid'+path,path+'#fragment',path+'&feed=iex'):
+                with self.assertRaises(ValueError):a.peer_quote_get(invalid)
+            api.assert_not_called();a.peer_quote_get(path);api.assert_called_once_with(a.x.e.DATA,path)
+        with patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'1'}),patch.object(a.x.e,'api') as api:
+            with self.assertRaises(ValueError):a.peer_quote_get(path)
+            api.assert_not_called()
+
     def test_repeat_missing_changed_and_identical(self):
         start=T;end=T+5*M
         first={'ABC':{T:bar(),T+M:bar(),T+2*M:bar(),T+4*M:bar(v=0)}}
@@ -217,6 +237,11 @@ class DataCapture(unittest.TestCase):
         history.assert_called_once_with(a.cohort.rank(f),[a.x.parse(t) for t in f['prior']],'sip')
         self.assertEqual(report['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']['slot_support']['14'],26*78)
         self.assertEqual(report['peer_breadth_matched']['data']['entry_boundaries'],1)
+        self.assertEqual(report['peer_range_recovery']['status'],'ok')
+        self.assertEqual(report['peer_range_recovery']['data']['entry_boundaries'],1)
+        self.assertEqual(report['peer_quote_recovery']['status'],'ok')
+        self.assertEqual(report['peer_quote_recovery']['data']['capture']['requests'],0)
+        self.assertEqual(report['peer_quote_recovery']['data']['group_endpoint_status']['universe'],{'not_requested':1000})
         self.assertEqual(report['peer_breadth_matched']['data']['directional_risk_version'],1)
         group=report['peer_breadth_matched']['data']['groups']['universe']
         self.assertEqual(group['directional_risk']['60']['iex_native_bounds']['cells']['ref_fail_proxy_fail'],500)

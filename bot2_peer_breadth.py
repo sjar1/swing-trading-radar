@@ -191,3 +191,196 @@ def matched(snapshot,iex,sip,sole_peer=None):
                 for k,v in sole_risks.items()}
     return {'entry_boundaries':len(iex),'groups':result,
             'directional_risk_version':1, 'interpretation':'Known comparisons require identified SIP reference; unresolved candidate passes explicitly retained. Time boundaries are correlated, not independent trials. Sole-peer subset excludes quotes and strategies. IEX native endpoint timing differs; no imputation, trading, or live feed substitution'}
+
+
+def separated(first,last):
+    """Strict interval separation; overlapping nonpoint envelopes abstain."""
+    if first is None or last is None:return None
+    lo,hi=first;lower,upper=last
+    if lower>hi:return 1
+    if upper<lo:return -1
+    if lo==hi==lower==upper:return 0
+    return None
+
+
+def interval(exact,native):
+    if exact is not None:
+        if not c.valid(exact):return None,'invalid_minute'
+        v=exact['c']
+        if c.valid(native) and not native['l']<=v<=native['h']:return None,'native_conflict'
+        return (v,v),'exact'
+    if not c.valid(native):return None,'native_unavailable'
+    return (native['l'],native['h']),'native_envelope'
+
+
+def range_direction(first,last,native_first,native_last):
+    original=c._direction(first,last)
+    pure=separated((native_first['l'],native_first['h']) if c.valid(native_first) else None,
+                   (native_last['l'],native_last['h']) if c.valid(native_last) else None)
+    a,sa=interval(first,native_first);b,sb=interval(last,native_last)
+    if original is not None:
+        return original,None if 'native_conflict' in (sa,sb) else pure,original,'original_exact_conflict' if 'native_conflict' in (sa,sb) else 'original_exact'
+    if 'invalid_minute' in (sa,sb):return None,None,None,'invalid_minute'
+    if 'native_conflict' in (sa,sb):return None,None,None,'native_conflict'
+    if a is None or b is None:return None,pure,None,'native_unavailable'
+    hybrid=separated(a,b)
+    return None,pure,hybrid,'range_separated' if hybrid is not None else 'range_overlap'
+
+
+def quote_hybrid(first,last,first_quote,last_quote):
+    """Sign from exact minute anchors and real bid/ask, never imputed bars."""
+    original=c._direction(first,last)
+    if original is not None:return original,original
+    def endpoint(bar,quote):
+        if bar is not None:return (bar['c'],bar['c']) if c.valid(bar) else None
+        if quote is not None:
+            if (not isinstance(quote,(tuple,list)) or len(quote)!=2 or
+                    not all(cohort.positive(v) for v in quote) or not quote[0]<quote[1] or quote[1]/quote[0]>1.002):
+                raise ValueError('Nonvalidated quote band')
+            return tuple(quote)
+        return None
+    a=endpoint(first,first_quote);b=endpoint(last,last_quote)
+    if a is None or b is None:return None,None
+    # Midpoint sign is exploratory. Spread-overlap abstention is the stricter
+    # alternative; neither is the missing trade direction by definition.
+    return (sum(b)>sum(a))-(sum(b)<sum(a)),separated(a,b)
+
+
+def union_direction(a,b):
+    """Use either separated hypothesis; conflicting known signs abstain."""
+    if a is None:return b
+    if b is None:return a
+    return a if a==b else None
+
+
+def recovery_maps(snapshot,iex,minute,native,quotes=None,decisions=None):
+    """Original, native and alternative direction maps. Raw in-memory only."""
+    names=set(snapshot['volumes']);out={};quotes=quotes or {};selected=None if decisions is None else {t.isoformat() for t in decisions}
+    if selected is not None and not selected<=set(iex):raise ValueError('Foreign sampled boundary')
+    for stamp,left in iex.items():
+        if selected is not None and stamp not in selected:continue
+        t=c.timestamp(stamp);m=left['minute'];n=left['native'];alt={'original_minute':m,'native_close':n,'native_envelope':{},'hybrid_range':{}}
+        if selected is not None:
+            alt.update({s:{} for s in ('quote_midpoint_hybrid','quote_band_hybrid','range_or_quote_band','range_and_quote_band')})
+        for s in names:
+            first,last=(minute[s].get(t-16*c.M),minute[s].get(t-c.M))
+            a,pure,hybrid,reason=range_direction(first,last,native[s].get(t-20*c.M),native[s].get(t-5*c.M))
+            if a!=m[s]:raise ValueError('Original direction changed')
+            alt['native_envelope'][s]=pure;alt['hybrid_range'][s]=hybrid
+            if selected is not None:
+                qa=quotes.get(t-15*c.M,{}).get(s);qb=quotes.get(t,{}).get(s)
+                mid,band=quote_hybrid(first,last,qa,qb)
+                alt['quote_midpoint_hybrid'][s]=mid;alt['quote_band_hybrid'][s]=band
+                # If native/observed exact prices conflict, do not salvage that
+                # point with a composite. Quote-only proxy remains separate.
+                alt['range_or_quote_band'][s]=a if a is not None else None if reason in ('native_conflict','invalid_minute') else union_direction(hybrid,band)
+                alt['range_and_quote_band'][s]=a if a is not None else hybrid if hybrid is not None and hybrid==band else None
+        out[stamp]=alt
+    return out
+
+
+def recovery_audit(snapshot,maps,sip,minute=None,native=None,quotes=None,sip_dia=None,through=None):
+    """Count distinct observations, unchanged threshold/coverage and joint gaps.
+
+    Delayed SIP is an independent retrospective reference, never a candidate
+    input. All benchmark/peer substitutions in this diagnostic are hypotheses;
+    current strategy, subsequent outcome and quote/price gates unchanged.
+    """
+    names=set(snapshot['volumes']);groups={'universe':names,'quality_cohort':set(cohort.rank(snapshot))}
+    labels=tuple(next(iter(maps.values()))) if maps else ();need=max(5,ceil(.75*(len(names)-1)))
+    if not set(maps)<=set(sip):raise ValueError('Mismatched reference boundaries')
+    stats={g:{l:dict(distinct=Counter(),coverage=Counter(),risk={str(k):dict(cells=Counter(),boundaries=Counter()) for k in THRESHOLDS},headroom=Counter(),boundary_rows=[]) for l in labels} for g in groups}
+    pair_counts={g:{'original_present':Counter(),'original_missing':Counter()} for g in groups}
+    dia=Counter();joint=minute is not None and native is not None and quotes is not None and sip_dia is not None and through is not None
+    for stamp,proxies in maps.items():
+        if set(proxies)!=set(labels) or any(set(m)!=names or any(v is not None and (type(v) is not int or v not in (-1,0,1)) for v in m.values()) for m in proxies.values()):raise ValueError('Invalid alternate direction map')
+        right=sip[stamp]['minute'];original=proxies['original_minute'];t=c.timestamp(stamp)
+        if set(right)!=names:raise ValueError('Foreign reference')
+        rt=totals(names,right);ats={l:totals(names,v) for l,v in proxies.items()}
+        diagnostic=None;dia_alt=False;dia_ref='unknown'
+        if joint:
+            diagnostic=c.at_decision(snapshot,minute,native,{},t,'iex',through)
+            gaps=diagnostic['benchmark_missing'];only_dia=bool(gaps['DIA']) and not any(gaps[s] for s in c.PROXIES if s!='DIA')
+            dia['original_benchmark_complete']+=int(not any(gaps.values()));dia['only_dia_missing']+=int(only_dia)
+            dia['other_proxy_missing']+=int(not only_dia and any(gaps.values()))
+            # Require BOTH fresh quotes for the separate DIA hypothesis.
+            qa=quotes.get(t-15*c.M,{}).get('DIA');qb=quotes.get(t,{}).get('DIA')
+            _,band=quote_hybrid(None,None,qa,qb)
+            if only_dia:
+                dia['fresh_quote_pair']+=int(qa is not None and qb is not None);dia['band_direction']+=int(band is not None)
+                if band is not None:
+                    ref=c._direction(sip_dia.get(t-16*c.M),sip_dia.get(t-c.M))
+                    dia_ref='unknown' if ref is None else 'agree' if ref==band else 'disagree';dia['band_reference_'+dia_ref]+=1;dia_alt=True
+        for g,targets in groups.items():
+            if joint:
+                for s in targets:
+                    qa=quotes.get(t-15*c.M,{}).get(s);qb=quotes.get(t,{}).get(s)
+                    book=pair_counts[g]['original_missing' if original[s] is None else 'original_present']
+                    book['expected_pairs']+=1
+                    fresh=int(qa is not None)+int(qb is not None)
+                    book[{0:'neither_fresh',1:'one_fresh',2:'both_fresh'}[fresh]]+=1
+                    if fresh==2:
+                        qm,qbnd=quote_hybrid(None,None,qa,qb)
+                        for method,value in (('midpoint',qm),('band',qbnd)):
+                            if value is None:book[method+'_abstain']+=1;continue
+                            for source,ref in (('iex',original[s]),('sip',right[s])):
+                                book[method+'_'+source+'_'+('unknown' if ref is None else 'agree' if ref==value else 'disagree')]+=1
+                    if original[s] is None:
+                        endpoints=sum(c.valid(minute[s].get(ts)) for ts in (t-16*c.M,t-c.M))
+                        book['one_original_anchor' if endpoints==1 else 'neither_original_anchor']+=1
+            for l,values in proxies.items():
+                r=stats[g][l];windows={str(k):Counter() for k in THRESHOLDS};cov_count=0
+                # Distinct support measured over the actual group, not N-1 peer repetitions.
+                observed=sum(values[s] is not None for s in targets);r['distinct'].update(expected=len(targets),observed=observed,unavailable=len(targets)-observed)
+                original_observed=sum(original[s] is not None for s in targets);additions=lost=0;new_gate=lost_gate=0
+                for s in targets:
+                    v=values[s];ref=right[s];orig=original[s]
+                    if orig is None:
+                        r['distinct']['original_missing']+=1
+                        if v is not None:
+                            additions+=1
+                            r['distinct']['recovered_proxy']+=1
+                            r['distinct']['recovered_ref_'+('unknown' if ref is None else 'agree' if ref==v else 'disagree')]+=1
+                    elif v!=orig:
+                        r['distinct']['original_changed_or_unavailable']+=1
+                        lost+=int(v is None)
+                    n,o,a=counts(names,values,s,ats[l]);_,so,sa=counts(names,right,s,rt)
+                    gate=o>=need;cov_count+=int(gate)
+                    _,original_peers,_=counts(names,original,s,ats['original_minute']);original_gate=original_peers>=need
+                    new_gate+=int(gate and not original_gate);lost_gate+=int(original_gate and not gate)
+                    new_joint=False;benchmark_repair=False
+                    if diagnostic is not None:
+                        missing=set(diagnostic['rows'][s]['reasons'])-{'quote_not_sampled'}
+                        rest=missing-({'peer_coverage'} if gate else set())
+                        r['headroom']['strict_original_complete']+=int(not missing)
+                        r['headroom']['additional_peer_only']+=int(bool(missing) and not rest and gate)
+                        if dia_alt and 'benchmark_gap' in rest:rest=rest-{'benchmark_gap'};benchmark_repair=True
+                        new_joint=bool(missing) and not rest and gate
+                        r['headroom']['additional_peer_and_dia']+=int(new_joint and benchmark_repair)
+                        r['headroom']['additional_total']+=int(new_joint)
+                    for k,window in windows.items():
+                        threshold=int(k);reference=classify(n,so,sa,threshold);state=classify(n,o,a,threshold) if gate else 'unknown'
+                        window[risk_cell(reference,state)]+=1
+                        if new_joint and state=='pass':
+                            rr='fail' if reference=='fail' or benchmark_repair and dia_ref=='disagree' else 'unknown' if reference=='unknown' or benchmark_repair and dia_ref=='unknown' else 'pass'
+                            r['headroom']['new_context_pass_'+k+'_ref_'+rr]+=1
+                r['coverage']['target_gate_pass']+=cov_count;r['coverage']['target_slots']+=len(targets)
+                r['coverage']['incremental_gate_pass']+=new_gate;r['coverage']['lost_gate_pass']+=lost_gate
+                r['coverage']['all_targets_gate_pass_boundaries']+=int(cov_count==len(targets))
+                r['coverage']['full_market_distinct_deficit']+=max(0,need+1-ats[l][1])
+                r['coverage']['full_market_min_observed']=min(r['coverage'].get('full_market_min_observed',len(names)),ats[l][1])
+                r['coverage']['full_market_max_observed']=max(r['coverage']['full_market_max_observed'],ats[l][1])
+                r['boundary_rows'].append(dict(time=stamp,distinct_observed=observed,original_observed=original_observed,
+                    added=additions,lost=lost,full_market_observed=ats[l][1],target_gate_pass=cov_count,
+                    incremental_gate_pass=new_gate,lost_gate_pass=lost_gate,
+                    breadth_pass={k:sum(v for cell,v in window.items() if cell.endswith('_proxy_pass')) for k,window in windows.items()},
+                    false_pass={k:window['ref_fail_proxy_pass'] for k,window in windows.items()},
+                    unresolved_pass={k:window['ref_unknown_proxy_pass'] for k,window in windows.items()}))
+                for k,window in windows.items():risk_update(r['risk'][k],window)
+    return dict(entry_boundaries=len(maps),required_other_peers=need,required_distinct_for_all_targets=need+1,
+                groups={g:dict(symbols=len(groups[g]),alternatives={l:dict(distinct=dict(r['distinct']),coverage=dict(r['coverage']),
+                    directional_risk={k:risk_report(v) for k,v in r['risk'].items()},joint_headroom=dict(r['headroom']) if joint else None,
+                    boundary_rows=r['boundary_rows']) for l,r in v.items()}) for g,v in stats.items()},
+                dia_joint_context=dict(dia) if joint else None,
+                quote_pair_support={g:{k:dict(v) for k,v in books.items()} for g,books in pair_counts.items()} if joint else None,
+                caveat='Counterfactual data completeness and bounded breadth only. No original bars or volume replaced; no quotes, strategy rules, orders, or profit evaluated. Retrospective SIP is not live execution data.')

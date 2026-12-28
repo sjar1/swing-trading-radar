@@ -140,3 +140,76 @@ class DiaPaths(unittest.TestCase):
         f,iex,sip,end=self.fixture();n,picked=r.dia_quote_plan(f,T+389*M)
         self.assertEqual(n,64);self.assertEqual(len(picked),8)
         self.assertGreaterEqual(picked[0],T+25*M);self.assertLess(picked[-1],r.x.parse(f['window']['entry_end']))
+
+
+class PeerQuoteCapture(unittest.TestCase):
+    def frozen(self):
+        from test_bot2_expansion import frozen
+        f=frozen();f['prior'].sort();return f
+
+    def test_fixed_full_population_and_bounded_time_plan(self):
+        f=self.frozen();n,decisions,stamps,batches=r.peer_quote_plan(f,T+94*M)
+        self.assertEqual((n,len(decisions),len(stamps),len(batches)),(15,3,6,6))
+        self.assertEqual(decisions,[T+25*M,T+60*M,T+95*M])
+        self.assertEqual(set().union(*map(set,batches)),set(f['volumes'])|{'DIA'})
+        self.assertEqual(sum(map(len,batches)),501);self.assertLessEqual(max(map(len,batches)),100)
+        self.assertLessEqual(len(stamps)*len(batches),r.PEER_QUOTE_REQUEST_CAP)
+        # Roster ordering and all historical values cannot change the time plan.
+        f['volumes']=dict(reversed(list(f['volumes'].items())))
+        self.assertEqual(r.peer_quote_plan(f,T+94*M),(n,decisions,stamps,batches))
+
+    def test_full_pagination_and_latest_quote_statuses(self):
+        from urllib.parse import urlsplit,parse_qs
+        from test_bot2_expansion import SYM
+        calls=[];first=True
+        def get(path):
+            nonlocal first
+            url=urlsplit(path);q=parse_qs(url.query);calls.append(path)
+            self.assertEqual(url.path,'/v2/stocks/quotes');self.assertEqual(q['feed'],['iex']);self.assertEqual(q['asof'],['-'])
+            t=r.x.parse(q['end'][0]);names=q['symbols'][0].split(',')
+            self.assertEqual(t-r.x.parse(q['start'][0]),5*M/60)
+            def item(bid=10,ask=10.01,stamp=t-M/60):return {'t':stamp.isoformat(),'bp':bid,'ap':ask,'bs':20,'as':20}
+            rows={s:[item()] for s in names}
+            if SYM[0] in names:rows.pop(SYM[0])
+            if SYM[1] in names:rows[SYM[1]].append(item(10.01,10.02))
+            if SYM[2] in names:rows[SYM[2]].append(item(11,10,stamp=t-M/120))
+            if first:
+                first=False;return {'quotes':{'DIA':rows['DIA']},'next_page_token':'page2'}
+            if 'page_token' in q:rows.pop('DIA',None)
+            return {'quotes':rows,'next_page_token':None}
+        z,decisions,bands,states=r.peer_quote_capture(self.frozen(),T+24*M,get,clock=lambda:0,pause=lambda _:None)
+        self.assertEqual((z['requests'],z['complete_batches'],z['planned_batches']),(13,12,12))
+        self.assertEqual(z['expected_symbol_endpoints'],1002);self.assertEqual(z['endpoint_status']['fresh'],996)
+        self.assertEqual(z['endpoint_status']['no_prior_quote'],2);self.assertEqual(z['endpoint_status']['ambiguous_latest_quote'],2)
+        self.assertEqual(z['endpoint_status']['invalid_quote'],2);self.assertEqual(len(decisions),1)
+        for stamp in states:
+            self.assertEqual(states[stamp][SYM[0]],'no_prior_quote');self.assertNotIn(SYM[0],bands[stamp]);self.assertIn('DIA',bands[stamp])
+        self.assertNotIn(SYM[0],str(z));self.assertNotIn('page2',str(z));self.assertNotIn('bp',str(z))
+
+    def test_incomplete_batch_discards_partial_rows(self):
+        from urllib.parse import parse_qs,urlsplit
+        calls=[]
+        def get(path):
+            calls.append(path);q=parse_qs(urlsplit(path).query);stamp=r.x.parse(q['end'][0]);s=q['symbols'][0].split(',')[0]
+            return {'quotes':{s:[{'t':(stamp-M/60).isoformat(),'bp':10,'ap':10.01,'bs':10,'as':10}]},'next_page_token':'same'}
+        z,_,bands,states=r.peer_quote_capture(self.frozen(),T+24*M,get,clock=lambda:0,pause=lambda _:None,max_requests=1)
+        self.assertEqual(z['requests'],1);self.assertEqual(z['complete_batches'],0);self.assertEqual(z['stop'],'request_cap')
+        self.assertEqual(z['endpoint_status']['incomplete_batch'],84);self.assertEqual(z['endpoint_status']['not_requested'],918)
+        self.assertFalse(any(bands.values()))
+        z,_,bands,_=r.peer_quote_capture(self.frozen(),T+24*M,get,clock=lambda:0,pause=lambda _:None)
+        self.assertEqual(z['requests'],2);self.assertEqual(z['stop'],'provider_or_validation_error');self.assertFalse(any(bands.values()))
+
+    def test_provider_rate_limit_and_time_budget_stop_without_retry(self):
+        from urllib.error import HTTPError
+        get=Mock(side_effect=HTTPError('https://example.invalid',429,'limit',None,None))
+        z,_,bands,_=r.peer_quote_capture(self.frozen(),T+24*M,get,clock=lambda:0,pause=lambda _:None)
+        get.assert_called_once();self.assertEqual(z['stop'],'provider_http_error');self.assertFalse(any(bands.values()))
+        get.reset_mock();z,_,bands,_=r.peer_quote_capture(self.frozen(),T+24*M,get,clock=lambda:0,pause=lambda _:None,wall_seconds=10)
+        get.assert_not_called();self.assertEqual(z['stop'],'time_cap');self.assertEqual(z['endpoint_status'],{'not_requested':1002})
+
+    def test_foreign_or_malformed_payload_is_not_no_quote(self):
+        for payload in ({'quotes':{'FOREIGN':[]},'next_page_token':None},{'quotes':{}},{'quotes':{'DIA':[{'t':(T+100*M).isoformat()}]},'next_page_token':None}):
+            with self.subTest(payload=payload):
+                z,_,bands,_=r.peer_quote_capture(self.frozen(),T+24*M,lambda _:payload,clock=lambda:0,pause=lambda _:None)
+                self.assertEqual(z['stop'],'provider_or_validation_error');self.assertEqual(z['complete_batches'],0);self.assertFalse(any(bands.values()))
+                self.assertNotIn('no_prior_quote',z['endpoint_status'])

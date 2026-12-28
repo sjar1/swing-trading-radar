@@ -15,41 +15,8 @@ import bot2_data_confidence as c
 import bot2_data_cohort as cohort
 
 
-def separated(first,last):
-    """Strict ternary separation; boundary equality of nonpoints is unknown."""
-    if first is None or last is None:return None
-    lo,hi=first;lower,upper=last
-    if lower>hi:return 1
-    if upper<lo:return -1
-    if lo==hi==lower==upper:return 0
-    return None
-
-
-def interval(exact,native):
-    if exact is not None:
-        if not c.valid(exact):return None,'invalid_minute'
-        v=exact['c']
-        if c.valid(native) and not native['l']<=v<=native['h']:return None,'native_conflict'
-        return (v,v),'exact'
-    if not c.valid(native):return None,'native_unavailable'
-    return (native['l'],native['h']),'native_envelope'
-
-
-def direction(first,last,native_first,native_last):
-    """Return exact original direction, pure range and a separate hybrid proxy."""
-    exact=c._direction(first,last)
-    pure=separated((native_first['l'],native_first['h']) if c.valid(native_first) else None,
-                   (native_last['l'],native_last['h']) if c.valid(native_last) else None)
-    a,sa=interval(first,native_first);b,sb=interval(last,native_last)
-    if exact is not None:
-        # The original exact price measurement is never overridden. A native
-        # conflict disqualifies the pure-envelope observation, not the minute.
-        return exact,None if 'native_conflict' in (sa,sb) else pure,exact,'original_exact_conflict' if 'native_conflict' in (sa,sb) else 'original_exact'
-    if 'invalid_minute' in (sa,sb):return None,None,None,'invalid_minute'
-    if 'native_conflict' in (sa,sb):return None,None,None,'native_conflict'
-    if a is None or b is None:return None,pure,None,'native_unavailable'
-    hybrid=separated(a,b)
-    return None,pure,hybrid,('range_separated' if hybrid is not None else 'range_overlap')
+# One shared implementation in the existing collector sparse checkout.
+from bot2_peer_breadth import separated, interval, range_direction as direction
 
 
 def audit(snapshot,iex_minute,iex_native,sip_minute,sip_native,through):

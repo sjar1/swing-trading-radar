@@ -4,6 +4,7 @@ Never substitute SIP for IEX, forward-fill or override provider observations.
 Raw retry rows stay in memory; only aggregate counters leave the runner.
 """
 from collections import Counter
+from math import ceil
 import time
 from urllib.parse import urlencode
 import bot2_expansion as x
@@ -175,8 +176,8 @@ def dia_trade_census(payloads,original,start,cutoff):
                 missing_bar_minutes=dict(counts),valid_bar_minutes=dict(present))
 
 
-def dia_quote_mid(rows,stamp):
-    """Last quote strictly before the endpoint, never skip an invalid newest quote."""
+def quote_band(rows,stamp):
+    """Latest valid bid/ask strictly before endpoint; never skip invalid newest."""
     if not isinstance(rows,list):raise ValueError('Invalid quote list')
     latest=None;latest_time=None;ambiguous=False;previous=None
     for q in rows:
@@ -195,20 +196,118 @@ def dia_quote_mid(rows,stamp):
     bid,ask=latest['bp'],latest['ap']
     if not bid<ask:return None,'invalid_quote'
     if ask/bid>1.002:return None,'wide_quote'
-    return (bid+ask)/2,'fresh'
+    return (bid,ask),'fresh'
 
 
-def dia_quote_plan(frozen,cutoff):
+def dia_quote_mid(rows,stamp):
+    band,status=quote_band(rows,stamp)
+    return ((band[0]+band[1])/2 if band is not None else None),status
+
+
+def decision_times(frozen,cutoff):
     w=frozen['window'];start=x.parse(w['open']);entry_start=x.parse(w['entry_start']);end=x.parse(w['entry_end'])
     if not start<=cutoff<x.parse(w['close']) or (cutoff-start)%M:raise ValueError('Invalid DIA cutoff')
     candidates=[];t=start+25*M
     while t<end and t-M<=cutoff:
         if t>=entry_start:candidates.append(t)
         t+=5*M
+    return candidates
+
+
+def dia_quote_plan(frozen,cutoff):
+    candidates=decision_times(frozen,cutoff)
     n=len(candidates);k=min(n,DIA_QUOTE_BOUNDARIES)
     # Equally spaced chronological selection, independent of coverage/sign/outcomes.
     picked=[candidates[i*(n-1)//(k-1)] for i in range(k)] if k>1 else candidates
     return n,picked
+
+
+# Broad-market diagnostic: independent from the single-DIA quota and from
+# the unchanged trading/strategy quote planner. No paid or alternate feed.
+PEER_QUOTE_BOUNDARIES=3
+PEER_QUOTE_BATCH_SIZE=100
+PEER_QUOTE_REQUEST_CAP=48
+PEER_QUOTE_WALL_SECONDS=100
+PEER_QUOTE_PAGES_PER_BATCH=3
+PEER_QUOTE_PACE=.75
+
+
+def peer_quote_plan(frozen,cutoff):
+    """Fixed time-only first/middle/last samples; no outcome-based selection."""
+    candidates=decision_times(frozen,cutoff)
+    n=len(candidates);k=min(n,PEER_QUOTE_BOUNDARIES)
+    decisions=[candidates[i*(n-1)//(k-1)] for i in range(k)] if k>1 else candidates
+    names=sorted(set(frozen['volumes'])|{'DIA'})
+    if len(names)!=len(frozen['volumes'])+1 or not 301<=len(names)<=501:
+        raise ValueError('Unexpected frozen peer population')
+    # Balanced batches, at most 100 symbols, including DIA once per endpoint.
+    step=ceil(len(names)/ceil(len(names)/PEER_QUOTE_BATCH_SIZE))
+    batches=[tuple(names[i:i+step]) for i in range(0,len(names),step)]
+    stamps=sorted({t for d in decisions for t in (d-15*M,d)})
+    return n,decisions,stamps,batches
+
+
+def peer_quote_capture(frozen,cutoff,get,*,clock=time.monotonic,pause=time.sleep,
+                       max_requests=PEER_QUOTE_REQUEST_CAP,wall_seconds=PEER_QUOTE_WALL_SECONDS):
+    """Read bounded multi-symbol IEX quote windows; raw bands stay in memory.
+
+    A batch is accepted only after its full pagination chain completes. No
+    inferred absent symbol from truncated pages, no retry, and no use of a
+    later/invalid quote. Every planned symbol-endpoint has an explicit status.
+    Returns aggregate meta plus private in-memory bands/status sidecars.
+    """
+    if (type(max_requests) is not int or not 0<=max_requests<=PEER_QUOTE_REQUEST_CAP or
+            not 0<=wall_seconds<=PEER_QUOTE_WALL_SECONDS):raise ValueError('Invalid peer quote budget')
+    n,decisions,stamps,batches=peer_quote_plan(frozen,cutoff)
+    names=[s for batch in batches for s in batch]
+    states={t:{s:'not_requested' for s in names} for t in stamps};bands={t:{} for t in stamps}
+    began=clock();requests=0;stop=None;complete_batches=0;outcomes=Counter()
+    for stamp in stamps:
+        for symbols in batches:
+            if stop:continue
+            params=dict(symbols=','.join(symbols),start=(stamp-5*M/60).isoformat(),
+                         end=stamp.isoformat(),feed='iex',sort='asc',limit=10000,asof='-')
+            rows={s:[] for s in symbols};tokens=set();status='incomplete_batch';attempted=False
+            try:
+                for _ in range(PEER_QUOTE_PAGES_PER_BATCH):
+                    if requests>=max_requests:stop='request_cap';break
+                    # Existing authenticated GET timeout is 15 seconds. Allow
+                    # that entire period plus pacing within the wall budget.
+                    if clock()-began+15+PEER_QUOTE_PACE>wall_seconds:stop='time_cap';break
+                    requests+=1;attempted=True;pause(PEER_QUOTE_PACE)
+                    payload=get('/v2/stocks/quotes?'+urlencode(params))
+                    if (not isinstance(payload,dict) or 'quotes' not in payload or
+                            'next_page_token' not in payload):raise ValueError('Incomplete quote payload')
+                    group=payload['quotes']
+                    if group is None:group={}
+                    if (not isinstance(group,dict) or set(group)-set(symbols) or
+                            any(not isinstance(v,list) for v in group.values()) or
+                            sum(map(len,group.values()))>10000):raise ValueError('Foreign or malformed quote payload')
+                    for s,values in group.items():rows[s].extend(values)
+                    token=payload['next_page_token']
+                    if token is None or token=='':
+                        # Validate ALL rows even if some symbols have no quote.
+                        checked={s:quote_band(v,stamp) for s,v in rows.items()}
+                        for s,(band,state) in checked.items():
+                            states[stamp][s]=state
+                            if band is not None:bands[stamp][s]=band
+                        status='complete';complete_batches+=1;break
+                    if not isinstance(token,str) or len(token)>4096 or token in tokens:
+                        raise ValueError('Invalid quote pagination token')
+                    tokens.add(token);params['page_token']=token
+            except Exception as exc:
+                status='request_error';stop='provider_http_error' if getattr(exc,'code',None) else 'provider_or_validation_error'
+            if status!='complete' and attempted:
+                for s in symbols:states[stamp][s]=status
+            if attempted:outcomes[status]+=1
+    # Do not publish raw messages, names, price bands, request URLs or tokens.
+    counts=Counter(state for row in states.values() for state in row.values());expected=len(names)*len(stamps)
+    if sum(counts.values())!=expected:raise ValueError('Peer quote denominator mismatch')
+    capture_status='empty_plan' if not stamps else 'complete' if complete_batches==len(stamps)*len(batches) else 'partial' if complete_batches else 'unavailable'
+    return dict(status=capture_status,eligible_boundaries=n,sampled_boundaries=len(decisions),sampled_times=[t.isoformat() for t in decisions],unique_endpoints=len(stamps),
+                symbols_including_dia=len(names),expected_symbol_endpoints=expected,planned_batches=len(stamps)*len(batches),
+                complete_batches=complete_batches,requests=requests,request_cap=max_requests,wall_budget_seconds=wall_seconds,
+                per_batch_page_cap=PEER_QUOTE_PAGES_PER_BATCH,batch_outcomes=dict(outcomes),endpoint_status=dict(counts),stop=stop),decisions,bands,states
 
 
 def dia_sign(rows,decision):
