@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T20:03:36.955196+00:00",
+  "generated_at": "2026-12-28T20:05:12.297848+00:00",
   "positions_at_scan": {
     "AMC": "154",
     "CLF": "42",
@@ -460,13 +460,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 635.53,
-    "available": 224.4475
+    "total": 635.1699999999998,
+    "available": 224.8375000000002
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-28T20:03:40.182236+00:00",
+    "checked_at": "2026-12-28T20:05:16.455720+00:00",
     "verified": true,
     "symbols": [
       "A",
@@ -13994,17 +13994,17 @@
       "ZYN"
     ]
   },
-  "signal_scan_at": "2026-12-28T20:03:22.080481+00:00",
-  "equity": 6880.12,
+  "signal_scan_at": "2026-12-28T20:05:05.332747+00:00",
+  "equity": 6880.76,
   "cash": 1307.07,
-  "buying_power": 7030.42,
+  "buying_power": 7032.41,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "154",
       "entry": 3.71,
-      "market_value": 579.81,
-      "unrealized_pl": 8.47
+      "market_value": 577.5,
+      "unrealized_pl": 6.16
     },
     {
       "ticker": "CLF",
@@ -14017,8 +14017,8 @@
       "ticker": "EQPT",
       "shares": "30",
       "entry": 18.73,
-      "market_value": 560.4,
-      "unrealized_pl": -1.5
+      "market_value": 561.0,
+      "unrealized_pl": -0.9
     },
     {
       "ticker": "EXK",
@@ -14031,36 +14031,36 @@
       "ticker": "F",
       "shares": "47",
       "entry": 12.22,
-      "market_value": 590.085,
-      "unrealized_pl": 15.745
+      "market_value": 590.555,
+      "unrealized_pl": 16.215
     },
     {
       "ticker": "LBTYA",
       "shares": "47",
       "entry": 12.23,
-      "market_value": 579.4536,
-      "unrealized_pl": 4.6436
+      "market_value": 579.275,
+      "unrealized_pl": 4.465
     },
     {
       "ticker": "LI",
       "shares": "48",
       "entry": 12.04,
-      "market_value": 576.96,
-      "unrealized_pl": -0.96
+      "market_value": 577.92,
+      "unrealized_pl": 0.0
     },
     {
       "ticker": "MAIR",
       "shares": "21",
       "entry": 27.41,
-      "market_value": 569.415,
-      "unrealized_pl": -6.195
+      "market_value": 569.52,
+      "unrealized_pl": -6.09
     },
     {
       "ticker": "PTON",
       "shares": "100",
       "entry": 5.68,
-      "market_value": 582.0,
-      "unrealized_pl": 14.0
+      "market_value": 582.99,
+      "unrealized_pl": 14.99
     },
     {
       "ticker": "RLAY",
@@ -14076,27 +14076,25 @@
     "market_open": true,
     "minimum_entry_shares": 20,
     "entry_target_dollars": 585.01,
-    "signals_seen": 1388,
-    "qualified_momentum_signals": 5,
+    "signals_seen": 1379,
+    "qualified_momentum_signals": 7,
     "awaiting_entry_confirmation": [
+      "CRS",
       "CVLT",
       "DPC",
-      "EQPT",
       "GNRC",
-      "KBR",
-      "LI",
-      "WPM"
+      "LI"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 10,
     "open_risk_ledger": {
-      "total": 635.53,
+      "total": 635.1699999999998,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 94.71,
+          "reserved_risk": 92.42,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14116,12 +14114,12 @@
         },
         {
           "ticker": "F",
-          "reserved_risk": 58.75,
+          "reserved_risk": 59.45,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "LBTYA",
-          "reserved_risk": 44.65,
+          "reserved_risk": 44.89,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14136,7 +14134,7 @@
         },
         {
           "ticker": "PTON",
-          "reserved_risk": 76.0,
+          "reserved_risk": 76.99,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14145,10 +14143,10 @@
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 859.98
+      "budget": 860.01
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 224.45,
+    "available_risk_budget": 224.84,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -14162,6 +14160,17 @@
     "candidate_decisions": [
       {
         "priority_rank": 1,
+        "entry_score": 100,
+        "projected_rvol": 0.97,
+        "avg_iex_daily_dollar_volume": 3070565.78,
+        "ticker": "EQPT",
+        "signal_qualified": true,
+        "held_at_scan": true,
+        "execution_status": "BLOCKED",
+        "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 2,
         "entry_score": 90,
         "projected_rvol": 1.85,
         "avg_iex_daily_dollar_volume": 17285007.74,
@@ -14172,7 +14181,7 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 2,
+        "priority_rank": 3,
         "entry_score": 90,
         "projected_rvol": 1.27,
         "avg_iex_daily_dollar_volume": 23257976.19,
@@ -14183,9 +14192,9 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 3,
+        "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 1.22,
+        "projected_rvol": 1.21,
         "avg_iex_daily_dollar_volume": 4175898.36,
         "ticker": "AMC",
         "signal_qualified": true,
@@ -14194,7 +14203,7 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 4,
+        "priority_rank": 5,
         "entry_score": 90,
         "projected_rvol": 1.17,
         "avg_iex_daily_dollar_volume": 10391390.29,
@@ -14205,11 +14214,22 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 5,
+        "priority_rank": 6,
         "entry_score": 90,
         "projected_rvol": 0.98,
         "avg_iex_daily_dollar_volume": 2437487.94,
         "ticker": "HSAI",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "position_capacity_reached"
+      },
+      {
+        "priority_rank": 7,
+        "entry_score": 90,
+        "projected_rvol": 0.96,
+        "avg_iex_daily_dollar_volume": 4337937.31,
+        "ticker": "KBR",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
@@ -14803,24 +14823,24 @@
   "manual_signal_sizes": {
     "EQPT": {
       "qty": 20,
-      "limit": 18.87,
-      "stop": 16.11,
-      "target": 22.32,
+      "limit": 18.89,
+      "stop": 16.13,
+      "target": 22.34,
       "risk": 55.2
     },
     "AMC": {
-      "qty": 95,
-      "limit": 3.81,
-      "stop": 3.22,
-      "target": 4.54,
-      "risk": 56.05
+      "qty": 96,
+      "limit": 3.79,
+      "stop": 3.21,
+      "target": 4.51,
+      "risk": 55.68
     },
     "SNAP": {
-      "qty": 73,
+      "qty": 75,
       "limit": 5.63,
-      "stop": 4.87,
-      "target": 6.58,
-      "risk": 55.48
+      "stop": 4.89,
+      "target": 6.56,
+      "risk": 55.5
     },
     "HSAI": {
       "qty": 23,
