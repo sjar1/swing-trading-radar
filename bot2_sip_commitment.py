@@ -232,3 +232,218 @@ def verify_rolling(commitment,old_snapshot,new_snapshot,sip_hist,evidence_create
                 overlap_symbols=len(old&new),
                 new_unverified_symbols=len(new-old),old_removed_symbols=len(old-new),
                 old_snapshot_id=snapshot_id(old_snapshot))
+
+
+# Research-only endpoint comparison. These projections never supply strategy
+# volume, repair a failed commitment or certify a previous unmatched history.
+def _one_day_fingerprint(names,opened,values):
+    rows=[[s,values[s]] for s in sorted(names)]
+    payload=dict(feed='sip',open=opened,rows=rows)
+    return dict(positive=sum(v is not None for s in names for v in values[s]),
+                expected=len(names)*78,
+                digest=hashlib.sha256(json.dumps(payload,separators=(',',':'),sort_keys=True).encode()).hexdigest())
+
+
+def _volume_value(v):
+    # Exactly the current commitment's normalization (not a new validity gate).
+    return str(Decimal(str(v)).normalize()) if positive(v) else None
+
+
+def _raw_projections(names,raw,start,end):
+    """Apply the native OHLCV and historical volume-only rules to one payload."""
+    from bot2_expansion import valid
+    if set(raw)!=set(names):raise ValueError('Wrong endpoint roster')
+    strict={};volume={}
+    for s in names:
+        strict[s]=[None]*78;volume[s]=[None]*78
+        seen=set()
+        for bar in raw[s]:
+            t=timestamp(bar['t'])
+            if t in seen or not start<=t<=end or (t-start)%(5*M):
+                raise ValueError('Duplicate or off-grid endpoint row')
+            seen.add(t)
+            i=(t-start)//(5*M)
+            # history() accesses v directly; missing v is a malformed response.
+            v=_volume_value(bar['v'])
+            volume[s][i]=v
+            if valid(bar):strict[s][i]=v
+    return strict,volume
+
+
+def _closed_projection(names,native,start,end):
+    from bot2_expansion import valid
+    if not set(names)<=set(native):raise ValueError('Original native roster missing')
+    out={}
+    for s in names:
+        out[s]=[None]*78
+        for t,bar in native[s].items():
+            if (not start<=timestamp(t)<=end or (t-start)%(5*M)
+                    or not valid(bar)):
+                raise ValueError('Original native observation invalid')
+            out[s][(t-start)//(5*M)]=_volume_value(bar['v'])
+    return out
+
+
+def _endpoint_context(frozen,through,created,feed):
+    from bot2_data_cohort import rank
+    validate(frozen)
+    w=frozen['window'];start=timestamp(w['open']);close=timestamp(w['close'])
+    if (feed!='sip' or close-start!=390*M or timestamp(through)!=close-M
+            or timestamp(created)<close+20*M):
+        raise ValueError('Regular full delayed-SIP close required')
+    names=rank(frozen)
+    if not 1<=len(names)<=26:raise ValueError('No bounded prior-only cohort')
+    return names,start,close
+
+
+def compare_volume_paths(frozen,native,repeat_raw,history_raw,through,created,feed='sip'):
+    """Compare original strict, repeated strict, same-response volume-only,
+    and historical-window volume-only on exactly the prior-only cohort.
+
+    Difference in same-response projections isolates OHLC validity filtering.
+    Original vs repeat strict isolates same-window retrieval instability, not
+    necessarily revisions (original universe batch is larger). Different end
+    bounds and request times are confounded, never assert endpoint causality.
+    """
+    from collections import Counter
+    names,start,close=_endpoint_context(frozen,through,created,feed)
+    original=_closed_projection(names,native,start,close-M)
+    repeat_strict,repeat_volume=_raw_projections(names,repeat_raw,start,close-M)
+    _,history_volume=_raw_projections(names,history_raw,start,close-5*M)
+    projections=dict(original_native=original,repeated_native=repeat_strict,
+                     same_response_volume=repeat_volume,historical_volume=history_volume)
+    edges=(('same_window','original_native','repeated_native'),
+           ('validity_filter','repeated_native','same_response_volume'),
+           ('different_window_and_time','same_response_volume','historical_volume'),
+           ('overall','original_native','historical_volume'))
+    categories=('same_positive','both_unusable','lost_positive','gained_positive','changed_positive')
+    result={}
+    for group,bins in (('all',range(78)),('before_final',range(77)),('final',range(77,78))):
+        counts={label:Counter({k:0 for k in categories}) for label,_,_ in edges}
+        patterns=Counter()
+        for s in names:
+            for i in bins:
+                differences=[]
+                for label,a,b in edges:
+                    v,u=projections[a][s][i],projections[b][s][i]
+                    kind=('both_unusable' if v is None else 'same_positive') if v==u else (
+                        'gained_positive' if v is None else 'lost_positive' if u is None else 'changed_positive')
+                    counts[label][kind]+=1
+                    if v!=u:differences.append(label)
+                patterns['+'.join(differences) or 'unchanged']+=1
+        result[group]=dict(slots=len(names)*len(bins),comparisons={k:dict(v) for k,v in counts.items()},
+                           joint_difference_patterns=dict(sorted(patterns.items())))
+    from bot2_data_confidence import snapshot_id
+    return dict(version=1,feed='sip',session=frozen['window']['date'],
+                snapshot_id=snapshot_id(frozen),symbols=len(names),
+                roster_digest=hashlib.sha256(json.dumps(sorted(names),separators=(',',':')).encode()).hexdigest(),
+                through=timestamp(through).isoformat(),native_end=(close-M).isoformat(),
+                historical_end=(close-5*M).isoformat(),groups=result,
+                fingerprints={k:_one_day_fingerprint(names,frozen['window']['open'],v) for k,v in projections.items()},
+                interpretation='Aggregate diagnostic only. Filter differences use the same response; reread differences may be batching or time effects; different end bounds and times are confounded. Unusable on both sides is not coverage. No repair or trading eligibility.')
+
+
+def endpoint_probe(frozen,native,through,created,read_bars,feed='sip'):
+    """Two bounded existing GET-only reader invocations, regular close only."""
+    names,start,close=_endpoint_context(frozen,through,created,feed)
+    _closed_projection(names,native,start,close-M)  # fail closed before requesting
+    repeated=read_bars(names,'5Min',start,close-M,'sip')
+    historical=read_bars(names,'5Min',start,close-5*M,'sip')
+    return compare_volume_paths(frozen,native,repeated,historical,through,created,feed)
+
+
+def audit_volume_probe(report,frozen):
+    """Verify aggregate identities and partitions, never infer raw completeness."""
+    from bot2_data_confidence import snapshot_id
+    q=report.get('feeds',{}).get('sip',{}).get('quality',{})
+    item=q.get('sip_volume_path_probe',{})
+    if item.get('status')!='ok':return dict(status='unavailable',reason=item.get('reason','not captured'))
+    names,start,close=_endpoint_context(frozen,report['through'],report['captured_at'],'sip')
+    n=len(names);d=item['data']
+    roster_hash=hashlib.sha256(json.dumps(sorted(names),separators=(',',':')).encode()).hexdigest()
+    if (report['status']!='closed' or report['session']!=frozen['window']['date']
+            or report['snapshot_id']!=snapshot_id(frozen) or report['quality_cohort']['symbols']!=names
+            or report['mode']!='PAPER_DRY_RUN' or type(report['orders_submitted']) is not int
+            or report['orders_submitted']!=0 or report['raw_retention']!='temporary_runner_only'
+            or type(d['version']) is not int or d['version']!=1 or d['feed']!='sip'
+            or d['session']!=report['session'] or d['snapshot_id']!=report['snapshot_id']
+            or type(d['symbols']) is not int or d['symbols']!=n or d['roster_digest']!=roster_hash
+            or timestamp(d['through'])!=timestamp(report['through'])
+            or timestamp(d['native_end'])!=close-M or timestamp(d['historical_end'])!=close-5*M):
+        raise ValueError('Volume-probe identity mismatch')
+    edges=dict(same_window=('original_native','repeated_native'),
+               validity_filter=('repeated_native','same_response_volume'),
+               different_window_and_time=('same_response_volume','historical_volume'),
+               overall=('original_native','historical_volume'))
+    keys=('same_positive','both_unusable','lost_positive','gained_positive','changed_positive')
+    projection_names={p for edge in edges.values() for p in edge}
+    fp=d['fingerprints'];groups=d['groups']
+    def partition(values,expected):
+        if any(type(v) is not int or v<0 for v in values) or sum(values)!=expected:
+            raise ValueError('Invalid volume-probe partition')
+    if set(fp)!=projection_names or set(groups)!={'all','before_final','final'}:
+        raise ValueError('Volume-probe schema mismatch')
+    for p in fp.values():
+        if (set(p)!={'expected','positive','digest'} or type(p['expected']) is not int
+                or p['expected']!=n*78 or type(p['positive']) is not int
+                or not 0<=p['positive']<=n*78 or not isinstance(p['digest'],str)
+                or not re.fullmatch(r'[0-9a-f]{64}',p['digest'])):
+            raise ValueError('Invalid volume-probe fingerprint')
+    names_of_edges=list(edges)
+    for group,blocks in (('all',78),('before_final',77),('final',1)):
+        row=groups[group];slots=n*blocks
+        if type(row['slots']) is not int or row['slots']!=slots or set(row['comparisons'])!=set(edges):
+            raise ValueError('Volume-probe denominator mismatch')
+        patterns=row['joint_difference_patterns'];partition(patterns.values(),slots)
+        for mask in patterns:
+            if mask=='unchanged':continue
+            flags=mask.split('+')
+            if flags!=[k for k in names_of_edges if k in flags]:
+                raise ValueError('Invalid volume-probe difference mask')
+            changes=sum(k in flags for k in names_of_edges[:-1])
+            if (changes==0 and 'overall' in flags) or (changes==1 and 'overall' not in flags):
+                raise ValueError('Impossible volume-probe joint mask')
+        positives={}
+        for name,(a,b) in edges.items():
+            cts=row['comparisons'][name]
+            if set(cts)!=set(keys):raise ValueError('Volume-probe comparison schema mismatch')
+            partition(cts.values(),slots)
+            changed=sum(cts[k] for k in ('lost_positive','gained_positive','changed_positive'))
+            if changed!=sum(v for k,v in patterns.items() if name in k.split('+')):
+                raise ValueError('Volume-probe difference partition mismatch')
+            if name=='validity_filter' and (cts['lost_positive'] or cts['changed_positive']):
+                raise ValueError('Same-response volume-only projection cannot lose valid volume')
+            for proj,direction in ((a,'lost_positive'),(b,'gained_positive')):
+                value=cts['same_positive']+cts['changed_positive']+cts[direction]
+                if proj in positives and value!=positives[proj]:
+                    raise ValueError('Volume-probe positive margins mismatch')
+                positives[proj]=value
+            if group=='all' and (fp[a]['digest']==fp[b]['digest'])!=(changed==0):
+                raise ValueError('Volume-probe fingerprint and differences disagree')
+        if group=='all' and any(fp[p]['positive']!=v for p,v in positives.items()):
+            raise ValueError('Volume-probe fingerprint coverage mismatch')
+    for name in edges:
+        for key in keys:
+            if groups['all']['comparisons'][name][key]!=sum(groups[g]['comparisons'][name][key] for g in ('before_final','final')):
+                raise ValueError('Volume-probe final partition mismatch')
+    masks=set().union(*(g['joint_difference_patterns'] for g in groups.values()))
+    for mask in masks:
+        if groups['all']['joint_difference_patterns'].get(mask,0)!=sum(groups[g]['joint_difference_patterns'].get(mask,0) for g in ('before_final','final')):
+            raise ValueError('Volume-probe final mask mismatch')
+    # The original native projection must agree with the current day's
+    # committed fingerprint when it was published for this exact cohort.
+    binding='unavailable'
+    record=q.get('sip_prior_commitments',{}).get('quality_cohort',{})
+    if record.get('status')=='ok' and 'by_day' in record['data']:
+        committed=record['data']
+        opens=frozen['prior'][1:]+[frozen['window']['open']]
+        validate_day_fingerprints(committed['by_day'],opens,n)
+        if (committed['roster_digest']!=roster_hash or committed['opens']!=opens
+                or committed['symbols']!=n or committed['source_session']!=report['session']
+                or committed['feed']!='sip' or committed['regular_session_added'] is not True
+                or timestamp(committed['created'])!=timestamp(report['captured_at'])
+                or fp['original_native']!={k:v for k,v in committed['by_day'][-1].items() if k!='open'}):
+            raise ValueError('Volume-probe original projection differs from committed current day')
+        binding='matched_current_day_fingerprint'
+    return dict(status='aggregate_valid',commitment_binding=binding,data=d,
+                caveat='Internal receipt consistency only; publication chronology and next-day digest verification remain separate.')

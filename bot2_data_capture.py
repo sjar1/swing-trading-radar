@@ -558,6 +558,15 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
                         q.setdefault('prior_sip_cohort_receipt',dict(status='unavailable',reason=type(exc).__name__))
                         q.setdefault('sip_prior_commitments',dict(status='unavailable',reason=type(exc).__name__))
                         q.setdefault('sip_prior_verification',dict(status='unavailable',reason=type(exc).__name__))
+                if feed=='sip' and status=='closed':
+                    # Research-only, fixed 26-stock prior cohort. Compare two
+                    # raw five-minute endpoint windows after the original
+                    # commitment/verification; never replace their inputs.
+                    if close-start==390*M:
+                        q['sip_volume_path_probe']=sources.optional(
+                            sip_commitment.endpoint_probe,frozen,native,cutoff,now,x.paged)
+                    else:
+                        q['sip_volume_path_probe']={'status':'unavailable','reason':'regular full session required'}
                 if feed=='sip' and status=='partial':
                     def prior_receipt():
                         # Bounded: 14 prior regular dates, one batch of <=26 stocks

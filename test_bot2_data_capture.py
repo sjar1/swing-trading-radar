@@ -267,10 +267,17 @@ class DataCapture(unittest.TestCase):
         def read(get,symbol,stamp,feed):
             return tuple(quotes[symbol+'/'+stamp.isoformat()])
         with TemporaryDirectory() as tmp,patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',return_value=f['volumes']),patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',return_value=f['volumes']),patch.object(a.strategy_quotes,'quote_once',side_effect=read),patch.object(a.x,'paged',side_effect=lambda names,*args:{s:[] for s in names}):
                 report=a.capture(f,T+411*M,Path(tmp))
         self.assertEqual(report['status'],'closed')
         self.assertEqual(report['orders_submitted'],0)
+        probe=report['feeds']['sip']['quality']['sip_volume_path_probe']
+        self.assertEqual(probe['status'],'ok')
+        self.assertEqual(probe['data']['symbols'],26)
+        self.assertEqual(probe['data']['fingerprints']['historical_volume']['positive'],0)
+        self.assertEqual(probe['data']['groups']['all']['slots'],26*78)
+        self.assertNotIn('sip_volume_path_probe',report['feeds']['iex']['quality'])
+
         self.assertEqual(report['strategy_quote_plan']['planned_quote_keys'],1)
         self.assertEqual(report['strategy_quote_matched']['observed_both'],1)
         budget=report['strategy_quote_budget_shadow']['data']
@@ -323,7 +330,7 @@ class DataCapture(unittest.TestCase):
             return {s:[[10000]*78 for _ in range(14)] for s in names}
         def read(get,symbol,stamp,feed):return tuple(quotes[symbol+'/'+stamp.isoformat()])
         with TemporaryDirectory() as tmp, patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read),patch.object(a.x,'paged',side_effect=lambda names,*args:{s:[] for s in names}):
                 r=a.capture(f,T+411*M,Path(tmp),old_report,capture_time+M,old)
         self.assertEqual(calls.call_count,2)
         self.assertEqual(calls.call_args_list[1].args[0],[removed])
@@ -335,7 +342,7 @@ class DataCapture(unittest.TestCase):
         self.assertEqual(v['quality_cohort']['data']['new_unverified_symbols'],1)
         self.assertNotIn(removed,str(v))
         with TemporaryDirectory() as tmp, patch.dict(os.environ,{'INTRADAY_PAPER_ORDERS':'0'}):
-            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read):
+            with patch.object(a.x,'minutes',return_value=m),patch.object(a.bridge,'five',return_value=n),patch.object(a,'quote_quality',return_value={}),patch.object(a,'trade_gap_status',return_value='no_reported_trade'),patch.object(a.x,'history',side_effect=history) as calls,patch.object(a.strategy_quotes,'quote_once',side_effect=read),patch.object(a.x,'paged',side_effect=lambda names,*args:{s:[] for s in names}):
                 r=a.capture(f,T+411*M,Path(tmp),old_report,capture_time+M)
         self.assertEqual(calls.call_count,1)
         for label,v in r['feeds']['sip']['quality']['sip_prior_verification'].items():

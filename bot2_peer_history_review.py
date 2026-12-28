@@ -10,7 +10,7 @@ from pathlib import Path
 from bot2_data_confidence import snapshot_id,timestamp
 from bot2_data_cohort import rank
 from bot2_entry_window_review import validate as entry_validate
-from bot2_sip_commitment import compare_receipts,audit_commitment
+from bot2_sip_commitment import compare_receipts,audit_commitment,audit_volume_probe
 from bot2_peer_breadth import THRESHOLDS,STATES,PROXIES,METHODS,CELLS,EVENTS,risk_cell
 
 HEX=re.compile(r'[0-9a-f]{64}')
@@ -234,6 +234,7 @@ def capture_audit(report,frozen):
             raise ValueError('SIP support inconsistent with missing rows')
         results['receipt']=dict(status='ok',data=d,positive=sum(positives),expected=14*slots)
     else:results['receipt']=dict(status='unavailable',reason=receipt.get('reason','not_captured'))
+    results['volume_path_probe']=audit_volume_probe(report,frozen)
     return dict(session=report['session'],status=report['status'],through=report['through'],captured_at=report['captured_at'],**results)
 
 
