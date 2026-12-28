@@ -12,6 +12,8 @@ class DataCapture(unittest.TestCase):
         # All capture fixture tests are network-free, including targeted retries.
         patcher=patch.object(a.gap_retry,'direct_minute',side_effect=lambda start,end,feed,names:{s:{} for s in names})
         patcher.start();self.addCleanup(patcher.stop)
+        dia=patch.object(a.gap_retry,'dia_paths',return_value={'status':'diagnostic'})
+        self.dia=dia.start();self.addCleanup(dia.stop)
 
     def test_real_coverage_count(self):
         history={'X':[[1]*78 for _ in range(14)]}
@@ -153,14 +155,16 @@ class DataCapture(unittest.TestCase):
         with patch.object(a.x.e,'api',return_value={}) as api:
             for path in ('/v2/stocks/ABC/orders?path=/bars?',
                          '//example.com/v2/stocks/bars?symbols=ABC',
-                         '/v2/stocks/bars/extra?symbols=ABC','/v2/stocks/bars?x=1#fragment'):
+                         '/v2/stocks/bars/extra?symbols=ABC','/v2/stocks/bars?x=1#fragment',
+                         '/v2/stocks/ABC/bars?feed=iex'):
                 with self.assertRaisesRegex(ValueError,'Forbidden'):
                     a.data_get_guard(a.x.e.DATA,path)
             self.assertEqual(api.call_count,0)
             for path in ('/v2/stocks/bars?symbols=ABC','/v2/stocks/ABC/quotes?start=x',
-                         '/v2/stocks/quotes/latest?symbols=ABC','/v2/stocks/trades?symbols=ABC'):
+                         '/v2/stocks/quotes/latest?symbols=ABC','/v2/stocks/trades?symbols=ABC',
+                         '/v2/stocks/DIA/bars?feed=iex'):
                 a.data_get_guard(a.x.e.DATA,path)
-            self.assertEqual(api.call_count,4)
+            self.assertEqual(api.call_count,5)
 
     def test_repeat_missing_changed_and_identical(self):
         start=T;end=T+5*M
@@ -205,6 +209,10 @@ class DataCapture(unittest.TestCase):
                 report=a.capture(f,T+45*M,Path(tmp))
         self.assertEqual(report['orders_submitted'],0)
         self.assertEqual(report['status'],'partial')
+        self.dia.assert_called_once()
+        _,iex,sip,through=self.dia.call_args.args
+        self.assertNotIn(through,iex['DIA']);self.assertIn(through,sip['DIA'])
+        self.assertEqual(report['dia_recovery_paths']['data']['status'],'diagnostic')
         self.assertEqual(m.call_count,4)
         history.assert_called_once_with(a.cohort.rank(f),[a.x.parse(t) for t in f['prior']],'sip')
         self.assertEqual(report['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']['slot_support']['14'],26*78)

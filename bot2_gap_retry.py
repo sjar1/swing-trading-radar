@@ -105,3 +105,200 @@ def retry(names,cohort,minute,start,cutoff,feed,get=None,clock=time.monotonic):
     return dict(feed=feed,through=cutoff.isoformat(),request_cap=MAX_REQUESTS,requests=requests,
                 wall_start_budget_seconds=WALL_BUDGET_SECONDS,groups=results,benchmarks=benchmarks,
                 interpretation='Late same-feed diagnostic only; no price imputation, execution-time receipt or strategy changes.' )
+
+# Distinct DIA-only diagnostic paths. Provider rules: Alpaca Market Data FAQ,
+# https://docs.alpaca.markets/us/docs/market-data-faq#how-are-bars-aggregated
+# Known minute-price updating conditions (tapes A/B/C). No reconstruction.
+DIA_REQUEST_CAP=20  # 1 single-symbol bars, <=3 trade pages, <=16 quote windows
+DIA_WALL_START_SECONDS=65
+DIA_QUOTE_BOUNDARIES=8
+DIA_TRADE_PAGES=3
+DIA_PRICE_OK={'A':set(' EFKLOTX56'),'B':set(' EFKLOTX56'),'C':set('@ABDFKLOTXY56')}
+DIA_PRICE_EXCLUDED={'A':set('BCHIMNPQRUVZ479'),'B':set('BCHIMNPQRUVZ479'),'C':set('CGHIMNPQRUVWZ479')}
+
+
+def dia_trade_class(trade):
+    """Conservative documented condition classification, not reconstructed OHLCV."""
+    tape=trade.get('z');conditions=trade.get('c')
+    if tape not in DIA_PRICE_OK or not isinstance(conditions,list) or not conditions:
+        return 'condition_unknown'
+    if any(type(c) is not str or len(c)!=1 for c in conditions):
+        return 'condition_unknown'
+    if any(c in DIA_PRICE_EXCLUDED[tape] for c in conditions):return 'price_excluded'
+    if all(c in DIA_PRICE_OK[tape] for c in conditions):return 'price_updating'
+    return 'condition_unknown'
+
+
+def dia_compare_bars(original,rows,start,cutoff):
+    """Check another official endpoint without replacing a captured bar."""
+    expected={start+i*M for i in range((cutoff-start)//M+1)}
+    if not set(original)<=expected or not set(rows)<=expected:raise ValueError('Invalid DIA bar window')
+    counts=Counter()
+    for stamp in expected:
+        a,b=original.get(stamp),rows.get(stamp)
+        av=x.valid(a) if a is not None else False; bv=x.valid(b) if b is not None else False
+        if bv and av:counts['identical_valid' if all(a[k]==b[k] for k in FIELDS) else 'revised_valid']+=1
+        elif av:counts['lost_valid']+=1
+        elif bv:counts['valid_alternate_for_gap']+=1
+        else:counts['still_missing_or_invalid']+=1
+        if b is not None and not bv:counts['invalid_alternate']+=1
+    consistent=not any(counts[k] for k in ('revised_valid','lost_valid','invalid_alternate'))
+    return dict(expected=len(expected),counts=dict(counts),
+                consistent_recovery=counts['valid_alternate_for_gap'] if consistent else 0)
+
+
+def dia_trade_census(payloads,original,start,cutoff):
+    """A complete fixed-window trade census only. Any invalid/truncated data abstains."""
+    expected={start+i*M for i in range((cutoff-start)//M+1)}
+    if not set(original)<=expected:raise ValueError('Invalid DIA original window')
+    buckets={t:Counter() for t in expected};prev=None;seen=set();total=0
+    for trade in payloads:
+        stamp=x.parse(trade['t'])
+        if stamp.utcoffset() is None or not start<=stamp<=cutoff+M or (prev is not None and stamp<prev):
+            raise ValueError('Invalid DIA trade chronology')
+        prev=stamp
+        if stamp==cutoff+M:continue  # inclusive API end, exclusive minute interval
+        if not all(type(trade.get(k)) in (int,float) and 0<trade[k]<float('inf') for k in ('p','s')):
+            raise ValueError('Invalid DIA trade')
+        ident=(trade.get('x'),trade.get('i'),stamp.date())
+        if ident[0] is None or ident[1] is None or ident in seen:raise ValueError('Missing or duplicate trade identity')
+        seen.add(ident);total+=1
+        bucket=start+((stamp-start)//M)*M
+        buckets[bucket][dia_trade_class(trade)]+=1
+    counts=Counter();present=Counter();conditions=Counter()
+    for t,c in buckets.items():
+        conditions.update(c)
+        status=('no_reported_trade' if not c else 'known_price_updating_trade' if c['price_updating'] else
+                'condition_unknown' if c['condition_unknown'] else 'only_price_excluded_trades')
+        (present if t in original and x.valid(original[t]) else counts)[status]+=1
+    return dict(expected=len(expected),trades=total,trade_conditions=dict(conditions),
+                missing_bar_minutes=dict(counts),valid_bar_minutes=dict(present))
+
+
+def dia_quote_mid(rows,stamp):
+    """Last quote strictly before the endpoint, never skip an invalid newest quote."""
+    if not isinstance(rows,list):raise ValueError('Invalid quote list')
+    latest=None;latest_time=None;ambiguous=False;previous=None
+    for q in rows:
+        t=x.parse(q['t'])
+        if t.utcoffset() is None or not stamp-5*M/60<=t<=stamp or (previous is not None and t<previous):
+            raise ValueError('Invalid quote window/order')
+        previous=t
+        if t==stamp:continue
+        if t==latest_time:
+            if any(q.get(k)!=latest.get(k) for k in ('bp','ap','bs','as')):ambiguous=True
+        else:latest=q;latest_time=t;ambiguous=False
+    if latest is None:return None,'no_prior_quote'
+    if ambiguous:return None,'ambiguous_latest_quote'
+    if not all(type(latest.get(k)) in (float,int) and 0<latest[k]<float('inf') for k in ('bp','ap','bs','as')):
+        return None,'invalid_quote'
+    bid,ask=latest['bp'],latest['ap']
+    if not bid<ask:return None,'invalid_quote'
+    if ask/bid>1.002:return None,'wide_quote'
+    return (bid+ask)/2,'fresh'
+
+
+def dia_quote_plan(frozen,cutoff):
+    w=frozen['window'];start=x.parse(w['open']);entry_start=x.parse(w['entry_start']);end=x.parse(w['entry_end'])
+    if not start<=cutoff<x.parse(w['close']) or (cutoff-start)%M:raise ValueError('Invalid DIA cutoff')
+    candidates=[];t=start+25*M
+    while t<end and t-M<=cutoff:
+        if t>=entry_start:candidates.append(t)
+        t+=5*M
+    n=len(candidates);k=min(n,DIA_QUOTE_BOUNDARIES)
+    # Equally spaced chronological selection, independent of coverage/sign/outcomes.
+    picked=[candidates[i*(n-1)//(k-1)] for i in range(k)] if k>1 else candidates
+    return n,picked
+
+
+def dia_sign(rows,decision):
+    a,b=(rows.get(t) for t in (decision-16*M,decision-M))
+    return ((b['c']>a['c'])-(b['c']<a['c']) if a is not None and b is not None and x.valid(a) and x.valid(b) else None)
+
+
+def dia_quote_comparison(decisions,mids,iex,sip):
+    """Same-time direction shadow, not a bar fill or strategy promotion."""
+    counts={label:Counter() for label in ('iex_pair_present','iex_pair_missing')}
+    for decision in decisions:
+        original=dia_sign(iex['DIA'],decision);ref=dia_sign(sip['DIA'],decision) if sip is not None else None
+        a,b=(mids.get(t) for t in (decision-15*M,decision));c=counts['iex_pair_present' if original is not None else 'iex_pair_missing']
+        c['sampled']+=1
+        if a is None or b is None:c['quote_pair_unavailable']+=1;continue
+        sign=(b>a)-(b<a);c['quote_pair_fresh']+=1
+        if original is not None:c['iex_sign_agree' if sign==original else 'iex_sign_disagree']+=1
+        if ref is None:c['sip_sign_unknown']+=1
+        else:c['sip_sign_agree' if sign==ref else 'sip_sign_disagree']+=1
+        # Does a complete, separately measured quote pair isolate the DIA gap?
+        other=all(dia_sign(iex[s],decision) is not None for s in ('SPY','QQQ','IWM')) and all(
+            t in iex['SPY'] and x.valid(iex['SPY'][t]) for t in (decision-i*M for i in range(1,17)))
+        if original is None and other:c['dia_only_context_headroom']+=1
+    return {k:dict(v) for k,v in counts.items()}
+
+
+def dia_paths(frozen,iex,sip,cutoff,get=None,clock=time.monotonic):
+    """Independent bounded GET diagnostic while original matched rows are in memory.
+
+    No raw output and no mutation of either feed. API errors, partial trade
+    pages, unavailable quotes and timing limits never count as data recovered.
+    """
+    start=x.parse(frozen['window']['open']);n,decisions=dia_quote_plan(frozen,cutoff)
+    original=iex['DIA'];began=clock();requests=0;stopped=False
+    if get is None:
+        def get(path):
+            time.sleep(.55)
+            return x.r.api(x.e.DATA,path)
+    def request(route,params):
+        nonlocal requests,stopped
+        if stopped or requests>=DIA_REQUEST_CAP or clock()-began>=DIA_WALL_START_SECONDS:
+            raise TimeoutError('DIA diagnostic budget')
+        requests+=1
+        try:return get(route+'?'+urlencode(params))
+        except Exception as exc:
+            if getattr(exc,'code',None) in (401,403,429):stopped=True
+            raise
+    common=dict(start=start.isoformat(),end=cutoff.isoformat(),feed='iex',timeframe='1Min',adjustment='raw',limit=10000)
+    # A genuinely distinct endpoint from prior multi-symbol endpoint retries.
+    try:
+        p=request('/v2/stocks/DIA/bars',common)
+        if p.get('symbol')!='DIA' or p.get('next_page_token') or not isinstance(p.get('bars'),list):
+            raise ValueError('Invalid or incomplete alternate bar payload')
+        rows={}
+        for b in p['bars']:
+            t=x.parse(b['t'])
+            if t in rows:raise ValueError('Duplicate DIA bar')
+            rows[t]=b
+        bars=dict(status='ok',**dia_compare_bars(original,rows,start,cutoff))
+    except Exception as exc:bars=dict(status='unavailable',reason=type(exc).__name__)
+    # Full-window IEX trade census, unlike the prior newest-gap single sample.
+    pages=0
+    try:
+        params=dict(symbols='DIA',start=start.isoformat(),end=(cutoff+M).isoformat(),feed='iex',limit=10000,sort='asc')
+        trades=[];tokens=set()
+        while pages<DIA_TRADE_PAGES:
+            p=request('/v2/stocks/trades',params);pages+=1
+            if 'trades' not in p:raise ValueError('Missing trades field')
+            g=p['trades']
+            if g is None:g={}
+            if not isinstance(g,dict) or set(g)-{'DIA'} or not isinstance(g.get('DIA',[]),list):
+                raise ValueError('Invalid trade payload')
+            trades.extend(g.get('DIA',[]));token=p.get('next_page_token')
+            if not token:break
+            if not isinstance(token,str) or token in tokens:raise ValueError('Invalid trade pagination')
+            tokens.add(token);params['page_token']=token
+        if token:raise ValueError('Incomplete bounded trade census')
+        census=dict(status='ok',pages=pages,**dia_trade_census(trades,original,start,cutoff))
+    except Exception as exc:census=dict(status='unavailable',pages=pages,reason=type(exc).__name__)
+    mids={};quote_status=Counter();keys=sorted({t for d in decisions for t in (d-15*M,d)})
+    for stamp in keys:
+        try:
+            p=request('/v2/stocks/DIA/quotes',dict(start=(stamp-5*M/60).isoformat(),end=stamp.isoformat(),feed='iex',limit=10000,sort='asc'))
+            if p.get('symbol')!='DIA' or p.get('next_page_token') or not isinstance(p.get('quotes'),list):
+                raise ValueError('Invalid or incomplete quote payload')
+            m,status=dia_quote_mid(p['quotes'],stamp);mids[stamp]=m;quote_status[status]+=1
+        except Exception as exc:quote_status['unavailable_'+type(exc).__name__]+=1
+    return dict(version=1,feed='iex',status='diagnostic',through=cutoff.isoformat(),
+                request_cap=DIA_REQUEST_CAP,requests=requests,wall_start_budget_seconds=DIA_WALL_START_SECONDS,
+                alternate_bars=bars,trade_census=census,quote_endpoint_status=dict(quote_status),
+                quote_endpoints=len(keys),eligible_decisions=n,sampled_decisions=len(decisions),
+                quote_comparison=dia_quote_comparison(decisions,mids,iex,sip),
+                interpretation='Historical IEX DIA only, delayed SIP comparison only; no quote-derived bars, live receipt, strategy changes or trades.')

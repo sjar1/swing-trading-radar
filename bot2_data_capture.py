@@ -417,7 +417,7 @@ def temporary_size(scratch):
 def data_get_guard(base,path):
     # GET-only market-data route, no broker/account or trading endpoints.
     route=urlsplit(path)
-    allowed=re.fullmatch(r'/v2/stocks/(?:bars|trades|quotes/latest|[A-Z]{1,5}/quotes)',route.path)
+    allowed=re.fullmatch(r'/v2/stocks/(?:bars|trades|quotes/latest|DIA/bars|[A-Z]{1,5}/quotes)',route.path)
     if base!=x.e.DATA or route.scheme or route.netloc or route.fragment or not allowed or not route.query:
         raise ValueError('Forbidden data-only route')
     return x.e.api(base,path)
@@ -447,12 +447,13 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             out['temporary_size']=temporary_size(scratch)
             return out
         plan_keys=None; plan_meta={'status':'unavailable','reason':'IEX data unavailable'}
-        strategy_records={}; initial_quote_samples={}; peer_records={}; sole_peer={}
+        strategy_records={}; initial_quote_samples={}; peer_records={}; sole_peer={}; dia_minutes={}
         for feed in FEEDS:
             try:
                 native=bridge.five(all_names,start,cutoff,feed)
                 minute=x.minutes(start,cutoff,feed,all_names)
                 q=data_quality(names,minute,native,start,cutoff)
+                dia_minutes[feed]={s:minute[s] for s in P}
                 subset=set(quality_names)|set(P)
                 q['quality_cohort']=data_quality(quality_names,
                     {s:minute[s] for s in subset},{s:native[s] for s in subset},start,cutoff)
@@ -582,6 +583,12 @@ def capture(frozen,now,scratch,prior_quality_report=None,prior_artifact_created=
             except Exception as exc:
                 out['feeds'][feed]=dict(status='unavailable',reason=type(exc).__name__,
                                        http=getattr(exc,'code',None))
+        # Run only after normal feed capture. Never supply results to strategies.
+        if out['feeds'].get('iex',{}).get('status')=='ok' and 'iex' in dia_minutes:
+            out['dia_recovery_paths']=sources.optional(gap_retry.dia_paths,frozen,dia_minutes['iex'],
+                dia_minutes.get('sip') if out['feeds'].get('sip',{}).get('status')=='ok' else None,cutoff)
+        else:
+            out['dia_recovery_paths']={'status':'unavailable','reason':'IEX matched data required'}
         if set(peer_records)==set(FEEDS) and all(out['feeds'][f]['status']=='ok' for f in FEEDS):
             out['peer_breadth_matched']=sources.optional(peer_breadth.matched,frozen,peer_records['iex'],peer_records['sip'],
                 sole_peer if out['feeds']['iex']['quality']['entry_window_audit']['status']=='ok' else None)
