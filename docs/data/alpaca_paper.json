@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T20:17:13.357005+00:00",
+  "generated_at": "2026-12-28T20:19:14.188965+00:00",
   "positions_at_scan": {
     "AMC": "154",
     "CLF": "42",
@@ -460,13 +460,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 633.6899999999999,
-    "available": 226.09125000000006
+    "total": 633.05,
+    "available": 226.68375000000003
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-28T20:17:17.544563+00:00",
+    "checked_at": "2026-12-28T20:19:17.593031+00:00",
     "verified": true,
     "symbols": [
       "A",
@@ -13994,17 +13994,17 @@
       "ZYN"
     ]
   },
-  "signal_scan_at": "2026-12-28T20:17:03.637177+00:00",
-  "equity": 6878.25,
+  "signal_scan_at": "2026-12-28T20:19:04.406284+00:00",
+  "equity": 6877.42,
   "cash": 1307.07,
-  "buying_power": 7030.09,
+  "buying_power": 7030.02,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "154",
       "entry": 3.71,
-      "market_value": 578.27,
-      "unrealized_pl": 6.93
+      "market_value": 577.5154,
+      "unrealized_pl": 6.1754
     },
     {
       "ticker": "CLF",
@@ -14017,15 +14017,15 @@
       "ticker": "EQPT",
       "shares": "30",
       "entry": 18.73,
-      "market_value": 559.65,
-      "unrealized_pl": -2.25
+      "market_value": 559.8,
+      "unrealized_pl": -2.1
     },
     {
       "ticker": "EXK",
       "shares": "48",
       "entry": 8.39,
-      "market_value": 403.92,
-      "unrealized_pl": 1.2
+      "market_value": 403.44,
+      "unrealized_pl": 0.72
     },
     {
       "ticker": "F",
@@ -14038,8 +14038,8 @@
       "ticker": "LBTYA",
       "shares": "47",
       "entry": 12.23,
-      "market_value": 578.1611,
-      "unrealized_pl": 3.3511
+      "market_value": 578.805,
+      "unrealized_pl": 3.995
     },
     {
       "ticker": "LI",
@@ -14052,22 +14052,22 @@
       "ticker": "MAIR",
       "shares": "21",
       "entry": 27.41,
-      "market_value": 569.94,
-      "unrealized_pl": -5.67
+      "market_value": 570.045,
+      "unrealized_pl": -5.565
     },
     {
       "ticker": "PTON",
       "shares": "100",
       "entry": 5.68,
-      "market_value": 582.11,
-      "unrealized_pl": 14.11
+      "market_value": 581.57,
+      "unrealized_pl": 13.57
     },
     {
       "ticker": "RLAY",
       "shares": "22",
       "entry": 25.21,
-      "market_value": 555.83,
-      "unrealized_pl": 1.21
+      "market_value": 556.05,
+      "unrealized_pl": 1.43
     }
   ],
   "orders_submitted_this_run": [],
@@ -14076,23 +14076,21 @@
     "market_open": true,
     "minimum_entry_shares": 20,
     "entry_target_dollars": 585.01,
-    "signals_seen": 1401,
-    "qualified_momentum_signals": 9,
+    "signals_seen": 1413,
+    "qualified_momentum_signals": 11,
     "awaiting_entry_confirmation": [
       "ANF",
       "CVLT",
       "DPC",
       "EQPT",
-      "GNRC",
-      "WPM",
-      "YOU"
+      "WPM"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 10,
     "open_risk_ledger": {
-      "total": 633.6899999999999,
+      "total": 633.05,
       "positions": [
         {
           "ticker": "AMC",
@@ -14111,7 +14109,7 @@
         },
         {
           "ticker": "EXK",
-          "reserved_risk": 53.04,
+          "reserved_risk": 52.32,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14121,7 +14119,7 @@
         },
         {
           "ticker": "LBTYA",
-          "reserved_risk": 43.95,
+          "reserved_risk": 44.42,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14136,19 +14134,19 @@
         },
         {
           "ticker": "PTON",
-          "reserved_risk": 76.11,
+          "reserved_risk": 75.5,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "RLAY",
-          "reserved_risk": 61.49,
+          "reserved_risk": 61.71,
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 859.78
+      "budget": 859.73
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 226.09,
+    "available_risk_budget": 226.68,
     "maximum_position_slots": 12,
     "swing_position_capacity": 10,
     "intraday_reserved_slots": 2,
@@ -14163,6 +14161,17 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
+        "projected_rvol": 1.15,
+        "avg_iex_daily_dollar_volume": 12230378.24,
+        "ticker": "GNRC",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "position_capacity_reached"
+      },
+      {
+        "priority_rank": 2,
+        "entry_score": 100,
         "projected_rvol": 1.03,
         "avg_iex_daily_dollar_volume": 16257658.47,
         "ticker": "CRS",
@@ -14172,22 +14181,11 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 2,
-        "entry_score": 90,
-        "projected_rvol": 1.87,
-        "avg_iex_daily_dollar_volume": 17285007.74,
-        "ticker": "TPR",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "position_capacity_reached"
-      },
-      {
         "priority_rank": 3,
-        "entry_score": 90,
-        "projected_rvol": 1.3,
-        "avg_iex_daily_dollar_volume": 23257976.19,
-        "ticker": "RDDT",
+        "entry_score": 100,
+        "projected_rvol": 1.0,
+        "avg_iex_daily_dollar_volume": 4627931.77,
+        "ticker": "YOU",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
@@ -14196,7 +14194,29 @@
       {
         "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 1.2,
+        "projected_rvol": 1.88,
+        "avg_iex_daily_dollar_volume": 17285007.74,
+        "ticker": "TPR",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "position_capacity_reached"
+      },
+      {
+        "priority_rank": 5,
+        "entry_score": 90,
+        "projected_rvol": 1.31,
+        "avg_iex_daily_dollar_volume": 23257976.19,
+        "ticker": "RDDT",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "position_capacity_reached"
+      },
+      {
+        "priority_rank": 6,
+        "entry_score": 90,
+        "projected_rvol": 1.22,
         "avg_iex_daily_dollar_volume": 4175898.36,
         "ticker": "AMC",
         "signal_qualified": true,
@@ -14205,7 +14225,7 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 5,
+        "priority_rank": 7,
         "entry_score": 90,
         "projected_rvol": 1.15,
         "avg_iex_daily_dollar_volume": 10391390.29,
@@ -14216,7 +14236,7 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 6,
+        "priority_rank": 8,
         "entry_score": 90,
         "projected_rvol": 1.0,
         "avg_iex_daily_dollar_volume": 4337937.31,
@@ -14227,7 +14247,7 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 7,
+        "priority_rank": 9,
         "entry_score": 90,
         "projected_rvol": 0.98,
         "avg_iex_daily_dollar_volume": 2437487.94,
@@ -14238,18 +14258,7 @@
         "reason": "position_capacity_reached"
       },
       {
-        "priority_rank": 8,
-        "entry_score": 90,
-        "projected_rvol": 0.96,
-        "avg_iex_daily_dollar_volume": 24332316.32,
-        "ticker": "U",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "position_capacity_reached"
-      },
-      {
-        "priority_rank": 9,
+        "priority_rank": 10,
         "entry_score": 90,
         "projected_rvol": 0.96,
         "avg_iex_daily_dollar_volume": 3869629.92,
@@ -14258,6 +14267,17 @@
         "held_at_scan": true,
         "execution_status": "BLOCKED",
         "reason": "existing_position_or_pending_entry"
+      },
+      {
+        "priority_rank": 11,
+        "entry_score": 90,
+        "projected_rvol": 0.95,
+        "avg_iex_daily_dollar_volume": 24332316.32,
+        "ticker": "U",
+        "signal_qualified": true,
+        "held_at_scan": false,
+        "execution_status": "BLOCKED",
+        "reason": "position_capacity_reached"
       }
     ]
   },
@@ -14853,32 +14873,32 @@
       "risk": 55.2
     },
     "AMC": {
-      "qty": 95,
+      "qty": 97,
       "limit": 3.79,
-      "stop": 3.2,
-      "target": 4.52,
-      "risk": 56.05
+      "stop": 3.21,
+      "target": 4.51,
+      "risk": 56.26
     },
     "SNAP": {
-      "qty": 76,
+      "qty": 74,
       "limit": 5.64,
-      "stop": 4.9,
-      "target": 6.57,
+      "stop": 4.88,
+      "target": 6.58,
       "risk": 56.24
     },
     "HSAI": {
       "qty": 23,
       "limit": 17.17,
-      "stop": 14.81,
-      "target": 20.12,
-      "risk": 54.28
+      "stop": 14.79,
+      "target": 20.14,
+      "risk": 54.74
     },
     "LI": {
-      "qty": 47,
+      "qty": 48,
       "limit": 12.14,
       "stop": 10.96,
       "target": 13.61,
-      "risk": 55.46
+      "risk": 56.64
     }
   }
 }
