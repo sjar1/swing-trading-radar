@@ -1,0 +1,64 @@
+name: Bot 2 Moomoo quote-only pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
+    environment: bot2-moomoo-market-data
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    concurrency:
+      group: bot2-moomoo-quote-only-pilot
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 43ea208389d3f239875360efd417afc1fc0fc75f
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_moomoo_readonly.py
+            /test_bot2_moomoo_readonly.py
+            /bot2_moomoo_appkey.py
+            /test_bot2_moomoo_appkey.py
+            /bot2_moomoo_pilot_run.py
+            /test_bot2_moomoo_pilot_run.py
+      - name: Verify immutable pilot sources
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "43ea208389d3f239875360efd417afc1fc0fc75f"
+          test "$(git hash-object bot2_moomoo_readonly.py)" = "dc672506d2f7b41da0ae2a7d177a58b26465f4ee"
+          test "$(git hash-object test_bot2_moomoo_readonly.py)" = "f8c0cbcc70adddc267ca9c411f8da866ea3fab89"
+          test "$(git hash-object bot2_moomoo_appkey.py)" = "4e2e389f58ce73fd4adc93a413db4fd89f6d87c5"
+          test "$(git hash-object test_bot2_moomoo_appkey.py)" = "d5a97dd7d2fb63bd65ac9456da13065dfdca8ae5"
+          test "$(git hash-object bot2_moomoo_pilot_run.py)" = "384bf27756732f993b35014567cf7b4c7ac0fd29"
+          test "$(git hash-object test_bot2_moomoo_pilot_run.py)" = "5cde30f4c24d2676bac93379adab4af0df263287"
+      - name: Prepare signing dependency and run credential-free tests
+        run: |
+          set -euo pipefail
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/moomoo-pilot-venv"
+          PY="$RUNNER_TEMP/moomoo-pilot-venv/bin/python"
+          if ! "$PY" -c 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey'; then
+            "$PY" -m pip --disable-pip-version-check install --only-binary=:all: cryptography==50.0.0
+          fi
+          "$PY" -m unittest -q test_bot2_moomoo_readonly test_bot2_moomoo_appkey test_bot2_moomoo_pilot_run
+      - name: Run eight-request market-data-only pilot
+        id: pilot
+        env:
+          BOT2_MOOMOO_PILOT_AUTHORIZED: '1'
+          MOOMOO_APPKEY_ID: ${{ secrets.MOOMOO_APPKEY_ID }}
+          MOOMOO_ED25519_PRIVATE_KEY: ${{ secrets.MOOMOO_ED25519_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p pilot_aggregate
+          "$RUNNER_TEMP/moomoo-pilot-venv/bin/python" bot2_moomoo_pilot_run.py > pilot_aggregate/summary.json
+      - name: Preserve aggregate diagnostics only
+        if: steps.pilot.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot2-moomoo-quote-only-pilot-${{ github.run_id }}
+          path: pilot_aggregate/summary.json
+          if-no-files-found: error
+          retention-days: 3
