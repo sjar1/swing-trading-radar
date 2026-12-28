@@ -1,6 +1,7 @@
 """Research-only Moomoo signed quote pilot; no configured credentials or runner.
 
-Only the eight documented read-only requests below are possible. The private
+The base pilot allows only the eight documented reads below. A separately
+authorized research subclass may define a finite, verified roster. The private
 key is supplied by a future approved restricted credential store, not generated,
 loaded from disk, printed, written to artifacts, or deployed by this module.
 Provider-side quote-only authorization must be independently verified first;
@@ -69,7 +70,7 @@ def _headers(request, appkey, key, timestamp_ms, nonce):
 
 
 class QuotePilot:
-    """Independent, sequential eight-request pilot. No retry or redirection.
+    """Independent, sequential base eight-request pilot. No retry or redirection.
 
     `provider_quote_only_verified` is a gate for an independently reviewed
     dashboard permission, NOT a credential introspection mechanism. Never set
@@ -77,6 +78,8 @@ class QuotePilot:
     only an in-memory API receipt; callers must publish aggregate diagnostics
     only, if permitted by the provider's data terms.
     """
+
+    _minimum_interval_seconds = MIN_REQUEST_INTERVAL_SECONDS
 
     def __init__(self, appkey, private_key, *, provider_quote_only_verified=False):
         if provider_quote_only_verified is not True:
@@ -87,6 +90,7 @@ class QuotePilot:
             raise PilotError('invalid_signing_key')
         self._appkey = appkey
         self._key = private_key
+        self._requests = dict(_REQUESTS)
         self._attempted = set()
         self._last_started = None
         self._blocked = False
@@ -98,7 +102,7 @@ class QuotePilot:
         remaining batch. API business errors also stop rather than retrying.
         No public-facing response detail or headers are included in errors.
         """
-        if not isinstance(name, str) or name not in _REQUESTS:
+        if not isinstance(name, str) or name not in self._requests:
             raise PilotError('request_not_allowlisted')
         if self._blocked:
             raise PilotError('pilot_stopped')
@@ -106,11 +110,11 @@ class QuotePilot:
             raise PilotError('duplicate_request_blocked')
         self._attempted.add(name)
         if self._last_started is not None:
-            delay = MIN_REQUEST_INTERVAL_SECONDS - (time.monotonic() - self._last_started)
+            delay = self._minimum_interval_seconds - (time.monotonic() - self._last_started)
             if delay > 0:
                 time.sleep(delay)
         self._last_started = time.monotonic()
-        r = _REQUESTS[name]
+        r = self._requests[name]
         target = r.path + ('?' + r.query if r.query else '')
         conn = None
         try:
