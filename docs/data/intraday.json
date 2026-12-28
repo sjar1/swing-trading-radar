@@ -19255,7 +19255,7 @@
       "fund": true
     }
   },
-  "generated_at": "2026-12-28T00:14:04.332268+00:00",
+  "generated_at": "2026-12-28T00:15:33.355406+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -21092,7 +21092,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 223827661.58732095,
+      "average_daily_dollar_volume": 223827657.43937173,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -23669,62 +23669,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 9700889284.669596,
-      "readiness_limits": {
-        "min_price": null,
-        "max_price": null,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-24",
-      "readiness_score": 65,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "LIFE",
-      "price": 46.42,
-      "trade_timestamp": "2026-12-24T17:59:52.065284204Z",
-      "previous_20d_high": 46.88,
-      "gap_to_breakout_pct": 0.98,
-      "ema20": 40.67,
-      "ema50": 38.13,
-      "rsi_previous_close": 73.0,
-      "macd_hist_previous_close": 0.9783,
-      "iex_day_volume": 11572,
-      "previous_close_rvol": 0.15,
-      "early_warning": true,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 5.32,
-      "ema20_change_5_sessions_pct": 8.65,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": true,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 86325743.41489156,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -112724,7 +112668,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "LIFE: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-17": {
       "IONQ": {
@@ -796306,5 +796252,5 @@
       }
     }
   },
-  "cycle_started_at": 1798416769
+  "cycle_started_at": 1798416889
 }
