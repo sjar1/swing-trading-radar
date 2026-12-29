@@ -9,60 +9,72 @@ jobs:
     if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
     environment: bot2-tiingo-market-data
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 73
     concurrency:
-      group: bot2-tiingo-free-once-2026-12-29
+      group: bot2-tiingo-dia-once-2026-12-30
       cancel-in-progress: false
     steps:
-      - name: Verify final owner-authorized third dispatch and two exact prior run identities
+      - name: Verify fourth and only December 30 owner-authorized dispatch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(TZ=America/New_York date +%F)" = "2026-12-29"
+          test "$(TZ=America/New_York date +%F)" = "2026-12-30"
           minute=$(TZ=America/New_York date +%H%M)
-          ((10#$minute >= 930 && 10#$minute < 1555))
+          ((10#$minute >= 1100 && 10#$minute < 1113))
           gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-tiingo-benchmark-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f per_page=100 |
-            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==3 and (.workflow_runs|length)==3 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
+            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==4 and (.workflow_runs|length)==4 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52602851152 and .head_sha=="44cc15e522c48dddb0c49f520d8d28fec8d80298" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
       - uses: actions/checkout@v4
         with:
-          ref: 13aa5f72a6261303cf2d71926005bfa7c36a0422
+          ref: 125d08f1e1be404ea261b0c0bf5bdaa89086f038
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /bot2_tiingo_dia_live_pilot.py
+            /test_bot2_tiingo_dia_live_pilot.py
+            /bot2_dia_price_context_shadow.py
+            /test_bot2_dia_price_context_shadow.py
             /bot2_tiingo_benchmark_pilot.py
-            /test_bot2_tiingo_benchmark_pilot.py
+            /bot2_data_confidence.py
+            /bot2_data_cohort.py
       - name: Verify immutable source and run isolated credential-free tests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "13aa5f72a6261303cf2d71926005bfa7c36a0422"
+          test "$(git rev-parse HEAD)" = "125d08f1e1be404ea261b0c0bf5bdaa89086f038"
+          test "$(git hash-object bot2_tiingo_dia_live_pilot.py)" = "624bd307159c222766e72c60de011e61ef9dd7b6"
+          test "$(git hash-object test_bot2_tiingo_dia_live_pilot.py)" = "291c2d7969b52abcf1c866e9e4b29767eefa08c5"
+          test "$(git hash-object bot2_dia_price_context_shadow.py)" = "b9cd800a27a0d1c3587217b897cce6ce36d56711"
+          test "$(git hash-object test_bot2_dia_price_context_shadow.py)" = "b057fff5b7612767ff4c744e0a9c5fe7f44255ae"
           test "$(git hash-object bot2_tiingo_benchmark_pilot.py)" = "85b6ea772f52f8a91c3469a1ae1855b2cf3a809e"
-          test "$(git hash-object test_bot2_tiingo_benchmark_pilot.py)" = "791e7e417b0b5e480349fee658c90b5874ba6021"
-          python3 -m unittest -q test_bot2_tiingo_benchmark_pilot
-      - name: Recheck exactly three dispatches before credential use
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          python3 -m unittest -q test_bot2_dia_price_context_shadow test_bot2_tiingo_dia_live_pilot
+      - name: Recheck four exact dispatches before credential use
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(TZ=America/New_York date +%F)" = "2026-12-29"
+          test "$(TZ=America/New_York date +%F)" = "2026-12-30"
           minute=$(TZ=America/New_York date +%H%M)
-          ((10#$minute >= 930 && 10#$minute < 1555))
+          ((10#$minute >= 1100 && 10#$minute < 1113))
           gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-tiingo-benchmark-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f per_page=100 |
-            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==3 and (.workflow_runs|length)==3 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
-      - name: Make at most ten paced Tiingo data-only GET requests including verified normalization
+            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==4 and (.workflow_runs|length)==4 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52602851152 and .head_sha=="44cc15e522c48dddb0c49f520d8d28fec8d80298" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
+      - name: Compare seven fixed DIA decisions with mature SIP and Tiingo rereads
         env:
-          BOT2_TIINGO_PILOT_AUTHORIZED: '1'
+          BOT2_TIINGO_DIA_PILOT_AUTHORIZED: '1'
           INTRADAY_PAPER_ORDERS: '0'
           TIINGO_API_TOKEN: ${{ secrets.TIINGO_API_TOKEN }}
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
         run: |
           set -euo pipefail
           mkdir -m 700 pilot_aggregate
-          python3 bot2_tiingo_benchmark_pilot.py > pilot_aggregate/summary.json
-          jq -e '.schema==3 and .orders_submitted==0 and .execution_eligible==false and .raw_data_retained==false and .archive_scope=="operational_counts_only" and .request_count>=0 and .request_count<=10 and (.request_events|length)==.request_count and (.status=="completed_diagnostic" or .status=="unavailable")' pilot_aggregate/summary.json >/dev/null
+          python3 bot2_tiingo_dia_live_pilot.py > pilot_aggregate/summary.json
+          jq -e '.schema=="bot2_tiingo_dia_live_v1" and .orders_submitted==0 and .execution_admitted==false and .raw_data_retained==false and .expected_decisions==7 and .completed_decisions>=0 and .completed_decisions<=7 and (.rows|length)==.completed_decisions and .request_count>=0 and .request_count<=28 and (.request_events|length)==.request_count and ([.request_events[]|select(.source=="tiingo")]|length)<=14 and ([.request_events[]|select(.source=="iex")]|length)<=7 and ([.request_events[]|select(.source=="sip")]|length)<=7 and (.status=="completed_diagnostic" or .status=="unavailable")' pilot_aggregate/summary.json >/dev/null
       - name: Retain operational counts only
         uses: actions/upload-artifact@v4
         with:
-          name: bot2-tiingo-benchmark-quality-${{ github.run_id }}
+          name: bot2-tiingo-dia-live-${{ github.run_id }}
           path: pilot_aggregate/summary.json
           if-no-files-found: error
           retention-days: 3
