@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-29T20:07:49.584471+00:00",
+  "generated_at": "2026-12-29T20:09:50.142830+00:00",
   "positions_at_scan": {
     "AMC": "154",
     "BZ": "30",
@@ -460,13 +460,13 @@
     }
   ],
   "projected_risk_after_orders": {
-    "total": 605.82,
-    "available": 241.28374999999994
+    "total": 605.9,
+    "available": 241.115
   },
   "mode": "ALPACA_PAPER_ONLY",
   "scan_type": "intraday",
   "asset_screen": {
-    "checked_at": "2026-12-29T20:07:52.988844+00:00",
+    "checked_at": "2026-12-29T20:09:53.168751+00:00",
     "verified": true,
     "symbols": [
       "A",
@@ -13993,24 +13993,24 @@
       "ZYN"
     ]
   },
-  "signal_scan_at": "2026-12-29T20:07:33.680849+00:00",
-  "equity": 6777.14,
+  "signal_scan_at": "2026-12-29T20:09:34.676901+00:00",
+  "equity": 6775.69,
   "cash": 1481.51,
-  "buying_power": 7680.38,
+  "buying_power": 7679.7,
   "positions": [
     {
       "ticker": "AMC",
       "shares": "154",
       "entry": 3.71,
-      "market_value": 578.27,
-      "unrealized_pl": 6.93
+      "market_value": 577.5,
+      "unrealized_pl": 6.16
     },
     {
       "ticker": "BZ",
       "shares": "30",
       "entry": 15.14,
-      "market_value": 446.25,
-      "unrealized_pl": -7.95
+      "market_value": 445.95,
+      "unrealized_pl": -8.25
     },
     {
       "ticker": "CNH",
@@ -14023,22 +14023,22 @@
       "ticker": "F",
       "shares": "47",
       "entry": 12.22,
-      "market_value": 588.675,
-      "unrealized_pl": 14.335
+      "market_value": 588.4447,
+      "unrealized_pl": 14.1047
     },
     {
       "ticker": "FSLY",
       "shares": "27",
       "entry": 20.44,
-      "market_value": 550.26,
-      "unrealized_pl": -1.62
+      "market_value": 549.99,
+      "unrealized_pl": -1.89
     },
     {
       "ticker": "MAIR",
       "shares": "21",
       "entry": 26.87,
-      "market_value": 564.06,
-      "unrealized_pl": -0.21
+      "market_value": 564.165,
+      "unrealized_pl": -0.105
     },
     {
       "ticker": "NU",
@@ -14058,15 +14058,15 @@
       "ticker": "RPD",
       "shares": "21",
       "entry": 21.65,
-      "market_value": 472.29,
-      "unrealized_pl": 17.64
+      "market_value": 472.5,
+      "unrealized_pl": 17.85
     },
     {
       "ticker": "RUN",
       "shares": "47",
       "entry": 8.56,
-      "market_value": 401.8359,
-      "unrealized_pl": -0.4841
+      "market_value": 401.145,
+      "unrealized_pl": -1.175
     }
   ],
   "orders_submitted_this_run": [],
@@ -14075,24 +14075,25 @@
     "market_open": true,
     "minimum_entry_shares": 20,
     "entry_target_dollars": 572.44,
-    "signals_seen": 1373,
-    "qualified_momentum_signals": 8,
+    "signals_seen": 1368,
+    "qualified_momentum_signals": 7,
     "awaiting_entry_confirmation": [
       "ARKG",
-      "HACK",
+      "BCO",
       "OSK",
-      "PI"
+      "PI",
+      "YOU"
     ],
     "momentum_rejection_counts": {},
     "pullback_rejection_counts": {},
     "qualified_strategy_counts": {},
     "occupied_position_slots": 10,
     "open_risk_ledger": {
-      "total": 605.82,
+      "total": 605.9,
       "positions": [
         {
           "ticker": "AMC",
-          "reserved_risk": 92.6,
+          "reserved_risk": 93.17,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14102,12 +14103,12 @@
         },
         {
           "ticker": "CNH",
-          "reserved_risk": 46.06,
+          "reserved_risk": 45.59,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
           "ticker": "F",
-          "reserved_risk": 57.57,
+          "reserved_risk": 57.34,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14132,7 +14133,7 @@
         },
         {
           "ticker": "RPD",
-          "reserved_risk": 84.21,
+          "reserved_risk": 84.42,
           "source": "broker_verified_linked_held_bracket_stop"
         },
         {
@@ -14141,10 +14142,10 @@
           "source": "broker_verified_linked_held_bracket_stop"
         }
       ],
-      "budget": 847.1
+      "budget": 847.01
     },
     "unverified_risk_coverage": false,
-    "available_risk_budget": 241.28,
+    "available_risk_budget": 241.12,
     "maximum_position_slots": 12,
     "swing_position_capacity": 12,
     "intraday_reserved_slots": 0,
@@ -14159,33 +14160,19 @@
       {
         "priority_rank": 1,
         "entry_score": 100,
-        "projected_rvol": 1.84,
-        "avg_iex_daily_dollar_volume": 4845782.44,
-        "ticker": "YOU",
-        "signal_qualified": true,
-        "held_at_scan": false,
-        "execution_status": "BLOCKED",
-        "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
-        "affordable_shares": 7,
-        "minimum_shares": 20
-      },
-      {
-        "priority_rank": 2,
-        "entry_score": 100,
-        "projected_rvol": 1.4,
+        "projected_rvol": 1.39,
         "avg_iex_daily_dollar_volume": 12647638.83,
         "ticker": "BUG",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
+        "entry_risk_ceiling": 60.27,
         "affordable_shares": 9,
         "minimum_shares": 20
       },
       {
-        "priority_rank": 3,
+        "priority_rank": 2,
         "entry_score": 100,
         "projected_rvol": 1.25,
         "avg_iex_daily_dollar_volume": 19446372.86,
@@ -14194,28 +14181,28 @@
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
+        "entry_risk_ceiling": 60.27,
         "affordable_shares": 4,
         "minimum_shares": 20
       },
       {
-        "priority_rank": 4,
+        "priority_rank": 3,
         "entry_score": 100,
-        "projected_rvol": 1.1,
+        "projected_rvol": 1.11,
         "avg_iex_daily_dollar_volume": 5866343.86,
         "ticker": "BIP",
         "signal_qualified": true,
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
+        "entry_risk_ceiling": 60.27,
         "affordable_shares": 11,
         "minimum_shares": 20
       },
       {
-        "priority_rank": 5,
+        "priority_rank": 4,
         "entry_score": 90,
-        "projected_rvol": 1.68,
+        "projected_rvol": 1.67,
         "avg_iex_daily_dollar_volume": 5774168.08,
         "ticker": "MAIR",
         "signal_qualified": true,
@@ -14224,7 +14211,7 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 6,
+        "priority_rank": 5,
         "entry_score": 90,
         "projected_rvol": 1.08,
         "avg_iex_daily_dollar_volume": 5564101.84,
@@ -14233,14 +14220,14 @@
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
+        "entry_risk_ceiling": 60.27,
         "affordable_shares": 13,
         "minimum_shares": 20
       },
       {
-        "priority_rank": 7,
+        "priority_rank": 6,
         "entry_score": 90,
-        "projected_rvol": 1.06,
+        "projected_rvol": 1.05,
         "avg_iex_daily_dollar_volume": 2681686.02,
         "ticker": "RPD",
         "signal_qualified": true,
@@ -14249,7 +14236,7 @@
         "reason": "existing_position_or_pending_entry"
       },
       {
-        "priority_rank": 8,
+        "priority_rank": 7,
         "entry_score": 90,
         "projected_rvol": 1.03,
         "avg_iex_daily_dollar_volume": 33157889.96,
@@ -14258,7 +14245,7 @@
         "held_at_scan": false,
         "execution_status": "BLOCKED",
         "reason": "below_minimum_shares",
-        "entry_risk_ceiling": 60.32,
+        "entry_risk_ceiling": 60.27,
         "affordable_shares": 4,
         "minimum_shares": 20
       }
@@ -14408,7 +14395,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 3.32,
       "entry_risk_dollars": 60.06,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14419,7 +14406,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 14.04,
       "entry_risk_dollars": 33.0,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14430,7 +14417,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.35,
       "entry_risk_dollars": 32.9,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14441,7 +14428,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 11.82,
       "entry_risk_dollars": 18.8,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14452,7 +14439,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 17.68,
       "entry_risk_dollars": 74.52,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14463,7 +14450,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 25.05,
       "entry_risk_dollars": 38.22,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14474,7 +14461,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 12.31,
       "entry_risk_dollars": 32.68,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14485,7 +14472,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 5.3,
       "entry_risk_dollars": 38.0,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14496,7 +14483,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 18.66,
       "entry_risk_dollars": 62.79,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     },
     {
@@ -14507,7 +14494,7 @@
       "sell_order_conflict": true,
       "suggested_stop": 7.41,
       "entry_risk_dollars": 54.05,
-      "risk_budget_dollars": 101.65,
+      "risk_budget_dollars": 101.64,
       "status": "sell_order_requires_review"
     }
   ],
@@ -14525,70 +14512,70 @@
       "ticker": "AMC",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "BZ",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "CNH",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "F",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "FSLY",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "MAIR",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "NU",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "PTON",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RPD",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     },
     {
       "ticker": "RUN",
       "action": "review_only",
       "order_submitted": false,
-      "maximum_risk_dollars": 101.65,
+      "maximum_risk_dollars": 101.64,
       "status": "original_stop_reference_required"
     }
   ],
@@ -14605,7 +14592,7 @@
       "quantity": 154.0,
       "entry_risk_dollars": 60.06,
       "current_price_to_stop_dollars": 70.84,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14620,7 +14607,7 @@
       "quantity": 30.0,
       "entry_risk_dollars": 33.0,
       "current_price_to_stop_dollars": 33.9,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14635,7 +14622,7 @@
       "quantity": 47.0,
       "entry_risk_dollars": 32.9,
       "current_price_to_stop_dollars": 38.07,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14650,7 +14637,7 @@
       "quantity": 47.0,
       "entry_risk_dollars": 18.8,
       "current_price_to_stop_dollars": 34.31,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14665,7 +14652,7 @@
       "quantity": 27.0,
       "entry_risk_dollars": 74.52,
       "current_price_to_stop_dollars": 71.28,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14680,7 +14667,7 @@
       "quantity": 21.0,
       "entry_risk_dollars": 38.22,
       "current_price_to_stop_dollars": 44.52,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14695,7 +14682,7 @@
       "quantity": 43.0,
       "entry_risk_dollars": 32.68,
       "current_price_to_stop_dollars": 39.56,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14710,7 +14697,7 @@
       "quantity": 100.0,
       "entry_risk_dollars": 38.0,
       "current_price_to_stop_dollars": 50.0,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14725,7 +14712,7 @@
       "quantity": 21.0,
       "entry_risk_dollars": 62.79,
       "current_price_to_stop_dollars": 60.27,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     },
     {
@@ -14740,7 +14727,7 @@
       "quantity": 47.0,
       "entry_risk_dollars": 54.05,
       "current_price_to_stop_dollars": 42.77,
-      "maximum_entry_risk_dollars": 101.65,
+      "maximum_entry_risk_dollars": 101.64,
       "note": "Stop orders can slip; The risk cap is a planning threshold, not guaranteed loss protection"
     }
   ],
