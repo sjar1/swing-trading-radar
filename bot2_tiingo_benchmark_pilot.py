@@ -1,7 +1,8 @@
-"""One bounded Tiingo free-plan benchmark diagnostic v2; research only.
+"""One bounded Tiingo free-plan benchmark diagnostic v3; research only.
 
 No executable quotes or SIP equivalence, orders, subscriptions, raw retention,
-retry, redirects, token in URL, or use of other providers' credentials.
+arbitrary redirects, retries, token in URL, or other providers' credentials.
+A single exact HTTPS same-host trailing-slash normalization per route is allowed.
 """
 import json
 import math
@@ -74,7 +75,7 @@ def routes():
     params = urlencode({'startDate': DAY, 'resampleFreq': '1min',
                         'afterHours': 'false', 'forceFill': 'false',
                         'columns': 'open,high,low,close,volume'})
-    return [('snapshot', base + '?' + urlencode({'tickers': ','.join(SYMBOLS)}))] + [
+    return [('snapshot', base + '/?' + urlencode({'tickers': ','.join(SYMBOLS)}))] + [
         (symbol, base + '/' + symbol + '/prices?' + params) for symbol in SYMBOLS]
 
 
@@ -88,10 +89,24 @@ class Transport:
         self.opener = opener or build_opener(ProxyHandler({}), NoRedirect(), HTTPSHandler(context=ssl.create_default_context()))
         self.events = []
         self.total_bytes = 0
+        self.route_index = 0
 
     def get(self, name, path):
-        next_route = routes()[len(self.events)] if len(self.events) < 5 else None
+        next_route = routes()[self.route_index] if self.route_index < 5 else None
         if (name, path) != next_route:
+            raise Stop('request_scope_or_budget')
+        # Explicitly construct the only acceptable alternative, not an
+        # arbitrary Location URL. Query bytes must remain exactly identical.
+        route, sep, query = path.partition('?')
+        alternate = (route[:-1] if route.endswith('/') else route+'/') + sep + query
+        result, redirected = self._request(name, path, alternate)
+        if redirected:
+            result, redirected = self._request(name, alternate, None)
+        self.route_index += 1
+        return result
+
+    def _request(self, name, path, allowed_alternate):
+        if len(self.events) >= 10:
             raise Stop('request_scope_or_budget')
         if self.events:
             self.sleep(2)
@@ -117,10 +132,19 @@ class Transport:
                     raise Stop('response_size_limit')
                 result = json.loads(body, object_pairs_hook=unique, parse_constant=bad_constant)
             event['result'] = 'json_received'
-            return result
+            return result, False
         except HTTPError as exc:
             event['http_status'] = exc.code
-            # Never read, log or publish provider error body/headers/URL.
+            # Never log Location, headers, URL, token or body; read only to
+            # validate its exact same-host path and unchanged query.
+            if exc.code in (301, 308) and allowed_alternate is not None:
+                location = exc.headers.get('Location') if exc.headers is not None else None
+                if location in (allowed_alternate, ROOT + allowed_alternate):
+                    event['result'] = 'verified_slash_normalization'
+                    return None, True
+                event['result'] = 'redirect_not_allowed'
+            elif exc.code in (301, 308):
+                event['result'] = 'redirect_limit_reached'
             raise Stop('http_' + str(exc.code) if type(exc.code) is int and 100 <= exc.code <= 599 else 'http_failure') from None
         except Stop:
             raise
@@ -234,11 +258,11 @@ def bars_counts(payload, anchor):
 
 
 def run(token, clock=lambda: datetime.now(UTC), sleeper=time.sleep, opener=None):
-    summary = {'schema': 2, 'status': 'unavailable', 'provider': 'Tiingo', 'session_date': DAY,
+    summary = {'schema': 3, 'status': 'unavailable', 'provider': 'Tiingo', 'session_date': DAY,
                'mode': 'read_only_operational_quality', 'orders_submitted': 0,
                'raw_data_retained': False, 'execution_eligible': False, 'full_sip_equivalent': False,
                'snapshot_metrics_are_derived_not_nbbo': True, 'archive_scope': 'operational_counts_only',
-               'quota_max_requests': 5, 'request_count': 0, 'request_events': [],
+               'quota_max_requests': 10, 'request_count': 0, 'request_events': [],
                'protected_market_data_verified': False,
                'snapshot': None, 'bars': {}, 'all_four_joint': {}, 'failure': None}
     transport = None

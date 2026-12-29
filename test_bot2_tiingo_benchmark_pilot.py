@@ -99,6 +99,30 @@ class TiingoTests(unittest.TestCase):
     def test_nonfinite_and_duplicate_json_keys(self):
         with self.assertRaises(p.Stop): json.loads('{"x":1,"x":2}',object_pairs_hook=p.unique)
         with self.assertRaises(p.Stop): json.loads('{"x":NaN}',parse_constant=p.bad_constant)
+    def test_canonical_snapshot_slash(self):
+        self.assertTrue(p.routes()[0][1].startswith('/tiingo/equity/intraday/?tickers='))
+    def test_exact_same_origin_slash_normalization(self):
+        name,path=p.routes()[0]; route,_,query=path.partition('?'); alternate=route[:-1]+'?'+query
+        e=HTTPError(p.ROOT+path,301,'move',{'Location':p.ROOT+alternate},io.BytesIO(b''))
+        o=Open([e,[],[],[],[],[]]); sleeps=[]
+        out=p.run('secret',clock=lambda:NOW,sleeper=sleeps.append,opener=o)
+        self.assertEqual(out['request_count'],6); self.assertEqual(out['status'],'completed_diagnostic'); self.assertEqual(out['request_events'][0]['result'],'verified_slash_normalization'); self.assertEqual(o.requests[1].full_url,p.ROOT+alternate); self.assertEqual(sleeps,[2]*5)
+    def test_cross_host_or_modified_query_not_allowed(self):
+        _,path=p.routes()[0]; route,_,query=path.partition('?'); alternate=route[:-1]+'?'+query
+        for loc in ('https://attacker.example'+alternate,p.ROOT+alternate+'&token=secret','http://api.tiingo.com'+alternate,p.ROOT+'/trade?'+query,'//api.tiingo.com'+alternate,p.ROOT+alternate+'#secret'):
+            e=HTTPError(p.ROOT+path,301,'move',{'Location':loc},io.BytesIO(b'')); o=Open([e]); out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=o)
+            self.assertEqual(out['request_count'],1); self.assertEqual(out['request_events'][0]['result'],'redirect_not_allowed'); self.assertNotIn('secret',json.dumps(out))
+    def test_second_redirect_for_same_endpoint_stops(self):
+        _,path=p.routes()[0]; route,_,query=path.partition('?'); alt=route[:-1]+'?'+query
+        a=HTTPError(p.ROOT+path,301,'move',{'Location':alt},io.BytesIO(b'')); b=HTTPError(p.ROOT+alt,301,'move',{'Location':path},io.BytesIO(b''))
+        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([a,b])); self.assertEqual(out['request_count'],2); self.assertEqual(out['request_events'][-1]['result'],'redirect_limit_reached')
+    def test_ten_total_max(self):
+        responses=[]
+        for name,path in p.routes():
+            route,_,query=path.partition('?'); alt=(route[:-1] if route.endswith('/') else route+'/')+'?'+query
+            responses += [HTTPError(p.ROOT+path,308,'move',{'Location':alt},io.BytesIO(b'')), []]
+        o=Open(responses);out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=o)
+        self.assertEqual(out['request_count'],10); self.assertEqual(out['status'],'completed_diagnostic'); self.assertEqual(len(o.requests),10)
     def test_partial_bar_error_stops(self):
         bad=HTTPError('https://api.tiingo.com/',403,'do not log',{},io.BytesIO(b''))
         out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([[],[],bad]))
