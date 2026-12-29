@@ -12,9 +12,10 @@ from bot2_ranked_data_challenger import batches,select_snapshot_pool,stream_plan
 from bot2_moomoo_pilot_run import quota_receipt
 from bot2_moomoo_readonly import permission_receipt
 from bot2_moomoo_stream_review import review_stream
-from test_bot2_moomoo_stream_pilot import fixture,perms,quota,snap,O,C,A,SEC
+from test_bot2_moomoo_stream_pilot import fixture,perms,quota,snap,O,C,SEC
 
 M=timedelta(minutes=1)
+A=O+110*M # actual one-time authorization begins at 11:15 ET
 
 def ms(t):return int(t.timestamp()*1000)
 
@@ -51,7 +52,7 @@ class ScoreTests(unittest.TestCase):
             subscription_proposal={k:v for k,v in proposal.items() if k not in ('kline','order_book')},
             stream=dict(status='completed_diagnostic_only',allocated_planned=60,auth_confirmed=True,
                 subscription_confirmed=True,cleanup_ack=True,connection_closed=True,window_minutes=5,
-                frames_received=len(frames),observed_wire_bytes=10000,observation_start=s.isoformat(),observation_end=e.isoformat(),
+                frames_received=len(frames),warmup_frames=0,observed_wire_bytes=10000,observation_start=s.isoformat(),observation_end=e.isoformat(),
                 receipt=receipts[-1],minute_boundary_receipts=receipts))
 
     def go(self,obj):return assess(obj,self.plan,self.meta)
@@ -88,6 +89,46 @@ class ScoreTests(unittest.TestCase):
         x=deepcopy(self.good);x['stream']['receipt']['independently_timed_national_bbo']=30
         with self.assertRaises(ValueError):self.go(x)
 
+
+    def test_reserve_batch_bounds_and_stale_age_partition(self):
+        x=deepcopy(self.good);x['selection']['selected_from_reserve']=1
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['selection']['need_reserve']=True
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['selection']['selected_snapshot_age_counts']['5']=0
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['rest_attempted']=x['rest_successful']=7
+        with self.assertRaises(ValueError):self.go(x) # reserve still unrequested
+        first,reserve=batches(self.plan)
+        selection=select_snapshot_pool(self.plan,[
+            dict(requested=first,received_at=A.isoformat(),payload=snap(first,A,maximum=240)),
+            dict(requested=reserve,received_at=(A+SEC).isoformat(),payload=snap(reserve,A+SEC,maximum=10))],A+2*SEC)
+        x['selection']={k:v for k,v in selection.items() if k!='selected'}
+        proposal=stream_plan(self.plan,selection,300)
+        x['subscription_proposal']={k:v for k,v in proposal.items() if k not in ('kline','order_book')}
+        # Already existing stream aggregate reports counts only, not symbols.
+        r=self.go(x);self.assertEqual(r['snapshot_batches'],2);self.assertEqual(r['selected_from_reserve'],10)
+        x['selection']['selected_from_reserve']=0
+        with self.assertRaises(ValueError):self.go(x)
+
+    def test_unknown_selection_status_and_premature_batches_fail_closed(self):
+        x=deepcopy(self.good)
+        c=x['selection']['snapshot_status_counts'];c['impossible_status']=c.pop('unrequested')
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['selection']['version']='wrong'
+        with self.assertRaises(ValueError):self.go(x)
+
+
+    def test_impossible_frame_counts_and_wire_bytes(self):
+        x=deepcopy(self.good);x['stream']['frames_received']=0
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['stream']['observed_wire_bytes']=1
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['stream']['warmup_frames']=100001
+        with self.assertRaises(ValueError):self.go(x)
+        x=deepcopy(self.good);x['stream']['receipt']['frame_counts']['outside_observation_window']=1
+        with self.assertRaises(ValueError):self.go(x)
+
     def test_zip_provenance_rejects_mismatch(self):
         buf=BytesIO()
         with ZipFile(buf,'w') as z:z.writestr('summary.json',json.dumps(self.good))
@@ -95,13 +136,14 @@ class ScoreTests(unittest.TestCase):
         repo={'full_name':REPO,'id':2}
         run=dict(id=rid,head_sha=h,path=PATH,head_branch=BRANCH,event='workflow_dispatch',run_attempt=1,
             status='completed',conclusion='success',actor={'login':'sjar1'},repository=repo,head_repository=repo,
-            run_started_at=A.isoformat(),updated_at=(A+10*M).isoformat())
+            created_at=(A-SEC).isoformat(),run_started_at=A.isoformat(),updated_at=(A+10*M).isoformat())
         artifact=dict(id=12,name='bot2-moomoo-stream-pilot-'+str(rid),expired=False,size_in_bytes=len(raw),
             digest='sha256:'+sha256(raw).hexdigest(),created_at=(A+7*M).isoformat(),
             workflow_run=dict(id=rid,head_branch=BRANCH,head_sha=h,repository_id=2,head_repository_id=2))
         file='pin synthetic';b=file.encode();blob=sha1(('blob '+str(len(b))+'\0').encode()+b).hexdigest()
         workflow=dict(content=file,ref=h,sha=blob)
-        steps=['Verify immutable isolated stream pilot sources',
+        steps=['Gate one and only one authorized December 29 regular-session dispatch',
+            'Verify immutable isolated stream pilot sources',
             'Verify pre-open frozen universe from the exact trusted expanded workflow',
             'Prepare exact WebSocket dependency and run credential-free tests',
             'One five-minute quote-only streaming diagnostic','Preserve aggregate diagnostics only']
@@ -112,5 +154,8 @@ class ScoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):verify_archive(raw,altered,run,workflow,job)
             with self.assertRaises(ValueError):verify_archive(raw,artifact,{**run,'run_attempt':2},workflow,job)
             with self.assertRaises(ValueError):verify_archive(raw,artifact,run,workflow,{**job,'steps':[]})
+            with self.assertRaises(ValueError):verify_archive(raw,artifact,run,workflow,{**job,'steps':job['steps'][1:]})
+            with self.assertRaises(ValueError):verify_archive(raw,artifact,{**run,'created_at':O.isoformat()},workflow,job)
+            with self.assertRaises(ValueError):verify_archive(raw,artifact,{**run,'run_started_at':(A+SEC).isoformat()},workflow,job)
 
 if __name__=='__main__':unittest.main()

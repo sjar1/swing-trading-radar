@@ -5,7 +5,7 @@ close. Report that structural right-censoring separately: a five-minute
 pilot can show at most four post-hypothetical-close updates per stock.
 No raw prices, credentials, network, strategies, or workflow changes.
 """
-from datetime import timedelta
+from datetime import datetime,timedelta
 from math import ceil
 from hashlib import sha256,sha1
 from io import BytesIO
@@ -14,7 +14,7 @@ import json,re
 
 from bot2_crossfeed_asof import _dt,M
 from bot2_moomoo_readonly import BENCHMARKS
-from bot2_ranked_data_challenger import _validate_plan,FRESH,TARGET
+from bot2_ranked_data_challenger import _validate_plan,FRESH,TARGET,VERSION,batches
 from bot2_holdout_intake import unique_object,invalid_constant
 
 DAY='2026-12-29'
@@ -25,6 +25,11 @@ BLOB='9e96daaa5cd1328e68d893b86f7dbea501a8f73c'
 PIN='6846e93ba17b458f85a35f9aa0f889a3358647c7'
 HEX=re.compile(r'[a-f0-9]{64}')
 MAX_ZIP=256*1024
+FIRST_AUTHORIZED_DISPATCH=datetime.fromisoformat('2026-12-29T10:15:00-06:00')
+SNAPSHOT_STATES={FRESH,'ambiguous','missing','permission_denied','unsupported','invalid_symbol','other_skip',
+    'invalid_or_future_timestamp','date_mismatch','outside_regular_session','stale_snapshot',
+    'security_status_unverified','invalid_last_price','invalid_spread','invalid_size',
+    'unavailable_batch','unrequested'}
 
 
 def _count(x,lo=0,hi=None):
@@ -55,13 +60,16 @@ def verify_archive(raw, artifact, run, workflow, job):
         raise ValueError('unverified pilot artifact')
     from bot2_moomoo_readonly import NY
     created=_dt(artifact['created_at'])
-    if not _dt(run['run_started_at'])<=created<=_dt(run['updated_at']) or created.astimezone(NY).date().isoformat()!=DAY:
+    dispatch,run_start,run_end=map(_dt,(run['created_at'],run['run_started_at'],run['updated_at']))
+    if (not FIRST_AUTHORIZED_DISPATCH<=dispatch<=run_start<=created<=run_end
+        or dispatch.astimezone(NY).date().isoformat()!=DAY or created.astimezone(NY).date().isoformat()!=DAY):
         raise ValueError('wrong pilot publication date')
     body=workflow.get('content','').encode();blob=sha1(('blob '+str(len(body))+'\0').encode()+body).hexdigest()
     if workflow.get('ref')!=h or workflow.get('sha')!=BLOB or blob!=BLOB or PIN.encode() not in body:
         raise ValueError('wrong immutable authorized pilot workflow')
     steps=job.get('steps',[])
-    required=('Verify immutable isolated stream pilot sources',
+    required=('Gate one and only one authorized December 29 regular-session dispatch',
+          'Verify immutable isolated stream pilot sources',
           'Verify pre-open frozen universe from the exact trusted expanded workflow',
           'Prepare exact WebSocket dependency and run credential-free tests',
           'One five-minute quote-only streaming diagnostic','Preserve aggregate diagnostics only')
@@ -75,7 +83,12 @@ def verify_archive(raw, artifact, run, workflow, job):
             raise ValueError('unexpected/nonaggregate artifact')
         with z.open(members[0]) as f:data=f.read(MAX_ZIP+1)
         if len(data)!=members[0].file_size:raise ValueError('wrong summary size')
-    return json.loads(data,object_pairs_hook=unique_object,parse_constant=invalid_constant)
+    report=json.loads(data,object_pairs_hook=unique_object,parse_constant=invalid_constant)
+    if not isinstance(report,dict):raise ValueError('wrong aggregate receipt type')
+    if report.get('status')=='completed_diagnostic_only':
+        if not run_start<=_dt(report['started_at'])<_dt(report['finished_at'])<=created:
+            raise ValueError('completed receipt outside actual run/publication window')
+    return report
 
 
 def _quota(q,history=False):
@@ -144,7 +157,7 @@ def assess(report,plan,frozen_meta):
         any(report.get(k)!=plan[k] for k in ('snapshot_id','ranked_sha256','eligible_sha256'))):
         raise ValueError('wrong frozen lineage')
     start,finish=map(_dt,(report['started_at'],report['finished_at']))
-    if (not o+M<=start<c-8*M or not start<finish<=c+M
+    if (not max(o+M,FIRST_AUTHORIZED_DISPATCH)<=start<c-8*M or not start<finish<=c+M
         or report.get('rest_max')!=7 or not _count(report.get('rest_attempted'),6,7)
         or report.get('rest_successful')!=report['rest_attempted']):
         raise ValueError('wrong request/time budget')
@@ -157,20 +170,34 @@ def assess(report,plan,frozen_meta):
         or sb!=sa or hb!=ha or sb['remaining']<76 or report.get('quota_release_verified') is not True):
         raise ValueError('quota cleanup unverified')
     sel=report['selection'];n=sel.get('selected_count');cnt=sel.get('snapshot_status_counts',{})
-    if (sel.get('snapshot_id')!=plan['snapshot_id'] or sel.get('prior_eligible')!=len(eligible)
+    if (sel.get('version')!=VERSION or sel.get('snapshot_id')!=plan['snapshot_id'] or sel.get('prior_eligible')!=len(eligible)
         or sel.get('prior_ineligible')!=500-len(eligible) or sel.get('target')!=TARGET or
         not _count(n,26,TARGET) or sel.get('shortfall')!=TARGET-n or
         set(sel.get('benchmarks',{}))!=set(BENCHMARKS) or any(v!=FRESH for v in sel['benchmarks'].values())
         or not _digest(sel.get('selected_sha256')) or 'selected' in sel
-        or not all(_count(x) for x in cnt.values()) or sum(cnt.values())!=len(eligible)
+        or set(cnt)-SNAPSHOT_STATES or not all(_count(x) for x in cnt.values()) or sum(cnt.values())!=len(eligible)
         or n!=min(TARGET,cnt.get(FRESH,0)) or sel.get('independent_bbo')!=0
         or sel.get('admitted_for_execution') is not False or not _count(sel.get('selected_from_reserve'),0,n)):
         raise ValueError('inconsistent ranked selection evidence')
+    first,reserve=batches(plan);first_count=len(first)-len(BENCHMARKS);reserve_count=len(reserve)
+    fresh=cnt.get(FRESH,0);selected_reserve=sel['selected_from_reserve']
+    # 3 preflight + 1/2 snapshot + 2 cleanup requests. The second batch
+    # is only called on a first-cutoff shortfall; previously observed fresh
+    # names cannot become fresh later if they failed at the first cutoff.
+    if sel.get('need_reserve') is not False:
+        raise ValueError('completed receipt still requires reserve')
+    if report['rest_attempted']==6:
+        if cnt.get('unrequested',0)!=reserve_count or selected_reserve!=0 or fresh>first_count or (reserve_count and n<TARGET):
+            raise ValueError('impossible one-batch selection')
+    elif (not reserve_count or cnt.get('unrequested',0)!=0 or
+          not max(0,n-min(first_count,TARGET-1))<=selected_reserve<=min(n,reserve_count) or
+          fresh>min(first_count,TARGET-1)+reserve_count):
+        raise ValueError('impossible reserve selection')
     for k,lim in (('eligible_snapshot_age_counts',len(eligible)),('selected_snapshot_age_counts',n),('benchmark_snapshot_age_counts',4)):
         _age(sel[k],lim)
     if (sel['eligible_snapshot_age_counts']['30']!=cnt.get(FRESH,0) or
         sel['selected_snapshot_age_counts']['30']!=n or sel['benchmark_snapshot_age_counts']['30']!=4 or
-        any(sel['selected_snapshot_age_counts'][k]>sel['eligible_snapshot_age_counts'][k] for k in ('5','15','30'))):
+        any(not max(0,sel['eligible_snapshot_age_counts'][k]-(fresh-n))<=sel['selected_snapshot_age_counts'][k]<=sel['eligible_snapshot_age_counts'][k] for k in ('5','15','30'))):
         raise ValueError('inconsistent age coverage')
     q=report['subscription_proposal']
     if (q.get('status')!='proposal_only' or q.get('allocated')!=60 or q.get('stock_minute_count')!=26
@@ -183,16 +210,29 @@ def assess(report,plan,frozen_meta):
     if (stream.get('status')!='completed_diagnostic_only' or stream.get('allocated_planned')!=60
         or not all(stream.get(k) is True for k in ('auth_confirmed','subscription_confirmed','cleanup_ack','connection_closed'))
         or stream.get('window_minutes')!=5 or not _count(stream.get('frames_received'),0,100000)
+        or not _count(stream.get('warmup_frames'),0,100000)
         or not _count(stream.get('observed_wire_bytes'),0,32*1024*1024)
+        or stream['observed_wire_bytes']<2*stream['frames_received']
         or not start<=_dt(sel['cutoff'])<=s<e<=min(c,finish) or e-s!=5*M or s.second or s.microsecond
         or not isinstance(stream.get('minute_boundary_receipts'),list) or len(stream['minute_boundary_receipts'])!=5
         or stream['receipt']!=stream['minute_boundary_receipts'][-1]):
         raise ValueError('unverified bounded stream/cleanup evidence')
     windows=[_window(r,s,i) for i,r in enumerate(stream['minute_boundary_receipts'],1)]
+    # One KLINE frame is for one symbol; a later frame may carry many labels.
+    # Do not sum the two competing label hypotheses. One book frame identifies
+    # at most one explicit symbol/venue. These are necessary lower bounds, not
+    # a reconstruction of the individual wire frames or per-prefix arrivals.
+    for i,r in enumerate(stream['minute_boundary_receipts'],1):
+        kline_min=max(ceil(x['observed_labels']/i) for x in r['labels'].values())
+        if (kline_min+r['fresh_explicit_venue_books']>stream['frames_received']
+            or r.get('frame_counts',{}).get('outside_observation_window',0)!=0
+            or r.get('frame_counts',{}).get('malformed_frame',0)!=0):
+            raise ValueError('impossible frame support for aggregate')
     last=windows[-1]
     return dict(status='transport_smoke_completed_data_diagnostic_only',rest_requests=report['rest_attempted'],
         quota_release_verified=True,frames_received=stream['frames_received'],selected_count=n,
-        snapshot_shortfall=TARGET-n,selected_symbol_membership_independently_reconstructed=False,
+        snapshot_shortfall=TARGET-n,selected_from_reserve=selected_reserve,snapshot_batches=report['rest_attempted']-5,
+        selected_symbol_membership_independently_reconstructed=False,
         snapshot_ages=sel['selected_snapshot_age_counts'],prior_eligible=len(eligible),
         structural_note='last minute right-censored at each cutoff; full finality unverified',
         windows=windows,primary_window=last,
