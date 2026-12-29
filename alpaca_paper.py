@@ -100,6 +100,41 @@ def paper_buy_available(ticker):
         return False
 
 
+def entry_market_state(scan, now):
+    """Use only contemporaneous IEX data. Missing SPY invokes the stricter test."""
+    try:
+        ref = scan["swing_research_market_regime"]
+        spy = next(s for s in scan["signals"] if s["ticker"] == "SPY")
+        trade = datetime.fromisoformat(spy["signal_trade_at"].replace("Z", "+00:00"))
+        stamp = datetime.fromisoformat(scan["generated_at"].replace("Z", "+00:00"))
+        days = (now.date() - date.fromisoformat(ref["as_of"])).days
+        price, close = spy["price"], ref["close"]
+        if (ref["ticker"] == "SPY" and 1 <= days <= 4 and trade.date() == now.date()
+                and trade <= stamp <= now and (now-trade).total_seconds() <= 300
+                and all(math.isfinite(v) and v > 0 for v in (price, close))):
+            return "positive" if price > close else "flat_or_down"
+    except (KeyError, ValueError, TypeError, AttributeError, StopIteration):
+        pass
+    return "unavailable"
+
+
+def market_entry_block(signal, state):
+    """PAPER buys only. Preserve independent signal display and existing exits."""
+    try:
+        first, middle, last = [p["price"] for p in signal["entry_observations"]]
+        if not all(math.isfinite(v) and v > 0 for v in (first, middle, last)):
+            return "invalid_entry_prices"
+        if last <= first or last < middle:
+            return "three_scan_momentum_faded"
+        if state != "positive":
+            relative = signal["swing_context"]["vs_spy_pp"]
+            if last <= middle or not math.isfinite(relative) or relative <= 0:
+                return "market_requires_rising_relative_leader"
+    except (KeyError, ValueError, TypeError):
+        return "missing_entry_evidence"
+    return None
+
+
 def three_scan_confirmation(signal, generated):
     """Reject legacy confirmations, missing observations and stale or repeated trades."""
     try:
@@ -1090,6 +1125,8 @@ def main():
             "execution_status": "BLOCKED" if reason != "eligible_for_order_planning" else "PENDING_PREFLIGHT",
             "reason": reason,
         })
+    market_state = entry_market_state(confirmation, now) if confirmed else "unavailable"
+    diagnostics["entry_market_state"] = market_state
     decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     for signal in candidates:
         if paused:
@@ -1125,6 +1162,10 @@ def main():
         decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
+        market_block = market_entry_block(confirmed[ticker], market_state)
+        if market_block:
+            decision.update(execution_status="BLOCKED", reason=market_block)
+            continue
         client_id, block = entry_cycle(ticker, confirmed[ticker], order_history, now)
         if block:
             decision.update(execution_status="BLOCKED", reason=block)
