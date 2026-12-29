@@ -20841,7 +20841,7 @@
       "detail_attempt": 1798502677
     }
   },
-  "generated_at": "2026-12-29T00:08:44.395004+00:00",
+  "generated_at": "2026-12-29T00:10:43.809462+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -23126,7 +23126,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 203606547.53487346,
+      "average_daily_dollar_volume": 203606549.47263795,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -49222,7 +49222,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 292130794.8547152,
+      "average_daily_dollar_volume": 292130792.56685054,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -54276,6 +54276,62 @@
       "context_date": "2026-12-28",
       "readiness_score": 47,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "FRVO",
+      "price": 16.97,
+      "trade_timestamp": "2026-12-28T20:59:57.507120744Z",
+      "previous_20d_high": 18.58,
+      "gap_to_breakout_pct": 8.67,
+      "ema20": 14.82,
+      "ema50": 13.54,
+      "rsi_previous_close": 63.7,
+      "macd_hist_previous_close": 0.3206,
+      "iex_day_volume": 163431,
+      "previous_close_rvol": 0.44,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 7.18,
+      "ema20_change_5_sessions_pct": 11.98,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": false,
+        "macd": true,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": false,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 141143591.87323266,
+      "readiness_limits": {
+        "min_price": null,
+        "max_price": null,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-28",
+      "readiness_score": 47,
+      "readiness_delta": null
     },
     {
       "ticker": "TXG",
@@ -112182,9 +112238,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "FRVO: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-18": {
       "IONQ": {
@@ -1017289,5 +1017343,5 @@
       }
     }
   },
-  "cycle_started_at": 1798502875
+  "cycle_started_at": 1798502995
 }
