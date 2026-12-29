@@ -14,7 +14,7 @@ jobs:
       group: bot2-tiingo-free-once-2026-12-29
       cancel-in-progress: false
     steps:
-      - name: Verify corrected owner-authorized second dispatch and exact first-run identity
+      - name: Verify final owner-authorized third dispatch and two exact prior run identities
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -23,10 +23,10 @@ jobs:
           minute=$(TZ=America/New_York date +%H%M)
           ((10#$minute >= 930 && 10#$minute < 1555))
           gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-tiingo-benchmark-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f per_page=100 |
-            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==2 and (.workflow_runs|length)==2 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
+            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==3 and (.workflow_runs|length)==3 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
       - uses: actions/checkout@v4
         with:
-          ref: 5bb07da0587d2f941d98f498a1309982517f06ab
+          ref: 13aa5f72a6261303cf2d71926005bfa7c36a0422
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -35,11 +35,11 @@ jobs:
       - name: Verify immutable source and run isolated credential-free tests
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "5bb07da0587d2f941d98f498a1309982517f06ab"
-          test "$(git hash-object bot2_tiingo_benchmark_pilot.py)" = "276afe38c333fbdcb4c710d57133902c56db7afb"
-          test "$(git hash-object test_bot2_tiingo_benchmark_pilot.py)" = "fe9336dee5f3939ec20c83d5ade46b220c48a412"
+          test "$(git rev-parse HEAD)" = "13aa5f72a6261303cf2d71926005bfa7c36a0422"
+          test "$(git hash-object bot2_tiingo_benchmark_pilot.py)" = "85b6ea772f52f8a91c3469a1ae1855b2cf3a809e"
+          test "$(git hash-object test_bot2_tiingo_benchmark_pilot.py)" = "791e7e417b0b5e480349fee658c90b5874ba6021"
           python3 -m unittest -q test_bot2_tiingo_benchmark_pilot
-      - name: Recheck exactly two dispatches before credential use
+      - name: Recheck exactly three dispatches before credential use
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -48,8 +48,8 @@ jobs:
           minute=$(TZ=America/New_York date +%H%M)
           ((10#$minute >= 930 && 10#$minute < 1555))
           gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-tiingo-benchmark-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f per_page=100 |
-            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==2 and (.workflow_runs|length)==2 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
-      - name: Make at most five paced Tiingo data-only GET requests
+            jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==3 and (.workflow_runs|length)==3 and ([.workflow_runs[]|select(.id==52600867903 and .head_sha=="c576d28256318db8f7bf1e7c36027318e3740c8a" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==52601624792 and .head_sha=="bc57485c370d14a5bd58d47c8fb8c15e95cdd497" and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch" and .status=="completed" and .conclusion=="success")]|length)==1 and ([.workflow_runs[]|select(.id==$id and .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch")]|length)==1' >/dev/null
+      - name: Make at most ten paced Tiingo data-only GET requests including verified normalization
         env:
           BOT2_TIINGO_PILOT_AUTHORIZED: '1'
           INTRADAY_PAPER_ORDERS: '0'
@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           mkdir -m 700 pilot_aggregate
           python3 bot2_tiingo_benchmark_pilot.py > pilot_aggregate/summary.json
-          jq -e '.schema==2 and .orders_submitted==0 and .execution_eligible==false and .raw_data_retained==false and .archive_scope=="operational_counts_only" and .request_count>=0 and .request_count<=5 and (.request_events|length)==.request_count and (.status=="completed_diagnostic" or .status=="unavailable")' pilot_aggregate/summary.json >/dev/null
+          jq -e '.schema==3 and .orders_submitted==0 and .execution_eligible==false and .raw_data_retained==false and .archive_scope=="operational_counts_only" and .request_count>=0 and .request_count<=10 and (.request_events|length)==.request_count and (.status=="completed_diagnostic" or .status=="unavailable")' pilot_aggregate/summary.json >/dev/null
       - name: Retain operational counts only
         uses: actions/upload-artifact@v4
         with:
