@@ -123,3 +123,25 @@ def assess(r):
         require(k in by and k.startswith('quote') and stamp(v['requested_at'])==by[k][0] and stamp(v['received_at'])==by[k][1]
             and count(v['valid'],30) and count(v['within_5s'],v['valid']) and count(v['within_2s'],v['within_5s']),'invalid quote counts')
     return r
+
+def main():
+    """Read independently fetched metadata and archive; no provider access."""
+    import argparse
+    from pathlib import Path
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('archive',type=Path)
+    p.add_argument('metadata',type=Path)
+    p.add_argument('--run',type=int,required=True)
+    p.add_argument('--head',required=True)
+    p.add_argument('--pin',required=True)
+    p.add_argument('--blob',required=True)
+    p.add_argument('--scorecard',action='store_true')
+    a=p.parse_args()
+    metadata=json.loads(a.metadata.read_text(),object_pairs_hook=unique,parse_constant=lambda _:(_ for _ in ()).throw(ValueError('nonfinite JSON')))
+    r=verify_archive(a.archive.read_bytes(),**metadata,expected_run=a.run,expected_head=a.head,expected_pin=a.pin,expected_blob=a.blob)
+    if a.scorecard:
+        from bot2_moomoo_freshness_scoreboard import summarize
+        r=summarize(r)
+    print(json.dumps(r,indent=2,allow_nan=False))
+
+if __name__=='__main__':main()
