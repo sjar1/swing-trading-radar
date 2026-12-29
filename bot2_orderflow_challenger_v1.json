@@ -1,0 +1,68 @@
+{
+  "version": "venue_pressure_defer_v1",
+  "registered_at": "2026-12-29T14:16:45.188646+00:00",
+  "development_through": "2026-12-28",
+  "evaluation_sessions": [
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-04",
+    "2027-01-05",
+    "2027-01-06"
+  ],
+  "session_policy": "first registered independent full regular dates, no substitution, missing/incomplete explicitly inconclusive",
+  "reference": "independently reproduced original strategy on exactly same validated data/candidate cohort and unchanged risk/cost/position controls; not original IEX fixed holdout",
+  "cohort_size": 26,
+  "benchmark_size": 4,
+  "venues": [
+    "NASDAQ",
+    "ARCA"
+  ],
+  "per_session_candidate_scan_denominator": 1664,
+  "feature_window_seconds": 5,
+  "feature_windows": 3,
+  "maximum_book_age_seconds": 5,
+  "confirmation_delay_seconds": 5,
+  "pressure_definition": "same venue sequential displayed-best-level event proxy normalized by summed mean displayed depth; queue sign agrees; separate explicit venue unit attestation",
+  "rule": "both venues sell in all 3 pre-cutoff windows -> defer once 5s; both buy in the confirmation window -> require full independent original guard revalidation at exact later cutoff; no confirmation -> veto; missing/invalid -> unknown; otherwise original timing only",
+  "cost_grid_extra_cents_per_share_round_trip": [
+    0,
+    1,
+    2,
+    3,
+    5
+  ],
+  "primary_extra_cents": 2,
+  "variants_tried": 1,
+  "screen": {
+    "minimum_completed_per_arm": 20,
+    "minimum_deferrals": 5,
+    "minimum_distinct_deferral_days": 3,
+    "frequency_floor_numerator": 9,
+    "frequency_floor_denominator": 10,
+    "required_complete_scan_data": true,
+    "required_no_missing_outcomes": true,
+    "positive_increment_at_0_and_2": true,
+    "positive_absolute_at_2": true,
+    "improved_net_per_trade_at_2": true,
+    "no_increase_realized_daily_drawdown_at_2": true,
+    "no_increase_no_fill": true,
+    "positive_absolute_and_incremental_at_2_after_best_day_symbol_and_joint_removals": true
+  },
+  "regime": "descriptive only: original known four-benchmark directions all up/all down/mixed or flat/unknown; no regime winner selection",
+  "sources": [
+    "https://arxiv.org/abs/1011.6402",
+    "https://arxiv.org/abs/1512.03492",
+    "https://open.moomoo.com/api/quote/push/data-format"
+  ],
+  "code_git_blobs": {
+    "bot2_orderflow_challenger.py": "c9e5d9b267ec89eb678afaab26e762862a2b0d48",
+    "bot2_orderflow_scorecard.py": "ff5642464168cc9efde5b8e90d66cea9ddd39de6",
+    "bot2_entry_friction_budget.py": "77f4bb44dbcb4133c2ca45abbae8eb14a757a30a"
+  },
+  "limitations": [
+    "No authenticated order-flow sequence or eligible paired outcome currently available; actual event completeness and national NBBO are unverified.",
+    "Future replay needs separately authorized matched receipt capture, valid full original data/quotes/guards, exact portfolio replay and independent provenance; not the current five-minute aggregate pilot.",
+    "This initial 5-session screen has no promotion or statistical significance claim; require independent later evaluation, no mid-clock tuning, no trade deployment or authorization.",
+    "Unchanged fixed 24-arm 20 regular-day holdout remains separate."
+  ]
+}
