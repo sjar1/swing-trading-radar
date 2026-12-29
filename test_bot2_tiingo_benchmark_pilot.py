@@ -40,11 +40,11 @@ class TiingoTests(unittest.TestCase):
     def test_auth_and_all_four(self):
         snaps = [snap(s, NOW-timedelta(seconds=2)) for s in p.SYMBOLS]
         bars = [row(p.START + i*p.MIN) for i in range(285)]
-        o = Open([{'message':'You successfully sent a request'}, snaps, *[bars]*4]); sleeps=[]
+        o = Open([snaps, *[bars]*4]); sleeps=[]
         out = p.run('dummy-secret', clock=lambda: NOW, sleeper=sleeps.append, opener=o)
         self.assertEqual(out['status'], 'completed_diagnostic')
-        self.assertEqual(out['request_count'], 6)
-        self.assertEqual(sleeps, [2]*5)
+        self.assertEqual(out['request_count'], 5); self.assertTrue(out['protected_market_data_verified'])
+        self.assertEqual(sleeps, [2]*4)
         self.assertEqual(out['snapshot']['derived_reference_fresh_at_request_start']['5'], 4)
         self.assertEqual(out['all_four_joint']['start_label']['strict_joint_valid'], 285)
         self.assertEqual(out['all_four_joint']['end_label']['strict_joint_valid'], 284)
@@ -52,11 +52,21 @@ class TiingoTests(unittest.TestCase):
         for req in o.requests:
             self.assertEqual(req.get_method(),'GET'); self.assertEqual(req.get_header('Authorization'),'Token dummy-secret')
             self.assertNotIn('dummy-secret',req.full_url); self.assertTrue(req.full_url.startswith(p.ROOT+'/'))
-        self.assertIn('forceFill=false',o.requests[2].full_url)
+        self.assertIn('forceFill=false',o.requests[1].full_url)
         self.assertFalse(out['execution_eligible']); self.assertFalse(out['full_sip_equivalent'])
-    def test_bad_auth(self):
-        o=Open([{'message':'some other message'}]); out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=o)
-        self.assertEqual(out['failure'],'authentication_response_unverified'); self.assertEqual(out['request_count'],1)
+    def test_protected_endpoint_error_envelope(self):
+        o=Open([{'message':'not a verified market data response'}]); out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=o)
+        self.assertEqual(out['failure'],'snapshot_unexpected_shape_or_scope'); self.assertEqual(out['request_count'],1); self.assertFalse(out['protected_market_data_verified'])
+    def test_empty_http200_is_not_access_proof(self):
+        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([[],[],[],[],[]]))
+        self.assertEqual(out['request_count'],5); self.assertEqual(out['status'],'completed_diagnostic'); self.assertFalse(out['protected_market_data_verified'])
+    def test_valid_reference_and_timestamp_must_be_same_row(self):
+        a=snap('DIA',NOW+timedelta(seconds=10)); b=snap('SPY',NOW-timedelta(seconds=2)); b['tngoLast']=None
+        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([[a,b],[],[],[],[]]))
+        self.assertFalse(out['protected_market_data_verified'])
+    def test_actual_bars_can_verify_protected_data_after_empty_snapshot(self):
+        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([[],[row(p.START)],[],[],[]]))
+        self.assertTrue(out['protected_market_data_verified'])
     def test_http_429_stops(self):
         e=HTTPError('https://api.tiingo.com/api/test/',429,'secret content',{},io.BytesIO(b'secret'))
         out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([e])); self.assertEqual(out['failure'],'http_429'); self.assertNotIn('secret',json.dumps(out)); self.assertEqual(out['request_count'],1)
@@ -91,7 +101,7 @@ class TiingoTests(unittest.TestCase):
         with self.assertRaises(p.Stop): json.loads('{"x":NaN}',parse_constant=p.bad_constant)
     def test_partial_bar_error_stops(self):
         bad=HTTPError('https://api.tiingo.com/',403,'do not log',{},io.BytesIO(b''))
-        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([{'message':'You successfully sent a request'},[],[],bad]))
-        self.assertEqual(out['request_count'],4); self.assertEqual(out['failure'],'http_403'); self.assertEqual(set(out['bars']),{'DIA'}); self.assertEqual(out['all_four_joint'],{})
+        out=p.run('secret',clock=lambda:NOW,sleeper=lambda _:None,opener=Open([[],[],bad]))
+        self.assertEqual(out['request_count'],3); self.assertEqual(out['failure'],'http_403'); self.assertEqual(set(out['bars']),{'DIA'}); self.assertEqual(out['all_four_joint'],{})
 
 if __name__ == '__main__': unittest.main()

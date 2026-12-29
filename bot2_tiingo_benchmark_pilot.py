@@ -1,4 +1,4 @@
-"""One bounded Tiingo free-plan benchmark diagnostic; research only.
+"""One bounded Tiingo free-plan benchmark diagnostic v2; research only.
 
 No executable quotes or SIP equivalence, orders, subscriptions, raw retention,
 retry, redirects, token in URL, or use of other providers' credentials.
@@ -74,8 +74,7 @@ def routes():
     params = urlencode({'startDate': DAY, 'resampleFreq': '1min',
                         'afterHours': 'false', 'forceFill': 'false',
                         'columns': 'open,high,low,close,volume'})
-    return [('authentication', '/api/test/'),
-            ('snapshot', base + '?' + urlencode({'tickers': ','.join(SYMBOLS)}))] + [
+    return [('snapshot', base + '?' + urlencode({'tickers': ','.join(SYMBOLS)}))] + [
         (symbol, base + '/' + symbol + '/prices?' + params) for symbol in SYMBOLS]
 
 
@@ -91,7 +90,7 @@ class Transport:
         self.total_bytes = 0
 
     def get(self, name, path):
-        next_route = routes()[len(self.events)] if len(self.events) < 6 else None
+        next_route = routes()[len(self.events)] if len(self.events) < 5 else None
         if (name, path) != next_route:
             raise Stop('request_scope_or_budget')
         if self.events:
@@ -114,7 +113,7 @@ class Transport:
                 body = response.read(LIMIT + 1)
                 event['decoded_bytes'] = len(body)
                 self.total_bytes += len(body)
-                if len(body) > LIMIT or self.total_bytes > 6 * LIMIT:
+                if len(body) > LIMIT or self.total_bytes > 5 * LIMIT:
                     raise Stop('response_size_limit')
                 result = json.loads(body, object_pairs_hook=unique, parse_constant=bad_constant)
             event['result'] = 'json_received'
@@ -145,6 +144,7 @@ def snapshot_counts(payload, before, received):
     out = {'expected': len(SYMBOLS), 'received': len(observed), 'missing': len(SYMBOLS)-len(observed),
            'positive_reference_count': 0, 'valid_derived_liquidity_count': 0,
            'prior_timestamp_count': 0, 'during_request_timestamp_count': 0,
+           'reference_with_valid_session_timestamp_count': 0,
            'future_timestamp_count': 0, 'invalid_or_old_session_timestamp_count': 0,
            'derived_reference_fresh_at_request_start': {str(k): 0 for k in (5, 15, 30)},
            'derived_reference_fresh_at_receipt': {str(k): 0 for k in (5, 15, 30)}}
@@ -162,6 +162,8 @@ def snapshot_counts(payload, before, received):
         if dt > received:
             out['future_timestamp_count'] += 1
             continue
+        if ref:
+            out['reference_with_valid_session_timestamp_count'] += 1
         if dt < before:
             out['prior_timestamp_count'] += 1
             if ref:
@@ -232,33 +234,36 @@ def bars_counts(payload, anchor):
 
 
 def run(token, clock=lambda: datetime.now(UTC), sleeper=time.sleep, opener=None):
-    summary = {'schema': 1, 'status': 'unavailable', 'provider': 'Tiingo', 'session_date': DAY,
+    summary = {'schema': 2, 'status': 'unavailable', 'provider': 'Tiingo', 'session_date': DAY,
                'mode': 'read_only_operational_quality', 'orders_submitted': 0,
                'raw_data_retained': False, 'execution_eligible': False, 'full_sip_equivalent': False,
                'snapshot_metrics_are_derived_not_nbbo': True, 'archive_scope': 'operational_counts_only',
-               'quota_max_requests': 6, 'request_count': 0, 'request_events': [],
+               'quota_max_requests': 5, 'request_count': 0, 'request_events': [],
+               'protected_market_data_verified': False,
                'snapshot': None, 'bars': {}, 'all_four_joint': {}, 'failure': None}
     transport = None
     try:
         window(clock())
         transport = Transport(token, clock, sleeper, opener)
-        auth = transport.get(*routes()[0])
-        # Documented proof of authentication; HTTP 200 alone is not sufficient.
-        if not isinstance(auth, dict) or auth.get('message') != 'You successfully sent a request':
-            raise Stop('authentication_response_unverified')
-        summary['authenticated'] = True
-        payload = transport.get(*routes()[1])
+        # The documented generic /api/test message differed in the first
+        # actual receipt. Only protected structured market-data evidence can
+        # verify access; HTTP 200 or an empty list alone cannot.
+        payload = transport.get(*routes()[0])
         event = transport.events[-1]
         before, received = (parse_date(event[k]) for k in ('started_at','finished_at'))
         anchor = window(before)
         summary['completed_bar_anchor'] = anchor.isoformat()
         summary['snapshot'] = snapshot_counts(payload, before, received)
+        summary['protected_market_data_verified'] = (
+            summary['snapshot']['reference_with_valid_session_timestamp_count'] > 0)
         del payload
         supports = []
-        for symbol, path in routes()[2:]:
+        for symbol, path in routes()[1:]:
             payload = transport.get(symbol, path)
             metrics, support = bars_counts(payload, anchor)
             summary['bars'][symbol] = metrics
+            if any(x['valid_ohlc'] > 0 for x in metrics['hypotheses'].values()):
+                summary['protected_market_data_verified'] = True
             supports.append(support)
             del payload
         for name in ('start_label','end_label'):
