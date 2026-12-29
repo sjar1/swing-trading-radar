@@ -9,64 +9,124 @@ jobs:
     if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
     environment: bot2-moomoo-market-data
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     concurrency:
       group: bot2-moomoo-quote-only-pilot
       cancel-in-progress: false
     steps:
-      - name: Gate exactly one authorized Dec29 matched freshness diagnostic
+      - name: Gate one Dec30 owner dispatch and locate exact trusted pre-open frozen artifact
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(TZ=America/New_York date +%F)" = "2026-12-29"
+          test "$(TZ=America/New_York date +%F)" = "2026-12-30"
           minute=$(TZ=America/New_York date +%H%M)
-          [[ "$minute" > "0952" && "$minute" < "1530" ]]
-          runs=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-moomoo-quote-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-29 -f per_page=100)
-          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==5 and (.workflow_runs|length)==5 and $id!=52562076716 and $id!=52566542345 and $id!=52572596598 and $id!=52575203972 and all(.workflow_runs[]; .run_attempt==1 and .actor.login=="sjar1" and .head_branch=="bot2/read-only-launch-validation" and .event=="workflow_dispatch") and any(.workflow_runs[]; .id==52562076716 and .head_sha=="94dd2681f5e5b4c444d415e4784f1a87999437f6" and .conclusion=="success") and any(.workflow_runs[]; .id==52566542345 and .head_sha=="36f9b925fab574c50218814e5cbe82ff3963435c" and .conclusion=="success") and any(.workflow_runs[]; .id==52572596598 and .head_sha=="1b29822aa51cdabc2f356a7e180f0f09caed4476" and .conclusion=="success") and any(.workflow_runs[]; .id==52575203972 and .head_sha=="2df3a77c3cd9b9595bd8c635f263062911073c36" and .conclusion=="success") and any(.workflow_runs[]; .id==$id)' <<< "$runs" >/dev/null
-          frozen=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18139190455")
-          jq -e '.id==18139190455 and .expired==false and .digest=="sha256:bdb0c480706a839fc8dc8386ecc4986eba7132346ce94e4ee01f596a9c5e653f" and .created_at=="2026-12-29T11:04:09Z" and .workflow_run.id==52506447233 and .workflow_run.head_branch=="main" and .workflow_run.head_sha=="33e4b8ea4cdc184900d8defe58a8f35002b5eeb2"' <<< "$frozen" >/dev/null
+          ((10#$minute >= 1258 && 10#$minute <= 1304))
+          dir="$RUNNER_TEMP/bot2-joint-dec30"
+          mkdir -m 700 "$dir"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api -X GET "$api/actions/workflows/bot2-moomoo-quote-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-30 -f per_page=100 > "$dir/pilot-runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1 and .workflow_runs[0].actor.login=="sjar1" and .workflow_runs[0].head_branch=="bot2/read-only-launch-validation" and .workflow_runs[0].event=="workflow_dispatch"' "$dir/pilot-runs.json" >/dev/null
+          name=bot2-frozen-2026-12-30-be1c39be6b8fdf8495960f451c74cd8d1a407e98
+          gh api -X GET "$api/actions/artifacts" -f name="$name" -f per_page=100 > "$dir/candidates.json"
+          id=$(jq -re --arg n "$name" '[.artifacts[]|select(.name==$n and .expired==false)]|if length==1 then .[0].id else error("ambiguous or missing preopen frozen artifact") end' "$dir/candidates.json")
+          gh api "$api/actions/artifacts/$id" > "$dir/artifact.json"
+          run=$(jq -re '.workflow_run.id' "$dir/artifact.json")
+          gh api "$api/actions/runs/$run" > "$dir/upstream.json"
+          head=$(jq -re '.head_sha|select(test("^[0-9a-f]{40}$"))' "$dir/upstream.json")
+          gh api -X GET "$api/contents/.github/workflows/bot2-expanded.yml" -f ref="$head" > "$dir/workflow.json"
+          gh api -X GET "$api/actions/runs/$run/jobs" -f per_page=100 > "$dir/jobs.json"
+          gh api "$api/actions/artifacts/$id/zip" > "$dir/frozen.zip"
+          digest=$(jq -re '.digest|select(test("^sha256:[0-9a-f]{64}$"))|.[7:]' "$dir/artifact.json")
+          printf '%s  %s\n' "$digest" "$dir/frozen.zip" | sha256sum -c -
       - uses: actions/checkout@v4
         with:
-          ref: abe7f8b2657a88396442878de295720cb3d48e6e
+          ref: ecfc0df88e3ea1c4053bfc9c2d17c12cf663c97a
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /bot2_cohort_lineage.py
+            /bot2_data_cohort.py
+            /bot2_data_confidence.py
+            /bot2_dia_trade_attribution.py
+            /bot2_joint_context_dec30.py
+            /bot2_joint_context_pilot.py
+            /bot2_joint_context_runner.py
+            /bot2_joint_context_transport.py
             /bot2_moomoo_appkey.py
+            /bot2_moomoo_breadth_context_shadow.py
+            /bot2_moomoo_freshness_pilot.py
             /bot2_moomoo_pilot_run.py
             /bot2_moomoo_readonly.py
+            /bot2_moomoo_regular_quote_pool.py
             /bot2_moomoo_rest_benchmark_pilot.py
-            /test_bot2_moomoo_rest_benchmark_pilot.py
             /bot2_moomoo_rest_cohort_pilot.py
-            /test_bot2_moomoo_rest_cohort_pilot.py
-            /bot2_moomoo_freshness_pilot.py
-            /test_bot2_moomoo_freshness_pilot.py
-      - name: Verify immutable freshness source
+            /bot2_peer_breadth.py
+            /bot2_ranked_data_challenger.py
+            /test_bot2_joint_context_dec30.py
+            /test_bot2_joint_context_pilot.py
+            /test_bot2_joint_context_runner.py
+            /test_bot2_joint_context_transport.py
+            /test_bot2_moomoo_breadth_context_shadow.py
+            /test_bot2_moomoo_regular_quote_pool.py
+            /test_bot2_moomoo_rest_benchmark_pilot.py
+            /test_bot2_ranked_data_challenger.py
+      - name: Verify immutable data-only source
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "abe7f8b2657a88396442878de295720cb3d48e6e"
+          test "$(git rev-parse HEAD)" = "ecfc0df88e3ea1c4053bfc9c2d17c12cf663c97a"
+          test "$(git hash-object bot2_cohort_lineage.py)" = "66d294c1c148a25d738147c71785a122703e2022"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_dia_trade_attribution.py)" = "87f7fd02dd25c2bfa1af34e4164acab7f669d4be"
+          test "$(git hash-object bot2_joint_context_dec30.py)" = "d6ebd5d905a4d2defad8a6ac432a25288277c1c5"
+          test "$(git hash-object bot2_joint_context_pilot.py)" = "b188c00071a4145e888e06a2fbdf81d153b18da8"
+          test "$(git hash-object bot2_joint_context_runner.py)" = "28a83d64441207beec78126b6d48f5e7ea3ee834"
+          test "$(git hash-object bot2_joint_context_transport.py)" = "db521d45955732696bad33fc349f95daad4a3ec2"
           test "$(git hash-object bot2_moomoo_appkey.py)" = "c9b2eb3745e85b6de57f4dda20ce9ebe4884fef0"
+          test "$(git hash-object bot2_moomoo_breadth_context_shadow.py)" = "e2d6f0ff2a72be1924c4c1455cb3080e2ff4a0fe"
+          test "$(git hash-object bot2_moomoo_freshness_pilot.py)" = "3f49c3a10ac4c3f61d44fa13ba8d998e4545044d"
           test "$(git hash-object bot2_moomoo_pilot_run.py)" = "384bf27756732f993b35014567cf7b4c7ac0fd29"
           test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
+          test "$(git hash-object bot2_moomoo_regular_quote_pool.py)" = "19b0aac2535747662f672656adb77568795bb107"
           test "$(git hash-object bot2_moomoo_rest_benchmark_pilot.py)" = "845bcf1364507ec63c0c2d66b642ef903e8592ea"
-          test "$(git hash-object test_bot2_moomoo_rest_benchmark_pilot.py)" = "84dd3b7a41b807e2ef9706faecaae0ffcda16ce0"
           test "$(git hash-object bot2_moomoo_rest_cohort_pilot.py)" = "1c64e305aec76fa9be9f0a2be49820c89428f401"
-          test "$(git hash-object test_bot2_moomoo_rest_cohort_pilot.py)" = "18f0cdc95c548148fee17a7d3a586c9aeb7ec10b"
-          test "$(git hash-object bot2_moomoo_freshness_pilot.py)" = "3f49c3a10ac4c3f61d44fa13ba8d998e4545044d"
-          test "$(git hash-object test_bot2_moomoo_freshness_pilot.py)" = "0d8cea2fea3599f32ba1f7e4de256c2352330ea5"
-      - name: Run credential-free freshness regression tests
+          test "$(git hash-object bot2_peer_breadth.py)" = "ff9631d952716f3261b16343a87b5b9833d490fb"
+          test "$(git hash-object bot2_ranked_data_challenger.py)" = "bbf8c0ecd047c18255a05f487d5c340c3dd83a50"
+          test "$(git hash-object test_bot2_joint_context_dec30.py)" = "3119227fadcf87c076042f9808b14bd920847ac7"
+          test "$(git hash-object test_bot2_joint_context_pilot.py)" = "bb61a5fb25e095f116cfd441413725f2a16eac7c"
+          test "$(git hash-object test_bot2_joint_context_runner.py)" = "ea8b053d829bbac1050baebd48f7ea6c50f7865a"
+          test "$(git hash-object test_bot2_joint_context_transport.py)" = "bff19b5120c19d1a800f3c4ddac4d90cfd93fa5a"
+          test "$(git hash-object test_bot2_moomoo_breadth_context_shadow.py)" = "30c0dffc1626ea6d181277b5b8c28cadc054c19d"
+          test "$(git hash-object test_bot2_moomoo_regular_quote_pool.py)" = "b4642bd50fb062837f58184d072351af286f3a56"
+          test "$(git hash-object test_bot2_moomoo_rest_benchmark_pilot.py)" = "84dd3b7a41b807e2ef9706faecaae0ffcda16ce0"
+          test "$(git hash-object test_bot2_ranked_data_challenger.py)" = "45d8996cb316ec922951192c31b47d8e513011b3"
+      - name: Run credential-free isolated pilot tests and preflight
+        env:
+          BOT2_MOOMOO_JOINT_DEC30_AUTHORIZED: '1'
+          INTRADAY_PAPER_ORDERS: '0'
         run: |
           set -euo pipefail
-          python3 -m venv --system-site-packages "$RUNNER_TEMP/moomoo-rest-venv"
-          PY="$RUNNER_TEMP/moomoo-rest-venv/bin/python"
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/moomoo-joint-venv"
+          PY="$RUNNER_TEMP/moomoo-joint-venv/bin/python"
           if ! "$PY" -c 'from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey'; then
             "$PY" -m pip --disable-pip-version-check install --only-binary=:all: cryptography==50.0.0
           fi
-          "$PY" -m unittest -q test_bot2_moomoo_rest_benchmark_pilot test_bot2_moomoo_rest_cohort_pilot test_bot2_moomoo_freshness_pilot
-      - name: One no-subscription matched-time diagnostic
+          "$PY" -m unittest -q test_bot2_joint_context_dec30 test_bot2_joint_context_pilot test_bot2_joint_context_transport test_bot2_joint_context_runner
+          "$PY" bot2_joint_context_dec30.py --preflight --dir "$RUNNER_TEMP/bot2-joint-dec30" > "$RUNNER_TEMP/bot2-joint-dec30/preflight.json"
+          jq -e '.status=="verified_preflight" and .orders_submitted==0 and .subscriptions_created==0' "$RUNNER_TEMP/bot2-joint-dec30/preflight.json" >/dev/null
+      - name: Recheck single dispatch before data access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/bot2-joint-dec30"
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-moomoo-quote-pilot.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-30 -f per_page=100 > "$dir/pilot-runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1' "$dir/pilot-runs.json" >/dev/null
+      - name: One bounded no-subscription data-quality pilot
         id: pilot
         env:
-          BOT2_MOOMOO_MATCHED_FRESHNESS_AUTHORIZED: '1'
+          BOT2_MOOMOO_JOINT_DEC30_AUTHORIZED: '1'
           INTRADAY_PAPER_ORDERS: '0'
           ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
           ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
@@ -75,12 +135,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pilot_aggregate
-          "$RUNNER_TEMP/moomoo-rest-venv/bin/python" bot2_moomoo_freshness_pilot.py > pilot_aggregate/summary.json
+          "$RUNNER_TEMP/moomoo-joint-venv/bin/python" bot2_joint_context_dec30.py --dir "$RUNNER_TEMP/bot2-joint-dec30" > pilot_aggregate/summary.json
       - name: Preserve aggregate diagnostics only
         if: steps.pilot.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: bot2-moomoo-matched-freshness-${{ github.run_id }}
+          name: bot2-moomoo-joint-context-dec30-${{ github.run_id }}
           path: pilot_aggregate/summary.json
           if-no-files-found: error
           retention-days: 3
+      - name: Remove temporary frozen archive and provenance metadata
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/bot2-joint-dec30"
