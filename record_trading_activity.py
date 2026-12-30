@@ -129,7 +129,26 @@ if not history or history[-1].get("timestamp")!=entry["timestamp"]:
     except (KeyError, TypeError, ValueError, ArithmeticError) as error:
         print("Study skipped:", type(error).__name__)
         entry["target_study"] = prior
+    blocked = diagnostics.get("blocked_study", [])
+    entry["blocked_entries"] = [{"ticker": x["ticker"], "reason": x["reason"]} for x in blocked]
+    saved = history[-1].get("blocked_replay", {}) if history else {}
+    try:
+        # Independent simulations. Do not count repeated scans as new trades.
+        day = signals["generated_at"][:10]
+        seen = set(saved.get("seen", [])) if saved.get("day") == day else set()
+        fresh = [x for x in blocked if x["ticker"] not in seen and x["ticker"] not in saved.get("active", {})]
+        replay = advance(saved, signals, {"orders_submitted_this_run": fresh})
+        for x in fresh:
+            case = replay["active"].get(x["ticker"])
+            if case:
+                case["block_reason"] = x["reason"]
+                seen.add(x["ticker"])
+        replay.update(day=day, seen=sorted(seen))
+        entry["blocked_replay"] = replay
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        entry["blocked_replay"] = saved
     if history:
+        history[-1].pop("blocked_replay", None)
         history[-1].pop("target_study", None)
     history.append(entry)
 (p/"trading_activity.json").write_text(json.dumps(history[-500:],indent=2)+"\n")
