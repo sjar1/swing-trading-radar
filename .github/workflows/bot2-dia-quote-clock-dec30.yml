@@ -1,0 +1,160 @@
+name: Bot 2 DIA quote-clock one-time Dec30
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  dia:
+    if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    concurrency:
+      group: bot2-dia-quote-clock-dec30
+      cancel-in-progress: false
+    env:
+      BOT2_DIA_QUOTE_DEC30_AUTHORIZED: '1'
+      INTRADAY_PAPER_ORDERS: '0'
+    steps:
+      - name: Verify unique owner dispatch and immutable frozen input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(TZ=America/Chicago date +%F)" = 2026-12-30
+          minute=$(TZ=America/Chicago date +%H%M)
+          ((10#$minute >= 1345 && 10#$minute < 1419))
+          dir="$RUNNER_TEMP/bot2-dia-clock"
+          mkdir -m 700 "$dir"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api -X GET "$api/actions/workflows/bot2-dia-quote-clock-dec30.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-30 -f per_page=100 > "$dir/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].actor.login=="sjar1" and .workflow_runs[0].run_attempt==1 and .workflow_runs[0].head_branch=="bot2/read-only-launch-validation" and .workflow_runs[0].event=="workflow_dispatch" and .workflow_runs[0].created_at>="2026-12-30T19:45:00Z" and .workflow_runs[0].created_at<"2026-12-30T20:19:00Z"' "$dir/runs.json" >/dev/null
+          gh api "$api/actions/artifacts/18235141816" > "$dir/artifact.json"
+          jq -e '.id==18235141816 and .expired==false and .name=="bot2-frozen-2026-12-30-be1c39be6b8fdf8495960f451c74cd8d1a407e98" and .workflow_run.id==52735922789 and .digest=="sha256:f4f4a2f5149e690bc08413fe628768397228ff69a627af799b76fda744b2bfb9" and .created_at=="2026-12-30T11:02:37Z"' "$dir/artifact.json" >/dev/null
+          gh api "$api/actions/runs/52735922789" > "$dir/upstream.json"
+          jq -e '.conclusion=="success" and .head_branch=="main" and .workflow_id==462557323 and .run_attempt==1 and .actor.login=="sjar1"' "$dir/upstream.json" >/dev/null
+          gh api "$api/actions/artifacts/18235141816/zip" > "$dir/frozen.zip"
+          printf '%s  %s\n' f4f4a2f5149e690bc08413fe628768397228ff69a627af799b76fda744b2bfb9 "$dir/frozen.zip" | sha256sum -c -
+      - uses: actions/checkout@v4
+        with:
+          ref: 927669923ee89440e8aaddedbbce3b2731c45d39
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_dia_quote_clock.py
+            /test_bot2_dia_quote_clock.py
+            /bot2_data_confidence.py
+            /bot2_data_cohort.py
+            /bot2_expansion.py
+            /bot2_forward.py
+            /bot2_validation_report.py
+            /intraday_turnover_replay.py
+            /intraday_engine.py
+            /intraday_calendar.py
+            /bot2_entry_window_review.py
+            /test_bot2_expansion.py
+            /test_bot2_entry_window_review.py
+      - name: Verify source and run isolated credential-free tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "927669923ee89440e8aaddedbbce3b2731c45d39"
+          test "$(git hash-object bot2_dia_quote_clock.py)" = "920a0ad267ea889af408bf22a9a07d8e3e2e2e3c"
+          test "$(git hash-object test_bot2_dia_quote_clock.py)" = "7614a96641ac34d1c3defa6c5929447aa6e77a89"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_expansion.py)" = "7705ac6fc68a7b7058943295a5e464e1b28f2ec3"
+          test "$(git hash-object bot2_forward.py)" = "10912b8b26a6dd97bc04da324d96920d8dae8ae9"
+          test "$(git hash-object bot2_validation_report.py)" = "5228eb6e9c5ae70a3508d1037d605c893d3ce590"
+          test "$(git hash-object intraday_turnover_replay.py)" = "d5973675c9e4b23d4a6db52c82451eefd5958662"
+          test "$(git hash-object intraday_engine.py)" = "c7d74487f0add757ad7e45db1aa5a45577e5b1c8"
+          test "$(git hash-object intraday_calendar.py)" = "051e0bbb7ec2b10591b45c5c0bff81c9ecbaefed"
+          test "$(git hash-object bot2_entry_window_review.py)" = "8a6628cbe0aa14ca65e714365f569e4ea5563645"
+          test "$(git hash-object test_bot2_expansion.py)" = "84232dd8dc044460c44fa271ebc72790a20565e8"
+          test "$(git hash-object test_bot2_entry_window_review.py)" = "1c81d9934dc213976e47deb3a371797c3c9da7aa"
+          python -m unittest -q test_bot2_dia_quote_clock
+          cat > "$RUNNER_TEMP/bot2-dia-clock/pilot.py" <<'PYTHON_SOURCE'
+          """One-time Dec30 DIA quote-only diagnostic."""
+          import argparse,hashlib,json,os,time,zipfile
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from urllib.request import Request,build_opener,HTTPRedirectHandler
+          from bot2_dia_quote_clock import QuoteClock,snapshot_id
+          
+          DAY='2026-12-30'
+          REPO='sjar1/swing-trading-radar'
+          BRANCH='refs/heads/bot2/read-only-launch-validation'
+          ARCHIVE='f4f4a2f5149e690bc08413fe628768397228ff69a627af799b76fda744b2bfb9'
+          SNAPSHOT='1bf07a1e4848e9276c9f3032f10b557ef954cb6b11ed4e05e434ebf9ff90c539'
+          ANCHOR_DECISIONS=[DAY+'T15:35:00-05:00',DAY+'T15:40:00-05:00']
+          PATH='/v2/stocks/quotes/latest?symbols=DIA&feed=iex'
+          BASE='https://data.alpaca.markets'
+          def now():return datetime.now(timezone.utc)
+          def checked_snapshot(path):
+              raw=path.read_bytes()
+              if len(raw)>4000000 or hashlib.sha256(raw).hexdigest()!=ARCHIVE:raise ValueError('wrong frozen ZIP')
+              with zipfile.ZipFile(path) as z:
+                  if z.namelist()!=['session.json'] or z.getinfo('session.json').file_size>8*1024*1024:raise ValueError('wrong member')
+                  s=json.loads(z.read('session.json'))
+              if (snapshot_id(s)!=SNAPSHOT or s['window']['date']!=DAY or len(s['volumes'])!=500 or
+                  [d[:10] for d in s['prior']]!=['2026-12-'+str(d).zfill(2) for d in (8,9,10,11,14,15,16,17,18,21,22,23,28,29)]):
+                  raise ValueError('wrong frozen snapshot')
+              return s
+          
+          class NoRedirect(HTTPRedirectHandler):
+              def redirect_request(self,*a,**kw):return None
+          def main():
+              p=argparse.ArgumentParser();p.add_argument('--archive',required=True,type=Path);p.add_argument('--preflight',action='store_true');a=p.parse_args()
+              guard=(os.getenv('GITHUB_REPOSITORY')==REPO and os.getenv('GITHUB_REF')==BRANCH and
+                     os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch' and os.getenv('GITHUB_ACTOR')=='sjar1' and
+                     os.getenv('GITHUB_RUN_ATTEMPT')=='1' and os.getenv('INTRADAY_PAPER_ORDERS')=='0' and
+                     os.getenv('BOT2_DIA_QUOTE_DEC30_AUTHORIZED')=='1')
+              if not guard:raise SystemExit('guard blocked')
+              clock=QuoteClock(checked_snapshot(a.archive),diagnostic_decisions=ANCHOR_DECISIONS)
+              if not datetime.fromisoformat(DAY+'T14:45:00-05:00')<=now()<datetime.fromisoformat(DAY+'T15:19:00-05:00'):
+                  raise SystemExit('outside fixed launch window')
+              if a.preflight:
+                  print(json.dumps(dict(status='verified_preflight',session=DAY,planned_anchors=len(clock.anchors),orders_submitted=0)))
+                  return
+              key=os.environ.pop('ALPACA_INTRADAY_API_KEY');secret=os.environ.pop('ALPACA_INTRADAY_API_SECRET')
+              if not key or not secret:raise SystemExit('data credentials unavailable')
+              opener=build_opener(NoRedirect())
+              calls=0
+              def get(path):
+                  nonlocal calls
+                  if path!=PATH or calls>=4:raise ValueError('request cap or path guard')
+                  calls+=1
+                  with opener.open(Request(BASE+path,headers={'APCA-API-KEY-ID':key,'APCA-API-SECRET-KEY':secret,'Accept':'application/json'},method='GET'),timeout=3) as response:
+                      if response.status!=200:raise ValueError('unexpected HTTP response')
+                      raw=response.read(1024*1024+1)
+                      if len(raw)>1024*1024:raise ValueError('response limit')
+                      return json.loads(raw)
+              result=clock.run_session(get=get,now=now,pause=time.sleep)
+              print(json.dumps(dict(result,session=DAY,status='completed_quote_diagnostic',request_count=calls,
+                  diagnostic_only=True,reference_agreement=None,execution_admitted=False),allow_nan=False))
+          if __name__=='__main__':main()
+          PYTHON_SOURCE
+          PYTHONPATH="$PWD" python "$RUNNER_TEMP/bot2-dia-clock/pilot.py" --archive "$RUNNER_TEMP/bot2-dia-clock/frozen.zip" --preflight
+      - name: Recheck unique owner run before credential access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-dia-quote-clock-dec30.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-30 -f per_page=100 > "$RUNNER_TEMP/bot2-dia-clock/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1' "$RUNNER_TEMP/bot2-dia-clock/runs.json" >/dev/null
+      - name: Observe four fixed DIA quote endpoints only
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -p pilot_aggregate
+          PYTHONPATH="$PWD" python "$RUNNER_TEMP/bot2-dia-clock/pilot.py" --archive "$RUNNER_TEMP/bot2-dia-clock/frozen.zip" > pilot_aggregate/summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot2-dia-quote-clock-dec30-${{ github.run_id }}
+          path: pilot_aggregate/summary.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove temporary frozen archive and metadata
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/bot2-dia-clock"
