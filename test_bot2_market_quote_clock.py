@@ -192,6 +192,26 @@ class MarketQuoteClockTests(unittest.TestCase):
                 fails=[a[str(p)][k].get('fail',0) for p in (0,5,10,20,100)]
                 self.assertEqual(passes,sorted(passes,reverse=True))
                 self.assertEqual(fails,sorted(fails,reverse=True))
+    def test_archive_feasibility_checks_paired_bounds(self):
+        from unittest.mock import patch
+        f=fixture();parts={'original_present':{'expected_pairs':500,'both_fresh':100,
+             'one_fresh':200,'neither_fresh':200,'band_abstain':40,'band_sip_agree':55,'band_sip_unknown':5},
+             'original_missing':{}}
+        data=dict(distinct={'observed':100,'expected':500},coverage={'target_gate_pass':0,
+            'all_targets_gate_pass_boundaries':0,'target_slots':500},risk={},headroom={})
+        labels=('original_minute','hybrid_range','quote_band_hybrid','range_or_quote_band','range_and_quote_band')
+        groups=('universe','quality_cohort')
+        v=dict(status='measured',session='2026-12-21',through=T.isoformat(),capture_status='partial',
+            quote_pair_support={g:copy.deepcopy(parts) for g in groups},
+            temporal_quote_detail={g:[dict(time=T.isoformat(),all={'both_fresh':100})] for g in groups},
+            sampled={g:{mode:data for mode in labels} for g in groups})
+        with patch('bot2_peer_market_review.review',return_value=v):
+            a=q.archive_feasibility({},f,T)
+            self.assertEqual(a['groups']['universe']['strict_quote_direction'],60)
+            self.assertEqual(a['quote_only_pair_cap_by_boundary'][0]['even_perfect_quote_only_shortfall'],276)
+            self.assertFalse(a['live_receipt_verified'])
+            v['temporal_quote_detail']['universe'][0]['all']['both_fresh']=101
+            with self.assertRaises(ValueError):q.archive_feasibility({},f,T)
     def test_future_bar_rejected(self):
         f=fixture();c=q.MarketQuoteClock(f);d=c.decisions[0]
         m={s:{} for s in set(SYM)|set(q.BENCHMARKS)};n=copy.deepcopy(m);m[SYM[0]][d]=bar()
