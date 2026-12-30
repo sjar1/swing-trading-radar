@@ -15,7 +15,7 @@ from bot2_monitoring_ladder import plan as fixed_plan
 from bot2_dia_quote_clock import plan as clock_plan
 from bot2_joint_context_pilot import _mm,_iex,QAGE,M
 from bot2_moomoo_readonly import BENCHMARKS
-from bot2_peer_breadth import separated
+from bot2_peer_breadth import separated,totals,counts,classify,THRESHOLDS
 from bot2_crossfeed_asof import _dt,_index,_at
 from bot2_target_watermark import _support,MODES
 
@@ -73,6 +73,7 @@ class RollingTop50:
         self._last_anchor=None
         self._last_refresh=None
         self._last=None
+        self._last_context=None
         self._selected=self.fixed50
         self._refreshed=set()
 
@@ -159,6 +160,7 @@ class RollingTop50:
             actual_technical_readiness_verified=False,prior_RVOL_verified=False,
             execution_admitted=False,network_calls=0,orders_submitted=0)
         self._last_refresh=d;self._refreshed.add(d);self._selected=selected;self._last=state
+        self._last_context=(directions,frozenset(s for s in self.roster if _fresh(ir,s) is not None))
         # Only preserve quote context for the next reusable anchors, not the
         # session's raw provider responses or a replayable receipt archive.
         self._observed={k:v for k,v in self._observed.items() if k>d-15*M}
@@ -184,7 +186,7 @@ class RollingTop50:
         """
         d=timestamp(decision)
         if self._last_refresh!=d:raise ValueError('audit exact latest refresh only')
-        targets=set(self._selected)|set(self.fixed50)
+        targets=set(self._selected)|set(self.fixed50)|set(self.p['original_cohort'])
         if records is None:return dict(status='target_receipts_unavailable',groups=None,execution_admitted=False)
         if not isinstance(records,(list,tuple)) or len(records)>100*390*12 or any(
             not isinstance(r,dict) or r.get('symbol') not in targets or r.get('source') not in ('iex','moomoo_cur_kline')
@@ -198,7 +200,49 @@ class RollingTop50:
             eligible={s for s in targets if _support([_at(idx,internal,s,o+j*M,mode,a) for j in range(n)])['original_shape_inputs']}
             groups[source+'/'+mode]=dict(rolling_shape_count=len(eligible&set(self._selected)),
                 rolling_expected=TARGET,fixed_shape_count=len(eligible&set(self.fixed50)),fixed_expected=TARGET,
-                promoted_shape_count=len(eligible&set(self._last['added'])),promoted_count=len(self._last['added']))
+                promoted_shape_count=len(eligible&set(self._last['added'])),promoted_count=len(self._last['added']),
+                original26_shape_count=len(eligible&set(self.p['original_cohort'])),original26_expected=26,
+                joint=self._joint_shape(eligible))
         return dict(status='shape_diagnostic_only',feature_age_seconds=60,groups=groups,timing=timing,
                     prior_RVOL_verified=False,native_confirmation_verified=False,execution_quote_verified=False,
                     execution_admitted=False,orders_submitted=0,network_calls=0)
+
+
+    def _joint_shape(self,shape):
+        """Exact same-stock joint input funnel. No native/RVOL/execution claim.
+
+        No pooling of minute/quote support from different symbols, and the
+        full 499 other peers remain the denominator even in the rolling arm.
+        """
+        signs,fresh=self._last_context
+        total=totals(self.roster,signs)
+        benchmarks=all(signs[s] is not None for s in BENCHMARKS)
+        out={}
+        groups={'rolling50':(self._selected,TARGET),'fixed50':(self.fixed50,TARGET),
+                'original26':(self.p['original_cohort'],26),
+                'promoted':(self._last['added'],len(self._last['added']))}
+        for label,(names,expected) in groups.items():
+            success=Counter(dict(shape=0,shape_fresh_context_quote=0,own_direction=0,
+                four_benchmarks=0,peer_coverage=0))
+            blocked=Counter(dict(roster_shortfall=expected-len(names),missing_shape=0,
+                missing_context_quote=0,missing_own_direction=0,missing_benchmark=0,
+                missing_peers=0,joint_context_only=0))
+            breadth={str(k):Counter(dict(pass_count=0,fail_count=0,unknown_count=0)) for k in THRESHOLDS}
+            for s in names:
+                if s not in shape:blocked['missing_shape']+=1;continue
+                success['shape']+=1
+                if s not in fresh:blocked['missing_context_quote']+=1;continue
+                success['shape_fresh_context_quote']+=1
+                if signs[s] is None:blocked['missing_own_direction']+=1;continue
+                success['own_direction']+=1
+                if not benchmarks:blocked['missing_benchmark']+=1;continue
+                success['four_benchmarks']+=1
+                peers,observed,up=counts(self.roster,signs,s,total)
+                if observed<375:blocked['missing_peers']+=1;continue
+                success['peer_coverage']+=1;blocked['joint_context_only']+=1
+                for k in THRESHOLDS:breadth[str(k)][classify(peers,observed,up,k)+'_count']+=1
+            if sum(blocked.values())!=expected:raise AssertionError('target denominator')
+            out[label]=dict(expected=expected,selected=len(names),stages=dict(success),
+                first_block=dict(blocked),conditional_breadth={k:dict(v) for k,v in breadth.items()},
+                required_other_peers=375,execution_admitted=False)
+        return out
