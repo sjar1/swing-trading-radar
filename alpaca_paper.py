@@ -7,7 +7,8 @@ import json
 import math
 import os
 import sys
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal, ROUND_FLOOR
 from swing_split_stop_ledger import verify_split_stops, block_risk
 from pathlib import Path
@@ -63,8 +64,55 @@ def entry_priority(signal):
 BUY_RESUME_AT = None
 
 
+# federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm
+# Revised schedule. Oct 2027 is strategy only. Recheck before 2028.
+CENTRAL = ZoneInfo("America/Chicago")
+FED_DECISIONS = {date.fromisoformat(d) for d in (
+    "2026-12-09", "2027-01-27", "2027-03-17", "2027-04-28",
+    "2027-06-09", "2027-07-28", "2027-09-15", "2027-11-17", "2028-01-26")}
+# Dec 30 confirmed by federalreserve.gov/newsevents/2026-december.htm.
+# Future minutes are provisional three-week estimates.
+FED_MINUTES = {d + timedelta(days=21) for d in FED_DECISIONS}
+
+
+def fed_window(now):
+    local = now.astimezone(CENTRAL)
+    day = local.date()
+    if day in FED_DECISIONS:
+        event, hour = "decision", 14
+    elif day in FED_MINUTES:
+        event, hour = "minutes", 13
+    elif day == date(2027, 10, 27):
+        event, hour = "strategy", 14
+    else:
+        return None, None
+    return event, local.replace(hour=hour, minute=30, second=0, microsecond=0)
+
+
+def buy_resume_time(now):
+    _, cutoff = fed_window(now)
+    return max((t for t in (BUY_RESUME_AT, cutoff) if t and t > now), default=None)
+
+
 def automatic_buys_paused(now):
-    return BUY_RESUME_AT is not None and now < BUY_RESUME_AT
+    return buy_resume_time(now) is not None
+
+
+def fed_entry_block(cutoff, evidence, scan, state):
+    if cutoff is None:
+        return None
+    if state != "positive":
+        return "fed_wait_for_positive_spy"
+    try:
+        spy = next(s for s in scan["signals"] if s["ticker"] == "SPY")
+        points = evidence["entry_observations"]
+        if (len(points) == 3 and datetime.fromisoformat(spy["signal_trade_at"]) >= cutoff
+                and all(datetime.fromisoformat(p[field]) >= cutoff
+                        for p in points for field in ("scan", "trade"))):
+            return None
+    except (TypeError, ValueError, KeyError, StopIteration):
+        pass
+    return "fed_wait_for_fresh_scans"
 
 
 def ranked_entries(candidates, confirmed):
@@ -1071,7 +1119,10 @@ def main():
     candidates = [s for s in candidates if s.get("ticker") in asset_screen["symbols"]]
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
     candidates = ranked_entries(candidates, confirmed)
-    paused = automatic_buys_paused(now)
+    fed_event, fed_cutoff = fed_window(now)
+    resume = buy_resume_time(now)
+    paused = resume is not None
+    pause_reason = "fed_release_pause" if fed_cutoff and now < fed_cutoff else "automatic_buys_paused"
     new_orders = []
     diagnostics = {
         "market_open": market_open,
@@ -1091,9 +1142,11 @@ def main():
         "swing_position_capacity": effective_max_positions,
         "intraday_reserved_slots": intraday_reserved_slots,
         "account_separation_audit": slot_audit,
-        "buy_pause_until": BUY_RESUME_AT.isoformat() if paused else None,
+        "buy_pause_until": resume.isoformat() if paused else None,
+        "fed_event": fed_event,
+        "fed_cutoff": fed_cutoff.isoformat() if fed_cutoff else None,
         "execution_reason": (
-            "automatic_buys_paused" if paused else
+            pause_reason if paused else
             "market_closed" if not market_open else
             "position_capacity_reached" if len(used) >= effective_max_positions else
             "awaiting_second_qualifying_scan" if not candidates and awaiting_confirmation else
@@ -1107,7 +1160,7 @@ def main():
         ticker = signal.get("ticker", "")
         evidence = confirmed[ticker]
         if paused:
-            reason = "automatic_buys_paused"
+            reason = pause_reason
         elif ticker in used:
             reason = "existing_position_or_pending_entry"
         elif len(used) >= effective_max_positions:
@@ -1162,7 +1215,8 @@ def main():
         decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
-        market_block = market_entry_block(confirmed[ticker], market_state)
+        market_block = (fed_entry_block(fed_cutoff, confirmed[ticker], confirmation, market_state)
+                        or market_entry_block(confirmed[ticker], market_state))
         if market_block:
             decision.update(execution_status="BLOCKED", reason=market_block)
             continue
