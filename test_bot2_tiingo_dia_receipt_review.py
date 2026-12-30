@@ -76,6 +76,78 @@ class ReviewTests(unittest.TestCase):
         r=fixture();r['rows'][0]['labels']['open']['raw_prices']=[1,2]
         with self.assertRaisesRegex(ValueError,'unexpected fields'):review(r)
 
+class RevisionConfidenceTests(unittest.TestCase):
+    def test_revisions_do_not_change_asof(self):
+        r=fixture()
+        r['rows'][0]['labels']['open']['repeat']['prices_stable']=False
+        r['rows'][1]['labels']['open']['repeat']['direction_stable']=False
+        x=rr.revision_confidence(r)['labels']['open']
+        self.assertEqual(x['counts']['directional_shadow'],7)
+        self.assertEqual(x['counts']['agreement_exact_repeat'],5)
+        self.assertEqual(x['counts']['agreement_prices_revised'],1)
+        self.assertEqual(x['counts']['agreement_direction_revised'],1)
+        self.assertEqual(x['counts']['shadow_volume_mixed_zero_positive'],7)
+    def test_conflicts_and_late_never_shadow(self):
+        r=fixture()
+        x=r['rows'][0]['labels']['open']
+        x.update(overlap_conflict=True,new_direction=False,challenger_reference='unknown',new_direction_reference='not_added')
+        r['request_events'][4]['received_at']=(DECISIONS[1]+5*S).isoformat()
+        x=rr.revision_confidence(r)['labels']['open']
+        self.assertEqual(x['counts']['conflict'],1)
+        self.assertEqual(x['counts']['late_trace'],1)
+        self.assertEqual(x['counts']['directional_shadow'],5)
+        self.assertEqual(x['counts']['agreement_exact_repeat'],5)
+    def test_reference_unknown_not_asof_failure(self):
+        r=fixture()
+        x=r['rows'][0]['labels']['open']
+        x.update(reference_status='missing_endpoint',challenger_reference='unknown',new_direction_reference='unknown')
+        x['repeat']['first_endpoint_volume_states']=['positive','positive']
+        report=rr.revision_confidence(r)
+        x=report['labels']['open']['counts']
+        self.assertEqual((x['directional_shadow'],x['reference_unknown'],x['shadow_volume_both_positive']),(7,1,1))
+        self.assertFalse(report['execution_admitted'])
+        self.assertFalse(report['promotion_eligible'])
+    def test_missing_label_never_filled_from_later(self):
+        r=fixture(2)
+        x=r['rows'][0]['labels']['close']
+        x.update(tiingo_status='missing_endpoint',new_direction=False,challenger_reference='unknown',new_direction_reference='not_added')
+        x['repeat'].update(first_status='missing_endpoint',prices_stable=None,direction_stable=None)
+        report=rr.revision_confidence(r)
+        self.assertEqual(report['labels']['close']['counts']['missing_or_invalid'],1)
+        self.assertEqual(report['labels']['close']['counts']['missing_decisions'],5)
+        self.assertEqual(report['labels']['open']['counts']['directional_shadow'],2)
+    def test_reference_disagreement_cannot_certify(self):
+        r=fixture()
+        x=r['rows'][0]['labels']['open']
+        x.update(challenger_reference='disagree',new_direction_reference='disagree')
+        x=rr.revision_confidence(r)['labels']['open']['counts']
+        self.assertEqual((x['directional_shadow'],x['reference_disagrees'],x['agreement_exact_repeat']),(7,1,6))
+
+class PublicationPrecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.r=dict(request_events=[dict(received_at='2026-12-30T17:05:30.163124Z')])
+        self.a=dict(created_at='2026-12-30T17:05:30Z',digest='sha256:'+'a'*64,name='pilot',id=42)
+        self.log=('2026-12-30T17:05:30.1906849Z ##[group]Run actions/upload-artifact@v4\n'
+                  '2026-12-30T17:05:30.7028649Z SHA256 digest of uploaded artifact zip is '+'a'*64+'\n'
+                  '2026-12-30T17:05:31.0748394Z Artifact pilot.zip successfully finalized. Artifact ID 42\n')
+    def test_precision_with_exact_upload(self):
+        self.assertTrue(rr._receipts_precede_upload(self.r,self.a,self.log))
+    def test_no_precision_without_digest_or_exact_id(self):
+        self.assertFalse(rr._receipts_precede_upload(self.r,self.a,self.log.replace('a'*64,'b'*64)))
+        self.assertFalse(rr._receipts_precede_upload(self.r,self.a,self.log.replace('ID 42','ID 43')))
+        self.assertFalse(rr._receipts_precede_upload(self.r,self.a,''))
+    def test_late_receipts_and_duplicate_upload_rejected(self):
+        self.assertFalse(rr._receipts_precede_upload(self.r,self.a,self.log*2))
+        for when in ('2026-12-30T17:05:30.190684Z','2026-12-30T17:05:30.9Z','2026-12-30T17:05:31Z'):
+            self.r['request_events'][0]['received_at']=when
+            self.assertFalse(rr._receipts_precede_upload(self.r,self.a,self.log))
+    def test_preserve_exact_timestamp_check(self):
+        self.a['created_at']='2026-12-30T17:05:30.100000Z'
+        self.assertFalse(rr._receipts_precede_upload(self.r,self.a,self.log))
+        self.r['request_events'][0]['received_at']='2026-12-30T17:05:30.099999Z'
+        self.assertTrue(rr._receipts_precede_upload(self.r,self.a,''))
+
+
 class AdmissionTests(unittest.TestCase):
     def bundle(self):
         body='synthetic workflow'; b=body.encode(); blob=sha1(('blob '+str(len(b))+'\0').encode()+b).hexdigest()
