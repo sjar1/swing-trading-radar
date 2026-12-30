@@ -146,7 +146,7 @@ def lookup_profiles(batch, send):
             fund = info.get("quoteType") == "ETF"
             if fund:
                 industry = "ETF · " + (profile_text(info.get("category")) or "Exchange-traded fund")
-            return {"name": name, "industry": industry, "fund": fund}
+            return {"name": name, "industry": industry, "fund": fund, "sector": profile_text(info.get("sector"))}
         if kind == "earnings":
             rows = stock.get_earnings_dates(limit=12)
             quarters = []
@@ -160,7 +160,12 @@ def lookup_profiles(batch, send):
                                          actual_eps=actual, estimated_eps=estimate))
                 if len(quarters) == 4:
                     break
-            return {"quarterly_eps": quarters} if quarters else {}
+            today = datetime.now(EASTERN).date()
+            future = sorted(d.date().isoformat() for d in rows.index if d.date() >= today)
+            result = {"quarterly_eps": quarters} if quarters else {}
+            if future:
+                result["next_earnings"] = future[0]
+            return result
         daily = kind == "daily"
         bars = stock.history(period="1y" if daily else "max", interval="1d" if daily else "1mo",
                              auto_adjust=True, timeout=4)
@@ -211,7 +216,9 @@ def warning_profiles(results, previous, directory, now):
         if re.match(r"^(Exchange-traded fund|ETF\b)", profile.get("industry", ""), re.I):
             profile["fund"] = True
         kinds = []
-        if not profile.get("industry") or not profile.get("name"):
+        if (not profile.get("industry") or not profile.get("name")
+                or (score > 65 and not profile.get("fund") and not profile.get("sector")
+                    and profile.get("sector_attempt") != today)):
             kinds.append("identity")
         if score > 65:
             if profile.get("range_day") != today:
@@ -229,6 +236,8 @@ def warning_profiles(results, previous, directory, now):
         return profiles
     for ticker in batch:
         profiles[ticker]["detail_attempt"] = now
+        if "identity" in batch[ticker]:
+            profiles[ticker]["sector_attempt"] = today
     # Bound optional network work even if a provider stalls. Keep partial results.
     ctx = multiprocessing.get_context("spawn")
     receive, send = ctx.Pipe(duplex=False)
