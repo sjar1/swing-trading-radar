@@ -320,6 +320,12 @@ function showStockResearch(quote,company,volume,signalDetails,plan,news){
   add('p','Excludes '+quote.ticker+'. The range counts unknown trends first as flat or falling, then as rising. For context only.');
  }
  if(signalDetails && quote.researchTime){
+  const companyRisk=quote.company_check;
+  if(companyRisk){
+   add('h3','Company event checks');
+   add('p','Next earnings · '+(companyRisk.earnings||'Unknown')+' · News coverage · '+(companyRisk.news||'Unknown'));
+   add('p',companyRisk.flags.length?'Flagged · '+companyRisk.flags.join(', '):'No flag in available records. Coverage is limited.');
+  }
   const q=swingQuality(quote,quote.researchTime);
   add('h3','Signal data quality · research only');
   add('p','Data completeness at scan · '+q.confidence);
@@ -644,7 +650,13 @@ async function loadActivity(){
   byId('swing-study').textContent='Waiting for history.';
   const data=await getData('trading_activity');
   if(!Array.isArray(data))throw new Error('Invalid history');
-  try{byId('swing-study').textContent=swingStudy(data.at(-1)?.target_study||{});}
+  try{
+   const latest=data.at(-1)||{}, replay=latest.blocked_replay||{};
+   byId('swing-study').textContent=swingStudy(latest.target_study||{})+
+    '\n\nBlocked entry simulations · separate hypothetical trades · one active per symbol, at most one new case per symbol per day.\n'+
+    swingStudy(replay)+'\nMissed entries '+(replay.missed_entries||0)+' · incomplete '+(replay.incomplete||0)+
+    '\nLatest blocks · '+((latest.blocked_entries||[]).map(x=>x.ticker+' '+x.reason.replaceAll('_',' ')).join(', ')||'None recorded');
+  }
   catch{byId('swing-study').textContent='Study unavailable for this snapshot.';}
   status.textContent=whole(data.length)+' scan records retained; showing the most recent 20.';
   rows.replaceChildren();
@@ -936,6 +948,8 @@ async function loadAlpaca(){
   const fed=a.execution_diagnostics||{};
   const cutoff=fed.fed_cutoff&&new Date(fed.fed_cutoff).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
   showLines(el,[
+   ...(fed.economic_events?.length?['Economic releases · '+fed.economic_events.join(', ')+' · Fresh scans from '+new Date(fed.economic_cutoff).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'})+' Central.']:[]),
+   ...(fed.market_guard?.mode?['Market · '+fed.market_guard.mode+' · '+Object.entries(fed.market_guard.indexes||{}).map(([k,v])=>k+' '+(Number.isFinite(v)?v.toFixed(2)+'%':'unknown')).join(' · ')+' · Advancing '+(fed.market_guard.breadth??'unknown')+'% of '+fed.market_guard.observed+' measured']:[]),
    ...(cutoff?['Fed '+fed.fed_event+' · New PAPER buys require three fresh scans after '+cutoff+' Central and SPY above its prior close.']:[]),
    'Equity: '+money(a.equity)+' | Cash: '+money(a.cash)+' | Buying power: '+money(a.buying_power),
    'Last paper sync: '+(a.generated_at||'Unknown'),
