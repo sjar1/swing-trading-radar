@@ -933,7 +933,10 @@ async function loadAlpaca(){
   if(a.mode!=='ALPACA_PAPER_ONLY')throw new Error('Unexpected account mode');
   const positions=Array.isArray(a.positions)?a.positions:[];
   const orders=Array.isArray(a.orders_submitted_this_run)?a.orders_submitted_this_run:[];
+  const fed=a.execution_diagnostics||{};
+  const cutoff=fed.fed_cutoff&&new Date(fed.fed_cutoff).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
   showLines(el,[
+   ...(cutoff?['Fed '+fed.fed_event+' · New PAPER buys require three fresh scans after '+cutoff+' Central and SPY above its prior close.']:[]),
    'Equity: '+money(a.equity)+' | Cash: '+money(a.cash)+' | Buying power: '+money(a.buying_power),
    'Last paper sync: '+(a.generated_at||'Unknown'),
    positions.length?positions.map(x=>x.ticker+': '+whole(x.shares)+' shares, unrealized P&L '+money(x.unrealized_pl)).join(' | '):'No open Alpaca paper positions.',
