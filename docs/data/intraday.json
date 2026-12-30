@@ -21943,7 +21943,7 @@
       "industry": "Computer Software: Prepackaged Software"
     }
   },
-  "generated_at": "2026-12-30T00:10:08.857622+00:00",
+  "generated_at": "2026-12-30T00:12:24.279422+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -23893,62 +23893,6 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 113399282.67675781,
-      "readiness_limits": {
-        "min_price": null,
-        "max_price": null,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-29",
-      "readiness_score": 65,
-      "readiness_delta": 0
-    },
-    {
-      "ticker": "NSIT",
-      "price": 176.99,
-      "trade_timestamp": "2026-12-29T20:59:55.367368554Z",
-      "previous_20d_high": 178.23,
-      "gap_to_breakout_pct": 0.7,
-      "ema20": 168.28,
-      "ema50": 164.71,
-      "rsi_previous_close": 59.5,
-      "macd_hist_previous_close": 1.3718,
-      "iex_day_volume": 9066,
-      "previous_close_rvol": 0.61,
-      "early_warning": true,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 4.55,
-      "ema20_change_5_sessions_pct": 2.29,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": true,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": false,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 88835319.87698364,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -29436,7 +29380,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 190100934.72961628,
+      "average_daily_dollar_volume": 190100937.457074,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -110988,7 +110932,9 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [],
+  "errors": [
+    "NSIT: insufficient historical daily bars"
+  ],
   "volume_pace_sessions": {
     "2026-12-21": {
       "CIFR": {
@@ -1237123,5 +1237069,5 @@
       }
     }
   },
-  "cycle_started_at": 1798589364
+  "cycle_started_at": 1798589484
 }
