@@ -134,6 +134,100 @@ def review(r):
                 benchmark_vote_validation='unavailable',execution_admitted=False,orders_submitted=0,
                 caveat='Single-day feasibility. End-time bounds are conservative; no exact earlier signal replay, finality, full-market, or profitability proof.')
 
+def revision_confidence(r):
+    """Separate earlier availability from later reference and revision evidence.
+
+    A timely, conflict-free pair is a directional shadow candidate, not
+    a certified price or an execution input. Rereads never fill live gaps.
+    Missing decisions remain in the denominator; label hypotheses never pool.
+    """
+    validated=review(r)
+    seen=trace(r)
+    result={}
+    for mode in MODES:
+        counts=Counter()
+        rows=[]
+        for d,row in zip(DECISIONS,r['rows']):
+            x=row['labels'][mode]; repeat=x['repeat']
+            timely=all(seen[d,source,'live'][1]<d+5*S for source in ('iex','tiingo'))
+            if x['control_status']=='pair':
+                asof='control_present'
+            elif x['overlap_conflict']:
+                asof='conflict'
+            elif x['new_direction'] and timely:
+                asof='directional_shadow'
+            elif x['new_direction']:
+                asof='late_trace'
+            else:
+                asof='missing_or_invalid'
+            # A later comparison must not influence the as-of classification.
+            if asof!='directional_shadow':
+                retrospective='not_applicable'
+            elif x['new_direction_reference']=='unknown':
+                retrospective='reference_unknown'
+            elif x['new_direction_reference']=='disagree':
+                retrospective='reference_disagrees'
+            elif repeat['prices_stable'] is True and repeat['direction_stable'] is True:
+                retrospective='agreement_exact_repeat'
+            elif repeat['direction_stable'] is False:
+                retrospective='agreement_direction_revised'
+            elif repeat['prices_stable'] is False:
+                retrospective='agreement_prices_revised'
+            else:
+                retrospective='agreement_repeat_unknown'
+            states=repeat['first_endpoint_volume_states']
+            if x['tiingo_status']!='pair' or 'unavailable_or_invalid' in states:
+                volume='unknown_or_invalid'
+            elif all(v=='positive' for v in states):
+                volume='both_positive'
+            elif all(v=='explicit_zero' for v in states):
+                volume='both_zero'
+            else:
+                volume='mixed_zero_positive'
+            counts[asof]+=1
+            counts[retrospective]+=1
+            counts['volume_'+volume]+=1
+            if asof=='directional_shadow':
+                counts['shadow_volume_'+volume]+=1
+            rows.append(dict(decision=d.isoformat(),asof=asof,retrospective=retrospective,
+                              volume=volume,trace_timely=timely))
+        counts['missing_decisions']=7-len(rows)
+        require(counts['directional_shadow']==validated['labels'][mode]['added_trace_timely']
+                and counts['agreement_exact_repeat']==validated['labels'][mode]['added_certified'],
+                'revision cross-check mismatch')
+        result[mode]=dict(expected=7,counts=dict(sorted(counts.items())),rows=rows)
+    return dict(session=DAY,labels=result,execution_admitted=False,promotion_eligible=False,
+                label_semantics_verified=False,price_finality_verified=False,
+                retrospective_only=True,orders_submitted=0)
+
+
+def _receipts_precede_upload(receipt,artifact,log):
+    """Allow second-resolution API timestamps only with precise upload proof.
+
+    The archive creation timestamp is second-resolution in GitHub's API.
+    If a receipt falls later in that same second, require exactly one
+    timestamped upload-start line AND matching archive digest and final ID.
+    All receipts must precede the start; no general clock-skew grace period.
+    """
+    published=ts(artifact['created_at'])
+    latest=max((ts(e['received_at']) for e in receipt['request_events']),default=None)
+    if latest is None or latest<=published:
+        return True
+    if published.microsecond or not latest<published+S:
+        return False
+    stamp=r'^([0-9TZ:.'+r'-]+) '
+    start=re.findall(stamp+r'##\[group\]Run actions/upload-artifact@v4\s*$',log,re.M)
+    digest=re.findall(stamp+r'SHA256 digest of uploaded artifact zip is '+re.escape(artifact['digest'].removeprefix('sha256:'))+r'\s*$',log,re.M)
+    end=re.findall(stamp+r'Artifact '+re.escape(artifact['name'])+r'\.zip successfully finalized\. Artifact ID '+str(artifact['id'])+r'\s*$',log,re.M)
+    if not all(len(x)==1 for x in (start,digest,end)):
+        return False
+    try:
+        a,b,c=(ts(x[0]) for x in (start,digest,end))
+    except (ValueError,TypeError):
+        return False
+    return published<=latest<a<published+S and a<=b<=c
+
+
 def admit(raw,artifact,runs,workflow,job,log):
     """Caller fetches immutable workflow, exact dispatch listing and job log."""
     require(runs.get('total_count')==4 and len(runs.get('workflow_runs',[]))==4,'dispatch count')
@@ -165,5 +259,5 @@ def admit(raw,artifact,runs,workflow,job,log):
                 and not z.getinfo('summary.json').flag_bits&1,'unsafe ZIP')
         receipt=json.loads(z.read('summary.json'),object_pairs_hook=unique,parse_constant=bad_constant)
     result=review(receipt)
-    require(all(ts(e['received_at'])<=ts(artifact['created_at']) for e in receipt['request_events']),'receipt after publication')
+    require(_receipts_precede_upload(receipt,artifact,log),'receipt after publication or unproven upload precision')
     return dict(result,artifact_id=artifact['id'],run_id=rid)
