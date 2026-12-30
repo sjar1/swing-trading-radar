@@ -33,6 +33,12 @@ class QuoteClockTests(unittest.TestCase):
         self.assertEqual(len(ds),64)
         self.assertEqual(len(anchors),67)
         self.assertEqual(set(anchors),{t for d in ds for t in (d-15*M,d)})
+    def test_bounded_diagnostic_times_never_strategy(self):
+        f,d,data,native=fixture();c=q.QuoteClock(f,diagnostic_decisions=[d,d+5*M])
+        self.assertEqual(len(c.anchors),4)
+        with self.assertRaises(ValueError):q.shadow_boundary(f,data,native,c,d)
+        with self.assertRaises(ValueError):q.QuoteClock(f,diagnostic_decisions=[d,d+5*M,d+10*M])
+        with self.assertRaises(ValueError):q.QuoteClock(f,diagnostic_decisions=[T+390*M])
     def test_fresh_up_and_down(self):
         f,d,_,_=fixture()
         for last,expected in ((501,1),(499,-1)):
