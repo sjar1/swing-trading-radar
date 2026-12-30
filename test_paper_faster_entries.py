@@ -2,6 +2,28 @@ import unittest
 from alpaca_paper import trade_plan, sized_plan
 
 class FasterPaperEntryTests(unittest.TestCase):
+    def test_fed_windows(self):
+        from datetime import datetime
+        from alpaca_paper import automatic_buys_paused, fed_window, fed_entry_block
+        at = datetime.fromisoformat
+        for stamp, paused in [
+            ("2026-12-29T15:00Z", False), ("2026-12-30T19:29:59Z", True),
+            ("2026-12-30T19:30Z", False), ("2027-01-27T20:29Z", True),
+            ("2027-03-17T19:30Z", False), ("2027-04-07T18:29Z", True),
+            ("2027-04-07T18:30Z", False)]:
+            self.assertEqual(automatic_buys_paused(at(stamp)), paused)
+        _, cutoff = fed_window(at("2026-12-30T20:00Z"))
+        points = [{"scan": t, "trade": t} for t in
+                  ("2026-12-30T19:30Z", "2026-12-30T19:32Z", "2026-12-30T19:34Z")]
+        evidence = {"entry_observations": points}
+        scan = {"signals": [{"ticker": "SPY", "signal_trade_at": points[-1]["trade"]}]}
+        self.assertIsNone(fed_entry_block(cutoff, evidence, scan, "positive"))
+        for state in ("flat_or_down", "unavailable"):
+            self.assertTrue(fed_entry_block(cutoff, evidence, scan, state))
+        points[0]["trade"] = "2026-12-30T19:29Z"
+        self.assertTrue(fed_entry_block(cutoff, evidence, scan, "positive"))
+        self.assertIsNone(fed_entry_block(None, evidence, {}, "unavailable"))
+
     def test_paired_sampled_exits(self):
         from swing_target_study import advance
         def step(state, price, minute, submit=False, day=1):
