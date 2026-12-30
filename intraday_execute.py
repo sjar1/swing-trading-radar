@@ -299,10 +299,12 @@ def main():
         ["SPY"], benchmark_start, now.isoformat())
     errors.extend(benchmark_errors)
     market_regime = benchmark_regime(benchmark.get("SPY", []), now.astimezone(EASTERN).date())
+    import swing_events as events
+    scan_symbols = list(dict.fromkeys(tickers + list(events.BENCHMARKS) + list(events.SECTORS.values())))
     snapshots={}
-    for offset in range(0,len(tickers),100):
+    for offset in range(0,len(scan_symbols),100):
         try:
-            page=api("/v2/stocks/snapshots",{"symbols":",".join(tickers[offset:offset+100]),"feed":"iex"})
+            page=api("/v2/stocks/snapshots",{"symbols":",".join(scan_symbols[offset:offset+100]),"feed":"iex"})
             snapshots.update(page.get("snapshots",page))
         except (OSError,ValueError,RuntimeError) as exc:
             errors.append(f"Snapshots {offset}: {type(exc).__name__}")
@@ -348,7 +350,28 @@ def main():
                                                   (snapshots.get(symbol) or {}).get("latestQuote"), now)
         except (ValueError, TypeError, KeyError, AttributeError, ArithmeticError):
             item["swing_context"] = {}
+    try:
+        watch = json.loads((OUT.parent/"intraday.json").read_text())
+        if not 0 <= (now-datetime.fromisoformat(watch["generated_at"])).total_seconds() <= 1200:
+            watch = {}
+    except (OSError, ValueError, TypeError, KeyError):
+        watch = {}
+    guard = events.market_snapshot(snapshots, tickers, prior if previous else {}, now,
+                                   watch.get("warning_profiles", {}))
+    # Reuse the free news endpoint for confirmed names outside the warning list.
+    missing = [dict(ticker=r["ticker"], readiness_score=100) for r in results
+               if r.get("entry_confirmation") == "confirmed"
+               and r["ticker"] not in watch.get("news", {}).get("items", {})]
+    extra = {}
+    if missing:
+        from intraday_watch import recent_warning_news
+        extra = recent_warning_news(missing, now)
+    for row in results:
+        if row.get("entry_confirmation") == "confirmed":
+            row["company_check"] = events.company_check(row["ticker"],
+                dict(watch, news=extra) if row["ticker"] in extra.get("items", {}) else watch, now)
     payload={"generated_at":now.isoformat(),"mode":"intraday_iex",
+      "market_guard":guard,
       "symbols_requested":len(tickers), "symbols_evaluated":len(results),
       "swing_research_market_regime":market_regime,
       "signals":sorted(results,key=lambda s:s["score"],reverse=True),
