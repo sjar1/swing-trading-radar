@@ -104,6 +104,36 @@ def archived_bounds(matched,iex):
     return out
 
 
+def validate_prior_support(by_day,support,slots):
+    """Reject impossible aggregate support margins, without raw values.
+
+    The four cumulative thresholds partition the slot population into
+    disjoint degree buckets. Day totals give necessary lower/upper bounds
+    on each threshold and the total positives. These are consistency
+    checks, not proof of a particular assignment or volume history.
+    """
+    if type(slots) is not int or slots<1 or len(by_day)!=14 or set(support)!={'10','12','13','14'}:
+        raise ValueError('SIP support denominator')
+    positives=[count(x['positive'],slots) for x in by_day]
+    counts=[count(support[str(j)],slots) for j in (10,12,13,14)]
+    if counts!=sorted(counts,reverse=True):
+        raise ValueError('SIP support not nested')
+    a,b,c,d=counts
+    buckets=((slots-a,0,9),(a-b,10,11),(b-c,12,12),(c-d,13,13),(d,14,14))
+    total_positive=sum(positives)
+    if not sum(n*lo for n,lo,hi in buckets)<=total_positive<=sum(n*hi for n,lo,hi in buckets):
+        raise ValueError('SIP support inconsistent with total positive observations')
+    # Any k-day subset must contain at least the positives forced by
+    # the other 14-k days, and no more than the bucket upper degree.
+    ordered=sorted(positives)
+    for k in range(1,15):
+        lower=sum(n*max(0,lo-(14-k)) for n,lo,hi in buckets)
+        upper=sum(n*min(k,hi) for n,lo,hi in buckets)
+        if sum(ordered[:k])<lower or sum(ordered[-k:])>upper:
+            raise ValueError('SIP support inconsistent with day margins')
+    return total_positive
+
+
 def capture_audit(report,frozen):
     if (report['mode']!='PAPER_DRY_RUN' or report['orders_submitted']!=0 or
         report['raw_retention']!='temporary_runner_only' or report['session']!=frozen['window']['date'] or
@@ -228,11 +258,8 @@ def capture_audit(report,frozen):
         by=d['by_day'];support=d['slot_support']
         if len(by)!=14 or any(x['expected']!=slots or not HEX.fullmatch(x['digest']) for x in by):
             raise ValueError('SIP prior-day denominator mismatch')
-        positives=[count(x['positive'],slots) for x in by]
-        counts=[count(support[str(j)],slots) for j in (10,12,13,14)]
-        if counts!=sorted(counts,reverse=True) or not max(0,sum(positives)-13*slots)<=counts[-1]<=min(positives):
-            raise ValueError('SIP support inconsistent with missing rows')
-        results['receipt']=dict(status='ok',data=d,positive=sum(positives),expected=14*slots)
+        positive_total=validate_prior_support(by,support,slots)
+        results['receipt']=dict(status='ok',data=d,positive=positive_total,expected=14*slots)
     else:results['receipt']=dict(status='unavailable',reason=receipt.get('reason','not_captured'))
     results['volume_path_probe']=audit_volume_probe(report,frozen)
     return dict(session=report['session'],status=report['status'],through=report['through'],captured_at=report['captured_at'],**results)
@@ -244,7 +271,16 @@ def repeated(first,second,frozen):
         raise ValueError('Two chronological receipt captures required')
     if a['receipt']['status']!='ok' or b['receipt']['status']!='ok':
         return dict(status='unavailable',reason='Two verified same-roster prior SIP receipts required')
-    return compare_receipts(a['receipt']['data'],b['receipt']['data'])
+    x,y=a['receipt']['data'],b['receipt']['data']
+    match=compare_receipts(x,y)
+    # Fingerprints commit to values, including missingness. The same
+    # digest cannot legitimately report a different positive count.
+    for p,q in zip(x['by_day'],y['by_day']):
+        if p['digest']==q['digest'] and p['positive']!=q['positive']:
+            raise ValueError('Matched SIP day digest has different positive coverage')
+    if match['status']=='matched' and x['slot_support']!=y['slot_support']:
+        raise ValueError('Matched SIP history has different slot support')
+    return match
 
 
 def audit_rollover(prior,prior_frozen,prior_published,current,current_frozen,current_published):
