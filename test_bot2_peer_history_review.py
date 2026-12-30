@@ -58,6 +58,57 @@ class PeerHistoryReview(unittest.TestCase):
         b=copy.deepcopy(self.r);b['snapshot_id']='0'*64
         with self.assertRaises(ValueError):review.capture_audit(b,self.f)
 
+    def test_impossible_partial_support_bucket_counts(self):
+        # Ten missing observations cannot leave ten slots each missing
+        # at least two days, even though the 14-day count is plausible.
+        day=[{'positive':100} for _ in range(14)]
+        day[0]['positive']=90
+        with self.assertRaisesRegex(ValueError,'total positive'):
+            review.validate_prior_support(day,{'10':100,'12':100,'13':90,'14':90},100)
+        self.assertEqual(review.validate_prior_support(day,{'10':100,'12':100,'13':100,'14':90},100),1390)
+
+    def test_impossible_day_margin(self):
+        day=[{'positive':100} for _ in range(14)]
+        day[0]['positive']=0
+        # Only 50 slots have 13 or more days; total positive count fits
+        # buckets, but 50 all-14 slots force >=50 positives every day.
+        day[1]['positive']=100
+        with self.assertRaisesRegex(ValueError,'day margins'):
+            review.validate_prior_support(day,{'10':100,'12':100,'13':50,'14':50},100)
+
+    def test_feasible_random_histories_are_not_rejected(self):
+        from random import Random
+        rand=Random(30)
+        for _ in range(100):
+            n=rand.randrange(1,30)
+            p=rand.random()
+            matrix=[[rand.random()<p for _ in range(n)] for _ in range(14)]
+            days=[{'positive':sum(row)} for row in matrix]
+            degree=[sum(column) for column in zip(*matrix)]
+            support={str(k):sum(v>=k for v in degree) for k in (10,12,13,14)}
+            self.assertEqual(review.validate_prior_support(days,support,n),sum(degree))
+
+    def test_equal_fingerprint_contradicts_positive_count(self):
+        b=copy.deepcopy(self.r);b['captured_at']=(T+46*M).isoformat()
+        x=b['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']
+        x['by_day'][0]['positive']-=1;x['slot_support']['14']-=1
+        self.assertEqual(review.capture_audit(b,self.f)['receipt']['positive'],28391)
+        with self.assertRaisesRegex(ValueError,'day digest'):
+            review.repeated(self.r,b,self.f)
+
+    def test_equal_history_contradicts_support(self):
+        a=copy.deepcopy(self.r);b=copy.deepcopy(self.r)
+        b['captured_at']=(T+46*M).isoformat()
+        for r in (a,b):
+            z=r['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']
+            z['by_day'][0]['positive']-=1;z['by_day'][1]['positive']-=1
+        x=a['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']
+        y=b['feeds']['sip']['quality']['prior_sip_cohort_receipt']['data']
+        x['slot_support']['14']-=2
+        y['slot_support']['14']-=1;y['slot_support']['13']-=1
+        with self.assertRaisesRegex(ValueError,'different slot support'):
+            review.repeated(a,b,self.f)
+
     def test_risk_validation_and_legacy_availability(self):
         current=review.capture_audit(self.r,self.f)['matched']
         self.assertTrue(current['directional_risk_available'])
