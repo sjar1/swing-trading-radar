@@ -12,11 +12,12 @@ from bot2_joint_context_pilot import _scope,_mm,_iex,_sip,QAGE
 from bot2_moomoo_readonly import BENCHMARKS
 from bot2_peer_breadth import separated,totals,counts,classify,THRESHOLDS
 from bot2_dia_quote_clock import plan
+from bot2_monitoring_ladder import plan as tier_plan,TIERS
 
 VERSION='joint_target_context_input_v1'
 
 
-def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_records,*,sip=None):
+def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_records,*,sip=None,tier=26):
     """Fixed 0s context and same-source exact/60s watermark lanes.
 
     A peer coverage count does not prove its intersection with target data.
@@ -33,7 +34,9 @@ def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_re
         raise ValueError('unmatched exact decision or audit')
     if any(not isinstance(x,(tuple,list)) or len(x)!=2 for x in (moomoo,iex)):
         raise ValueError('two fixed context anchors required')
-    roster=tuple(p['ranked']);cohort=tuple(p['original_cohort']);allnames=roster+BENCHMARKS
+    if type(tier) is not int or tier not in TIERS:raise ValueError('unsupported research tier')
+    ladder=tier_plan(snapshot,published,prior_dates);selected=ladder['tiers'][str(tier)]
+    roster=tuple(p['ranked']);cohort=tuple(selected['names']);allnames=roster+BENCHMARKS
     left=_mm(moomoo[0],p,d-15*M,d-15*M);right=_mm(moomoo[1],p,d,d)
     il,_=_iex(iex[0],p,d-15*M,d-15*M);ir,_=_iex(iex[1],p,d,d)
     signs={};states=Counter()
@@ -60,10 +63,12 @@ def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_re
         direction_context_only=True,prior_RVOL_verified=False,native_confirmation_verified=False,
         exact_benchmark_volatility_verified=False,execution_quote_verified=False,execution_admitted=False,
         orders_submitted=0,network_calls=0,raw_values_retained=False,
-        target_receipts_status='unavailable' if target_records is None else 'provided')
+        target_receipts_status='unavailable' if target_records is None else 'provided',
+        target_tier=tier,selected_targets=len(cohort),prior_roster_shortfall=selected['shortfall'],
+        target_roster_sha256=selected['sha256'])
     if target_records is None:
         return dict(result,status='target_receipts_unavailable',lanes=None)
-    if not isinstance(target_records,(list,tuple)) or len(target_records)>26*390*12 or any(
+    if not isinstance(target_records,(list,tuple)) or len(target_records)>tier*390*12 or any(
             not isinstance(r,dict) or r.get('symbol') not in cohort or
             r.get('source') not in ('iex','moomoo_cur_kline') for r in target_records):
         raise ValueError('foreign or unbounded target inputs')
@@ -73,12 +78,12 @@ def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_re
         end=d-back*M;n=int((end-o)//M);by_source={}
         for src,mode in MODES:
             key=src+'/'+mode;internal='moomoo_kline' if src=='moomoo_cur_kline' else src
-            stage=Counter(dict(expected_targets=26,shape=0,shape_and_quote=0,shape_quote_own_direction=0,
+            stage=Counter(dict(expected_targets=tier,shape=0,shape_and_quote=0,shape_quote_own_direction=0,
                                shape_quote_own_benchmarks=0,joint_peer_coverage=0))
             breadth={str(k):Counter(dict(pass_count=0,fail_count=0,unknown_count=0,
                                            reference_confirmed=0,reference_disagree=0,reference_unknown=0)) for k in THRESHOLDS}
             # Disjoint first missing-input reasons, no marginal multiplication.
-            blocks=Counter()
+            blocks=Counter(prior_roster_shortfall=selected['shortfall'])
             for s in cohort:
                 rows=[_at(idx,internal,s,o+j*M,mode,d) for j in range(n)]
                 if not _support(rows)['original_shape_inputs']:
@@ -103,10 +108,30 @@ def review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_re
                     if state=='pass':
                         ref='unknown' if after is None else classify(*counts(roster,after,s,after_total),k)
                         v['reference_confirmed' if ref=='pass' else 'reference_disagree' if ref=='fail' else 'reference_unknown']+=1
-            if sum(blocks.values())!=26:raise AssertionError('target partition')
+            if sum(blocks.values())!=tier:raise AssertionError('target partition')
             by_source[key]=dict(stages=dict(stage),first_block=dict(blocks),
                                 conditional_breadth={k:dict(v) for k,v in breadth.items()})
         lanes['exact_0s' if back==0 else 'closed_minute_watermark']=dict(feature_age_seconds=60*back,groups=by_source)
     return dict(result,status='diagnostic_only',lanes=lanes,timing=timing,
                 independent_reference_supplied=sip is not None,
                 independent_reference_stock_pairs=None if after_total is None else after_total[1])
+
+
+def review_ladder(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,target_records,*,sip=None):
+    """Compare nested fixed cohorts against SAME actual receipts, never refetch.
+
+    The largest predeclared tier determines the permitted raw target scope;
+    unobserved targets remain missing. Each tier uses the original 500 peers.
+    """
+    p=tier_plan(snapshot,published,prior_dates);names=set(p['screen_names'])
+    if target_records is not None and (not isinstance(target_records,(list,tuple)) or
+        len(target_records)>250*390*12 or any(not isinstance(r,dict) or r.get('symbol') not in names or
+        r.get('source') not in ('iex','moomoo_cur_kline') for r in target_records)):
+        raise ValueError('foreign or unbounded ladder target records')
+    results={}
+    for n in TIERS:
+        chosen=set(p['tiers'][str(n)]['names'])
+        rows=None if target_records is None else [r for r in target_records if r['symbol'] in chosen]
+        results[str(n)]=review(snapshot,published,prior_dates,decision,audit_at,moomoo,iex,rows,sip=sip,tier=n)
+    return dict(version='joint_monitoring_ladder_v1',session=p['session'],tiers=results,
+                active_research_tier=26,execution_admitted=False,network_calls=0,orders_submitted=0)
