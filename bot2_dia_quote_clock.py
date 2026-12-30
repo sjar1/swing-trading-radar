@@ -40,8 +40,18 @@ class QuoteClock:
     Prices live only in memory. Receipt and quote must BOTH precede anchor.
     A historical quote fetched later is deliberately not accepted.
     """
-    def __init__(self,snapshot):
+    def __init__(self,snapshot,*,diagnostic_decisions=None):
         self.decisions,self.anchors=plan(snapshot)
+        self.diagnostic_only=diagnostic_decisions is not None
+        if self.diagnostic_only:
+            # Explicit fixed observation times within the regular session;
+            # not strategy entry windows. Bounded to two pairs/four GETs.
+            w=snapshot['window'];start,close=map(timestamp,(w['open'],w['close']))
+            ds=tuple(map(timestamp,diagnostic_decisions))
+            if not 1<=len(ds)<=2 or tuple(sorted(set(ds)))!=ds or any(
+                not start+15*M<=d<close or (d-start)%(5*M) for d in ds):
+                raise ValueError('invalid fixed diagnostic boundaries')
+            self.decisions=ds;self.anchors=tuple(sorted({t for d in ds for t in (d-15*M,d)}))
         self.snapshot_id=snapshot_id(snapshot)
         self._receipts={}
         self._halted=False
@@ -170,7 +180,7 @@ def shadow_boundary(snapshot,minute,native,clock,decision):
     are still unavailable in this result; never an admissible trade.
     """
     d=timestamp(decision)
-    if clock.snapshot_id!=snapshot_id(snapshot) or d not in clock.decisions or snapshot['feed']!='iex':
+    if clock.diagnostic_only or clock.snapshot_id!=snapshot_id(snapshot) or d not in clock.decisions or snapshot['feed']!='iex':
         raise ValueError('wrong frozen session, decision or feed')
     start=timestamp(snapshot['window']['open'])
     names=set(snapshot['volumes']); n=int((d-start)/M)
