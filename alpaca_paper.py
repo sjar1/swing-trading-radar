@@ -16,6 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import quote
 
+import swing_events as events
 from swing_risk_limit import TRADE_RISK_FRACTION
 
 BASE = "https://paper-api.alpaca.markets"
@@ -1120,11 +1121,17 @@ def main():
     awaiting_confirmation = {s["ticker"] for s in candidates if s.get("ticker") not in confirmed}
     candidates = ranked_entries(candidates, confirmed)
     fed_event, fed_cutoff = fed_window(now)
-    resume = buy_resume_time(now)
+    labels, cutoff = events.calendar(now)
+    resume = max((t for t in (buy_resume_time(now), cutoff) if t and t > now), default=None)
+    guard = confirmation.get("market_guard", {}) if confirmed else (payload.get("market_guard", {}) if intraday else {})
     paused = resume is not None
     pause_reason = "fed_release_pause" if fed_cutoff and now < fed_cutoff else "automatic_buys_paused"
+    if cutoff and now < cutoff and not (fed_cutoff and now < fed_cutoff):
+        pause_reason = "economic_release_pause"
     new_orders = []
     diagnostics = {
+        "economic_events": labels, "economic_cutoff": cutoff.isoformat() if cutoff else None,
+        "market_guard": guard, "blocked_study": [],
         "market_open": market_open,
         "minimum_entry_shares": MIN_ENTRY_SHARES,
         "entry_target_dollars": float(entry_dollar_target(equity, last_equity)),
@@ -1182,8 +1189,6 @@ def main():
     diagnostics["entry_market_state"] = market_state
     decisions_by_ticker = {decision["ticker"]: decision for decision in diagnostics["candidate_decisions"]}
     for signal in candidates:
-        if paused:
-            break
         ticker = signal.get("ticker", "")
         from swing_universe_limits import valid_symbol
         if not valid_symbol(ticker):
@@ -1212,14 +1217,28 @@ def main():
                             affordable_shares=sized["qty"] if sized else 0,
                             minimum_shares=MIN_ENTRY_SHARES)
             continue
+        evidence = confirmed[ticker]
+        state = market_state if guard.get("mode") == "healthy" else "unavailable"
+        block = (pause_reason if paused else
+                 events.restriction(guard, ticker, evidence, cutoff, len(new_orders))
+                 or fed_entry_block(fed_cutoff, evidence, confirmation, market_state)
+                 or market_entry_block(evidence, state))
+        if not block and guard.get("mode") != "healthy":
+            reduced = events.reduced_plan(plan, MIN_ENTRY_SHARES)
+            if reduced is None:
+                block = "uncertain_below_minimum"
+            else:
+                plan = reduced
+        if block:
+            decision.update(execution_status="BLOCKED", reason=block)
+            diagnostics["blocked_study"].append(dict(ticker=ticker, reason=block,
+                limit=plan["limit"], stop=plan["stop"], qty=plan["qty"]))
+            continue
         decision.update(planned_dollars=round(plan["qty"] * plan["limit"], 2), planned_shares=plan["qty"], standard_shares=full_plan["qty"],
                         planned_risk=plan["risk"], portfolio_risk_available=round(remaining_risk, 2),
                         downsized_for_portfolio_risk=plan["qty"] < full_plan["qty"])
-        market_block = (fed_entry_block(fed_cutoff, confirmed[ticker], confirmation, market_state)
-                        or market_entry_block(confirmed[ticker], market_state))
-        if market_block:
-            decision.update(execution_status="BLOCKED", reason=market_block)
-            continue
+        if paused:  # Keep a separate hard interlock before any broker entry.
+            break
         client_id, block = entry_cycle(ticker, confirmed[ticker], order_history, now)
         if block:
             decision.update(execution_status="BLOCKED", reason=block)
