@@ -24,7 +24,7 @@ def _keyed(rows,allowed,through):
 
 
 def review(snapshot,published,prior_dates,captured_through,anchors,target_history=None,*,
-           mature_references=None,reference_audit_at=None):
+           mature_references=None,reference_audit_at=None,promotion_audit=False):
     """Consume only timely, caller-authenticated observations.
 
     One slot per due decision including missing ones; after-cutoff input
@@ -49,6 +49,11 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
         refs=_keyed({} if mature_references is None else mature_references,e.decisions,through)
         from bot2_rolling_reference_review import review_decision,summarize_references
         ref_rows=[]
+    if type(promotion_audit) is not bool:raise ValueError('promotion audit must be explicit boolean')
+    promotion=None
+    if promotion_audit:
+        from bot2_promotion_confidence import PromotionAudit
+        promotion=PromotionAudit(e)
     slots=[];summary=Counter(dict(due_slots=0,expected_targets=0,selected=0,shortfall=0,
         full50_slots=0,no_rankable_slots=0,paired_market_symbols=0,expected_market_symbols=0,
         full_market_376_slots=0,all_benchmarks_slots=0,fixed50_rankable=0,rolling_fixed_overlap=0,
@@ -65,6 +70,9 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
             t=e.anchors[index];v=a.get(t) or {}
             e.record(t,v.get('moomoo'),v.get('iex'));index+=1
         s=e.refresh(d);m=e.target_history(d,h.get(d))
+        if promotion is not None:
+            promotion.observe(d,h.get(d),reference=refs.get(d) if reference_enabled else None,
+                reference_audit_at=audit if reference_enabled else None)
         if reference_enabled:
             ref_rows.append(review_decision(e,d,audit,refs.get(d),target_records=h.get(d)))
         selected=set(s['selected']);first=prior_selected is None
@@ -111,4 +119,5 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
         independent_mature_reference_verified=False,strategy_profitability_verified=False,execution_admitted=False,network_calls=0,orders_submitted=0)
     if reference_enabled:
         result['mature_reference_audit']=summarize_references(ref_rows,audit)
+    if promotion is not None:result['promotion_continuity_audit']=promotion.summary()
     return result
