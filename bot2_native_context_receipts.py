@@ -8,8 +8,7 @@ receipt is the actual availability clock. This does not prove bar finality.
 from datetime import timedelta
 from bot2_crossfeed_asof import _dt, M
 from bot2_ranked_data_challenger import freeze
-from bot2_dia_quote_clock import plan
-from bot2_native_context_rolling50 import SOURCE
+from bot2_native_context_rolling50 import SOURCE,native_decisions
 from bot2_moomoo_readonly import BENCHMARKS
 
 ENDPOINT='/v2/stocks/bars'
@@ -20,7 +19,7 @@ MAX_BATCH=168
 def proposal(snapshot,published,prior,decision):
     p=freeze(snapshot,published,prior)
     d=_dt(decision)
-    if d not in plan(snapshot)[0]:raise ValueError('foreign decision')
+    if d not in native_decisions(snapshot):raise ValueError('foreign decision')
     names=tuple(p['ranked'])+BENCHMARKS
     batches=[]
     for i in range(0,504,MAX_BATCH):
