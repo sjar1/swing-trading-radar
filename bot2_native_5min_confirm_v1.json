@@ -1,0 +1,77 @@
+{
+  "version": "native_5min_confirm_v1",
+  "registered_at": "2026-12-31T20:41:11.281004+00:00",
+  "development_through": "2026-12-31",
+  "evaluation_regular_sessions": [
+    "2027-01-04",
+    "2027-01-05",
+    "2027-01-06",
+    "2027-01-07",
+    "2027-01-08"
+  ],
+  "variant_count": 1,
+  "original_fixed_24_holdout_unchanged": true,
+  "purpose": "Research-only discovery screen; no orders, allocation, deployment or profitability assumption.",
+  "selection": "unchanged native_context_rolling50_v1, 500 frozen context, <=50 rolling names; prior eligibility and exact predecision selection timing unchanged; no missing-as-flat or forced refill.",
+  "decision_grid": "63 regular decisions 10:00 to 15:10 ET (09:00 to 14:10 CT); exact 5-minute grid; native and matched minute control feature watermark D-5m; actual receipts <D.",
+  "features": {
+    "native": "complete same-source raw IEX 5Min OHLCV from open through D-5m, >=5 blocks, no imputation or mixed volumes, endpoint revision veto",
+    "ema_bars": [
+      2,
+      4
+    ],
+    "rsi_bars": 3,
+    "atr_bars": 3,
+    "vwap": "session native typical-price proxy, not trade VWAP",
+    "price_min": 10,
+    "price_max": 150,
+    "rsi_bounds": [
+      50,
+      75
+    ],
+    "atr_extension_max": 2,
+    "confirmation": "penultimate complete native candle breaks preceding 3-bar high in proven trend or crosses native VWAP in proven mixed context; next complete positive candle closes higher and holds above level/VWAP; no first-touch buy",
+    "relative_volume": ">=1.25, same five-minute clock bin vs all 14 prior full regular sessions, native IEX raw shares; missing or unverified provenance veto",
+    "market": "499 other-peer denominator, >=375 known, lower bound >=50%; >=3 of 4 advancing, IWM positive, own relative to IWM positive, exact matching 16 IEX SPY 1m closes 15m volatility <=.003; native 60% breadth regime must be known if all four up; no SIP live"
+  },
+  "entry_screen": "strict predecision IEX quote <=5sec, spread <=1c, cost=max(2c,spread+1c)<=20% risk gap, original payoff hurdle, price*1.001 rounded no chase, last native 5m low stop; research candidate only. Original $25 risk, $400 per-position cap, 5 positions/$2,000 total exposure, loss cap and stateful ledger required for actual replay, no actual order.",
+  "matched_control": "Separate adapted minute spread reference, same preselected rolling names, same D-5m feature watermark and native market context, same 125% RVOL, original one-minute shape/expanded setup, tight quote guard, independently replay portfolio per arm, no trail or retry. Do not equate with original fixed 24 reports or original session-time control. Explicitly distinguish actual original minute coverage at its D-1 watermark from matched profitability control.",
+  "outcomes": "Independent same decision post-cutoff quotes and price paths; missing bars/fills/outcomes remain missing, not zero. Same original conservative fill, stop/target/time and loss controls, exact allocation per arm. Delayed SIP for independent mature research reference only, never execution quotes. Do not infer intrabar sequence from 5Min OHLCV.",
+  "stress_extra_cents_share_roundtrip": [
+    0,
+    1,
+    2,
+    3,
+    5
+  ],
+  "primary_stress": 2,
+  "screen": "All 5 independent closed sessions, complete 63-anchor scan ledger, no missing inputs/outcomes, >=20 completed each, challenger frequency >= control, positive absolute and incremental 2c, positive incremental baseline, higher 2c net/trade, no higher realized daily drawdown or no-fill count, positive absolute and incremental after best symbol/day and worst joint removals. No-trade or unavailable => inconclusive. Independent subsequent confirmation required.",
+  "data_pilot_proposal": {
+    "date": "2027-01-04",
+    "decision_times_ct": [
+      "09:20",
+      "09:25"
+    ],
+    "reference_times_ct": [
+      "09:40",
+      "09:45"
+    ],
+    "max_GETs": 28,
+    "max_retries": 0,
+    "max_subscriptions": 0,
+    "provider": "existing Alpaca market-data read only",
+    "scope": "3 native context batches, 1 native full target history, 2 minute target history batches, 1 SPY minute guard, 1 target quote, 6 mature SIP endpoint batches per decision; no outcome score or actual dispatch authorization",
+    "status": "not_authorized_for_dispatch"
+  },
+  "code_git_blobs": {
+    "bot2_native_technical_challenger.py": "3611878f127111294a8a742b435365321fa44a81",
+    "bot2_native_target_request_plan.py": "6bc30f1f46b978902f046e7327394a8e8c054ba3",
+    "bot2_native_technical_scorecard.py": "131afc755c4b78eabbaeb1c68d545acca01128d9",
+    "bot2_native_target_support.py": "661f3aa39c0a684cfd36c024e2f81d9ec6c7aff0",
+    "bot2_native_context_rolling50.py": "250edb369b96a56ee9480c1b7048685c56cabe55",
+    "bot2_native_context_receipts.py": "bf514a73aaa06c6a4114cae466232f4adfb381ba",
+    "bot2_technicals.py": "9ed2450b72dbd327dce608dfcb9f766b62ccb1e9",
+    "bot2_profit_robustness.py": "5fb1ef5b9d905fb4a71d2a258295faebb841a050",
+    "bot2_expansion.py": "7705ac6fc68a7b7058943295a5e464e1b28f2ec3"
+  }
+}
