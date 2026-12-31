@@ -72,19 +72,13 @@ def _reference_index(records,names,o,c,a,d):
     return _index(eligible,names,o,c,a)[0]
 
 
-def review(snapshot,published,prior_dates,decision,audit_at,native_receipts,
-           *,minute_receipts=None,quotes=None,mature_reference=None):
-    p=freeze(snapshot,published,prior_dates)
-    o,c,d,a=map(_dt,(p['opening'],p['closing'],decision,audit_at))
-    decisions,_=plan(snapshot)
-    if d not in decisions or not d<=a<=c+24*60*M:
-        raise ValueError('invalid decision or audit')
+def _context(p,o,c,d,a,cut,native_receipts):
     roster=p['ranked']; names=set(roster)|set(BENCHMARKS)
     idx=_native_index(native_receipts,names,o,c,a)
     first,last=d-25*M,d-10*M
     signs={};returns={};status=Counter()
     for s in names:
-        f,x=_native_at(idx,s,first,d); l,y=_native_at(idx,s,last,d)
+        f,x=_native_at(idx,s,first,cut); l,y=_native_at(idx,s,last,cut)
         signs[s]=_direction(x,y)
         if signs[s] is not None:
             change=y/x-1
@@ -97,6 +91,29 @@ def review(snapshot,published,prior_dates,decision,audit_at,native_receipts,
               and signs[s]==1 and returns[s]>returns['SPY']]
     rankable.sort(key=lambda s:(-(returns[s]-returns['SPY']),prior_order[s],s))
     selected=tuple(rankable[:50])
+    return signs,returns,status,rankable,selected,first,last
+
+
+def select_targets(snapshot,published,prior_dates,decision,asof,native_receipts):
+    """Private in-memory predecision selection for bounded target requests.
+    No future receipt is allowed; final review must verify the same digest.
+    """
+    p=freeze(snapshot,published,prior_dates)
+    o,c,d,a=map(_dt,(p['opening'],p['closing'],decision,asof))
+    if d not in plan(snapshot)[0] or not d-5*M<a<d:
+        raise ValueError('invalid selection cutoff')
+    return _context(p,o,c,d,a,a,native_receipts)[4]
+
+
+def review(snapshot,published,prior_dates,decision,audit_at,native_receipts,
+           *,minute_receipts=None,quotes=None,mature_reference=None):
+    p=freeze(snapshot,published,prior_dates)
+    o,c,d,a=map(_dt,(p['opening'],p['closing'],decision,audit_at))
+    decisions,_=plan(snapshot)
+    if d not in decisions or not d<=a<=c+24*60*M:
+        raise ValueError('invalid decision or audit')
+    roster=p['ranked']; names=set(roster)|set(BENCHMARKS)
+    signs,returns,status,rankable,selected,first,last=_context(p,o,c,d,a,d,native_receipts)
     groups={'rolling50':selected,'prior50':p['eligible'][:50],'original26':p['original_cohort']}
     all_benchmark_context=all(signs[s] is not None for s in BENCHMARKS)
     total=totals(roster,signs)
