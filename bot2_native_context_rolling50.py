@@ -9,9 +9,8 @@ from collections import Counter, defaultdict
 from math import isfinite
 from bot2_crossfeed_asof import _dt, _index, _at, M, MAX_OBSERVATIONS
 from bot2_coherent_input_shadow import _quote_index, _quote
-from bot2_target_watermark import _support
 from bot2_ranked_data_challenger import freeze, digest
-from bot2_dia_quote_clock import plan
+from bot2_data_cohort import validate
 from bot2_peer_breadth import classify, counts, totals, THRESHOLDS, risk_cell
 from bot2_moomoo_readonly import BENCHMARKS
 
@@ -19,6 +18,23 @@ VERSION = 'native_context_rolling50_v1'
 SOURCE = 'iex_native_5min'
 STEP = 5*M
 MIN_PEERS = 375
+
+
+def native_decisions(snapshot):
+    """Same original entry-window grid; no trading-module import."""
+    validate(snapshot)
+    w=snapshot['window']
+    o,end,entry,c=map(_dt,(w['open'],w['entry_end'],w['entry_start'],w['close']))
+    if c-o!=390*M or _dt(snapshot['frozen_at'])>=o:
+        raise ValueError('regular pre-open frozen session required')
+    return tuple(o+i*M for i in range(25,390,5) if entry<=o+i*M<end)
+
+
+def _shape(rows):
+    # Identical original watermark support predicate; never compute signal.
+    valid=[p is not None and v is not None for _,p,v in rows]
+    n=len(valid)
+    return n>=22 and all(valid[-22:]) and sum(valid[:15])>=12 and 5*sum(valid)>=4*n
 
 
 def _price(row):
@@ -100,7 +116,7 @@ def select_targets(snapshot,published,prior_dates,decision,asof,native_receipts)
     """
     p=freeze(snapshot,published,prior_dates)
     o,c,d,a=map(_dt,(p['opening'],p['closing'],decision,asof))
-    if d not in plan(snapshot)[0] or not d-5*M<a<d:
+    if d not in native_decisions(snapshot) or not d-5*M<a<d:
         raise ValueError('invalid selection cutoff')
     return _context(p,o,c,d,a,a,native_receipts)[4]
 
@@ -109,7 +125,7 @@ def review(snapshot,published,prior_dates,decision,audit_at,native_receipts,
            *,minute_receipts=None,quotes=None,mature_reference=None):
     p=freeze(snapshot,published,prior_dates)
     o,c,d,a=map(_dt,(p['opening'],p['closing'],decision,audit_at))
-    decisions,_=plan(snapshot)
+    decisions=native_decisions(snapshot)
     if d not in decisions or not d<=a<=c+24*60*M:
         raise ValueError('invalid decision or audit')
     roster=p['ranked']; names=set(roster)|set(BENCHMARKS)
@@ -139,9 +155,9 @@ def review(snapshot,published,prior_dates,decision,audit_at,native_receipts,
         for s in g:
             n,obs,adv=counts(roster,signs,s,total)
             coverage=obs>=MIN_PEERS
-            shape=None if mi is None else _support([
+            shape=None if mi is None else _shape([
                 _at(mi,'iex',s,o+j*M,'open',d)
-                for j in range(int((d-M-o)//M))])['original_shape_inputs']
+                for j in range(int((d-M-o)//M))])
             fresh=None if qi is None else _quote(qi,s,d)=='fresh'
             joint=None if shape is None or fresh is None else (
                 coverage and all_benchmark_context and signs[s] is not None and shape and fresh)
