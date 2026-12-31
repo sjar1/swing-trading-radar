@@ -5,6 +5,7 @@ Alpaca historical bars have no per-row publication/revision timestamp here:
 request start is a conservative lower bound on an observed revision, response
 receipt is the actual availability clock. This does not prove bar finality.
 """
+from datetime import timedelta
 from bot2_crossfeed_asof import _dt, M
 from bot2_ranked_data_challenger import freeze
 from bot2_dia_quote_clock import plan
@@ -26,7 +27,7 @@ def proposal(snapshot,published,prior,decision):
         batch=names[i:i+MAX_BATCH]
         batches.append(dict(endpoint=ENDPOINT,params=dict(symbols=','.join(batch),
             timeframe='5Min',feed='iex',adjustment='raw',start=(d-25*M).isoformat(),
-            end=(d-10*M).isoformat(),limit=10000),names=batch))
+            end=(d-5*M-timedelta(seconds=1)).isoformat(),limit=10000),names=batch))
     return dict(version=VERSION,snapshot_id=p['snapshot_id'],decision=d.isoformat(),
                 earliest_request=(d-5*M).isoformat(),batches=batches,
                 max_requests=3,max_rows=2016,retries=0,network_calls=0,
@@ -50,7 +51,7 @@ def normalize(snapshot,published,prior,decision,batch_id,receipt):
     if not d-5*M<=start<=end<d:
         raise ValueError('request before completion or late')
     payload=receipt['payload']
-    if not isinstance(payload,dict) or payload.get('next_page_token') or not isinstance(payload.get('bars'),dict):
+    if not isinstance(payload,dict) or 'next_page_token' not in payload or payload.get('next_page_token') or not isinstance(payload.get('bars'),dict):
         raise ValueError('incomplete or paginated batch')
     bars=payload['bars']
     if not set(bars)<=set(b['names']):
