@@ -1,0 +1,131 @@
+name: Bot 2 native-context one-time Dec31 data-only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    concurrency:
+      group: bot2-native-context-dec31
+      cancel-in-progress: false
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      BOT2_NATIVE_DEC31_AUTHORIZED: '1'
+    steps:
+      - name: Verify unique owner dispatch and trusted frozen archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(TZ=America/Chicago date +%F)" = 2026-12-31
+          test "$(date -u +%s)" -lt "$(date -ud '2026-12-31 19:44:55 UTC' +%s)"
+          dir="$RUNNER_TEMP/bot2-native-dec31"
+          mkdir -m 700 "$dir"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api -X GET "$api/actions/workflows/bot2-native-context-dec31.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-31 -f per_page=100 > "$dir/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].actor.login=="sjar1" and .workflow_runs[0].run_attempt==1 and .workflow_runs[0].head_branch=="bot2/read-only-launch-validation" and .workflow_runs[0].event=="workflow_dispatch" and .workflow_runs[0].created_at>="2026-12-31T19:32:00Z" and .workflow_runs[0].created_at<"2026-12-31T19:41:00Z"' "$dir/runs.json" >/dev/null
+          gh api "$api/actions/artifacts/18324509288" > "$dir/artifact.json"
+          jq -e '.id==18324509288 and .expired==false and .name=="bot2-frozen-2026-12-31-be1c39be6b8fdf8495960f451c74cd8d1a407e98" and .workflow_run.id==52952702912 and .workflow_run.head_sha=="3a78663984447e8ba4af5f194d2e37cd3de98c80" and .digest=="sha256:76e8f8ac16c20576087b40862c58ac15f4acb0adb34e2bd0b814439e4e23e155" and .created_at=="2026-12-31T11:05:27Z" and .size_in_bytes==1155838' "$dir/artifact.json" >/dev/null
+          gh api "$api/actions/runs/52952702912" > "$dir/upstream.json"
+          jq -e '.conclusion=="success" and .head_branch=="main" and .workflow_id==462557323 and .run_attempt==1 and .actor.login=="sjar1" and .head_sha=="3a78663984447e8ba4af5f194d2e37cd3de98c80"' "$dir/upstream.json" >/dev/null
+          gh api "$api/actions/artifacts/18324509288/zip" > "$dir/frozen.zip"
+          printf '%s  %s\n' 76e8f8ac16c20576087b40862c58ac15f4acb0adb34e2bd0b814439e4e23e155 "$dir/frozen.zip" | sha256sum -c -
+      - uses: actions/checkout@v4
+        with:
+          ref: 9b43581e8269522b1a0d89ef8b2d5ae1d663b940
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_coherent_input_shadow.py
+            /bot2_cohort_lineage.py
+            /bot2_crossfeed_asof.py
+            /bot2_data_cohort.py
+            /bot2_data_confidence.py
+            /bot2_moomoo_cur_kline_asof.py
+            /bot2_moomoo_readonly.py
+            /bot2_peer_breadth.py
+            /bot2_ranked_data_challenger.py
+            /test_bot2_ranked_data_challenger.py
+            /bot2_native_context_dec31.py
+            /test_bot2_native_context_dec31.py
+            /bot2_native_context_rolling50.py
+            /bot2_native_context_receipts.py
+      - name: Verify exact source and credential-free preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "9b43581e8269522b1a0d89ef8b2d5ae1d663b940"
+          test "$(git hash-object bot2_coherent_input_shadow.py)" = "22b8506154a366289737641cb4e98278a709c391"
+          test "$(git hash-object bot2_cohort_lineage.py)" = "66d294c1c148a25d738147c71785a122703e2022"
+          test "$(git hash-object bot2_crossfeed_asof.py)" = "36360f3feea0135df661f3a234c50c0c701eb307"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_moomoo_cur_kline_asof.py)" = "291d612b9d684b97d2b8614cb01f97ce8b6b5ccc"
+          test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
+          test "$(git hash-object bot2_peer_breadth.py)" = "ff9631d952716f3261b16343a87b5b9833d490fb"
+          test "$(git hash-object bot2_ranked_data_challenger.py)" = "bbf8c0ecd047c18255a05f487d5c340c3dd83a50"
+          test "$(git hash-object test_bot2_ranked_data_challenger.py)" = "45d8996cb316ec922951192c31b47d8e513011b3"
+          test "$(git hash-object bot2_native_context_dec31.py)" = "43a4e47630b81067738fd915468bb9dcdbb8401f"
+          test "$(git hash-object test_bot2_native_context_dec31.py)" = "5d1bd896c77afaa2f6b177df1e5583b95596871d"
+          test "$(git hash-object bot2_native_context_rolling50.py)" = "250edb369b96a56ee9480c1b7048685c56cabe55"
+          test "$(git hash-object bot2_native_context_receipts.py)" = "bf514a73aaa06c6a4114cae466232f4adfb381ba"
+          python - <<'PY'
+          import os, socket, unittest
+          from pathlib import Path
+          from bot2_native_context_dec31 import frozen, DECISIONS
+          def forbid(*a,**kw): raise AssertionError('network disabled')
+          socket.socket.connect=socket.socket.connect_ex=forbid
+          frozen(Path(os.environ['RUNNER_TEMP'])/'bot2-native-dec31'/'frozen.zip')
+          suite=unittest.defaultTestLoader.loadTestsFromName('test_bot2_native_context_dec31')
+          result=unittest.TextTestRunner(verbosity=1).run(suite)
+          if not result.wasSuccessful(): raise SystemExit(1)
+          PY
+      - name: Recheck unique owner run immediately before observation window
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          start="$(date -ud '2026-12-31 19:42:00 UTC' +%s)"
+          now="$(date -u +%s)"
+          if ((now<start)); then sleep "$((start-now))"; fi
+          test "$(date -u +%s)" -lt "$(date -ud '2026-12-31 19:44:55 UTC' +%s)"
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-native-context-dec31.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-31 -f per_page=100 > "$RUNNER_TEMP/bot2-native-dec31/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1' "$RUNNER_TEMP/bot2-native-dec31/runs.json" >/dev/null
+      - name: One bounded native-context and target data-only pilot
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 pilot_aggregate
+          python - <<'PY' > pilot_aggregate/summary.json
+          import os,json
+          from pathlib import Path
+          from bot2_native_context_dec31 import frozen,Transport,collect,START,S,M,clock
+          if not (os.getenv('GITHUB_REPOSITORY')=='sjar1/swing-trading-radar'
+              and os.getenv('GITHUB_REF')=='refs/heads/bot2/read-only-launch-validation'
+              and os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch' and os.getenv('GITHUB_ACTOR')=='sjar1'
+              and os.getenv('GITHUB_RUN_ATTEMPT')=='1' and os.getenv('INTRADAY_PAPER_ORDERS')=='0'
+              and os.getenv('BOT2_NATIVE_DEC31_AUTHORIZED')=='1' and START-3*M<=clock()<START-5*S):
+              raise SystemExit('guard blocked')
+          s=frozen(Path(os.environ['RUNNER_TEMP'])/'bot2-native-dec31'/'frozen.zip')
+          key=os.environ.pop('ALPACA_INTRADAY_API_KEY','')
+          secret=os.environ.pop('ALPACA_INTRADAY_API_SECRET','')
+          if not key or not secret:raise SystemExit('data credentials unavailable')
+          t=Transport(s,key,secret,verified=True)
+          r=collect(s,t.read)
+          r.update(source_pin='9b43581e8269522b1a0d89ef8b2d5ae1d663b940',frozen_artifact_id=18324509288,workflow_run_id=os.environ['GITHUB_RUN_ID'])
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot2-native-context-dec31-${{ github.run_id }}
+          path: pilot_aggregate/summary.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove only temporary inputs
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/bot2-native-dec31"
