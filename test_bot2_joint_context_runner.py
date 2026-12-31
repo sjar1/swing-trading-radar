@@ -75,4 +75,28 @@ class Coordinator(unittest.TestCase):
         for x in r['requests']:
             if x['name'].startswith(('sip_','dia_trade_')):
                 self.assertGreaterEqual(x['requested_at'],(D+20*M).isoformat())
+    def test_near_boundary_opt_in(self):
+        from test_bot2_joint_timing_repair import fixtures,plan
+        j,p=fixtures()
+        j=json.loads(json.dumps(j).replace('2026-12-31','2026-12-23'))
+        p=json.loads(json.dumps(p).replace('2026-12-31','2026-12-23'))
+        tp=plan(j,p,evaluation_session='2026-12-28',locked_at='2026-12-23T19:15:00+00:00')
+        clock=Clock(D-17*M);m=Fake(clock,self.p,'mm');a=Fake(clock,self.p,'alp')
+        r=collect(self.s,PUB,PRIOR,D,m,a,clock=clock,sleep=clock.sleep,run_wave=serial_wave,timing_plan=tp)
+        self.assertEqual(r['status'],'completed_diagnostic_only',r)
+        self.assertEqual(r['request_counts'],{'moomoo':8,'alpaca':26})
+        self.assertEqual(r['timing_repair']['plan_digest'],tp['plan_digest'])
+        for k,base in enumerate((D-15*M,D)):
+            for provider,prefix in [('iex','iex'),('moomoo','mm')]:
+                times=[x for x in r['requests'] if x['name'].startswith(f'{prefix}_{k}_')]
+                self.assertEqual(min(x['requested_at'] for x in times),(base-tp['leads_seconds'][provider]*S).isoformat())
+                self.assertTrue(all(x['received_at']<base.isoformat() for x in times))
+        self.assertEqual(r['context']['observations']['0']['ages']['5']['universe']['modes']['conflict_veto_union']['paired'],500)
+        self.assertFalse(r['admitted_for_execution'])
+        self.assertNotIn('"payload"',json.dumps(r))
+    def test_tampered_plan_stops_before_credentials(self):
+        from test_bot2_joint_timing_repair import plan
+        clock=Clock(D-17*M);m=Fake(clock,self.p,'mm');a=Fake(clock,self.p,'alp')
+        r=collect(self.s,PUB,PRIOR,D,m,a,clock=clock,sleep=clock.sleep,run_wave=serial_wave,timing_plan=plan())
+        self.assertEqual(r['status'],'stopped_or_unavailable');self.assertFalse(m.calls or a.calls)
 if __name__=='__main__':unittest.main()
