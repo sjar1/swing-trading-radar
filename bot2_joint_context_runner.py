@@ -65,7 +65,7 @@ def _dia_summary(p,d,first,later,sip,trade,ix,audit):
                 final_bar_semantics_verified=False,actual_provider_method_verified=False)
 
 def collect(snapshot,published,prior_dates,decision,mmclient,aclient,*,clock=utcnow,sleep=time.sleep,
-            run_wave=wave):
+            run_wave=wave,timing_plan=None):
     """One fixed window only. Actual transport caller separately approved.
 
     Two concurrent provider streams at each anchor. IEX 3/2/1 wave order;
@@ -113,6 +113,23 @@ def collect(snapshot,published,prior_dates,decision,mmclient,aclient,*,clock=utc
         if kind=='iex':r['feed']='iex'
         (moomoo if kind=='moomoo' else iex)[k][i]=r
     def anchor(k,base):
+        if timing_plan is not None:
+            # Opt-in challenger only. Old immutable pilot and original
+            # decision cutoff remain unchanged. Each transport starts on
+            # its own prospectively locked lead, not a common 4s offset.
+            from bot2_joint_timing_repair import capture_provider
+            def one_provider(kind):
+                vendor='moomoo' if kind=='moomoo' else 'alpaca'
+                prefix='mm' if kind=='moomoo' else 'iex'
+                r=capture_provider(timing_plan,kind,base,clock=now,wait_until=wait,
+                    read=lambda i:call(vendor,f'{prefix}_{k}_{i}')[2],run_wave=run_wave)
+                for i,x in r['receipts'].items():
+                    record(k,kind,i,x['requested_at'],x['received_at'],x['payload'])
+                return dict(provider=kind,attempted=r['attempted'],
+                            missing_batches=r['missing_batches'],stop=r['stopped'])
+            # Slow provider starts first; IEX runs independently nearer cutoff.
+            out['timing_repair']['anchors'].append(run_wave(('moomoo','iex'),one_provider))
+            return
         wait(base-4*S)
         def mm(_):
             for i in range(2):
@@ -135,6 +152,14 @@ def collect(snapshot,published,prior_dates,decision,mmclient,aclient,*,clock=utc
         first_anchor=d-15*M
         if not first_anchor-2*M<=start<=first_anchor-25*S:
             out['status']='outside_predeclared_start_window';return out
+        if timing_plan is not None:
+            from bot2_joint_timing_repair import provider_window
+            for provider in ('iex','moomoo'):
+                for base in (first_anchor,d):
+                    provider_window(timing_plan,provider,base)
+            out['timing_repair']=dict(version=timing_plan['version'],
+                 plan_digest=timing_plan['plan_digest'],
+                 leads_seconds=timing_plan['leads_seconds'],anchors=[])
         _,_,raw=call('moomoo','quota_before');out['quota_before']=quota_receipt(raw)
         if out['quota_before']!=ZERO:out['status']='quota_not_clear';return out
         anchor(0,first_anchor);anchor(1,d)
