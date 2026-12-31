@@ -11,7 +11,6 @@
         }
       ],
       "BUG": [],
-      "RBRK": [],
       "PLTR": [
         {
           "headline": "Surf Air Mobility to Acquire Tuvoli, Expanding SurfOS Capabilities Powered by Palantir",
@@ -20,6 +19,7 @@
           "created_at": "2026-12-29T22:31:58Z"
         }
       ],
+      "RBRK": [],
       "CVLT": [],
       "CIBR": [],
       "HACK": [],
@@ -5378,7 +5378,7 @@
     "CVLT": {
       "issuer": "Commvault Systems, Inc. Common Stock",
       "name": "Commvault Systems, Inc. Common Stock",
-      "detail_attempt": 1798645075,
+      "detail_attempt": 1798675508,
       "industry": "Software - Application",
       "range_52_week": {
         "high": {
@@ -5425,7 +5425,8 @@
           "estimated_eps": 0.98
         }
       ],
-      "eps_day": "2026-12-30"
+      "eps_day": "2026-12-30",
+      "sector_attempt": "2026-12-30"
     },
     "WMB": {
       "issuer": "Williams Companies Inc.",
@@ -24679,19 +24680,27 @@
     },
     "AVPT": {
       "issuer": "AvePoint, Inc. Class A Common Stock",
-      "name": "AvePoint, Inc. Class A Common Stock"
+      "name": "AvePoint, Inc. Class A Common Stock",
+      "detail_attempt": 1798675508,
+      "sector_attempt": "2026-12-30"
     },
     "CRML": {
       "issuer": "Critical Metals Corp. Ordinary Shares",
-      "name": "Critical Metals Corp. Ordinary Shares"
+      "name": "Critical Metals Corp. Ordinary Shares",
+      "detail_attempt": 1798675508,
+      "sector_attempt": "2026-12-30"
     },
     "OTF": {
       "issuer": "Blue Owl Technology Finance Corp.",
-      "name": "Blue Owl Technology Finance Corp."
+      "name": "Blue Owl Technology Finance Corp.",
+      "detail_attempt": 1798675508,
+      "sector_attempt": "2026-12-30"
     },
     "ORI": {
       "issuer": "Old Republic International Corporation",
-      "name": "Old Republic International Corporation"
+      "name": "Old Republic International Corporation",
+      "detail_attempt": 1798675508,
+      "sector_attempt": "2026-12-30"
     },
     "FLMI": {
       "issuer": "Franklin Dynamic Municipal Bond ETF",
@@ -24701,7 +24710,9 @@
     },
     "TDC": {
       "issuer": "TERADATA CORPORATION",
-      "name": "TERADATA CORPORATION"
+      "name": "TERADATA CORPORATION",
+      "detail_attempt": 1798675508,
+      "sector_attempt": "2026-12-30"
     },
     "BCI": {
       "issuer": "abrdn Bloomberg All Commodity Strategy K-1 Free ETF",
@@ -24710,7 +24721,7 @@
       "fund": true
     }
   },
-  "generated_at": "2026-12-31T00:03:09.995104+00:00",
+  "generated_at": "2026-12-31T00:05:18.174326+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -24768,7 +24779,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 75,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "BUG",
@@ -24827,62 +24838,6 @@
       "readiness_delta": 0
     },
     {
-      "ticker": "RBRK",
-      "price": 164.61,
-      "trade_timestamp": "2026-12-30T20:59:50.800419562Z",
-      "previous_20d_high": 167.1,
-      "gap_to_breakout_pct": 1.49,
-      "ema20": 130.27,
-      "ema50": 120.32,
-      "rsi_previous_close": 74.7,
-      "macd_hist_previous_close": 4.5952,
-      "iex_day_volume": 280811,
-      "previous_close_rvol": 1.71,
-      "early_warning": true,
-      "breakout_above_prior_high": false,
-      "readiness_version": 2,
-      "readiness_weights": {
-        "trend": 18,
-        "near_high": 10,
-        "macd": 12,
-        "rsi": 10,
-        "breakout": 10,
-        "volume_pace": 15,
-        "prior_volume": 10,
-        "atr_range": 8,
-        "ema_slope": 7
-      },
-      "atr_pct_previous_close": 5.25,
-      "ema20_change_5_sessions_pct": 10.58,
-      "readiness_checks": {
-        "trend": true,
-        "near_high": true,
-        "macd": true,
-        "rsi": true,
-        "breakout": false,
-        "volume_pace": null,
-        "prior_volume": true,
-        "atr_range": true,
-        "ema_slope": true,
-        "price": true,
-        "liquidity": true
-      },
-      "average_daily_dollar_volume": 505534885.77556354,
-      "readiness_limits": {
-        "min_price": null,
-        "max_price": null,
-        "min_dollar_volume": 4000000,
-        "liquidity_sessions": 15,
-        "volume_pace_min": 1.5,
-        "prior_rvol_min": 1.2,
-        "atr_pct_min": 2.5,
-        "atr_pct_max": 6.5
-      },
-      "context_date": "2026-12-30",
-      "readiness_score": 75,
-      "readiness_delta": 10
-    },
-    {
       "ticker": "PLTR",
       "price": 212.94,
       "trade_timestamp": "2026-12-30T21:32:31.262194306Z",
@@ -24924,6 +24879,62 @@
         "liquidity": true
       },
       "average_daily_dollar_volume": 3615011062.8531647,
+      "readiness_limits": {
+        "min_price": null,
+        "max_price": null,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-30",
+      "readiness_score": 75,
+      "readiness_delta": 0
+    },
+    {
+      "ticker": "RBRK",
+      "price": 164.61,
+      "trade_timestamp": "2026-12-30T20:59:50.800419562Z",
+      "previous_20d_high": 167.15,
+      "gap_to_breakout_pct": 1.52,
+      "ema20": 130.27,
+      "ema50": 120.32,
+      "rsi_previous_close": 74.7,
+      "macd_hist_previous_close": 4.5952,
+      "iex_day_volume": 280811,
+      "previous_close_rvol": 1.71,
+      "early_warning": true,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 5.26,
+      "ema20_change_5_sessions_pct": 10.58,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": true,
+        "macd": true,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": true,
+        "atr_range": true,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 505534885.77556354,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -24992,7 +25003,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 75,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "CIBR",
@@ -25048,7 +25059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 75,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "HACK",
@@ -25104,7 +25115,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 75,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ESLT",
@@ -25160,7 +25171,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 75,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "HXL",
@@ -25272,7 +25283,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 19
+      "readiness_delta": 0
     },
     {
       "ticker": "STIP",
@@ -25328,7 +25339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 57
+      "readiness_delta": 0
     },
     {
       "ticker": "JEPQ",
@@ -25384,7 +25395,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "CGBL",
@@ -25440,7 +25451,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "HAE",
@@ -25496,7 +25507,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TRP",
@@ -25552,7 +25563,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "CGDV",
@@ -25608,7 +25619,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "ABT",
@@ -25664,7 +25675,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "SPYV",
@@ -25720,7 +25731,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 67,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "MOH",
@@ -25888,7 +25899,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": 2
+      "readiness_delta": 0
     },
     {
       "ticker": "SNX",
@@ -27064,7 +27075,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NSIT",
@@ -27400,7 +27411,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GMED",
@@ -27574,8 +27585,8 @@
       "ticker": "CSCO",
       "price": 137.34,
       "trade_timestamp": "2026-12-30T20:59:59.664005913Z",
-      "previous_20d_high": 140.02,
-      "gap_to_breakout_pct": 1.91,
+      "previous_20d_high": 140.0,
+      "gap_to_breakout_pct": 1.9,
       "ema20": 123.48,
       "ema50": 114.79,
       "rsi_previous_close": 78.0,
@@ -27624,7 +27635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VTEC",
@@ -27680,7 +27691,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 60,
-      "readiness_delta": 40
+      "readiness_delta": 0
     },
     {
       "ticker": "JMUB",
@@ -27736,7 +27747,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 60,
-      "readiness_delta": 40
+      "readiness_delta": 0
     },
     {
       "ticker": "SPSB",
@@ -27792,7 +27803,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 47
+      "readiness_delta": 0
     },
     {
       "ticker": "FLOT",
@@ -27848,7 +27859,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 47
+      "readiness_delta": 0
     },
     {
       "ticker": "STRC",
@@ -27891,7 +27902,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 181900499.2994227,
+      "average_daily_dollar_volume": 181900495.4617864,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -28184,7 +28195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "HYG",
@@ -28240,7 +28251,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "USHY",
@@ -28296,7 +28307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "HYLB",
@@ -28352,7 +28363,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "JNK",
@@ -28408,7 +28419,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "SRLN",
@@ -28464,7 +28475,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 47
+      "readiness_delta": 0
     },
     {
       "ticker": "CZR",
@@ -28632,7 +28643,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "GD",
@@ -29360,7 +29371,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VZ",
@@ -30088,7 +30099,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "CMCSA",
@@ -30144,7 +30155,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "DTM",
@@ -30480,7 +30491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "EPD",
@@ -30592,7 +30603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "AER",
@@ -31488,7 +31499,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ABBV",
@@ -31656,7 +31667,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "DPZ",
@@ -32272,7 +32283,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "XLE",
@@ -32328,7 +32339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "CGGR",
@@ -32608,7 +32619,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "RTX",
@@ -32776,7 +32787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "SCI",
@@ -32832,7 +32843,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "NDAQ",
@@ -33000,7 +33011,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "BB",
@@ -33112,7 +33123,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "JBS",
@@ -33224,7 +33235,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FSLY",
@@ -33280,7 +33291,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AVPT",
@@ -33336,7 +33347,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "OKTA",
@@ -33504,7 +33515,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 65,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "YOU",
@@ -33616,7 +33627,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ET",
@@ -33784,7 +33795,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 57,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "SHY",
@@ -33840,7 +33851,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 45
+      "readiness_delta": 0
     },
     {
       "ticker": "JPIE",
@@ -33896,7 +33907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 23
+      "readiness_delta": 0
     },
     {
       "ticker": "PYLD",
@@ -33952,7 +33963,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 16
+      "readiness_delta": 0
     },
     {
       "ticker": "NTSK",
@@ -34008,7 +34019,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ATEN",
@@ -34120,7 +34131,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CHEF",
@@ -34232,7 +34243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "TRMB",
@@ -34624,7 +34635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "GNRC",
@@ -34792,7 +34803,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "ISRG",
@@ -34960,7 +34971,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "TENB",
@@ -35016,7 +35027,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NET",
@@ -35072,7 +35083,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RVTY",
@@ -35464,7 +35475,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AVGO",
@@ -35688,7 +35699,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AS",
@@ -36696,7 +36707,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GH",
@@ -37480,7 +37491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AKAM",
@@ -37536,7 +37547,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RGEN",
@@ -38096,7 +38107,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "CHDN",
@@ -38152,7 +38163,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "GENI",
@@ -38600,7 +38611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PTGX",
@@ -38992,7 +39003,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "JETS",
@@ -39048,7 +39059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 47
+      "readiness_delta": 0
     },
     {
       "ticker": "HSY",
@@ -39160,7 +39171,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "DXCM",
@@ -39440,7 +39451,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 19
+      "readiness_delta": 0
     },
     {
       "ticker": "CNK",
@@ -39944,7 +39955,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FTAI",
@@ -40168,7 +40179,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "TEX",
@@ -40448,7 +40459,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "MTZ",
@@ -40560,7 +40571,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EQPT",
@@ -40644,7 +40655,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 5.33,
+      "atr_pct_previous_close": 5.34,
       "ema20_change_5_sessions_pct": 4.02,
       "readiness_checks": {
         "trend": true,
@@ -41232,7 +41243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "MANE",
@@ -41456,7 +41467,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 55,
-      "readiness_delta": 17
+      "readiness_delta": 0
     },
     {
       "ticker": "WDC",
@@ -42128,7 +42139,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 53,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CRTO",
@@ -42296,7 +42307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 53,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "DUOL",
@@ -42352,7 +42363,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 53,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "DPC",
@@ -42408,7 +42419,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 53,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "PBLS",
@@ -42464,7 +42475,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 53,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "IWV",
@@ -42520,7 +42531,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 49,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHB",
@@ -42576,7 +42587,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 49,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ACWI",
@@ -42632,7 +42643,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 49,
-      "readiness_delta": 20
+      "readiness_delta": 0
     },
     {
       "ticker": "MUNI",
@@ -42688,7 +42699,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 48,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "BOXX",
@@ -42744,7 +42755,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 2
+      "readiness_delta": 0
     },
     {
       "ticker": "SGOV",
@@ -42800,7 +42811,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 37
+      "readiness_delta": 0
     },
     {
       "ticker": "SHV",
@@ -42856,7 +42867,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 37
+      "readiness_delta": 0
     },
     {
       "ticker": "JPST",
@@ -42912,7 +42923,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "JAAA",
@@ -42968,7 +42979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 37
+      "readiness_delta": 0
     },
     {
       "ticker": "BIL",
@@ -43024,7 +43035,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 37
+      "readiness_delta": 0
     },
     {
       "ticker": "USFR",
@@ -43080,7 +43091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 27
+      "readiness_delta": 0
     },
     {
       "ticker": "MINT",
@@ -43136,7 +43147,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NTNX",
@@ -43192,7 +43203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ELV",
@@ -43304,7 +43315,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "T",
@@ -43500,7 +43511,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 1.87,
+      "atr_pct_previous_close": 1.86,
       "ema20_change_5_sessions_pct": 1.61,
       "readiness_checks": {
         "trend": true,
@@ -43808,7 +43819,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "WELL",
@@ -44144,7 +44155,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "BYD",
@@ -44200,7 +44211,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "XOM",
@@ -44592,7 +44603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "EPRT",
@@ -45152,7 +45163,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "DOC",
@@ -45208,7 +45219,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AM",
@@ -45432,7 +45443,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "BDX",
@@ -45712,7 +45723,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHD",
@@ -45936,7 +45947,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "CPT",
@@ -45992,7 +46003,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "UDR",
@@ -46216,7 +46227,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "LABD",
@@ -46272,7 +46283,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "COP",
@@ -46776,7 +46787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "AMH",
@@ -46832,7 +46843,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "SUI",
@@ -46944,7 +46955,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "AMT",
@@ -47224,7 +47235,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "BN",
@@ -47448,7 +47459,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "MKL",
@@ -47728,7 +47739,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "ACGL",
@@ -48064,7 +48075,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "BTI",
@@ -48120,7 +48131,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "OMC",
@@ -48176,7 +48187,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "APG",
@@ -48344,7 +48355,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "EOG",
@@ -48568,7 +48579,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "ALL",
@@ -48792,7 +48803,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "EMR",
@@ -48960,7 +48971,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "GILD",
@@ -49016,7 +49027,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "TXG",
@@ -49128,7 +49139,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 47,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BAM",
@@ -49268,7 +49279,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 8.37,
+      "atr_pct_previous_close": 8.38,
       "ema20_change_5_sessions_pct": 6.5,
       "readiness_checks": {
         "trend": true,
@@ -49520,7 +49531,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHO",
@@ -49576,7 +49587,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "BRZE",
@@ -49688,7 +49699,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "SPIB",
@@ -49744,7 +49755,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": 35
+      "readiness_delta": 0
     },
     {
       "ticker": "OPCH",
@@ -49912,7 +49923,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "LIND",
@@ -50080,7 +50091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "RYTM",
@@ -50584,7 +50595,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 45,
-      "readiness_delta": 27
+      "readiness_delta": 0
     },
     {
       "ticker": "MOD",
@@ -50752,7 +50763,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "CACI",
@@ -50864,7 +50875,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GKOS",
@@ -50976,7 +50987,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "WWD",
@@ -51088,7 +51099,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": 8
+      "readiness_delta": 0
     },
     {
       "ticker": "MGNI",
@@ -51144,7 +51155,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "LFST",
@@ -51368,7 +51379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "BCO",
@@ -51424,7 +51435,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "SPOT",
@@ -51536,7 +51547,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "TME",
@@ -51872,7 +51883,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "SPHR",
@@ -51984,7 +51995,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "ZETA",
@@ -52040,7 +52051,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "EPAM",
@@ -52208,7 +52219,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "BOX",
@@ -52264,7 +52275,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "MPWR",
@@ -52320,7 +52331,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "CMG",
@@ -52432,7 +52443,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "SN",
@@ -52544,7 +52555,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "SG",
@@ -52600,7 +52611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "DOCU",
@@ -52656,7 +52667,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "AVAV",
@@ -52712,7 +52723,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 43,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "AIZ",
@@ -52768,7 +52779,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 40,
-      "readiness_delta": 30
+      "readiness_delta": 0
     },
     {
       "ticker": "MUD",
@@ -52880,7 +52891,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 19
+      "readiness_delta": 0
     },
     {
       "ticker": "SJNK",
@@ -52936,7 +52947,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 17
+      "readiness_delta": 0
     },
     {
       "ticker": "HALO",
@@ -53048,7 +53059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "MTUM",
@@ -53328,7 +53339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "URTH",
@@ -53776,7 +53787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "QUAL",
@@ -53888,7 +53899,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FEZ",
@@ -53944,7 +53955,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "MCHI",
@@ -54000,7 +54011,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 27
+      "readiness_delta": 0
     },
     {
       "ticker": "IVLU",
@@ -54056,7 +54067,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 20
+      "readiness_delta": 0
     },
     {
       "ticker": "BBJP",
@@ -54112,7 +54123,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 17
+      "readiness_delta": 0
     },
     {
       "ticker": "IEFA",
@@ -54168,7 +54179,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "DFAI",
@@ -54224,7 +54235,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FENI",
@@ -54280,7 +54291,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "IDEV",
@@ -54336,7 +54347,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "VUG",
@@ -54448,7 +54459,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "EWC",
@@ -54504,7 +54515,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FNDX",
@@ -54560,7 +54571,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "IWP",
@@ -54728,7 +54739,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "CRML",
@@ -54784,7 +54795,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 39,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "USAR",
@@ -54896,7 +54907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 38,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "FDS",
@@ -54952,7 +54963,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 38,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "ACN",
@@ -55008,7 +55019,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 38,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "NOK",
@@ -55120,7 +55131,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TPL",
@@ -56688,7 +56699,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 15
+      "readiness_delta": 0
     },
     {
       "ticker": "NU",
@@ -56912,7 +56923,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FLS",
@@ -57192,7 +57203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "DELL",
@@ -57248,7 +57259,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 8
+      "readiness_delta": 0
     },
     {
       "ticker": "GEV",
@@ -57640,7 +57651,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LBRT",
@@ -57808,7 +57819,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ORCL",
@@ -57920,7 +57931,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "APA",
@@ -57976,7 +57987,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 37,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "TXRH",
@@ -58004,7 +58015,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 2.7,
+      "atr_pct_previous_close": 2.69,
       "ema20_change_5_sessions_pct": -0.37,
       "readiness_checks": {
         "trend": true,
@@ -58256,7 +58267,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "HR",
@@ -58312,7 +58323,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "HTHT",
@@ -58480,7 +58491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LYV",
@@ -58648,7 +58659,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PCG",
@@ -58704,7 +58715,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "ADC",
@@ -58760,7 +58771,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "REGN",
@@ -59152,7 +59163,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "LNG",
@@ -59320,7 +59331,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "VLTO",
@@ -59544,7 +59555,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "COST",
@@ -59600,7 +59611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 35,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "G",
@@ -59768,7 +59779,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 32,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "MUB",
@@ -59824,7 +59835,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 32,
-      "readiness_delta": 22
+      "readiness_delta": 0
     },
     {
       "ticker": "CGMU",
@@ -59880,7 +59891,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ESTC",
@@ -59936,7 +59947,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FCFS",
@@ -59992,7 +60003,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ESE",
@@ -60048,7 +60059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 3
+      "readiness_delta": 0
     },
     {
       "ticker": "DAR",
@@ -60104,7 +60115,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "OTF",
@@ -60160,7 +60171,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "NTRA",
@@ -60216,7 +60227,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "BABA",
@@ -60272,7 +60283,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "UAA",
@@ -60328,7 +60339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "GRAB",
@@ -60384,7 +60395,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "AA",
@@ -60440,7 +60451,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 3
+      "readiness_delta": 0
     },
     {
       "ticker": "WLK",
@@ -60496,7 +60507,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "USO",
@@ -60552,7 +60563,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TALO",
@@ -60608,7 +60619,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "NOG",
@@ -60664,7 +60675,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "OLN",
@@ -60720,7 +60731,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 30,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "EMB",
@@ -60776,7 +60787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "EFG",
@@ -61672,7 +61683,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 17
+      "readiness_delta": 0
     },
     {
       "ticker": "RMD",
@@ -61896,7 +61907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "GRID",
@@ -62176,7 +62187,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "ARCC",
@@ -62232,7 +62243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 17
+      "readiness_delta": 0
     },
     {
       "ticker": "MT",
@@ -62904,7 +62915,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "UUUU",
@@ -62960,7 +62971,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CRWV",
@@ -63128,7 +63139,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TWST",
@@ -63240,7 +63251,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TSLL",
@@ -63296,7 +63307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 29,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "VUSB",
@@ -63352,7 +63363,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 28,
-      "readiness_delta": 18
+      "readiness_delta": 0
     },
     {
       "ticker": "DOG",
@@ -63408,7 +63419,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 28,
-      "readiness_delta": 28
+      "readiness_delta": 0
     },
     {
       "ticker": "AAPD",
@@ -63464,7 +63475,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 28,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TW",
@@ -63520,7 +63531,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 28,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "WST",
@@ -63576,7 +63587,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IYW",
@@ -63632,7 +63643,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DK",
@@ -63688,7 +63699,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AGNC",
@@ -63744,7 +63755,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "STWD",
@@ -63912,7 +63923,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RITM",
@@ -63968,7 +63979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DVA",
@@ -64080,7 +64091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DINO",
@@ -64136,7 +64147,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PODD",
@@ -64248,7 +64259,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "BTE",
@@ -64304,7 +64315,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LEA",
@@ -64416,7 +64427,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "CAT",
@@ -64472,7 +64483,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "TEVA",
@@ -64584,7 +64595,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ASML",
@@ -64640,7 +64651,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DASH",
@@ -64696,7 +64707,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CMC",
@@ -64752,7 +64763,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "NVST",
@@ -64920,7 +64931,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "QCOM",
@@ -65312,7 +65323,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PLNT",
@@ -65480,7 +65491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "URA",
@@ -65592,7 +65603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CNH",
@@ -65648,7 +65659,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BWA",
@@ -65760,7 +65771,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EXE",
@@ -65872,7 +65883,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "SYY",
@@ -65928,7 +65939,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "SJM",
@@ -65984,7 +65995,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ON",
@@ -66152,7 +66163,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "IVZ",
@@ -66264,7 +66275,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "KKR",
@@ -66320,7 +66331,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CHRD",
@@ -66376,7 +66387,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ARE",
@@ -66432,7 +66443,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ITUB",
@@ -66600,7 +66611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ETN",
@@ -66684,7 +66695,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 2.71,
+      "atr_pct_previous_close": 2.72,
       "ema20_change_5_sessions_pct": 0.14,
       "readiness_checks": {
         "trend": false,
@@ -66712,7 +66723,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "OWL",
@@ -66768,7 +66779,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "UPST",
@@ -66880,7 +66891,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CNX",
@@ -67048,7 +67059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FDXF",
@@ -67104,7 +67115,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FOUR",
@@ -67160,7 +67171,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SM",
@@ -67216,7 +67227,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BBD",
@@ -67384,7 +67395,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "PR",
@@ -67440,7 +67451,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "APO",
@@ -67496,7 +67507,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ALGM",
@@ -67552,7 +67563,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "WU",
@@ -67608,7 +67619,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "SAIA",
@@ -67776,7 +67787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LYFT",
@@ -67888,7 +67899,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 27,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ABVX",
@@ -68448,7 +68459,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 25,
-      "readiness_delta": -2
+      "readiness_delta": 0
     },
     {
       "ticker": "AAON",
@@ -68728,7 +68739,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 2
+      "readiness_delta": 0
     },
     {
       "ticker": "SCMB",
@@ -68784,7 +68795,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "PZA",
@@ -68840,7 +68851,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "PGX",
@@ -68896,7 +68907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "BXSL",
@@ -68952,7 +68963,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "AVEM",
@@ -69064,7 +69075,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TD",
@@ -69232,7 +69243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "VICR",
@@ -69288,7 +69299,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "NVTS",
@@ -69400,7 +69411,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 22,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "IEI",
@@ -69456,7 +69467,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "IAGG",
@@ -69512,7 +69523,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 20
+      "readiness_delta": 0
     },
     {
       "ticker": "DFCF",
@@ -69568,7 +69579,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHR",
@@ -69624,7 +69635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "JCPB",
@@ -69680,7 +69691,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "SPAB",
@@ -69736,7 +69747,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "AGG",
@@ -69792,7 +69803,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "BOND",
@@ -69904,7 +69915,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "CMF",
@@ -70184,7 +70195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "HYMB",
@@ -70240,7 +70251,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "EMBJ",
@@ -70296,7 +70307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -35
+      "readiness_delta": 0
     },
     {
       "ticker": "UTHR",
@@ -70800,7 +70811,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "BG",
@@ -70968,7 +70979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LAD",
@@ -71235,7 +71246,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 3838219392.697648,
+      "average_daily_dollar_volume": 3838219373.0689454,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -71416,7 +71427,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "ZM",
@@ -72312,7 +72323,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "NEM",
@@ -72368,7 +72379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "ST",
@@ -72872,7 +72883,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "HBAN",
@@ -73096,7 +73107,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FRPT",
@@ -73264,7 +73275,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "SCCO",
@@ -73432,7 +73443,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "URBN",
@@ -73656,7 +73667,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "OSCR",
@@ -73712,7 +73723,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "NKE",
@@ -73880,7 +73891,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "KNX",
@@ -75056,7 +75067,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "DY",
@@ -75168,7 +75179,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "CTVA",
@@ -76176,7 +76187,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 8
+      "readiness_delta": 0
     },
     {
       "ticker": "WSM",
@@ -76848,7 +76859,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "BMY",
@@ -76904,7 +76915,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "GLW",
@@ -77296,7 +77307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "IONS",
@@ -78024,7 +78035,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": 8
+      "readiness_delta": 0
     },
     {
       "ticker": "IESC",
@@ -78192,7 +78203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "GBTC",
@@ -78304,7 +78315,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 20,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FBTC",
@@ -78808,7 +78819,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IQLT",
@@ -78864,7 +78875,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IEUR",
@@ -78976,7 +78987,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "AVDE",
@@ -79032,7 +79043,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SPDW",
@@ -79144,7 +79155,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "VT",
@@ -79200,7 +79211,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NLY",
@@ -79256,7 +79267,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHF",
@@ -79368,7 +79379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CMS",
@@ -79424,7 +79435,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DIA",
@@ -79480,7 +79491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VXUS",
@@ -79536,7 +79547,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "NNN",
@@ -79592,7 +79603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LAMR",
@@ -79648,7 +79659,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "DX",
@@ -79760,7 +79771,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "KIM",
@@ -79816,7 +79827,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "XLF",
@@ -79872,7 +79883,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NWSA",
@@ -79928,7 +79939,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VGK",
@@ -80096,7 +80107,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "WPC",
@@ -80208,7 +80219,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EWU",
@@ -80376,7 +80387,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EWW",
@@ -80488,7 +80499,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ALLY",
@@ -80544,7 +80555,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EFV",
@@ -80600,7 +80611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "VICI",
@@ -80656,7 +80667,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "MAGS",
@@ -80712,7 +80723,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SPLV",
@@ -80768,7 +80779,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ILF",
@@ -80824,7 +80835,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "MDY",
@@ -80992,7 +81003,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BHP",
@@ -81048,7 +81059,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AAPL",
@@ -81104,7 +81115,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "UBS",
@@ -81216,7 +81227,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "MTD",
@@ -81272,7 +81283,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PAVE",
@@ -81328,7 +81339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EWZ",
@@ -81384,7 +81395,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "ING",
@@ -81440,7 +81451,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "ORLY",
@@ -81496,7 +81507,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AXS",
@@ -81552,7 +81563,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GGG",
@@ -81608,7 +81619,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IWO",
@@ -81832,7 +81843,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CI",
@@ -81888,7 +81899,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "ED",
@@ -81944,7 +81955,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ICLN",
@@ -82056,7 +82067,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "GNTX",
@@ -82112,7 +82123,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LIN",
@@ -82168,7 +82179,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SRE",
@@ -82224,7 +82235,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "BLK",
@@ -82280,7 +82291,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ALV",
@@ -82336,7 +82347,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AON",
@@ -82392,7 +82403,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SNA",
@@ -82448,7 +82459,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AEP",
@@ -82504,7 +82515,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "OBDC",
@@ -82560,7 +82571,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IEX",
@@ -82616,7 +82627,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NI",
@@ -82672,7 +82683,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "MCO",
@@ -82728,7 +82739,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AEE",
@@ -82784,7 +82795,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "NVO",
@@ -82840,7 +82851,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "CM",
@@ -82896,7 +82907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "AIT",
@@ -83008,7 +83019,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CNP",
@@ -83064,7 +83075,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ITW",
@@ -83120,7 +83131,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SAN",
@@ -83232,7 +83243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "XYL",
@@ -83288,7 +83299,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NEE",
@@ -83344,7 +83355,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "WFC",
@@ -83400,7 +83411,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AXP",
@@ -83456,7 +83467,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "XLB",
@@ -83512,7 +83523,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "FNF",
@@ -83568,7 +83579,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "EVRG",
@@ -83624,7 +83635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "JPM",
@@ -83736,7 +83747,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GEHC",
@@ -83792,7 +83803,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "XOP",
@@ -83848,7 +83859,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -3
+      "readiness_delta": 0
     },
     {
       "ticker": "JBHT",
@@ -83904,7 +83915,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DE",
@@ -84016,7 +84027,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "OMF",
@@ -84128,7 +84139,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FANG",
@@ -84184,7 +84195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -11
+      "readiness_delta": 0
     },
     {
       "ticker": "CLS",
@@ -84240,7 +84251,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -20
+      "readiness_delta": 0
     },
     {
       "ticker": "BA",
@@ -84296,7 +84307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "DOCN",
@@ -84464,7 +84475,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 19,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PURR",
@@ -84800,7 +84811,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "AEM",
@@ -84856,7 +84867,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "ATAT",
@@ -84968,7 +84979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "STZ",
@@ -85024,7 +85035,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "REPL",
@@ -85080,7 +85091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "EWTX",
@@ -85136,7 +85147,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "QXO",
@@ -85192,7 +85203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "TNGX",
@@ -85248,7 +85259,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": 3
+      "readiness_delta": 0
     },
     {
       "ticker": "BCI",
@@ -85304,7 +85315,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 18,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "IGIB",
@@ -85360,7 +85371,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 17,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "SYNA",
@@ -85416,7 +85427,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 17,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "EXR",
@@ -85640,7 +85651,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 17,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "BAX",
@@ -85696,7 +85707,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "ABNB",
@@ -85752,7 +85763,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IR",
@@ -85808,7 +85819,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "MKC",
@@ -85864,7 +85875,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "PDD",
@@ -85920,7 +85931,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AN",
@@ -85976,7 +85987,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "SOLS",
@@ -86032,7 +86043,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "WPM",
@@ -86088,7 +86099,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GEO",
@@ -86144,7 +86155,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "FNV",
@@ -86200,7 +86211,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RGLD",
@@ -86368,7 +86379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RKT",
@@ -86424,7 +86435,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "LII",
@@ -86480,7 +86491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "ROIV",
@@ -86592,7 +86603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "TTD",
@@ -86648,7 +86659,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DNTH",
@@ -86704,7 +86715,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VIAV",
@@ -86760,7 +86771,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "POWL",
@@ -86816,7 +86827,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 15,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "ASH",
@@ -86984,7 +86995,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SCHE",
@@ -87544,7 +87555,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "RY",
@@ -87880,7 +87891,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IWM",
@@ -88328,7 +88339,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "ATO",
@@ -89000,7 +89011,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -6
+      "readiness_delta": 0
     },
     {
       "ticker": "WH",
@@ -89056,7 +89067,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": 4
+      "readiness_delta": 0
     },
     {
       "ticker": "TRV",
@@ -89616,7 +89627,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "KDP",
@@ -89672,7 +89683,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "ABEV",
@@ -89728,7 +89739,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "RJF",
@@ -90400,7 +90411,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "HSBC",
@@ -90512,7 +90523,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "OZK",
@@ -90624,7 +90635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": 12
+      "readiness_delta": 0
     },
     {
       "ticker": "RGA",
@@ -90960,7 +90971,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "PFE",
@@ -91128,7 +91139,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -18
+      "readiness_delta": 0
     },
     {
       "ticker": "GL",
@@ -92752,7 +92763,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "OTIS",
@@ -93256,7 +93267,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "TER",
@@ -93368,7 +93379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "LRCX",
@@ -93480,7 +93491,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "ONTO",
@@ -93984,7 +93995,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CIFR",
@@ -94320,7 +94331,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "AXTI",
@@ -94824,7 +94835,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 12,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "WHR",
@@ -96280,7 +96291,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "VTEB",
@@ -96392,7 +96403,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BND",
@@ -96672,7 +96683,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "SPLB",
@@ -96896,7 +96907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "FCN",
@@ -97064,7 +97075,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": 2
+      "readiness_delta": 0
     },
     {
       "ticker": "EDV",
@@ -97176,7 +97187,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 10,
-      "readiness_delta": 10
+      "readiness_delta": 0
     },
     {
       "ticker": "MSTZ",
@@ -97344,7 +97355,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "VRTX",
@@ -97568,7 +97579,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "WYNN",
@@ -97736,7 +97747,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "RHP",
@@ -97848,7 +97859,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "NCLH",
@@ -97960,7 +97971,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DBX",
@@ -98184,7 +98195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "H",
@@ -98352,7 +98363,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "BTG",
@@ -98408,7 +98419,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "NBIX",
@@ -98477,7 +98488,7 @@
       "rsi_previous_close": 39.7,
       "macd_hist_previous_close": -0.049,
       "iex_day_volume": 1153886,
-      "previous_close_rvol": 0.54,
+      "previous_close_rvol": 0.55,
       "early_warning": false,
       "breakout_above_prior_high": false,
       "readiness_version": 2,
@@ -98507,7 +98518,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 77912824.06672853,
+      "average_daily_dollar_volume": 77916773.32336625,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -98744,7 +98755,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": 8
+      "readiness_delta": 0
     },
     {
       "ticker": "JMKE",
@@ -98800,7 +98811,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "BJ",
@@ -98968,7 +98979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "COMP",
@@ -99024,7 +99035,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SYRE",
@@ -99080,7 +99091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "HLI",
@@ -99192,7 +99203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -19
+      "readiness_delta": 0
     },
     {
       "ticker": "YMM",
@@ -99920,7 +99931,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "BBY",
@@ -100032,7 +100043,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "GFI",
@@ -100088,7 +100099,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "TAP",
@@ -100256,7 +100267,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "AXSM",
@@ -100368,7 +100379,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "CRH",
@@ -100760,7 +100771,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "QID",
@@ -100928,7 +100939,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "EXPE",
@@ -101040,7 +101051,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "MTN",
@@ -102720,7 +102731,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "DRAM",
@@ -102776,7 +102787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "DLB",
@@ -103056,7 +103067,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "KYMR",
@@ -103336,7 +103347,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -4
+      "readiness_delta": 0
     },
     {
       "ticker": "BNTX",
@@ -103896,7 +103907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ASO",
@@ -104008,7 +104019,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "BLLN",
@@ -104232,7 +104243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "CROX",
@@ -104764,7 +104775,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 5.67,
+      "atr_pct_previous_close": 5.66,
       "ema20_change_5_sessions_pct": -5.02,
       "readiness_checks": {
         "trend": false,
@@ -105184,7 +105195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 8,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "KVYO",
@@ -105800,7 +105811,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "OHI",
@@ -105856,7 +105867,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "ES",
@@ -105912,7 +105923,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -15
+      "readiness_delta": 0
     },
     {
       "ticker": "EW",
@@ -105968,7 +105979,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "CCK",
@@ -106024,7 +106035,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "CUBE",
@@ -106080,7 +106091,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "UL",
@@ -106136,7 +106147,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "WTRG",
@@ -106192,7 +106203,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BEKE",
@@ -106248,7 +106259,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "IBB",
@@ -106304,7 +106315,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AWI",
@@ -106360,7 +106371,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -18
+      "readiness_delta": 0
     },
     {
       "ticker": "XLP",
@@ -106416,7 +106427,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": 7
+      "readiness_delta": 0
     },
     {
       "ticker": "GWW",
@@ -106472,7 +106483,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ZBH",
@@ -106528,7 +106539,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BRO",
@@ -106584,7 +106595,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "SARO",
@@ -106640,7 +106651,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "AXTA",
@@ -106696,7 +106707,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "DCI",
@@ -106752,7 +106763,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "TCOM",
@@ -106864,7 +106875,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "RIOT",
@@ -106920,7 +106931,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "CBRS",
@@ -106976,7 +106987,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 7,
-      "readiness_delta": -22
+      "readiness_delta": 0
     },
     {
       "ticker": "QGEN",
@@ -107424,7 +107435,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "INDA",
@@ -107536,7 +107547,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "BRX",
@@ -107592,7 +107603,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "PSA",
@@ -107816,7 +107827,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "HLT",
@@ -107928,7 +107939,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "XRT",
@@ -107984,7 +107995,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "STE",
@@ -108208,7 +108219,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "COO",
@@ -108264,7 +108275,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "CCEP",
@@ -108320,7 +108331,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "HLN",
@@ -108600,7 +108611,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "TFX",
@@ -108824,7 +108835,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "CHD",
@@ -109664,7 +109675,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GLDM",
@@ -109776,7 +109787,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "GLD",
@@ -110504,7 +110515,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "CHE",
@@ -110896,7 +110907,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "SEZL",
@@ -110952,7 +110963,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ITB",
@@ -111120,7 +111131,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -19
+      "readiness_delta": 0
     },
     {
       "ticker": "MTSI",
@@ -111148,7 +111159,7 @@
         "atr_range": 8,
         "ema_slope": 7
       },
-      "atr_pct_previous_close": 7.02,
+      "atr_pct_previous_close": 7.01,
       "ema20_change_5_sessions_pct": -0.54,
       "readiness_checks": {
         "trend": false,
@@ -111176,7 +111187,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "COHR",
@@ -111232,7 +111243,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -7
+      "readiness_delta": 0
     },
     {
       "ticker": "ENTG",
@@ -111568,7 +111579,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "MU",
@@ -111624,7 +111635,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "LUNR",
@@ -111680,7 +111691,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "HUT",
@@ -111736,7 +111747,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -12
+      "readiness_delta": 0
     },
     {
       "ticker": "VXX",
@@ -111848,7 +111859,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "VSAT",
@@ -112184,7 +112195,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -17
+      "readiness_delta": 0
     },
     {
       "ticker": "WRBY",
@@ -112296,7 +112307,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -10
+      "readiness_delta": 0
     },
     {
       "ticker": "ABSI",
@@ -112520,7 +112531,7 @@
       },
       "context_date": "2026-12-30",
       "readiness_score": 0,
-      "readiness_delta": -8
+      "readiness_delta": 0
     },
     {
       "ticker": "SLS",
@@ -1444665,5 +1444676,5 @@
       }
     }
   },
-  "cycle_started_at": 1798675343
+  "cycle_started_at": 1798675463
 }
