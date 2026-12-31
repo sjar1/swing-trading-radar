@@ -6,6 +6,7 @@ prior-only extensions. This is distinct from the fixed expanded strategy.
 from bot2_ranked_data_challenger import freeze,digest,HEADROOM,PROVIDER_LIMIT
 from bot2_data_cohort import positive,indices,next_coverage
 from bot2_moomoo_readonly import BENCHMARKS
+from bot2_data_confidence import timestamp
 
 VERSION='monitoring_ladder_v1'
 TIERS=(26,50,100,150,250)
@@ -77,3 +78,62 @@ def compare_next(snapshot,published,prior_dates,later,later_published,later_prio
         groups[str(n)]=next_coverage(snapshot,later,names)
     return dict(version=VERSION,selection_session=p['session'],later_archive=q['session'],tiers=groups,
         diagnostic_only=True,native_volume_only=True,execution_admitted=False)
+
+
+def review_series(receipts,expected_sessions):
+    """Audit fixed monitoring tiers across explicit independent regular dates.
+
+    Each receipt is (snapshot, published time, trusted 14-date calendar).
+    Caller authenticates archive bytes and publication metadata. No market
+    transport, adaptive selection, live readiness or trading conclusions.
+    Missing archive days and short tiers are unscored, never zero-return days.
+    On evaluated days the conservative denominator includes missing roster names.
+    """
+    from datetime import date
+    expected=list(expected_sessions)
+    if (not expected or expected!=sorted(set(expected)) or
+            any(date.fromisoformat(d).isoformat()!=d for d in expected)):
+        raise ValueError('Require explicit unique chronological regular dates')
+    entries={}; duplicates=0
+    for s,p,dates in receipts:
+        meta=freeze(s,p,dates)
+        day=meta['session']
+        if day in entries:
+            old=entries[day]
+            if (meta['snapshot_id']!=old[3]['snapshot_id'] or
+                    meta['prior_dates']!=old[3]['prior_dates']):
+                raise ValueError('Conflicting same-session archive')
+            duplicates+=1
+            # Choose the earliest authenticated publication, not best coverage.
+            if timestamp(meta['selection_published'])>=timestamp(old[3]['selection_published']):continue
+        entries[day]=(s,p,dates,meta)
+    rows={};missing={}
+    for day in expected:
+        a=entries.get(day)
+        if a is None:
+            missing[day]='missing_preopen_selection';continue
+        later=[r for k,r in sorted(entries.items()) if k>day and r[3]['prior_dates'][-1]==day]
+        if len(later)>1:raise ValueError('Ambiguous subsequent regular archive')
+        if not later:
+            missing[day]='missing_next_archive';continue
+        b=later[0]
+        rows[day]=compare_next(*a[:3],*b[:3])
+    groups={}
+    for tier in map(str,TIERS):
+        scored={d:r['tiers'][tier] for d,r in rows.items() if 'expected_blocks' in r['tiers'][tier]}
+        unavailable={**missing,**{d:r['tiers'][tier]['status'] for d,r in rows.items() if d not in scored}}
+        def fraction(vals):
+            denominator=sum(x['expected_blocks'] for x in vals)
+            return sum(x['present'] for x in vals)/denominator if denominator else None
+        counts={k:sum(r[k] for r in scored.values()) for k in (
+            'expected_blocks','present','unobserved_symbol_blocks','missing_matched','missing_symbols',
+            'fully_covered_symbols')}
+        ordered=sorted(scored,key=lambda d:(scored[d]['present']/scored[d]['expected_blocks'],d))
+        best=ordered[-1] if ordered else None
+        groups[tier]=dict(**counts,scored_sessions=sorted(scored),unavailable_sessions=unavailable,
+            coverage_of_expected=fraction(list(scored.values())),
+            worst_day=ordered[0] if ordered else None,best_day=best,
+            coverage_excluding_best_day=fraction([r for d,r in scored.items() if d!=best]))
+    return dict(version='monitoring_ladder_series_v1',expected_sessions=expected,
+        evaluated_sessions=sorted(rows),unavailable_sessions=missing,duplicate_receipts=duplicates,
+        days=rows,tiers=groups,native_volume_only=True,execution_admitted=False,network_calls=0)
