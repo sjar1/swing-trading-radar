@@ -1,0 +1,233 @@
+name: Bot 2 native target one-time Jan4 data-only
+on:
+  schedule:
+    - cron: '52 14 4 1 *'
+    - cron: '2 15 4 1 *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bot2-native-target-jan04-once
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    if: github.repository == 'sjar1/swing-trading-radar' && github.actor == 'sjar1' && github.run_attempt == 1 && ((github.event_name == 'schedule' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/bot2/read-only-launch-validation'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      BOT2_NATIVE_JAN04_AUTHORIZED: '1'
+    steps:
+      - name: Exact one-time window gate
+        id: date
+        run: |
+          set -euo pipefail
+          now="$(date -u +%s)"
+          if [[ "$(TZ=America/Chicago date +%F)" != 2027-01-04 ]] || (( now < $(date -ud '2027-01-04 14:52:00 UTC' +%s) || now >= $(date -ud '2027-01-04 15:15:55 UTC' +%s) )); then
+            echo "Outside approved Jan4 launch window; no requests." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "eligible=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.date.outputs.eligible == 'yes'
+        with:
+          ref: 98a844d61afaab9aac28257296873588341211eb
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_coherent_input_shadow.py
+            /bot2_cohort_lineage.py
+            /bot2_crossfeed_asof.py
+            /bot2_data_cohort.py
+            /bot2_data_confidence.py
+            /bot2_moomoo_cur_kline_asof.py
+            /bot2_moomoo_readonly.py
+            /bot2_native_context_receipts.py
+            /bot2_native_context_rolling50.py
+            /bot2_native_jan04_launch_gate.py
+            /bot2_native_target_jan04.py
+            /bot2_native_target_request_plan.py
+            /bot2_native_target_support.py
+            /bot2_native_technical_challenger.py
+            /bot2_peer_breadth.py
+            /bot2_ranked_data_challenger.py
+            /bot2_technicals.py
+            /test_bot2_native_jan04_launch_gate.py
+            /test_bot2_native_target_jan04.py
+            /test_bot2_ranked_data_challenger.py
+      - name: Verify exact source, earliest eligible run and absence of attempt marker
+        if: steps.date.outputs.eligible == 'yes'
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "98a844d61afaab9aac28257296873588341211eb"
+          test "$(git hash-object bot2_coherent_input_shadow.py)" = "22b8506154a366289737641cb4e98278a709c391"
+          test "$(git hash-object bot2_cohort_lineage.py)" = "66d294c1c148a25d738147c71785a122703e2022"
+          test "$(git hash-object bot2_crossfeed_asof.py)" = "36360f3feea0135df661f3a234c50c0c701eb307"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_moomoo_cur_kline_asof.py)" = "291d612b9d684b97d2b8614cb01f97ce8b6b5ccc"
+          test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
+          test "$(git hash-object bot2_native_context_receipts.py)" = "bf514a73aaa06c6a4114cae466232f4adfb381ba"
+          test "$(git hash-object bot2_native_context_rolling50.py)" = "250edb369b96a56ee9480c1b7048685c56cabe55"
+          test "$(git hash-object bot2_native_jan04_launch_gate.py)" = "5aa6135547ab9c642b02e0f7736a824da853c1c9"
+          test "$(git hash-object bot2_native_target_jan04.py)" = "2f4be93d3a88a947aaf0afefbaedef66d7cc8c72"
+          test "$(git hash-object bot2_native_target_request_plan.py)" = "6bc30f1f46b978902f046e7327394a8e8c054ba3"
+          test "$(git hash-object bot2_native_target_support.py)" = "661f3aa39c0a684cfd36c024e2f81d9ec6c7aff0"
+          test "$(git hash-object bot2_native_technical_challenger.py)" = "3611878f127111294a8a742b435365321fa44a81"
+          test "$(git hash-object bot2_peer_breadth.py)" = "ff9631d952716f3261b16343a87b5b9833d490fb"
+          test "$(git hash-object bot2_ranked_data_challenger.py)" = "bbf8c0ecd047c18255a05f487d5c340c3dd83a50"
+          test "$(git hash-object bot2_technicals.py)" = "9ed2450b72dbd327dce608dfcb9f766b62ccb1e9"
+          test "$(git hash-object test_bot2_native_jan04_launch_gate.py)" = "c78bf447e5043e83849030352214efb0d54fab20"
+          test "$(git hash-object test_bot2_native_target_jan04.py)" = "0104a9daafcfe398ec3780a88509505bc81f407e"
+          test "$(git hash-object test_bot2_ranked_data_challenger.py)" = "45d8996cb316ec922951192c31b47d8e513011b3"
+          dir="$RUNNER_TEMP/bot2-native-jan04"
+          mkdir -m 700 "$dir"
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gh api -X GET "$api/workflows/bot2-native-target-jan04.yml/runs" -f created=2027-01-04 -f per_page=100 > "$dir/runs.json"
+          gh api -X GET "$api/artifacts" -f name=bot2-native-target-jan04-attempt -f per_page=100 > "$dir/markers.json"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from bot2_native_jan04_launch_gate import launch
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          reason=launch(json.loads((d/'runs.json').read_text()),int(os.environ['GITHUB_RUN_ID']),
+              int(os.environ['GITHUB_RUN_ATTEMPT']),datetime.now(timezone.utc),json.loads((d/'markers.json').read_text()))
+          print('Launch gate:',reason)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print('Launch gate:',reason,file=f)
+          if reason=='eligible_once':
+              with open(os.environ['GITHUB_OUTPUT'],'a') as f: print('eligible=yes',file=f)
+          PY
+      - name: Verify unique pre-open frozen roster and trusted upstream pin
+        if: steps.gate.outputs.eligible == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/bot2-native-jan04"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api -X GET "$api/actions/artifacts" -f name=bot2-frozen-2027-01-04-be1c39be6b8fdf8495960f451c74cd8d1a407e98 -f per_page=100 > "$dir/listing.json"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from bot2_native_jan04_launch_gate import choose_artifact
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          a=choose_artifact(json.loads((d/'listing.json').read_text()))
+          (d/'artifact.json').write_text(json.dumps(a))
+          PY
+          id="$(jq -er '.id' "$dir/artifact.json")"
+          run="$(jq -er '.workflow_run.id' "$dir/artifact.json")"
+          head="$(jq -er '.workflow_run.head_sha | select(test("^[a-f0-9]{40}$"))' "$dir/artifact.json")"
+          gh api "$api/actions/runs/$run" > "$dir/upstream.json"
+          gh api "$api/contents/.github/workflows/bot2-expanded.yml?ref=$head" > "$dir/upstream-workflow.json"
+          gh api "$api/contents/bot2_expansion.py?ref=1defdc2589c14bd909666708cfe44958ab58c50e" > "$dir/upstream-history.json"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from bot2_native_jan04_launch_gate import upstream
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          assert upstream(*(json.loads((d/f).read_text()) for f in ('artifact.json','upstream.json','upstream-workflow.json','upstream-history.json')))
+          PY
+          gh api "$api/actions/artifacts/$id/zip" > "$dir/frozen.zip"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from bot2_native_target_jan04 import frozen
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          frozen(d/'frozen.zip',json.loads((d/'artifact.json').read_text()))
+          PY
+      - name: Credential-free sparse preflight
+        if: steps.gate.outputs.eligible == 'yes'
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import socket,unittest
+          def forbid(*a,**kw): raise AssertionError('network disabled')
+          socket.socket.connect=socket.socket.connect_ex=forbid
+          suite=unittest.defaultTestLoader.loadTestsFromNames(['test_bot2_native_target_jan04','test_bot2_native_jan04_launch_gate'])
+          if not unittest.TextTestRunner(verbosity=1).run(suite).wasSuccessful(): raise SystemExit(1)
+          PY
+      - name: Recheck earliest launch before recording attempt
+        if: steps.gate.outputs.eligible == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/bot2-native-jan04"
+          api="repos/$GITHUB_REPOSITORY/actions"
+          gh api -X GET "$api/workflows/bot2-native-target-jan04.yml/runs" -f created=2027-01-04 -f per_page=100 > "$dir/runs.json"
+          gh api -X GET "$api/artifacts" -f name=bot2-native-target-jan04-attempt -f per_page=100 > "$dir/markers.json"
+          python - <<'PY'
+          import os,json
+          from pathlib import Path
+          from datetime import datetime,timezone
+          from bot2_native_jan04_launch_gate import launch
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          now=datetime.now(timezone.utc)
+          if launch(json.loads((d/'runs.json').read_text()),int(os.environ['GITHUB_RUN_ID']),
+              int(os.environ['GITHUB_RUN_ATTEMPT']),now,json.loads((d/'markers.json').read_text()))!='eligible_once':
+              raise SystemExit('blocked by launch gate')
+          a=json.loads((d/'artifact.json').read_text())
+          (d/'attempt.json').write_text(json.dumps(dict(session='2027-01-04',run_id=int(os.environ['GITHUB_RUN_ID']),
+              attempt=1,source_pin='98a844d61afaab9aac28257296873588341211eb',frozen_artifact_id=a['id'],
+              frozen_digest=a['digest'],marked_at=now.isoformat())))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.eligible == 'yes'
+        with:
+          name: bot2-native-target-jan04-attempt
+          path: ${{ runner.temp }}/bot2-native-jan04/attempt.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: One bounded 28-GET native versus minute diagnostic
+        if: steps.gate.outputs.eligible == 'yes'
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 pilot_aggregate
+          python - <<'PY' > pilot_aggregate/summary.json
+          import os,json
+          from pathlib import Path
+          from bot2_native_target_jan04 import frozen,Transport,collect,START,S,M,clock
+          from bot2_native_jan04_launch_gate import SCHEDULE_FIRST,MANUAL_FIRST,MANUAL_LAST,LAST_START
+          now=clock()
+          event=os.getenv('GITHUB_EVENT_NAME')
+          branch=os.getenv('GITHUB_REF')
+          if not (os.getenv('GITHUB_REPOSITORY')=='sjar1/swing-trading-radar'
+              and os.getenv('GITHUB_ACTOR')=='sjar1' and os.getenv('GITHUB_RUN_ATTEMPT')=='1'
+              and ((event=='schedule' and branch=='refs/heads/main') or
+                   (event=='workflow_dispatch' and branch=='refs/heads/bot2/read-only-launch-validation'))
+              and os.getenv('INTRADAY_PAPER_ORDERS')=='0' and os.getenv('BOT2_NATIVE_JAN04_AUTHORIZED')=='1'
+              and SCHEDULE_FIRST<=now<LAST_START):
+              raise SystemExit('guard blocked')
+          d=Path(os.environ['RUNNER_TEMP'])/'bot2-native-jan04'
+          a=json.loads((d/'artifact.json').read_text())
+          m=json.loads((d/'attempt.json').read_text())
+          if m['run_id']!=int(os.environ['GITHUB_RUN_ID']) or m['frozen_digest']!=a['digest']:
+              raise SystemExit('attempt mismatch')
+          snapshot,pub=frozen(d/'frozen.zip',a)
+          key=os.environ.pop('ALPACA_INTRADAY_API_KEY','')
+          secret=os.environ.pop('ALPACA_INTRADAY_API_SECRET','')
+          if not key or not secret:raise SystemExit('data credentials unavailable')
+          t=Transport(snapshot,pub,key,secret,verified=True)
+          r=collect(snapshot,pub,t.read,authorize=t.register,prior_native_verified=True)
+          r.update(source_pin='98a844d61afaab9aac28257296873588341211eb',frozen_artifact_id=a['id'],frozen_digest=a['digest'],
+                   workflow_run_id=int(os.environ['GITHUB_RUN_ID']),event=event,run_attempt=1)
+          print(json.dumps(r,allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: steps.gate.outputs.eligible == 'yes'
+        with:
+          name: bot2-native-target-jan04-${{ github.run_id }}
+          path: pilot_aggregate/summary.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove only temporary inputs
+        if: always() && steps.date.outputs.eligible == 'yes'
+        run: rm -rf -- "$RUNNER_TEMP/bot2-native-jan04"
