@@ -23,7 +23,8 @@ def _keyed(rows,allowed,through):
     return out
 
 
-def review(snapshot,published,prior_dates,captured_through,anchors,target_history=None):
+def review(snapshot,published,prior_dates,captured_through,anchors,target_history=None,*,
+           mature_references=None,reference_audit_at=None):
     """Consume only timely, caller-authenticated observations.
 
     One slot per due decision including missing ones; after-cutoff input
@@ -38,6 +39,16 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
     if any(v is not None and (not isinstance(v,dict) or set(v)-{'moomoo','iex'}) for v in a.values()):
         raise ValueError('malformed anchor envelope')
     due=tuple(d for d in e.decisions if d<=through)
+    # Optional separate late-reference audit. This does not change the
+    # selector, the feature cutoff, or any original output without inputs.
+    reference_enabled=mature_references is not None or reference_audit_at is not None
+    if reference_enabled:
+        if reference_audit_at is None:raise ValueError('reference audit time required')
+        audit=timestamp(reference_audit_at)
+        if not through<=audit<=e.c+M:raise ValueError('invalid late reference audit boundary')
+        refs=_keyed({} if mature_references is None else mature_references,e.decisions,through)
+        from bot2_rolling_reference_review import review_decision,summarize_references
+        ref_rows=[]
     slots=[];summary=Counter(dict(due_slots=0,expected_targets=0,selected=0,shortfall=0,
         full50_slots=0,no_rankable_slots=0,paired_market_symbols=0,expected_market_symbols=0,
         full_market_376_slots=0,all_benchmarks_slots=0,fixed50_rankable=0,rolling_fixed_overlap=0,
@@ -54,6 +65,8 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
             t=e.anchors[index];v=a.get(t) or {}
             e.record(t,v.get('moomoo'),v.get('iex'));index+=1
         s=e.refresh(d);m=e.target_history(d,h.get(d))
+        if reference_enabled:
+            ref_rows.append(review_decision(e,d,audit,refs.get(d),target_records=h.get(d)))
         selected=set(s['selected']);first=prior_selected is None
         added=len(selected-prior_selected) if not first else None
         removed=len(prior_selected-selected) if not first else None
@@ -86,7 +99,7 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
                 acc['joint_context_only']+=f['stages']['peer_coverage']
                 acc['shape']+=f['stages']['shape']
     if summary['selected']+summary['shortfall']!=len(due)*TARGET:raise AssertionError('watchlist denominator')
-    return dict(version=REVIEW_VERSION,selector=VERSION,session=e.p['session'],snapshot_id=e.p['snapshot_id'],
+    result=dict(version=REVIEW_VERSION,selector=VERSION,session=e.p['session'],snapshot_id=e.p['snapshot_id'],
         captured_through=through.isoformat(),window_status='closed_window' if through==e.c else 'partial_window',
         independent_capture_provenance_required=True,planned_decisions=len(e.decisions),due_decisions=len(due),
         not_yet_due_decisions=len(e.decisions)-len(due),supplied_anchors=len(a),
@@ -96,3 +109,6 @@ def review(snapshot,published,prior_dates,captured_through,anchors,target_histor
         joint={k:{g:dict(v) for g,v in groups.items()} for k,groups in joint.items()},
         slots=slots,raw_values_retained=False,actual_outcomes_available=False,
         independent_mature_reference_verified=False,strategy_profitability_verified=False,execution_admitted=False,network_calls=0,orders_submitted=0)
+    if reference_enabled:
+        result['mature_reference_audit']=summarize_references(ref_rows,audit)
+    return result

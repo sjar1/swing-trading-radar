@@ -10,7 +10,8 @@ from bot2_data_cohort import rank
 from bot2_data_confidence import snapshot_id
 from bot2_prior_artifact_discovery import (
     COLLECTOR, COLLECTOR_ID, EXPANDED, EXPANDED_ID, FROZEN_SUFFIX,
-    REPO, REPO_ID, Unavailable, discover, next_roster, discover_for_snapshot)
+    REPO, REPO_ID, Unavailable, discover, next_roster, discover_for_snapshot,
+    discover_capture_handoff)
 
 DAY = '2026-12-29'
 CUTOFF = '2026-12-30T10:00:00Z'
@@ -233,6 +234,89 @@ class DiscoveryTest(unittest.TestCase):
     def test_prior_day_must_precede_cutoff(self):
         with self.assertRaisesRegex(Unavailable,'prior completed'):discover(DAY,DAY+'T23:00:00Z',self.fetch,self.runs.__getitem__,self.raw.__getitem__)
         self.assertFalse(self.calls)
+
+
+    def current_archive(self, *, date='2026-12-30', churn=True):
+        current=deepcopy(self.frozen)
+        current['window']={k:v.replace(DAY,date) for k,v in current['window'].items()}
+        current['frozen_at']=date+'T03:03:00-05:00'
+        current['prior']=PRIOR[1:]+[DAY+'T09:30:00-05:00']
+        if churn:
+            current['volumes'].pop('X000')
+            current['volumes']['NEW']=[[1]*78]*14
+        name=f'bot2-frozen-{date}-{FROZEN_SUFFIX}'
+        self.runs[110]=fixture_run(110,EXPANDED_ID,EXPANDED,'workflow_run',
+                                   date+'T08:00:00Z',date+'T08:04:10Z')
+        self.raw[10]=pack('session.json',current)
+        self.lists[name]=dict(total_count=1,artifacts=[self.artifact(name,10,110,date+'T08:04:00Z')])
+        return name,current
+
+    def handoff(self, cutoff=CUTOFF, day='2026-12-30'):
+        return discover_capture_handoff(day,cutoff,self.fetch,self.runs.__getitem__,self.raw.__getitem__)
+
+    def test_handoff_authenticates_both_rosters_and_keeps_unverified(self):
+        name,current=self.current_archive()
+        a=self.handoff()
+        self.assertEqual(self.calls,[name,MARK,CLOSED,FROZEN])
+        self.assertEqual(a.current_id,10)
+        self.assertEqual(a.current,current)
+        self.assertEqual(a.prior.closed_id,2)
+        self.assertEqual(a.lineage['groups']['universe']['overlap'],499)
+        self.assertEqual(a.lineage['groups']['universe']['new_unverified'],['NEW'])
+        summary=a.summary()
+        self.assertFalse(summary['history_values_verified'])
+        self.assertFalse(summary['execution_admitted'])
+        self.assertNotIn('volumes',json.dumps(summary))
+
+    def test_handoff_missing_current_never_looks_up_prior(self):
+        name,_=self.current_archive()
+        self.lists[name]=dict(total_count=0,artifacts=[])
+        with self.assertRaisesRegex(Unavailable,'current frozen archive unavailable'):self.handoff()
+        self.assertEqual(self.calls,[name])
+
+    def test_handoff_wrong_current_provenance_never_looks_up_prior(self):
+        name,_=self.current_archive()
+        self.runs[110]['run_attempt']=2
+        with self.assertRaisesRegex(Unavailable,'untrusted run'):self.handoff()
+        self.assertEqual(self.calls,[name])
+
+    def test_handoff_current_digest_failure_never_looks_up_prior(self):
+        name,_=self.current_archive()
+        self.raw[10]+=b'bad'
+        with self.assertRaisesRegex(Unavailable,'digest or size'):self.handoff()
+        self.assertEqual(self.calls,[name])
+
+    def test_handoff_late_current_rejected_even_after_close(self):
+        name,_=self.current_archive()
+        self.runs[110]['updated_at']='2026-12-30T15:00:00Z'
+        self.lists[name]['artifacts'][0]['created_at']='2026-12-30T14:31:00Z'
+        with self.assertRaisesRegex(Unavailable,'pre-open'):self.handoff('2026-12-30T23:00:00Z')
+        self.assertEqual(self.calls,[name])
+
+    def test_handoff_preexisting_snapshot_not_future_or_wrong_day(self):
+        name,_=self.current_archive()
+        with self.assertRaisesRegex(Unavailable,'run timing'):self.handoff('2026-12-30T08:02:00Z')
+        self.calls.clear()
+        with self.assertRaisesRegex(Unavailable,'current session date'):self.handoff(day=DAY)
+        self.assertFalse(self.calls)
+
+    def test_handoff_regular_window_and_exact_history(self):
+        name,current=self.current_archive()
+        current['window']['close']='2026-12-30T13:00:00-05:00'
+        self.replace(name,'session.json',current)
+        with self.assertRaisesRegex(Unavailable,'regular pre-open'):self.handoff()
+        self.assertEqual(self.calls,[name])
+        self.calls.clear()
+        name,current=self.current_archive()
+        current['prior'][0]='2026-12-06T09:30:00-05:00'
+        self.replace(name,'session.json',current)
+        with self.assertRaisesRegex(Unavailable,'incompatible'):self.handoff()
+
+    def test_handoff_ambiguous_current_listing(self):
+        name,_=self.current_archive()
+        self.lists[name]['total_count']=2
+        with self.assertRaisesRegex(Unavailable,'incomplete or ambiguous'):self.handoff()
+        self.assertEqual(self.calls,[name])
 
 
 if __name__=='__main__':

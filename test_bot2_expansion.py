@@ -16,12 +16,16 @@ def bar(c=10.1,o=10.1,v=4000):
 
 
 def frozen():
-    return dict(window=W,feed='iex',frozen_at=(T-M).isoformat(),
+    return dict(window=dict(W),feed='iex',frozen_at=(T-M).isoformat(),
                 prior=[(T-1440*i*M).isoformat() for i in range(1,15)],
                 volumes={s:[[10000]*78]*14 for s in SYM})
 
 
 class Expansion(unittest.TestCase):
+    def test_frozen_fixture_window_is_not_shared(self):
+        a=frozen();a['window']['close']=(T+210*M).isoformat()
+        self.assertEqual(frozen()['window']['close'],(T+390*M).isoformat())
+
     def test_universe(self):
         q = [dict(symbol=s,marketCap=300e6,averageDailyVolume3Month=1000,
                   currency='USD',quoteType='EQUITY') for s in SYM]

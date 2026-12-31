@@ -263,3 +263,65 @@ def discover_for_snapshot(current, as_of, fetch_listing, fetch_run, read_zip):
           'wrong current frozen snapshot or cutoff')
     a = discover(current['prior'][-1][:10], cutoff, fetch_listing, fetch_run, read_zip)
     return a, next_roster(a, current)
+
+
+@dataclass(frozen=True)
+class CaptureHandoff:
+    """Authenticated current and prior inputs, held only in caller memory.
+
+    No files, provider calls, or activation of the production collector.
+    `lineage` is an eligibility-to-compare result, never a digest match.
+    """
+    current_id: int
+    current_run_id: int
+    current_published: datetime
+    current_archive_digest: str
+    current: dict
+    prior: PriorEvidence
+    lineage: dict
+
+    def summary(self):
+        from bot2_data_confidence import snapshot_id
+        return dict(status='ready_for_separate_volume_verification',
+                    current_session=self.current['window']['date'],
+                    current_id=self.current_id, current_run_id=self.current_run_id,
+                    current_published=self.current_published.isoformat(),
+                    current_archive_digest=self.current_archive_digest,
+                    current_snapshot_id=snapshot_id(self.current),
+                    prior=self.prior.summary(), lineage=self.lineage,
+                    history_values_verified=False, execution_admitted=False)
+
+
+def discover_capture_handoff(current_day, as_of, fetch_listing, fetch_run, read_zip):
+    """Authenticate the current frozen ZIP before deriving its prior session.
+
+    The existing caller-trusted snapshot entrypoint remains unchanged.
+    This adapter adds one exact-name list, one run lookup and one ZIP read
+    before the prior adapter's bounded lookup. No broad recent-run search,
+    guessed prior date, fallback to yesterday's roster, or late snapshot.
+    Callback authentication remains the caller's responsibility.
+    """
+    day = date.fromisoformat(current_day)
+    cutoff = timestamp(as_of)
+    check(day.isoformat() == current_day and day.weekday() < 5
+          and day == cutoff.astimezone(NY).date(),
+          'current session date required')
+    opened = datetime.combine(day, time(9, 30), NY)
+    close = datetime.combine(day, time(16), NY)
+    rows = listing(fetch_listing, f'bot2-frozen-{current_day}-{FROZEN_SUFFIX}', 1)
+    check(len(rows) == 1, 'current frozen archive unavailable')
+    f = rows[0]
+    r = trusted_run(fetch_run, f.get('workflow_run', {}).get('id'), EXPANDED_ID,
+                    EXPANDED, ('workflow_run','schedule','workflow_dispatch','push'),
+                    day, cutoff)
+    published = artifact_time(f, r, day, cutoff)
+    current = archive(read_zip, f, 'session.json')
+    validate(current)
+    check(current['window']['date'] == current_day
+          and timestamp(current['window']['open']) == opened
+          and timestamp(current['window']['close']) == close
+          and timestamp(r['run_started_at']) <= timestamp(current['frozen_at']) <= published < opened
+          and len(current['volumes']) == 500 and len(rank(current)) == 26,
+          'wrong current regular pre-open frozen roster')
+    ev, lineage = discover_for_snapshot(current, cutoff, fetch_listing, fetch_run, read_zip)
+    return CaptureHandoff(f['id'], r['id'], published, f['digest'], current, ev, lineage)
