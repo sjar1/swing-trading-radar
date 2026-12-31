@@ -1,0 +1,163 @@
+name: Bot 2 IEX parallel quote snapshot one-time Dec31
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  snapshot:
+    if: github.repository == 'sjar1/swing-trading-radar' && github.ref == 'refs/heads/bot2/read-only-launch-validation' && github.event_name == 'workflow_dispatch' && github.actor == 'sjar1' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: bot2-iex-parallel-quote-dec31
+      cancel-in-progress: false
+    env:
+      INTRADAY_PAPER_ORDERS: '0'
+      BOT2_IEX_PARALLEL_DEC31_AUTHORIZED: '1'
+    steps:
+      - name: Verify unique owner dispatch and immutable pre-open frozen input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(TZ=America/Chicago date +%F)" = 2026-12-31
+          minute=$(TZ=America/Chicago date +%H%M)
+          ((10#$minute >= 1023 && 10#$minute < 1115))
+          dir="$RUNNER_TEMP/bot2-iex-parallel-dec31"
+          mkdir -m 700 "$dir"
+          api="repos/$GITHUB_REPOSITORY"
+          gh api -X GET "$api/actions/workflows/bot2-iex-parallel-quote-dec31.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-31 -f per_page=100 > "$dir/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].actor.login=="sjar1" and .workflow_runs[0].run_attempt==1 and .workflow_runs[0].head_branch=="bot2/read-only-launch-validation" and .workflow_runs[0].event=="workflow_dispatch" and .workflow_runs[0].created_at>="2026-12-31T16:23:00Z" and .workflow_runs[0].created_at<"2026-12-31T17:15:00Z"' "$dir/runs.json" >/dev/null
+          gh api "$api/actions/artifacts/18324509288" > "$dir/artifact.json"
+          jq -e '.id==18324509288 and .expired==false and .name=="bot2-frozen-2026-12-31-be1c39be6b8fdf8495960f451c74cd8d1a407e98" and .workflow_run.id==52952702912 and .workflow_run.head_sha=="3a78663984447e8ba4af5f194d2e37cd3de98c80" and .digest=="sha256:76e8f8ac16c20576087b40862c58ac15f4acb0adb34e2bd0b814439e4e23e155" and .created_at=="2026-12-31T11:05:27Z" and .size_in_bytes==1155838' "$dir/artifact.json" >/dev/null
+          gh api "$api/actions/runs/52952702912" > "$dir/upstream.json"
+          jq -e '.conclusion=="success" and .head_branch=="main" and .workflow_id==462557323 and .run_attempt==1 and .actor.login=="sjar1" and .head_sha=="3a78663984447e8ba4af5f194d2e37cd3de98c80"' "$dir/upstream.json" >/dev/null
+          gh api "$api/actions/artifacts/18324509288/zip" > "$dir/frozen.zip"
+          printf '%s  %s\n' 76e8f8ac16c20576087b40862c58ac15f4acb0adb34e2bd0b814439e4e23e155 "$dir/frozen.zip" | sha256sum -c -
+      - uses: actions/checkout@v4
+        with:
+          ref: 47c20a7b9d9ba63c96e026027a7a9076125b2f22
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /bot2_parallel_latest_quotes.py
+            /bot2_data_confidence.py
+            /bot2_data_cohort.py
+            /bot2_ranked_data_challenger.py
+            /bot2_cohort_lineage.py
+            /bot2_moomoo_readonly.py
+      - name: Verify immutable source and credential-free exact-roster preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "47c20a7b9d9ba63c96e026027a7a9076125b2f22"
+          test "$(git hash-object bot2_parallel_latest_quotes.py)" = "e808314a20902ff5a3bddb32b8a4c32565472ef1"
+          test "$(git hash-object bot2_data_confidence.py)" = "cd2c160869bac935af2f1e71f8fd2b10105d9ad2"
+          test "$(git hash-object bot2_data_cohort.py)" = "c986755e05d86c6d0890ffca792b56f1663049cc"
+          test "$(git hash-object bot2_ranked_data_challenger.py)" = "bbf8c0ecd047c18255a05f487d5c340c3dd83a50"
+          test "$(git hash-object bot2_cohort_lineage.py)" = "66d294c1c148a25d738147c71785a122703e2022"
+          test "$(git hash-object bot2_moomoo_readonly.py)" = "9980c5ceff7523dba2d2f343bf4b16def7377a0f"
+          cat > "$RUNNER_TEMP/bot2-iex-parallel-dec31/pilot.py" <<'PYTHON_SOURCE'
+          """Owner-approved one-time IEX snapshot: at most six latest quote GETs."""
+          import argparse, hashlib, json, os, zipfile
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from bot2_parallel_latest_quotes import plan, capture, OneShotIEX, _paths, WAVES, SIZES
+
+          DAY='2026-12-31'
+          START=datetime.fromisoformat(DAY+'T10:23:00-06:00')
+          END=datetime.fromisoformat(DAY+'T11:15:00-06:00')
+          PUB='2026-12-31T11:05:27+00:00'
+          PRIOR=['2026-12-'+d for d in ['09','10','11','14','15','16','17','18','21','22','23','28','29','30']]
+          SNAPSHOT='90ccfb5c54a962a80f6205048bb1813dd1c8a51459cd88f8929bfc1ddf9b8a5f'
+          COHORT='7eb9367847a1f7f810f95650aa10e329e16ff07947e611147099b00b0d11eaea'
+          def now():
+              return datetime.now(timezone.utc)
+          def frozen(path):
+              raw=path.read_bytes()
+              if len(raw)!=1155838 or hashlib.sha256(raw).hexdigest()!='76e8f8ac16c20576087b40862c58ac15f4acb0adb34e2bd0b814439e4e23e155':
+                  raise ValueError('frozen archive mismatch')
+              with zipfile.ZipFile(path) as z:
+                  if z.namelist()!=['session.json'] or z.getinfo('session.json').file_size>8*1024*1024:
+                      raise ValueError('wrong archive member')
+                  s=json.loads(z.read('session.json'))
+              p=plan(s,PUB,PRIOR)
+              if (p['session']!=DAY or p['snapshot_id']!=SNAPSHOT or p['cohort_digest']!=COHORT
+                  or tuple(map(len,p['batches']))!=SIZES or WAVES!=((0,1,2),(3,4),(5,))
+                  or len(set(_paths(p)))!=6):
+                  raise ValueError('wrong fixed roster or transport')
+              return s,p
+          def guard():
+              if not (os.getenv('GITHUB_REPOSITORY')=='sjar1/swing-trading-radar'
+                  and os.getenv('GITHUB_REF')=='refs/heads/bot2/read-only-launch-validation'
+                  and os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch' and os.getenv('GITHUB_ACTOR')=='sjar1'
+                  and os.getenv('GITHUB_RUN_ATTEMPT')=='1' and os.getenv('INTRADAY_PAPER_ORDERS')=='0'
+                  and os.getenv('BOT2_IEX_PARALLEL_DEC31_AUTHORIZED')=='1' and START<=now()<END):
+                  raise SystemExit('guard blocked')
+          def main():
+              a=argparse.ArgumentParser()
+              a.add_argument('--archive',type=Path,required=True)
+              a.add_argument('--preflight',action='store_true')
+              a=a.parse_args()
+              guard()
+              s,p=frozen(a.archive)
+              if a.preflight:
+                  from unittest.mock import patch
+                  import socket
+                  clock=lambda:datetime.fromisoformat(DAY+'T10:30:00-06:00')
+                  paths=_paths(p)
+                  seen=[]
+                  def fake(path):
+                      seen.append(path)
+                      batch=p['batches'][paths.index(path)]
+                      return {'quotes':{x:{'t':(clock()-timedelta(seconds=1)).isoformat(),
+                              'bp':10,'ap':10.01,'bs':100,'as':100} for x in batch}}
+                  with patch.object(socket.socket,'connect',side_effect=AssertionError('network forbidden')):
+                      result=capture(s,PUB,PRIOR,get=fake,clock=clock)
+                  if (set(seen)!=set(paths) or len(seen)!=6 or not result['all_received_before_deadline']
+                      or result['common_cutoff']['groups']['universe']['within_5s']!=500
+                      or result['execution_admitted']):
+                      raise ValueError('preflight test failed')
+                  print(json.dumps(dict(status='verified_preflight',session=DAY,request_cap=6,
+                      network_requests=0,orders_submitted=0)))
+                  return
+              guard()
+              key=os.environ.pop('ALPACA_INTRADAY_API_KEY','')
+              secret=os.environ.pop('ALPACA_INTRADAY_API_SECRET','')
+              if not key or not secret:
+                  raise SystemExit('data credential unavailable')
+              transport=OneShotIEX(key,secret,s,PUB,PRIOR,data_only_verified=True)
+              guard()
+              result=capture(s,PUB,PRIOR,get=transport.read)
+              print(json.dumps(dict(result,diagnostic_only=True,frozen_artifact_id=18324509288,
+                  source_pin='47c20a7b9d9ba63c96e026027a7a9076125b2f22',
+                  cohort_digest=COHORT,roster_digest=p['roster_digest'],
+                  comparison_not_matched=True),allow_nan=False))
+          if __name__=='__main__':
+              main()
+          PYTHON_SOURCE
+          PYTHONPATH="$PWD" python "$RUNNER_TEMP/bot2-iex-parallel-dec31/pilot.py" --archive "$RUNNER_TEMP/bot2-iex-parallel-dec31/frozen.zip" --preflight
+      - name: Recheck one owner run before access
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/bot2-iex-parallel-quote-dec31.yml/runs" -f branch=bot2/read-only-launch-validation -f event=workflow_dispatch -f created=2026-12-31 -f per_page=100 > "$RUNNER_TEMP/bot2-iex-parallel-dec31/runs.json"
+          jq -e --argjson id "$GITHUB_RUN_ID" '.total_count==1 and (.workflow_runs|length)==1 and .workflow_runs[0].id==$id and .workflow_runs[0].run_attempt==1' "$RUNNER_TEMP/bot2-iex-parallel-dec31/runs.json" >/dev/null
+      - name: One bounded six-request quote-only observation
+        env:
+          ALPACA_INTRADAY_API_KEY: ${{ secrets.ALPACA_INTRADAY_API_KEY }}
+          ALPACA_INTRADAY_API_SECRET: ${{ secrets.ALPACA_INTRADAY_API_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 pilot_aggregate
+          PYTHONPATH="$PWD" python "$RUNNER_TEMP/bot2-iex-parallel-dec31/pilot.py" --archive "$RUNNER_TEMP/bot2-iex-parallel-dec31/frozen.zip" > pilot_aggregate/summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot2-iex-parallel-quote-dec31-${{ github.run_id }}
+          path: pilot_aggregate/summary.json
+          if-no-files-found: error
+          retention-days: 3
+      - name: Remove only temporary diagnostic inputs
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/bot2-iex-parallel-dec31"
