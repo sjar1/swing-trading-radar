@@ -24448,7 +24448,7 @@
     "FISV": {
       "issuer": "Fiserv, Inc. Common Stock",
       "name": "Fiserv, Inc. Common Stock",
-      "detail_attempt": 1798761752,
+      "detail_attempt": 1798762353,
       "sector_attempt": "2026-12-31"
     },
     "IBP": {
@@ -26259,8 +26259,10 @@
     "CCC": {
       "issuer": "CCC Intelligent Solutions Holdings Inc. Common Stock",
       "name": "CCC Intelligent Solutions Holdings Inc. Common Stock",
-      "detail_attempt": 1798761752,
-      "sector_attempt": "2026-12-31"
+      "detail_attempt": 1798762353,
+      "sector_attempt": "2026-12-31",
+      "industry": "Software - Application",
+      "sector": "Technology"
     },
     "CGGO": {
       "issuer": "Capital Group Global Growth Equity ETF",
@@ -26277,8 +26279,10 @@
     "WAY": {
       "issuer": "Waystar Holding Corp. Common Stock",
       "name": "Waystar Holding Corp. Common Stock",
-      "detail_attempt": 1798761752,
-      "sector_attempt": "2026-12-31"
+      "detail_attempt": 1798762353,
+      "sector_attempt": "2026-12-31",
+      "industry": "Health Information Services",
+      "sector": "Healthcare"
     },
     "SNDU": {
       "issuer": "T-REX 2X Long SNDK Daily Target ETF",
@@ -26287,7 +26291,7 @@
       "fund": true
     }
   },
-  "generated_at": "2027-01-01T00:10:37.490702+00:00",
+  "generated_at": "2027-01-01T00:12:39.432351+00:00",
   "source": "Alpaca IEX snapshot prices; completed-session daily indicators",
   "disclaimer": "IEX-only prices and volumes may differ from consolidated market data. RSI/MACD/EMA use prior daily close. Read-only early warnings, NOT buy signals or orders.",
   "items": [
@@ -28124,7 +28128,7 @@
         "price": true,
         "liquidity": true
       },
-      "average_daily_dollar_volume": 175880066.17243448,
+      "average_daily_dollar_volume": 175880073.01834106,
       "readiness_limits": {
         "min_price": null,
         "max_price": null,
@@ -40401,7 +40405,7 @@
       },
       "context_date": "2026-12-31",
       "readiness_score": 47,
-      "readiness_delta": null
+      "readiness_delta": 0
     },
     {
       "ticker": "AM",
@@ -43258,6 +43262,62 @@
       "context_date": "2026-12-31",
       "readiness_score": 43,
       "readiness_delta": 0
+    },
+    {
+      "ticker": "BIIB",
+      "price": 302.32,
+      "trade_timestamp": "2026-12-31T20:59:45.85743326Z",
+      "previous_20d_high": 310.84,
+      "gap_to_breakout_pct": 2.74,
+      "ema20": 295.1,
+      "ema50": 275.6,
+      "rsi_previous_close": 63.3,
+      "macd_hist_previous_close": -1.2397,
+      "iex_day_volume": 17029,
+      "previous_close_rvol": 0.38,
+      "early_warning": false,
+      "breakout_above_prior_high": false,
+      "readiness_version": 2,
+      "readiness_weights": {
+        "trend": 18,
+        "near_high": 10,
+        "macd": 12,
+        "rsi": 10,
+        "breakout": 10,
+        "volume_pace": 15,
+        "prior_volume": 10,
+        "atr_range": 8,
+        "ema_slope": 7
+      },
+      "atr_pct_previous_close": 2.61,
+      "ema20_change_5_sessions_pct": 2.03,
+      "readiness_checks": {
+        "trend": true,
+        "near_high": false,
+        "macd": false,
+        "rsi": true,
+        "breakout": false,
+        "volume_pace": null,
+        "prior_volume": false,
+        "atr_range": true,
+        "ema_slope": true,
+        "price": true,
+        "liquidity": true
+      },
+      "average_daily_dollar_volume": 353575803.378125,
+      "readiness_limits": {
+        "min_price": null,
+        "max_price": null,
+        "min_dollar_volume": 4000000,
+        "liquidity_sessions": 15,
+        "volume_pace_min": 1.5,
+        "prior_rvol_min": 1.2,
+        "atr_pct_min": 2.5,
+        "atr_pct_max": 6.5
+      },
+      "context_date": "2026-12-31",
+      "readiness_score": 43,
+      "readiness_delta": null
     },
     {
       "ticker": "GKOS",
@@ -111412,9 +111472,7 @@
       "readiness_delta": 0
     }
   ],
-  "errors": [
-    "BIIB: insufficient historical daily bars"
-  ],
+  "errors": [],
   "volume_pace_sessions": {
     "2026-12-23": {
       "AGLT": {
@@ -1403391,5 +1403449,5 @@
       }
     }
   },
-  "cycle_started_at": 1798762188
+  "cycle_started_at": 1798762308
 }
